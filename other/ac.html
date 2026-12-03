@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>冷氣設定</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  /* Telegram passes its theme as CSS variables; the fallbacks are a light theme. */
+  :root {
+    --bg: var(--tg-theme-bg-color, #ffffff);
+    --card: var(--tg-theme-secondary-bg-color, #f2f2f7);
+    --text: var(--tg-theme-text-color, #111111);
+    --hint: var(--tg-theme-hint-color, #8e8e93);
+    --accent: var(--tg-theme-button-color, #2481cc);
+    --accent-text: var(--tg-theme-button-text-color, #ffffff);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; padding: 16px 16px 96px; background: var(--bg); color: var(--text);
+         font: 16px/1.4 -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif; }
+  h1 { font-size: 18px; margin: 4px 0 16px; font-weight: 600; }
+  .card { background: var(--card); border-radius: 14px; padding: 16px; margin-bottom: 12px; }
+  .row { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 10px; }
+  .label { color: var(--hint); font-size: 14px; }
+  .value { font-size: 34px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .value small { font-size: 16px; font-weight: 500; color: var(--hint); margin-left: 2px; }
+  .stepper { display: flex; align-items: center; gap: 10px; }
+  .stepper button { width: 44px; height: 44px; border-radius: 12px; border: 0; font-size: 22px;
+                    background: var(--bg); color: var(--accent); }
+  input[type=range] { flex: 1; accent-color: var(--accent); height: 32px; }
+  .scale { display: flex; justify-content: space-between; color: var(--hint); font-size: 12px; margin-top: 2px; }
+  .seg { display: flex; gap: 8px; }
+  .seg button { flex: 1; padding: 12px 6px; border-radius: 12px; border: 2px solid transparent;
+                background: var(--bg); color: var(--text); font-size: 15px; }
+  .seg button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .note { color: var(--hint); font-size: 13px; margin: 4px 2px 0; }
+  #send { position: fixed; left: 16px; right: 16px; bottom: 16px; padding: 15px; border: 0; border-radius: 14px;
+          background: var(--accent); color: var(--accent-text); font-size: 17px; font-weight: 600; }
+  body.tg #send { display: none; } /* inside Telegram the native main button is used */
+</style>
+</head>
+<body>
+<h1>❄️ 冷氣設定</h1>
+
+<div class="card">
+  <div class="row"><span class="label">溫度</span><span class="value" id="tv">22<small>°C</small></span></div>
+  <div class="stepper">
+    <button type="button" data-step="t,-1" aria-label="降低溫度">−</button>
+    <input type="range" id="t" min="16" max="31" step="1" value="22" aria-label="溫度">
+    <button type="button" data-step="t,1" aria-label="提高溫度">＋</button>
+  </div>
+  <div class="scale"><span>16°C</span><span>31°C</span></div>
+</div>
+
+<div class="card">
+  <div class="row"><span class="label">風量</span><span class="value" id="fv">5<small>/8 檔</small></span></div>
+  <div class="stepper">
+    <button type="button" data-step="f,-1" aria-label="降低風量">−</button>
+    <input type="range" id="f" min="1" max="8" step="1" value="5" aria-label="風量">
+    <button type="button" data-step="f,1" aria-label="提高風量">＋</button>
+  </div>
+  <div class="scale"><span>1</span><span>8</span></div>
+</div>
+
+<div class="card">
+  <div class="row"><span class="label">循環</span></div>
+  <div class="seg" role="group" aria-label="循環">
+    <button type="button" data-c="inner">內循環</button>
+    <button type="button" data-c="outer">外循環</button>
+    <button type="button" data-c="keep">沿用車上</button>
+  </div>
+</div>
+
+<p class="note">按「送出冷氣設定」後會直接送到車上；引擎要在運轉中。循環只在 V1 送出。</p>
+<button type="button" id="send">送出冷氣設定</button>
+
+<script>
+(function () {
+  "use strict";
+  var tg = window.Telegram && window.Telegram.WebApp;
+  var q = new URLSearchParams(location.search);
+  var state = { t: 22, f: 5, c: "inner" };
+
+  function clamp(v, lo, hi, d) { v = parseInt(v, 10); return isNaN(v) ? d : Math.max(lo, Math.min(hi, v)); }
+  function load(src) {
+    if (!src) return;
+    if (src.t != null) state.t = clamp(src.t, 16, 31, state.t);
+    if (src.f != null) state.f = clamp(src.f, 1, 8, state.f);
+    if (src.c === "inner" || src.c === "outer" || src.c === "keep") state.c = src.c;
+  }
+  function render() {
+    document.getElementById("t").value = state.t;
+    document.getElementById("f").value = state.f;
+    document.getElementById("tv").firstChild.nodeValue = state.t;
+    document.getElementById("fv").firstChild.nodeValue = state.f;
+    document.querySelectorAll("[data-c]").forEach(function (b) {
+      b.setAttribute("aria-pressed", String(b.getAttribute("data-c") === state.c));
+    });
+  }
+  function tick() { if (tg && tg.HapticFeedback) tg.HapticFeedback.selectionChanged(); }
+
+  // The Bot puts the current values in the link.
+  load({ t: q.get("t"), f: q.get("f"), c: q.get("c") });
+  render();
+
+  document.getElementById("t").addEventListener("input", function (e) { state.t = +e.target.value; render(); tick(); });
+  document.getElementById("f").addEventListener("input", function (e) { state.f = +e.target.value; render(); tick(); });
+  document.querySelectorAll("[data-step]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var p = b.getAttribute("data-step").split(","), k = p[0], d = +p[1];
+      state[k] = k === "t" ? clamp(state.t + d, 16, 31, 22) : clamp(state.f + d, 1, 8, 5);
+      render(); tick();
+    });
+  });
+  document.querySelectorAll("[data-c]").forEach(function (b) {
+    b.addEventListener("click", function () { state.c = b.getAttribute("data-c"); render(); tick(); });
+  });
+
+  // The link is made when the keyboard is sent, so it can be old. The last
+  // values sent from this page are kept in Telegram's cloud storage and win.
+  var cloud = tg && tg.CloudStorage;
+  if (cloud && cloud.getItem) {
+    try {
+      cloud.getItem("ac", function (err, val) {
+        if (!err && val) { try { load(JSON.parse(val)); render(); } catch (e) { /* ignore a bad entry */ } }
+      });
+    } catch (e) { /* older Telegram: no cloud storage */ }
+  }
+
+  function send() {
+    var data = JSON.stringify({ v: 1, t: state.t, f: state.f, c: state.c });
+    if (!(tg && tg.sendData)) { alert("請從 Telegram 的「❄️ 冷氣」按鈕開啟這個頁面。"); return; }
+    var done = false;
+    function go() { if (!done) { done = true; tg.sendData(data); } } // closes the page; the Bot sends it to the car
+    try { if (cloud && cloud.setItem) { cloud.setItem("ac", data, go); setTimeout(go, 400); return; } } catch (e) {}
+    go();
+  }
+  document.getElementById("send").addEventListener("click", send);
+
+  if (tg) {
+    tg.ready();
+    tg.expand();
+    if (tg.initData !== undefined && tg.platform !== "unknown") {
+      document.body.classList.add("tg");
+      tg.MainButton.setText("送出冷氣設定");
+      tg.MainButton.onClick(send);
+      tg.MainButton.show();
+    }
+  }
+})();
+</script>
+</body>
+</html>
