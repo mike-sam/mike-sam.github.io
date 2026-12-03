@@ -32,6 +32,14 @@
   .trip b { font-variant-numeric: tabular-nums; }
   .trip span.meta { color: var(--hint); margin-left: auto; font-size: 13px; font-variant-numeric: tabular-nums; }
   .empty { padding: 24px 16px; color: var(--hint); }
+  .arrow div { font-size: 20px; line-height: 24px; font-weight: 900; text-align: center;
+               text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 2px #fff; }
+  .datebar { display: flex; gap: 6px; margin-top: 8px; }
+  .datebar button { flex: 1; padding: 8px 4px; border: 0; border-radius: 10px; background: var(--card);
+                    color: var(--accent); font: inherit; font-size: 14px; }
+  .datebar button:disabled { opacity: 0.35; }
+  .ask { padding: 12px 18px; border: 0; border-radius: 12px; background: var(--accent);
+         color: var(--tg-theme-button-text-color, #fff); font: inherit; font-weight: 600; }
   .modes { margin: 2px 0 4px; }
   .seg2 { display: flex; gap: 6px; }
   .seg2 button { flex: 1; padding: 9px; border-radius: 10px; border: 2px solid transparent; background: var(--card);
@@ -110,7 +118,8 @@
   }
 
   var SPEED_BANDS = [[10, "#c92a2a", "<10"], [30, "#f76707", "10–30"], [50, "#fab005", "30–50"],
-                     [70, "#74b816", "50–70"], [90, "#1c7ed6", "70–90"], [1e9, "#5f3dc4", "≥90"]];
+                     [70, "#74b816", "50–70"], [90, "#1c7ed6", "70–90"], [110, "#5f3dc4", "90–110"],
+                     [1e9, "#212529", "≥110"]];
   function speedColor(kmh) {
     if (kmh == null) return "#adb5bd";
     for (var i = 0; i < SPEED_BANDS.length; i++) if (kmh < SPEED_BANDS[i][0]) return SPEED_BANDS[i][1];
@@ -128,16 +137,103 @@
   }
 
   var q = new URLSearchParams(location.search);
+  var KEY = q.get("k") ? b64bytes(q.get("k")) : null; // day files: ./tdata/, see map_files.py
+  var BOT = (q.get("b") || "").replace(/[^A-Za-z0-9_]/g, "");
   if (q.get("view") === "cal") { calendar(q); return; }
-  var day = q.get("d") || "";
+  var day = /^\d{4}-\d{2}-\d{2}$/.test(q.get("d") || "") ? q.get("d") : "";
   var first = Math.max(1, parseInt(q.get("o"), 10) || 1); // a part starts at this trip number
   var part = /^[0-9]+\/[0-9]+$/.test(q.get("p") || "") ? q.get("p") : "";
+  dateBar(day);
   if (q.get("z")) {
     unpack(q.get("z")).then(function (trips) { main(day, trips); }, function () {
       document.getElementById("map").outerHTML = '<div class="empty">這個連結無法解開；請更新 Telegram／手機系統後再試。</div>';
     });
+  } else if (q.get("r")) {
+    main(day, legacy(q.get("r"))); // links made before v0.4.37
+  } else if (KEY && day) {
+    loadFile(day).then(function (bytes) {
+      if (!bytes) return missing(day);
+      return unpackBytes(bytes).then(function (trips) { main(day, trips); });
+    }).catch(function () { missing(day); });
   } else {
-    main(day, legacy(q.get("r") || "")); // links made before v0.4.37
+    missing(day);
+  }
+
+  // -- encrypted day files (map_files.py): HMAC-SHA256 stream + 16-byte tag --
+  function hmac(keyBytes, data) {
+    return crypto.subtle.importKey("raw", keyBytes, { name: "HMAC", hash: "SHA-256" }, false, ["sign"])
+      .then(function (k) { return crypto.subtle.sign("HMAC", k, data); })
+      .then(function (sig) { return new Uint8Array(sig); });
+  }
+  function text(s) { return new TextEncoder().encode(s); }
+  function join(a, b) { var out = new Uint8Array(a.length + b.length); out.set(a); out.set(b, a.length); return out; }
+  function fileName(label) {
+    return hmac(KEY, text("name:" + label)).then(function (h) {
+      return Array.prototype.map.call(h, function (x) { return (x < 16 ? "0" : "") + x.toString(16); }).join("").slice(0, 24) + ".bin";
+    });
+  }
+  function decrypt(data) {
+    var nonce = data.slice(0, 16), body = data.slice(16, data.length - 16), tag = data.slice(data.length - 16);
+    return Promise.all([hmac(KEY, text("enc")), hmac(KEY, text("mac"))]).then(function (keys) {
+      return hmac(keys[1], join(nonce, body)).then(function (check) {
+        for (var i = 0; i < 16; i++) if (check[i] !== tag[i]) throw new Error("bad tag");
+        var blocks = [];
+        for (var n = 0; n * 32 < body.length; n++) {
+          var counter = new Uint8Array([n >>> 24 & 255, n >>> 16 & 255, n >>> 8 & 255, n & 255]);
+          blocks.push(hmac(keys[0], join(nonce, counter)));
+        }
+        return Promise.all(blocks).then(function (parts) {
+          var out = new Uint8Array(body.length);
+          for (var j = 0; j < body.length; j++) out[j] = body[j] ^ parts[j >> 5][j & 31];
+          return out;
+        });
+      });
+    });
+  }
+  function loadFile(label) { // null when that day has no file yet
+    if (!KEY) return Promise.resolve(null);
+    return fileName(label).then(function (name) { return fetch("tdata/" + name, { cache: "no-cache" }); })
+      .then(function (res) { return res.ok ? res.arrayBuffer().then(function (b) { return decrypt(new Uint8Array(b)); }) : null; });
+  }
+
+  // -- moving between days without closing the page --
+  function shift(dayText, delta) {
+    var d = new Date(dayText + "T12:00:00");
+    d.setDate(d.getDate() + delta);
+    return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+  }
+  function go(params) { // same page, other day; the key and bot name come along
+    var next = new URLSearchParams(params);
+    if (q.get("k")) next.set("k", q.get("k"));
+    if (BOT) next.set("b", BOT);
+    location.replace(location.pathname + "?" + next.toString());
+  }
+  function askBot(dayText) { // no file for that day: the Bot fetches it from LCLink
+    var link = "https://t.me/" + BOT + "?start=d" + dayText.replace(/-/g, "");
+    if (tg && tg.openTelegramLink && BOT) { tg.openTelegramLink(link); setTimeout(function () { tg.close(); }, 300); }
+    else if (BOT) { location.href = link; }
+  }
+  function dateBar(dayText) {
+    if (!dayText || (!KEY && !BOT)) return;
+    var bar = document.createElement("div");
+    bar.className = "datebar";
+    var today = new Date(), todayText = today.getFullYear() + "-" + ("0" + (today.getMonth() + 1)).slice(-2) + "-" + ("0" + today.getDate()).slice(-2);
+    bar.innerHTML = '<button type="button" id="dprev" aria-label="前一天">‹ ' + shift(dayText, -1).slice(5) + '</button>' +
+                    '<button type="button" id="dcal">📅 日曆</button>' +
+                    '<button type="button" id="dnext" aria-label="後一天"' + (shift(dayText, 1) > todayText ? " disabled" : "") + ">" +
+                    shift(dayText, 1).slice(5) + " ›</button>";
+    document.querySelector("header").appendChild(bar);
+    document.getElementById("dprev").onclick = function () { go({ d: shift(dayText, -1) }); };
+    document.getElementById("dnext").onclick = function () { go({ d: shift(dayText, 1) }); };
+    document.getElementById("dcal").onclick = function () { go({ view: "cal", m: dayText.slice(0, 7) }); };
+  }
+  function missing(dayText) {
+    var box = document.getElementById("map");
+    var html = '<div class="empty">' + (dayText ? dayText + " 還沒有地圖資料。" : "這個連結沒有行程路線。") +
+               (dayText && BOT ? '<br><br><button type="button" class="ask" id="ask">請 Bot 查詢這一天</button>' : "") + "</div>";
+    if (box) box.outerHTML = html;
+    var ask = document.getElementById("ask");
+    if (ask) ask.onclick = function () { askBot(dayText); };
   }
 
   function finish(t, i) {
@@ -159,11 +255,17 @@
 
   // z = base64url of raw-deflated zigzag varints (history_view._pack):
   // trips; per trip clock (minutes), km×10, minutes, n, n lat/lon delta pairs, n time steps.
-  function unpack(text) {
+  function b64bytes(text) {
     var b64 = text.replace(/-/g, "+").replace(/_/g, "/");
     while (b64.length % 4) b64 += "=";
     var bin = atob(b64), bytes = new Uint8Array(bin.length);
     for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  }
+
+  function unpack(text) { return unpackBytes(b64bytes(text)); }
+
+  function unpackBytes(bytes) {
     var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
     return new Response(stream).arrayBuffer().then(function (buf) {
       var raw = new Uint8Array(buf), at = 0;
@@ -199,7 +301,7 @@
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
                 { maxZoom: 19, attribution: "&copy; OpenStreetMap" }).addTo(map);
 
-    var all = L.featureGroup().addTo(map), lines = [], speedLayers = [], mode = "route";
+    var all = L.featureGroup().addTo(map), lines = [], speedLayers = [], arrowLayers = [], mode = "route";
     trips.forEach(function (t, i) {
       var line = L.polyline(t.points, { color: t.color, weight: 5, opacity: 0.85 }).addTo(all);
       var segs = L.featureGroup();
@@ -209,6 +311,7 @@
           .on("click", function () { pick(i); }).addTo(segs);
       });
       speedLayers.push(segs);
+      arrowLayers.push(arrows(t).addTo(all));
       L.circleMarker(t.points[0], { radius: 6, color: "#fff", weight: 2, fillColor: t.color, fillOpacity: 1 })
         .bindTooltip((i + first) + ". 出發 " + t.clock).addTo(all);
       L.circleMarker(t.points[t.points.length - 1], { radius: 6, color: t.color, weight: 3, fillColor: "#fff", fillOpacity: 1 })
@@ -264,6 +367,34 @@
       speedLayers.forEach(function (segs, j) {
         segs.setStyle({ opacity: picked < 0 || picked === j ? 0.95 : 0.12, weight: picked === j ? 8 : 6 });
       });
+      arrowLayers.forEach(function (group, j) {
+        group.eachLayer(function (m) { m.setOpacity(picked < 0 || picked === j ? 1 : 0.15); });
+      });
+    }
+
+    // Direction arrows along a trip: one about every 1/8 of its length
+    // (at least 300 m apart), pointing the way it was driven.
+    function arrows(t) {
+      var group = L.featureGroup(), rad = Math.PI / 180, total = 0, dist = [0];
+      for (var i = 1; i < t.points.length; i++) {
+        var a = t.points[i - 1], b = t.points[i];
+        var x = (b[1] - a[1]) * Math.cos((a[0] + b[0]) / 2 * rad), y = b[0] - a[0];
+        total += Math.sqrt(x * x + y * y) * 111.32; // km
+        dist.push(total);
+      }
+      var gap = Math.max(0.3, total / 8), next = gap / 2;
+      for (var j = 1; j < t.points.length && total > 0.2; j++) {
+        if (dist[j] < next) continue;
+        var p = t.points[j - 1], q2 = t.points[j];
+        var bearing = Math.atan2((q2[1] - p[1]) * Math.cos(p[0] * rad), q2[0] - p[0]) / rad; // 0 = north
+        L.marker([(p[0] + q2[0]) / 2, (p[1] + q2[1]) / 2], {
+          interactive: false, keyboard: false,
+          icon: L.divIcon({ className: "arrow", iconSize: [24, 24], iconAnchor: [12, 12],
+                            html: '<div style="transform:rotate(' + (bearing - 90).toFixed(0) + 'deg);color:' + t.color + '">➤</div>' })
+        }).addTo(group);
+        next = dist[j] + gap;
+      }
+      return group;
     }
 
     function pick(i) {
@@ -281,20 +412,33 @@
     document.getElementById("map").remove();
     document.getElementById("list").remove();
     document.getElementById("title").textContent = "📅 選日期";
-    document.getElementById("sum").textContent = "點任何一天回到 Bot 顯示當天行程與地圖；標了趟數的是已保存的日期，其他日期會向 LCLink 查詢。";
-    var bot = (q.get("b") || "").replace(/[^A-Za-z0-9_]/g, "");
-    var counts = {};
+    document.getElementById("sum").textContent = "標了趟數的日期直接打開地圖；其他日期會回到 Bot 向 LCLink 查詢。";
+    var bot = BOT;
+    var counts = {}, files = {}; // files: days that have an encrypted day file
     (q.get("c") || "").split(",").forEach(function (item) {
       var p = item.split(":");
       if (/^\d{8}$/.test(p[0])) counts[p[0]] = +p[1] || 0;
     });
     var keys = Object.keys(counts).sort();
     var now = new Date();
-    var view = keys.length ? new Date(+keys[keys.length - 1].slice(0, 4), +keys[keys.length - 1].slice(4, 6) - 1, 1)
-                           : new Date(now.getFullYear(), now.getMonth(), 1);
+    var wanted = /^\d{4}-\d{2}$/.test(q.get("m") || "") ? q.get("m") : ""; // month to open on
+    var view = wanted ? new Date(+wanted.slice(0, 4), +wanted.slice(5, 7) - 1, 1)
+             : keys.length ? new Date(+keys[keys.length - 1].slice(0, 4), +keys[keys.length - 1].slice(4, 6) - 1, 1)
+             : new Date(now.getFullYear(), now.getMonth(), 1);
     var yearAgo = new Date(now.getFullYear() - 1, now.getMonth(), 1); // unsaved days can still be asked for
     var first = keys.length ? new Date(+keys[0].slice(0, 4), +keys[0].slice(4, 6) - 1, 1) : yearAgo;
     if (first > yearAgo) first = yearAgo;
+    loadFile("index").then(function (bytes) { // day list from the encrypted index, when there is one
+      if (!bytes) return;
+      var days = JSON.parse(new TextDecoder().decode(bytes)).days || {};
+      Object.keys(days).forEach(function (d) { files[d] = true; counts[d.replace(/-/g, "")] = days[d]; });
+      keys = Object.keys(counts).sort();
+      if (keys.length) {
+        var earliest = new Date(+keys[0].slice(0, 4), +keys[0].slice(4, 6) - 1, 1);
+        if (earliest < first) first = earliest;
+      }
+      draw();
+    }).catch(function () { /* no index yet: the link's list is used */ });
     var box = document.createElement("div");
     box.id = "cal";
     document.body.appendChild(box);
@@ -326,10 +470,10 @@
     }
 
     function open(key) {
-      var link = "https://t.me/" + bot + "?start=d" + key;
-      if (tg && tg.openTelegramLink && bot) { tg.openTelegramLink(link); setTimeout(function () { tg.close(); }, 300); }
-      else if (bot) { location.href = link; }
-      else { alert("連結缺少 Bot 名稱，請從 Bot 的「📅 選日期」開啟。"); }
+      var dayText = key.slice(0, 4) + "-" + key.slice(4, 6) + "-" + key.slice(6);
+      if (files[dayText]) return go({ d: dayText }); // file published: open the map right here
+      if (bot) return askBot(dayText);
+      alert("連結缺少 Bot 名稱，請從 Bot 的「📅 選日期」開啟。");
     }
     draw();
   }
