@@ -32,6 +32,15 @@
   .trip b { font-variant-numeric: tabular-nums; }
   .trip span.meta { color: var(--hint); margin-left: auto; font-size: 13px; font-variant-numeric: tabular-nums; }
   .empty { padding: 24px 16px; color: var(--hint); }
+  .modes { margin: 2px 0 4px; }
+  .seg2 { display: flex; gap: 6px; }
+  .seg2 button { flex: 1; padding: 9px; border-radius: 10px; border: 2px solid transparent; background: var(--card);
+                 color: var(--text); font: inherit; }
+  .seg2 button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin-top: 8px;
+            color: var(--hint); font-size: 12px; }
+  .legend span { display: inline-flex; align-items: center; gap: 4px; }
+  .legend i { width: 14px; height: 6px; border-radius: 3px; display: inline-block; }
   /* calendar view (?view=cal) */
   #cal { padding: 4px 12px 16px; }
   .calhead { display: flex; align-items: center; justify-content: space-between; margin: 4px 4px 10px; }
@@ -69,7 +78,7 @@
   // The Bot packs the day into the link: d=YYYY-MM-DD & r=trip.trip...
   // trip = HHMM~km×10~minutes~points, points = base64url varints of zigzag
   // 1e-5° deltas (lat, lon, lat, lon, ...). Nothing is fetched from the Bot.
-  function decodePoints(text) {
+  function decodeValues(text) {
     var b64 = text.replace(/-/g, "+").replace(/_/g, "/");
     while (b64.length % 4) b64 += "=";
     var bin = atob(b64), values = [], shift = 0, number = 0;
@@ -80,6 +89,34 @@
       values.push(number % 2 ? -(number + 1) / 2 : number / 2); // zigzag back
       number = 0; shift = 0;
     }
+    return values;
+  }
+
+  // Speed of each segment from GPS distance ÷ the seconds between points
+  // (an estimate: points are about 15 s apart). null when the time is unknown.
+  function speeds(points, steps) {
+    var out = [];
+    for (var i = 1; i < points.length; i++) {
+      var a = points[i - 1], b = points[i], dt = steps[i] || 0;
+      var rad = Math.PI / 180, dLat = (b[0] - a[0]) * rad, dLon = (b[1] - a[1]) * rad;
+      var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+              Math.cos(a[0] * rad) * Math.cos(b[0] * rad) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      var km = 12742 * Math.asin(Math.sqrt(h));
+      out.push(dt > 0 ? km / dt * 3600 : null);
+    }
+    return out;
+  }
+
+  var SPEED_BANDS = [[10, "#c92a2a", "<10"], [30, "#f76707", "10–30"], [50, "#fab005", "30–50"],
+                     [70, "#74b816", "50–70"], [90, "#1c7ed6", "70–90"], [1e9, "#5f3dc4", "≥90"]];
+  function speedColor(kmh) {
+    if (kmh == null) return "#adb5bd";
+    for (var i = 0; i < SPEED_BANDS.length; i++) if (kmh < SPEED_BANDS[i][0]) return SPEED_BANDS[i][1];
+    return SPEED_BANDS[SPEED_BANDS.length - 1][1];
+  }
+
+  function decodePoints(text) {
+    var values = decodeValues(text);
     var points = [], lat = 0, lon = 0;
     for (var j = 0; j + 1 < values.length; j += 2) {
       lat += values[j]; lon += values[j + 1];
@@ -93,8 +130,12 @@
   var day = q.get("d") || "";
   var trips = (q.get("r") || "").split(".").filter(Boolean).map(function (part, i) {
     var f = part.split("~");
-    return { clock: f[0] ? f[0].slice(0, 2) + ":" + f[0].slice(2) : "", km: (+f[1] || 0) / 10,
-             minutes: +f[2] || 0, points: f[3] ? decodePoints(f[3]) : [], color: COLORS[i % COLORS.length] };
+    var t = { clock: f[0] ? f[0].slice(0, 2) + ":" + f[0].slice(2) : "", km: (+f[1] || 0) / 10,
+              minutes: +f[2] || 0, points: f[3] ? decodePoints(f[3]) : [], color: COLORS[i % COLORS.length] };
+    t.speeds = f[4] ? speeds(t.points, decodeValues(f[4])) : []; // older links have no times
+    var known = t.speeds.filter(function (s) { return s != null && s < 250; }); // drop GPS jumps
+    t.top = known.length ? Math.max.apply(null, known) : null;
+    return t;
   }).filter(function (t) { return t.points.length > 1; });
 
   document.getElementById("title").textContent = "🗺️ 行程地圖" + (day ? "｜" + day : "");
@@ -110,9 +151,16 @@
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
               { maxZoom: 19, attribution: "&copy; OpenStreetMap" }).addTo(map);
 
-  var all = L.featureGroup().addTo(map), lines = [];
+  var all = L.featureGroup().addTo(map), lines = [], speedLayers = [], mode = "route";
   trips.forEach(function (t, i) {
     var line = L.polyline(t.points, { color: t.color, weight: 5, opacity: 0.85 }).addTo(all);
+    var segs = L.featureGroup();
+    t.speeds.forEach(function (kmh, j) {
+      L.polyline([t.points[j], t.points[j + 1]], { color: speedColor(kmh), weight: 6, opacity: 0.95 })
+        .bindTooltip(kmh == null ? "時間不明" : "約 " + Math.round(kmh) + " km/h")
+        .on("click", function () { pick(i); }).addTo(segs);
+    });
+    speedLayers.push(segs);
     L.circleMarker(t.points[0], { radius: 6, color: "#fff", weight: 2, fillColor: t.color, fillOpacity: 1 })
       .bindTooltip((i + 1) + ". 出發 " + t.clock).addTo(all);
     L.circleMarker(t.points[t.points.length - 1], { radius: 6, color: t.color, weight: 3, fillColor: "#fff", fillOpacity: 1 })
@@ -123,20 +171,56 @@
   map.fitBounds(all.getBounds(), { padding: [24, 24] });
 
   var list = document.getElementById("list"), buttons = [], picked = -1;
+  var hasSpeed = trips.some(function (t) { return t.speeds.length; });
+  if (hasSpeed) {
+    var bar = document.createElement("div");
+    bar.className = "modes";
+    bar.innerHTML = '<div class="seg2"><button type="button" data-m="route" aria-pressed="true">路線</button>' +
+                    '<button type="button" data-m="speed" aria-pressed="false">車速</button></div>' +
+                    '<div class="legend" hidden>' + SPEED_BANDS.map(function (b) {
+                      return '<span><i style="background:' + b[1] + '"></i>' + b[2] + "</span>"; }).join("") + " km/h</div>";
+    list.appendChild(bar);
+    bar.querySelectorAll("[data-m]").forEach(function (b) {
+      b.addEventListener("click", function () { setMode(b.getAttribute("data-m")); });
+    });
+  }
   trips.forEach(function (t, i) {
     var b = document.createElement("button");
     b.type = "button"; b.className = "trip";
     b.innerHTML = '<span class="dot" style="background:' + t.color + '"></span><b>' + (i + 1) + ". " + t.clock +
-                  '</b><span class="meta">' + t.km.toFixed(1) + " km｜" + t.minutes + " 分鐘</span>";
+                  '</b><span class="meta">' + t.km.toFixed(1) + " km｜" + t.minutes + " 分鐘" +
+                  (t.top != null ? "｜最高約 " + Math.round(t.top) : "") + "</span>";
     b.addEventListener("click", function () { pick(i); });
     list.appendChild(b); buttons.push(b);
   });
 
-  function pick(i) {
-    picked = picked === i ? -1 : i; // tap again to see the whole day
+  // 車速: each trip drawn in speed colours instead of its own colour.
+  function setMode(next) {
+    mode = next;
+    document.querySelectorAll("[data-m]").forEach(function (b) {
+      b.setAttribute("aria-pressed", String(b.getAttribute("data-m") === mode));
+    });
+    var legend = document.querySelector(".legend");
+    if (legend) legend.hidden = mode !== "speed";
+    trips.forEach(function (t, j) {
+      if (mode === "speed") { all.removeLayer(lines[j]); all.addLayer(speedLayers[j]); }
+      else { all.removeLayer(speedLayers[j]); all.addLayer(lines[j]); }
+    });
+    restyle();
+  }
+
+  function restyle() {
     lines.forEach(function (line, j) {
       line.setStyle({ opacity: picked < 0 || picked === j ? 0.85 : 0.15, weight: picked === j ? 7 : 5 });
     });
+    speedLayers.forEach(function (segs, j) {
+      segs.setStyle({ opacity: picked < 0 || picked === j ? 0.95 : 0.12, weight: picked === j ? 8 : 6 });
+    });
+  }
+
+  function pick(i) {
+    picked = picked === i ? -1 : i; // tap again to see the whole day
+    restyle();
     buttons.forEach(function (b, j) { b.setAttribute("aria-pressed", String(picked === j)); });
     map.fitBounds(picked < 0 ? all.getBounds() : lines[picked].getBounds(), { padding: [24, 24] });
     if (tg && tg.HapticFeedback) tg.HapticFeedback.selectionChanged();
