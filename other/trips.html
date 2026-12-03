@@ -81,6 +81,14 @@
   .day .c { font-size: 11px; color: var(--accent); font-weight: 600; min-height: 13px; }
   .day.today .n { text-decoration: underline; text-underline-offset: 3px; }
   .calnote { color: var(--hint); font-size: 13px; margin: 12px 4px 0; }
+  .tot { margin: 0 4px 4px; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .tot.sub { color: var(--hint); font-size: 13px; }
+  .calbar { display: flex; gap: 8px; margin: 8px 4px 10px; }
+  .calbar button { padding: 7px 12px; border: 2px solid transparent; border-radius: 10px; background: var(--card);
+                   color: var(--text); font: inherit; font-size: 13px; }
+  .calbar button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .day.chosen { background: var(--accent); color: var(--tg-theme-button-text-color, #fff); }
+  .day.chosen .c { color: inherit; }
 </style>
 </head>
 <body>
@@ -266,6 +274,10 @@
     t.color = COLORS[(i + first - 1) % COLORS.length];
     var known = t.speeds.filter(function (s) { return s != null && s < 250; }); // drop GPS jumps
     t.top = known.length ? Math.max.apply(null, known) : null;
+    if (t.steps && t.steps.length === t.points.length) { // seconds since the trip started, per point
+      var total = 0;
+      t.cum = t.steps.map(function (s) { total += s || 0; return total; });
+    }
     return t;
   }
 
@@ -328,26 +340,66 @@
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
                 { maxZoom: 19, attribution: "&copy; OpenStreetMap" }).addTo(map);
 
-    var all = L.featureGroup().addTo(map), lines = [], speedLayers = [], arrowLayers = [], mode = "route";
+    var all = L.featureGroup().addTo(map), lines = [], speedLayers = [], arrowLayers = [], ends = [], mode = "route";
     trips.forEach(function (t, i) {
       var line = L.polyline(t.points, { color: t.color, weight: 5, opacity: 0.85 }).addTo(all);
       var segs = L.featureGroup();
       t.speeds.forEach(function (kmh, j) {
         L.polyline([t.points[j], t.points[j + 1]], { color: speedColor(kmh), weight: 6, opacity: 0.95 })
-          .bindTooltip(kmh == null ? "時間不明" : "約 " + Math.round(kmh) + " km/h")
-          .on("click", function () { pick(i); }).addTo(segs);
+          .on("click", function (e) { tapRoute(i, e.latlng); }).addTo(segs);
       });
       speedLayers.push(segs);
       arrowLayers.push(arrows(t));
       if (PREFS.arrows) all.addLayer(arrowLayers[i]);
-      L.circleMarker(t.points[0], { radius: 6, color: "#fff", weight: 2, fillColor: t.color, fillOpacity: 1 })
-        .bindTooltip((i + first) + ". 出發 " + t.clock).addTo(all);
-      L.circleMarker(t.points[t.points.length - 1], { radius: 6, color: t.color, weight: 3, fillColor: "#fff", fillOpacity: 1 })
-        .bindTooltip((i + first) + ". 到達").addTo(all);
-      line.on("click", function () { pick(i); });
+      // Start and end: tap for the time and a Google Maps link (where it was).
+      ends.push(L.featureGroup([
+        L.circleMarker(t.points[0], { radius: 7, color: "#fff", weight: 2, fillColor: t.color, fillOpacity: 1 })
+          .bindPopup(placePopup(t, i, 0, "出發")),
+        L.circleMarker(t.points[t.points.length - 1], { radius: 7, color: t.color, weight: 3, fillColor: "#fff", fillOpacity: 1 })
+          .bindPopup(placePopup(t, i, t.points.length - 1, "到達"))
+      ]).addTo(all));
+      line.on("click", function (e) { tapRoute(i, e.latlng); });
       lines.push(line);
     });
-    map.fitBounds(all.getBounds(), { padding: [24, 24] });
+    map.on("popupopen", function (e) { // open Google Maps outside the mini app
+      var a = e.popup.getElement().querySelector("a.gmaps");
+      if (a) a.onclick = function (ev) { ev.preventDefault(); if (tg && tg.openLink) tg.openLink(a.href); else window.open(a.href, "_blank"); };
+    });
+    refit();
+
+    // Clock time at point j of trip t: the start minute plus the seconds
+    // between points (about; the start is known to the minute).
+    function clockAt(t, j) {
+      if (!t.cum) return t.clock + (j ? "（之後時間不明）" : "");
+      var s = (parseInt(t.clock.slice(0, 2), 10) * 60 + parseInt(t.clock.slice(3), 10)) * 60 + t.cum[j];
+      var two = function (v) { return (v < 10 ? "0" : "") + v; };
+      return two(Math.floor(s / 3600) % 24) + ":" + two(Math.floor(s / 60) % 60) + ":" + two(s % 60);
+    }
+    function gmaps(p) {
+      return '<a class="gmaps" href="https://www.google.com/maps/search/?api=1&query=' + p[0].toFixed(6) + "," + p[1].toFixed(6) + '">在 Google Maps 開啟</a>';
+    }
+    function placePopup(t, i, j, what) {
+      return "<b>" + (i + first) + ". " + what + "</b> 約 " + clockAt(t, j) + "<br>" + gmaps(t.points[j]);
+    }
+    // Tap a route: pick that trip, and show the time (and speed) where tapped.
+    function tapRoute(i, latlng) {
+      var t = trips[i], best = 0, bestD = Infinity;
+      t.points.forEach(function (p, j) {
+        var d = (p[0] - latlng.lat) * (p[0] - latlng.lat) + (p[1] - latlng.lng) * (p[1] - latlng.lng);
+        if (d < bestD) { bestD = d; best = j; }
+      });
+      if (picked !== i) pick(i);
+      var kmh = t.speeds[Math.max(0, best - 1)];
+      L.popup().setLatLng(t.points[best]).setContent("<b>" + (i + first) + ".</b> 約 " + clockAt(t, best) +
+        (kmh != null ? "｜約 " + Math.round(kmh) + " km/h" : "") + "<br>" + gmaps(t.points[best])).openOn(map);
+    }
+    // Fit to what is actually visible: the map's size changes when the list
+    // or panels change, so measure it first.
+    function refit() {
+      map.invalidateSize();
+      var target = picked >= 0 ? lines[picked].getBounds() : L.featureGroup(lines).getBounds();
+      map.fitBounds(target, { padding: [28, 28] });
+    }
 
     var list = document.getElementById("list"), buttons = [], picked = -1;
     // Recording interval: the typical (median) seconds between GPS points that
@@ -414,9 +466,9 @@
     // Show at most 3 trips under the pinned bar; the rest scroll. The map
     // gets the room that is left. Re-measured when the settings panel opens.
     function fitList() {
-      if (buttons.length <= 3) { list.style.maxHeight = ""; return; }
-      var rowH = buttons[0].offsetHeight + 6; // 6 = margin-top of .trip
-      list.style.maxHeight = (bar.offsetHeight + rowH * 3 + 10) + "px";
+      if (buttons.length <= 3) list.style.maxHeight = "";
+      else list.style.maxHeight = (bar.offsetHeight + (buttons[0].offsetHeight + 6) * 3 + 10) + "px"; // 6 = .trip margin
+      refit(); // the map's visible area just changed
     }
     fitList();
     gear.addEventListener("click", function () { setTimeout(fitList, 0); });
@@ -444,8 +496,13 @@
       speedLayers.forEach(function (segs, j) {
         segs.setStyle({ opacity: picked < 0 || picked === j ? 0.95 : 0.12, weight: picked === j ? 8 : 6 });
       });
+      // One trip picked: the other trips' start/end markers and arrows go away,
+      // so trips sharing an area do not clutter it.
+      ends.forEach(function (group, j) {
+        if (picked < 0 || picked === j) all.addLayer(group); else all.removeLayer(group);
+      });
       arrowLayers.forEach(function (group, j) {
-        group.eachLayer(function (m) { m.setOpacity(picked < 0 || picked === j ? 1 : 0.15); });
+        if (PREFS.arrows && (picked < 0 || picked === j)) all.addLayer(group); else all.removeLayer(group);
       });
     }
 
@@ -476,9 +533,10 @@
 
     function pick(i) {
       picked = picked === i ? -1 : i; // tap again to see the whole day
+      map.closePopup();
       restyle();
       buttons.forEach(function (b, j) { b.setAttribute("aria-pressed", String(picked === j)); });
-      map.fitBounds(picked < 0 ? all.getBounds() : lines[picked].getBounds(), { padding: [24, 24] });
+      refit();
       if (tg && tg.HapticFeedback) tg.HapticFeedback.selectionChanged();
     }
   }
@@ -489,14 +547,15 @@
     document.getElementById("map").remove();
     document.getElementById("list").remove();
     document.getElementById("title").textContent = "📅 選日期";
-    document.getElementById("sum").textContent = "標了趟數的日期直接打開地圖；其他日期會回到 Bot 向 LCLink 查詢。";
+    document.getElementById("sum").textContent = "左右滑動換月份；標了趟數的日期直接打開地圖，其他日期回到 Bot 向 LCLink 查詢。";
     var bot = BOT;
-    var counts = {}, files = {}; // files: days that have an encrypted day file
+    // stats: YYYYMMDD -> [trips, km, minutes]; the link's c= list only has trips.
+    var stats = {}, files = {}; // files: days that have an encrypted day file
     (q.get("c") || "").split(",").forEach(function (item) {
       var p = item.split(":");
-      if (/^\d{8}$/.test(p[0])) counts[p[0]] = +p[1] || 0;
+      if (/^\d{8}$/.test(p[0])) stats[p[0]] = [+p[1] || 0, null, null];
     });
-    var keys = Object.keys(counts).sort();
+    var keys = Object.keys(stats).sort();
     var now = new Date();
     var wanted = /^\d{4}-\d{2}$/.test(q.get("m") || "") ? q.get("m") : ""; // month to open on
     var view = wanted ? new Date(+wanted.slice(0, 4), +wanted.slice(5, 7) - 1, 1)
@@ -505,11 +564,16 @@
     var yearAgo = new Date(now.getFullYear() - 1, now.getMonth(), 1); // unsaved days can still be asked for
     var first = keys.length ? new Date(+keys[0].slice(0, 4), +keys[0].slice(4, 6) - 1, 1) : yearAgo;
     if (first > yearAgo) first = yearAgo;
+    var multi = false, chosen = {}; // multi-select: add up only the picked days
     loadFile("index").then(function (bytes) { // day list from the encrypted index, when there is one
       if (!bytes) return;
       var days = JSON.parse(new TextDecoder().decode(bytes)).days || {};
-      Object.keys(days).forEach(function (d) { files[d] = true; counts[d.replace(/-/g, "")] = days[d]; });
-      keys = Object.keys(counts).sort();
+      Object.keys(days).forEach(function (d) {
+        var v = days[d];
+        files[d] = true;
+        stats[d.replace(/-/g, "")] = Array.isArray(v) ? v : [v, null, null];
+      });
+      keys = Object.keys(stats).sort();
       if (keys.length) {
         var earliest = new Date(+keys[0].slice(0, 4), +keys[0].slice(4, 6) - 1, 1);
         if (earliest < first) first = earliest;
@@ -522,45 +586,94 @@
     var pad = function (n) { return (n < 10 ? "0" : "") + n; };
     var todayKey = now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate());
 
+    function total(list) { // [days with trips, trips, km, minutes, km known]
+      var out = [0, 0, 0, 0, true];
+      list.forEach(function (k) {
+        var v = stats[k];
+        if (!v || !v[0]) return;
+        out[0] += 1; out[1] += v[0];
+        if (v[1] == null) out[4] = false; else { out[2] += v[1]; out[3] += v[2]; }
+      });
+      return out;
+    }
+    function describe(t) {
+      if (!t[0]) return "沒有保存的行程";
+      var h = Math.floor(t[3] / 60), mm = t[3] % 60;
+      return t[0] + " 天｜" + t[1] + " 趟" + (t[4] ? "｜" + t[2].toFixed(1) + " km｜" + (h ? h + " 小時 " : "") + mm + " 分" : "（里程待資料更新）");
+    }
+
     function draw() {
-      var y = view.getFullYear(), m = view.getMonth();
-      // Month picker: every month from the earliest one to now, newest first,
-      // with how many days that month have trips.
+      var y = view.getFullYear(), m = view.getMonth(), monthKey = y + pad(m + 1);
+      // Month picker: every month from the earliest one to now, newest first.
       var options = "", cursor = new Date(now.getFullYear(), now.getMonth(), 1);
       while (cursor >= first) {
         var cy = cursor.getFullYear(), cm = cursor.getMonth(), prefix = cy + pad(cm + 1);
-        var daysWith = keys.filter(function (k) { return k.slice(0, 6) === prefix; }).length;
+        var daysWith = keys.filter(function (k) { return k.slice(0, 6) === prefix && stats[k][0]; }).length;
         options += '<option value="' + cy + "-" + cm + '"' + (cy === y && cm === m ? " selected" : "") + ">" +
                    cy + " 年 " + (cm + 1) + " 月" + (daysWith ? "（" + daysWith + " 天）" : "") + "</option>";
         cursor = new Date(cy, cm - 1, 1);
       }
+      var picked = Object.keys(chosen).sort();
+      var summary = multi
+        ? '<div class="tot"><b>已選 ' + picked.length + " 天</b>：" + (picked.length ? describe(total(picked)) : "點日期加入或移除") + "</div>"
+        : '<div class="tot"><b>' + (m + 1) + " 月</b>：" + describe(total(keys.filter(function (k) { return k.slice(0, 6) === monthKey; }))) + "</div>" +
+          '<div class="tot sub"><b>' + y + " 全年</b>：" + describe(total(keys.filter(function (k) { return k.slice(0, 4) === String(y); }))) + "</div>";
       var html = '<div class="calhead"><button type="button" id="prev" aria-label="上個月">‹</button>' +
                  '<select id="month" aria-label="選擇月份">' + options + "</select>" +
-                 '<button type="button" id="next" aria-label="下個月">›</button></div><div class="grid">';
+                 '<button type="button" id="next" aria-label="下個月">›</button></div>' + summary +
+                 '<div class="calbar"><button type="button" id="multi" aria-pressed="' + multi + '">' + (multi ? "✓ 多選中" : "☑ 多選加總") + "</button>" +
+                 (multi && picked.length ? '<button type="button" id="clear">清除</button>' : "") + '</div><div class="grid">';
       "日一二三四五六".split("").forEach(function (w, i) { html += '<div class="wd' + (i === 0 ? " sun" : "") + '">' + w + "</div>"; });
-      var lead = new Date(y, m, 1).getDay(), total = new Date(y, m + 1, 0).getDate();
+      var lead = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate();
       for (var i = 0; i < lead; i++) html += "<div></div>";
-      for (var d = 1; d <= total; d++) {
-        var key = y + pad(m + 1) + pad(d), n = counts[key], sun = new Date(y, m, d).getDay() === 0;
+      for (var d = 1; d <= days; d++) {
+        var key = monthKey + pad(d), n = stats[key] ? stats[key][0] : 0, sun = new Date(y, m, d).getDay() === 0;
         html += '<button type="button" class="day' + (n ? " has" : "") + (sun ? " sun" : "") + (key === todayKey ? " today" : "") +
-                '"' + (key <= todayKey ? ' data-k="' + key + '"' : " disabled") + '><span class="n">' + d + '</span><span class="c">' +
-                (n ? n + " 趟" : "") + "</span></button>";
+                (chosen[key] ? " chosen" : "") + '"' + (key <= todayKey ? ' data-k="' + key + '"' : " disabled") +
+                '><span class="n">' + d + '</span><span class="c">' + (n ? n + " 趟" : "") + "</span></button>";
       }
-      html += '</div><p class="calnote">共 ' + keys.length + " 天有保存的行程。</p>";
+      html += '</div><p class="calnote">共 ' + keys.filter(function (k) { return stats[k][0]; }).length + " 天有保存的行程。</p>";
       box.innerHTML = html;
       document.getElementById("prev").disabled = view <= first;
       document.getElementById("next").disabled = view >= new Date(now.getFullYear(), now.getMonth(), 1);
-      document.getElementById("prev").onclick = function () { view = new Date(y, m - 1, 1); draw(); };
-      document.getElementById("next").onclick = function () { view = new Date(y, m + 1, 1); draw(); };
+      document.getElementById("prev").onclick = function () { move(-1); };
+      document.getElementById("next").onclick = function () { move(1); };
       document.getElementById("month").onchange = function (e) {
         var p = e.target.value.split("-");
         view = new Date(+p[0], +p[1], 1);
         draw();
       };
+      document.getElementById("multi").onclick = function () { multi = !multi; if (!multi) chosen = {}; draw(); };
+      var clear = document.getElementById("clear");
+      if (clear) clear.onclick = function () { chosen = {}; draw(); };
       box.querySelectorAll("[data-k]").forEach(function (b) {
-        b.addEventListener("click", function () { open(b.getAttribute("data-k")); });
+        b.addEventListener("click", function () {
+          var k = b.getAttribute("data-k");
+          if (!multi) return open(k);
+          if (chosen[k]) delete chosen[k]; else chosen[k] = true;
+          draw();
+          if (tg && tg.HapticFeedback) tg.HapticFeedback.selectionChanged();
+        });
       });
     }
+
+    function move(step) {
+      var next = new Date(view.getFullYear(), view.getMonth() + step, 1);
+      if (next < first || next > new Date(now.getFullYear(), now.getMonth(), 1)) return;
+      view = next;
+      draw();
+      if (tg && tg.HapticFeedback) tg.HapticFeedback.selectionChanged();
+    }
+
+    // Swipe left / right on the calendar to change month.
+    var sx = null, sy = null;
+    box.addEventListener("touchstart", function (e) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+    box.addEventListener("touchend", function (e) {
+      if (sx == null) return;
+      var dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+      sx = null;
+      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) move(dx < 0 ? 1 : -1);
+    }, { passive: true });
 
     function open(key) {
       var dayText = key.slice(0, 4) + "-" + key.slice(4, 6) + "-" + key.slice(6);
