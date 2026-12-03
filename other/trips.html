@@ -42,13 +42,20 @@
          color: var(--tg-theme-button-text-color, #fff); font: inherit; font-weight: 600; }
   .modes { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 8px 0 6px;
            box-shadow: 0 6px 6px -6px rgba(0, 0, 0, 0.18); }
-  .opts { display: flex; align-items: center; gap: 14px; margin-top: 8px; color: var(--hint); font-size: 13px; }
-  .opts label { display: inline-flex; align-items: center; gap: 6px; }
-  .opts input { width: 18px; height: 18px; accent-color: var(--accent); margin: 0; }
+  .opts { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; color: var(--hint); font-size: 13px; }
+  .gear { border: 0; border-radius: 8px; background: var(--card); color: var(--text); font: inherit; font-size: 13px; padding: 5px 10px; }
+  .gear[aria-expanded=true] { color: var(--accent); }
+  .panel { margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: var(--card); font-size: 14px; }
+  .panel .row { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
+  .panel .row b { font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .panel input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); margin: 0; }
+  .panel input[type=range] { width: 100%; accent-color: var(--accent); margin: 4px 0 0; }
+  .panel .scale { display: flex; justify-content: space-between; color: var(--hint); font-size: 12px; }
   .seg2 { display: flex; gap: 6px; }
   .seg2 button { flex: 1; padding: 9px; border-radius: 10px; border: 2px solid transparent; background: var(--card);
                  color: var(--text); font: inherit; }
   .seg2 button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  [hidden] { display: none !important; } /* the legend and panel use display: flex/block */
   .legend { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin-top: 8px;
             color: var(--hint); font-size: 12px; }
   .legend span { display: inline-flex; align-items: center; gap: 4px; }
@@ -57,6 +64,8 @@
   #cal { padding: 4px 12px 16px; }
   .calhead { display: flex; align-items: center; justify-content: space-between; margin: 4px 4px 10px; }
   .calhead b { font-size: 17px; }
+  .calhead select { flex: 1; margin: 0 8px; padding: 8px 10px; border: 0; border-radius: 10px; background: var(--card);
+                    color: var(--text); font: inherit; font-size: 16px; font-weight: 600; text-align: center; text-align-last: center; }
   .calhead button { width: 40px; height: 40px; border: 0; border-radius: 10px; background: var(--card);
                     color: var(--accent); font-size: 20px; }
   .calhead button:disabled { opacity: 0.3; }
@@ -142,6 +151,12 @@
 
   var q = new URLSearchParams(location.search);
   var KEY = q.get("k") ? b64bytes(q.get("k")) : null; // day files: ./tdata/, see map_files.py
+  // Map settings, remembered on this phone.
+  var PREFS = { arrows: true, arrowKm: 0 }; // arrowKm 0 = automatic spacing
+  try { var savedPrefs = JSON.parse(localStorage.getItem("tripsPrefs") || "{}");
+        if (typeof savedPrefs.arrows === "boolean") PREFS.arrows = savedPrefs.arrows;
+        if (typeof savedPrefs.arrowKm === "number") PREFS.arrowKm = Math.min(5, Math.max(0, savedPrefs.arrowKm)); } catch (e) {}
+  function savePrefs() { try { localStorage.setItem("tripsPrefs", JSON.stringify(PREFS)); } catch (e) {} }
   var BOT = (q.get("b") || "").replace(/[^A-Za-z0-9_]/g, "");
   if (q.get("view") === "cal") { calendar(q); return; }
   var day = /^\d{4}-\d{2}-\d{2}$/.test(q.get("d") || "") ? q.get("d") : "";
@@ -323,7 +338,8 @@
           .on("click", function () { pick(i); }).addTo(segs);
       });
       speedLayers.push(segs);
-      arrowLayers.push(arrows(t).addTo(all));
+      arrowLayers.push(arrows(t));
+      if (PREFS.arrows) all.addLayer(arrowLayers[i]);
       L.circleMarker(t.points[0], { radius: 6, color: "#fff", weight: 2, fillColor: t.color, fillOpacity: 1 })
         .bindTooltip((i + first) + ". 出發 " + t.clock).addTo(all);
       L.circleMarker(t.points[t.points.length - 1], { radius: 6, color: t.color, weight: 3, fillColor: "#fff", fillOpacity: 1 })
@@ -349,15 +365,43 @@
                       '<button type="button" data-m="speed" aria-pressed="false">車速</button></div>' +
                       '<div class="legend" hidden>' + SPEED_BANDS.map(function (b) {
                         return '<span><i style="background:' + b[1] + '"></i>' + b[2] + "</span>"; }).join("") + " km/h</div>" : "") +
-                    '<div class="opts"><label><input type="checkbox" id="showArrows" checked>方向箭頭</label>' +
-                    (interval ? "<span>記錄間隔約 " + interval + "</span>" : "") + "</div>";
+                    '<div class="opts">' + (interval ? "<span>記錄間隔約 " + interval + "</span>" : "<span></span>") +
+                    '<button type="button" class="gear" id="gear" aria-expanded="false" aria-label="地圖設定">⚙️ 設定</button></div>' +
+                    '<div class="panel" id="panel" hidden>' +
+                    '<label class="row"><span>方向箭頭</span><input type="checkbox" id="showArrows"' + (PREFS.arrows ? " checked" : "") + "></label>" +
+                    '<label class="row"><span>箭頭間距</span><b id="gapText"></b></label>' +
+                    '<input type="range" id="gap" min="0" max="50" step="1" value="' + Math.round(PREFS.arrowKm * 10) + '" aria-label="箭頭間距">' +
+                    '<div class="scale"><span>自動</span><span>5 km</span></div></div>';
     list.appendChild(bar);
     bar.querySelectorAll("[data-m]").forEach(function (b) {
       b.addEventListener("click", function () { setMode(b.getAttribute("data-m")); });
     });
-    document.getElementById("showArrows").addEventListener("change", function (e) {
-      arrowLayers.forEach(function (group) { if (e.target.checked) all.addLayer(group); else all.removeLayer(group); });
+    var gear = document.getElementById("gear"), panel = document.getElementById("panel");
+    gear.addEventListener("click", function () {
+      panel.hidden = !panel.hidden;
+      gear.setAttribute("aria-expanded", String(!panel.hidden));
     });
+    function gapLabel() {
+      document.getElementById("gapText").textContent = PREFS.arrowKm > 0 ? "每 " + PREFS.arrowKm.toFixed(1) + " km" : "自動（每趟約 8 個）";
+    }
+    gapLabel();
+    document.getElementById("showArrows").addEventListener("change", function (e) {
+      PREFS.arrows = e.target.checked; savePrefs();
+      arrowLayers.forEach(function (group) { if (PREFS.arrows) all.addLayer(group); else all.removeLayer(group); });
+    });
+    document.getElementById("gap").addEventListener("input", function (e) {
+      PREFS.arrowKm = +e.target.value === 0 ? 0 : Math.max(0.2, +e.target.value / 10);
+      gapLabel();
+    });
+    document.getElementById("gap").addEventListener("change", function () { savePrefs(); rebuildArrows(); });
+    function rebuildArrows() { // new spacing: draw the arrows again
+      arrowLayers.forEach(function (group, j) {
+        all.removeLayer(group);
+        arrowLayers[j] = arrows(trips[j]);
+        if (PREFS.arrows) all.addLayer(arrowLayers[j]);
+      });
+      restyle();
+    }
     trips.forEach(function (t, i) {
       var b = document.createElement("button");
       b.type = "button"; b.className = "trip";
@@ -405,7 +449,7 @@
         total += Math.sqrt(x * x + y * y) * 111.32; // km
         dist.push(total);
       }
-      var gap = Math.max(0.3, total / 8), next = gap / 2;
+      var gap = PREFS.arrowKm > 0 ? PREFS.arrowKm : Math.max(0.3, total / 8), next = gap / 2;
       for (var j = 1; j < t.points.length && total > 0.2; j++) {
         if (dist[j] < next) continue;
         var p = t.points[j - 1], q2 = t.points[j];
@@ -470,8 +514,19 @@
 
     function draw() {
       var y = view.getFullYear(), m = view.getMonth();
-      var html = '<div class="calhead"><button type="button" id="prev" aria-label="上個月">‹</button><b>' + y + " 年 " + (m + 1) +
-                 ' 月</b><button type="button" id="next" aria-label="下個月">›</button></div><div class="grid">';
+      // Month picker: every month from the earliest one to now, newest first,
+      // with how many days that month have trips.
+      var options = "", cursor = new Date(now.getFullYear(), now.getMonth(), 1);
+      while (cursor >= first) {
+        var cy = cursor.getFullYear(), cm = cursor.getMonth(), prefix = cy + pad(cm + 1);
+        var daysWith = keys.filter(function (k) { return k.slice(0, 6) === prefix; }).length;
+        options += '<option value="' + cy + "-" + cm + '"' + (cy === y && cm === m ? " selected" : "") + ">" +
+                   cy + " 年 " + (cm + 1) + " 月" + (daysWith ? "（" + daysWith + " 天）" : "") + "</option>";
+        cursor = new Date(cy, cm - 1, 1);
+      }
+      var html = '<div class="calhead"><button type="button" id="prev" aria-label="上個月">‹</button>' +
+                 '<select id="month" aria-label="選擇月份">' + options + "</select>" +
+                 '<button type="button" id="next" aria-label="下個月">›</button></div><div class="grid">';
       "日一二三四五六".split("").forEach(function (w, i) { html += '<div class="wd' + (i === 0 ? " sun" : "") + '">' + w + "</div>"; });
       var lead = new Date(y, m, 1).getDay(), total = new Date(y, m + 1, 0).getDate();
       for (var i = 0; i < lead; i++) html += "<div></div>";
@@ -487,6 +542,11 @@
       document.getElementById("next").disabled = view >= new Date(now.getFullYear(), now.getMonth(), 1);
       document.getElementById("prev").onclick = function () { view = new Date(y, m - 1, 1); draw(); };
       document.getElementById("next").onclick = function () { view = new Date(y, m + 1, 1); draw(); };
+      document.getElementById("month").onchange = function (e) {
+        var p = e.target.value.split("-");
+        view = new Date(+p[0], +p[1], 1);
+        draw();
+      };
       box.querySelectorAll("[data-k]").forEach(function (b) {
         b.addEventListener("click", function () { open(b.getAttribute("data-k")); });
       });
