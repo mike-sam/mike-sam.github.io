@@ -130,8 +130,9 @@
     return out;
   }
 
-  var SPEED_BANDS = [[20, "#c92a2a", "<20"], [60, "#f59f00", "20–60"], [90, "#2f9e44", "60–90"],
-                     [110, "#1c7ed6", "90–110"], [1e9, "#5f3dc4", "≥110"]];
+  // <10 shows a heavy jam at a glance; 10–20 is slow traffic.
+  var SPEED_BANDS = [[10, "#c92a2a", "<10"], [20, "#f76707", "10–20"], [60, "#fab005", "20–60"],
+                     [90, "#2f9e44", "60–90"], [110, "#1c7ed6", "90–110"], [1e9, "#5f3dc4", "≥110"]];
   function speedColor(kmh) {
     if (kmh == null) return "#adb5bd";
     for (var i = 0; i < SPEED_BANDS.length; i++) if (kmh < SPEED_BANDS[i][0]) return SPEED_BANDS[i][1];
