@@ -28,7 +28,15 @@
   .stepper button { width: 44px; height: 44px; border-radius: 12px; border: 0; font-size: 22px;
                     background: var(--bg); color: var(--accent); }
   input[type=range] { flex: 1; accent-color: var(--accent); height: 32px; }
-  .scale { display: flex; justify-content: space-between; color: var(--hint); font-size: 12px; margin-top: 2px; }
+  .ico { width: 30px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6;
+         stroke-linecap: round; stroke-linejoin: round; display: block; margin: 0 auto 4px; }
+  #off .ico { width: 18px; height: 18px; display: inline-block; vertical-align: -3px; margin: 0 6px 0 0; stroke-width: 2.2; }
+  .quick { display: flex; gap: 8px; margin-top: 10px; }
+  .quick button { flex: 1; padding: 10px 0; border-radius: 10px; border: 2px solid transparent;
+                  background: var(--bg); color: var(--text); font-size: 15px; font-variant-numeric: tabular-nums; }
+  .quick button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  #off { display: block; width: 100%; margin: 12px 0 0; padding: 13px; border-radius: 14px;
+         border: 2px solid var(--accent); background: transparent; color: var(--accent); font-size: 16px; font-weight: 600; }
   .seg { display: flex; gap: 8px; }
   .seg button { flex: 1; padding: 12px 6px; border-radius: 12px; border: 2px solid transparent;
                 background: var(--bg); color: var(--text); font-size: 15px; }
@@ -49,7 +57,12 @@
     <input type="range" id="t" min="16" max="31" step="1" value="22" aria-label="溫度">
     <button type="button" data-step="t,1" aria-label="提高溫度">＋</button>
   </div>
-  <div class="scale"><span>16°C</span><span>31°C</span></div>
+  <div class="quick" role="group" aria-label="常用溫度">
+    <button type="button" data-set="t,18">18°</button>
+    <button type="button" data-set="t,22">22°</button>
+    <button type="button" data-set="t,24">24°</button>
+    <button type="button" data-set="t,26">26°</button>
+  </div>
 </div>
 
 <div class="card">
@@ -59,19 +72,24 @@
     <input type="range" id="f" min="1" max="8" step="1" value="5" aria-label="風量">
     <button type="button" data-step="f,1" aria-label="提高風量">＋</button>
   </div>
-  <div class="scale"><span>1</span><span>8</span></div>
+  <div class="quick" role="group" aria-label="常用風量">
+    <button type="button" data-set="f,1">1</button>
+    <button type="button" data-set="f,3">3</button>
+    <button type="button" data-set="f,5">5</button>
+    <button type="button" data-set="f,7">7</button>
+  </div>
 </div>
 
 <div class="card">
   <div class="row"><span class="label">循環</span></div>
   <div class="seg" role="group" aria-label="循環">
-    <button type="button" data-c="inner">內循環</button>
-    <button type="button" data-c="outer">外循環</button>
-    <button type="button" data-c="keep">沿用車上</button>
+    <button type="button" data-c="inner"><svg class="ico" viewBox="0 0 32 20" aria-hidden="true"><path d="M3 15h26M6 15l2.5-6.5A2 2 0 0 1 10.4 7h11.2a2 2 0 0 1 1.9 1.5L26 15"/><circle cx="9" cy="16.5" r="1.6"/><circle cx="23" cy="16.5" r="1.6"/><path d="M12.5 12a3.5 3 0 1 1 6.5 1.2"/><path d="M19.6 10.4l-.4 2.9-2.7-1"/></svg>內循環</button>
+    <button type="button" data-c="outer"><svg class="ico" viewBox="0 0 32 20" aria-hidden="true"><path d="M3 15h26M6 15l2.5-6.5A2 2 0 0 1 10.4 7h11.2a2 2 0 0 1 1.9 1.5L26 15"/><circle cx="9" cy="16.5" r="1.6"/><circle cx="23" cy="16.5" r="1.6"/><path d="M1 4.5h9c3 0 4 3 7 3h14"/><path d="M28 5l3 2.5-3 2.5"/></svg>外循環</button>
   </div>
 </div>
 
 <p class="note">按「送出冷氣設定」後會直接送到車上；引擎要在運轉中。循環只在 V1 送出。</p>
+<button type="button" id="off"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8"/><path d="M6.6 6.6a7.5 7.5 0 1 0 10.8 0"/></svg>關冷氣</button>
 <button type="button" id="send">送出冷氣設定</button>
 
 <script>
@@ -86,7 +104,7 @@
     if (!src) return;
     if (src.t != null) state.t = clamp(src.t, 16, 31, state.t);
     if (src.f != null) state.f = clamp(src.f, 1, 8, state.f);
-    if (src.c === "inner" || src.c === "outer" || src.c === "keep") state.c = src.c;
+    if (src.c === "inner" || src.c === "outer") state.c = src.c; // "keep" (old links) stays on the default
   }
   function render() {
     document.getElementById("t").value = state.t;
@@ -95,6 +113,10 @@
     document.getElementById("fv").firstChild.nodeValue = state.f;
     document.querySelectorAll("[data-c]").forEach(function (b) {
       b.setAttribute("aria-pressed", String(b.getAttribute("data-c") === state.c));
+    });
+    document.querySelectorAll("[data-set]").forEach(function (b) {
+      var p = b.getAttribute("data-set").split(",");
+      b.setAttribute("aria-pressed", String(state[p[0]] === +p[1]));
     });
   }
   function tick() { if (tg && tg.HapticFeedback) tg.HapticFeedback.selectionChanged(); }
@@ -114,6 +136,13 @@
   });
   document.querySelectorAll("[data-c]").forEach(function (b) {
     b.addEventListener("click", function () { state.c = b.getAttribute("data-c"); render(); tick(); });
+  });
+  document.querySelectorAll("[data-set]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var p = b.getAttribute("data-set").split(",");
+      state[p[0]] = +p[1];
+      render(); tick();
+    });
   });
 
   // The link is made when the keyboard is sent, so it can be old. The last
@@ -136,6 +165,10 @@
     go();
   }
   document.getElementById("send").addEventListener("click", send);
+  document.getElementById("off").addEventListener("click", function () {
+    if (!(tg && tg.sendData)) { alert("請從 Telegram 的「❄️ 冷氣」按鈕開啟這個頁面。"); return; }
+    tg.sendData(JSON.stringify({ v: 1, action: "off" })); // closes the page; the Bot turns the AC off
+  });
 
   if (tg) {
     tg.ready();
