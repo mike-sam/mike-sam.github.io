@@ -22,6 +22,9 @@
   header { padding: 12px 16px 8px; }
   h1 { font-size: 17px; margin: 0; font-weight: 600; }
   .sum { color: var(--hint); font-size: 13px; margin-top: 2px; }
+  .sum.km100 { color: #1c7ed6; font-weight: 600; }
+  .sum.km250 { color: #e67700; font-weight: 600; }
+  .sum.km500 { color: #c92a2a; font-weight: 600; }
   #map { flex: 1 1 auto; min-height: 40vh; }
   #list { flex: 0 1 auto; max-height: 45vh; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 12px 16px; }
   .trip { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; margin-top: 6px;
@@ -79,7 +82,20 @@
   .day:disabled { opacity: 0.35; }
   .day .n { font-size: 16px; font-variant-numeric: tabular-nums; }
   .day .c { font-size: 11px; color: var(--accent); font-weight: 600; min-height: 13px; }
-  .day.today .n { text-decoration: underline; text-underline-offset: 3px; }
+  .day.today .n { background: var(--accent); color: var(--tg-theme-button-text-color, #fff);
+                  border-radius: 999px; min-width: 1.7em; line-height: 1.7em; text-align: center; font-weight: 700; }
+  .day.today .c { color: var(--accent); }
+  .day.chosen.today .n { background: #fff; color: var(--accent); }
+  @keyframes today-pop { 0% { transform: scale(0.75); } 55% { transform: scale(1.18); } 100% { transform: scale(1); } }
+  .day.today.mark .n { animation: today-pop 0.5s ease-out 2; }
+  @media (prefers-reduced-motion: reduce) { .day.today.mark .n { animation: none; } }
+  .day.km100 { box-shadow: inset 0 0 0 2px #4dabf7; } /* >100 km */
+  .day.km250 { background: #fff3bf; color: #5c4000; } /* >250 km */
+  .day.km250 .c { color: #e67700; }
+  .day.km500 { background: #ffc9c9; color: #7f1d1d; } /* >500 km */
+  .day.km500 .c { color: #c92a2a; }
+  .day.km250 .n, .day.km500 .n { font-weight: 700; }
+  .day.none .c { color: var(--hint); font-weight: 500; }
   .calnote { color: var(--hint); font-size: 13px; margin: 12px 4px 0; }
   .tot { margin: 0 4px 4px; font-size: 14px; font-variant-numeric: tabular-nums; }
   .tot.sub { color: var(--hint); font-size: 13px; }
@@ -87,7 +103,7 @@
   .calbar button { padding: 7px 12px; border: 2px solid transparent; border-radius: 10px; background: var(--card);
                    color: var(--text); font: inherit; font-size: 13px; }
   .calbar button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
-  .day.chosen { background: var(--accent); color: var(--tg-theme-button-text-color, #fff); }
+  .day.chosen { background: var(--accent); color: var(--tg-theme-button-text-color, #fff); box-shadow: none; }
   .day.chosen .c { color: inherit; }
 </style>
 </head>
@@ -171,6 +187,7 @@
   var first = Math.max(1, parseInt(q.get("o"), 10) || 1); // a part starts at this trip number
   var part = /^[0-9]+\/[0-9]+$/.test(q.get("p") || "") ? q.get("p") : "";
   dateBar(day);
+  setDayTitle(day);
   if (q.get("z")) {
     unpack(q.get("z")).then(function (trips) { main(day, trips); }, function () {
       document.getElementById("map").outerHTML = '<div class="empty">這個連結無法解開；請更新 Telegram／手機系統後再試。</div>';
@@ -179,9 +196,9 @@
     main(day, legacy(q.get("r"))); // links made before v0.4.37
   } else if (KEY && day) {
     loadFile(day).then(function (bytes) {
-      if (!bytes) return missing(day);
+      if (!bytes) return showGap(day);
       return unpackBytes(bytes).then(function (trips) { main(day, trips); });
-    }).catch(function () { missing(day); });
+    }).catch(function () { showGap(day); });
   } else if (KEY) {
     // Opened from 🗺️ 行程 (no date): show the newest published day.
     loadFile("index").then(function (bytes) {
@@ -190,7 +207,7 @@
       go({ view: "cal" });
     }).catch(function () { go({ view: "cal" }); });
   } else {
-    missing(day);
+    showGap(day);
   }
 
   // -- encrypted day files (map_files.py): HMAC-SHA256 stream + 16-byte tag --
@@ -247,27 +264,75 @@
     if (tg && tg.openTelegramLink && BOT) { tg.openTelegramLink(link); setTimeout(function () { tg.close(); }, 300); }
     else if (BOT) { location.href = link; }
   }
+  function withWeekday(dayText) {
+    var d = new Date(dayText + "T12:00:00"); // noon: the calendar day, not a UTC shift
+    return dayText + " 週" + "日一二三四五六".charAt(d.getDay());
+  }
+  function setDayTitle(dayText) {
+    var title = document.getElementById("title");
+    if (title) title.textContent = "🗺️ 行程地圖" + (dayText ? "｜" + withWeekday(dayText) : "") + (part ? "（第 " + part + " 段）" : "");
+  }
+  function localToday() {
+    var today = new Date();
+    return today.getFullYear() + "-" + ("0" + (today.getMonth() + 1)).slice(-2) + "-" + ("0" + today.getDate()).slice(-2);
+  }
+  function kmBand(km) { // class fragment; exactly 100 / 250 / 500 stay in the lower band
+    if (!(km > 100)) return "";
+    return km > 500 ? " km500" : km > 250 ? " km250" : " km100";
+  }
+  function formatWhen(iso) {
+    var d = new Date(iso), p = function (n) { return (n < 10 ? "0" : "") + n; };
+    if (isNaN(d.getTime())) return "";
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+  }
   function dateBar(dayText) {
     if (!dayText || (!KEY && !BOT)) return;
     var bar = document.createElement("div");
     bar.className = "datebar";
-    var today = new Date(), todayText = today.getFullYear() + "-" + ("0" + (today.getMonth() + 1)).slice(-2) + "-" + ("0" + today.getDate()).slice(-2);
+    var todayText = localToday();
     bar.innerHTML = '<button type="button" id="dprev" aria-label="前一天">‹ ' + shift(dayText, -1).slice(5) + '</button>' +
                     '<button type="button" id="dcal">📅 日曆</button>' +
                     '<button type="button" id="dnext" aria-label="後一天"' + (shift(dayText, 1) > todayText ? " disabled" : "") + ">" +
                     shift(dayText, 1).slice(5) + " ›</button>";
-    document.querySelector("header").appendChild(bar);
+    var header = document.querySelector("header");
+    header.appendChild(bar);
+    if (dayText !== todayText) {
+      var home = document.createElement("div");
+      home.className = "datebar";
+      home.innerHTML = '<button type="button" id="dtoday">回到今日</button>';
+      header.appendChild(home);
+      document.getElementById("dtoday").onclick = function () { go({ d: todayText }); };
+    }
     document.getElementById("dprev").onclick = function () { go({ d: shift(dayText, -1) }); };
     document.getElementById("dnext").onclick = function () { go({ d: shift(dayText, 1) }); };
     document.getElementById("dcal").onclick = function () { go({ view: "cal", m: dayText.slice(0, 7) }); };
   }
-  function missing(dayText) {
+  function showGap(dayText) { // no day file: a confirmed-empty past day must not offer another query
+    if (!KEY || !dayText) return missing(dayText, null);
+    loadFile("index").then(function (bytes) {
+      var when = null;
+      if (bytes) {
+        try { when = (JSON.parse(new TextDecoder().decode(bytes)).empty || {})[dayText] || null; } catch (e) { when = null; }
+      }
+      missing(dayText, when);
+    }).catch(function () { missing(dayText, null); });
+  }
+  function missing(dayText, checkedAt) {
     var box = document.getElementById("map");
-    var html = '<div class="empty">' + (dayText ? dayText + " 還沒有地圖資料。" : "這個連結沒有行程路線。") +
-               (dayText && BOT ? '<br><br><button type="button" class="ask" id="ask">請 Bot 查詢這一天</button>' : "") + "</div>";
-    if (box) box.outerHTML = html;
-    var ask = document.getElementById("ask");
-    if (ask) ask.onclick = function () { askBot(dayText); };
+    var past = dayText && dayText < localToday();
+    var when = checkedAt ? formatWhen(checkedAt) : "";
+    var knownEmpty = past && when;
+    var ask = dayText && BOT && !knownEmpty;
+    var html;
+    var labeled = dayText ? withWeekday(dayText) : "";
+    if (!dayText) html = "這個連結沒有行程路線。";
+    else if (knownEmpty) html = labeled + " 已查過，沒有行程。<br>最後查詢：" + when;
+    else if (when) html = labeled + " 目前沒有行程。<br>最後查詢：" + when;
+    else html = labeled + " 還沒有地圖資料。";
+    if (ask) html += '<br><br><button type="button" class="ask" id="ask">請 Bot 查詢這一天</button>';
+    if (box) box.outerHTML = '<div class="empty">' + html + "</div>";
+    var button = document.getElementById("ask");
+    if (button) button.onclick = function () { askBot(dayText); };
   }
 
   function finish(t, i) {
@@ -327,14 +392,16 @@
   }
 
   function main(day, trips) {
-  document.getElementById("title").textContent = "🗺️ 行程地圖" + (day ? "｜" + day : "") + (part ? "（第 " + part + " 段）" : "");
+    setDayTitle(day);
     if (!trips.length) {
       document.getElementById("map").outerHTML = '<div class="empty">這個連結沒有行程路線。請從 Bot 的行程頁按「🗺️ 地圖」開啟。</div>';
       return;
     }
     var km = trips.reduce(function (s, t) { return s + t.km; }, 0);
     var min = trips.reduce(function (s, t) { return s + t.minutes; }, 0);
-    document.getElementById("sum").textContent = trips.length + " 段｜" + km.toFixed(1) + " km｜" + min + " 分鐘｜線條依 GPS 點連接";
+    var sum = document.getElementById("sum");
+    sum.textContent = trips.length + " 段｜" + km.toFixed(1) + " km｜" + min + " 分鐘｜線條依 GPS 點連接";
+    sum.className = "sum" + kmBand(km);
 
     var map = L.map("map", { zoomControl: false, attributionControl: true });
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
@@ -547,10 +614,10 @@
     document.getElementById("map").remove();
     document.getElementById("list").remove();
     document.getElementById("title").textContent = "📅 選日期";
-    document.getElementById("sum").textContent = "左右滑動換月份；標了趟數的日期直接打開地圖，其他日期回到 Bot 向 LCLink 查詢。";
+    document.getElementById("sum").textContent = "左右滑動換月份。有趟數直接打開地圖；標「無」的過去日期已查過、沒有行程。";
     var bot = BOT;
     // stats: YYYYMMDD -> [trips, km, minutes]; the link's c= list only has trips.
-    var stats = {}, files = {}; // files: days that have an encrypted day file
+    var stats = {}, files = {}, empty = {}; // files: days with a map; empty: confirmed no trips, value is synced_at
     (q.get("c") || "").split(",").forEach(function (item) {
       var p = item.split(":");
       if (/^\d{8}$/.test(p[0])) stats[p[0]] = [+p[1] || 0, null, null];
@@ -567,7 +634,9 @@
     var multi = false, chosen = {}; // multi-select: add up only the picked days
     loadFile("index").then(function (bytes) { // day list from the encrypted index, when there is one
       if (!bytes) return;
-      var days = JSON.parse(new TextDecoder().decode(bytes)).days || {};
+      var data = JSON.parse(new TextDecoder().decode(bytes));
+      var days = data.days || {};
+      empty = data.empty || {};
       Object.keys(days).forEach(function (d) {
         var v = days[d];
         files[d] = true;
@@ -585,6 +654,7 @@
     document.body.appendChild(box);
     var pad = function (n) { return (n < 10 ? "0" : "") + n; };
     var todayKey = now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate());
+    var flashToday = false;
 
     function total(list) { // [days with trips, trips, km, minutes, km known]
       var out = [0, 0, 0, 0, true];
@@ -614,6 +684,7 @@
         cursor = new Date(cy, cm - 1, 1);
       }
       var picked = Object.keys(chosen).sort();
+      var thisMonth = y === now.getFullYear() && m === now.getMonth();
       var summary = multi
         ? '<div class="tot"><b>已選 ' + picked.length + " 天</b>：" + (picked.length ? describe(total(picked)) : "點日期加入或移除") + "</div>"
         : '<div class="tot"><b>' + (m + 1) + " 月</b>：" + describe(total(keys.filter(function (k) { return k.slice(0, 6) === monthKey; }))) + "</div>" +
@@ -622,17 +693,24 @@
                  '<select id="month" aria-label="選擇月份">' + options + "</select>" +
                  '<button type="button" id="next" aria-label="下個月">›</button></div>' + summary +
                  '<div class="calbar"><button type="button" id="multi" aria-pressed="' + multi + '">' + (multi ? "✓ 多選中" : "☑ 多選加總") + "</button>" +
+                 (thisMonth ? "" : '<button type="button" id="today">回到今日</button>') +
                  (multi && picked.length ? '<button type="button" id="clear">清除</button>' : "") + '</div><div class="grid">';
       "日一二三四五六".split("").forEach(function (w, i) { html += '<div class="wd' + (i === 0 ? " sun" : "") + '">' + w + "</div>"; });
       var lead = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate();
       for (var i = 0; i < lead; i++) html += "<div></div>";
       for (var d = 1; d <= days; d++) {
         var key = monthKey + pad(d), n = stats[key] ? stats[key][0] : 0, sun = new Date(y, m, d).getDay() === 0;
-        html += '<button type="button" class="day' + (n ? " has" : "") + (sun ? " sun" : "") + (key === todayKey ? " today" : "") +
+        var iso = key.slice(0, 4) + "-" + key.slice(4, 6) + "-" + key.slice(6);
+        var quiet = !n && empty[iso] && key < todayKey;
+        var cap = n ? n + " 趟" : quiet ? "無" : "";
+        if (key === todayKey && !cap) cap = "今天";
+        html += '<button type="button" class="day' + (n ? " has" : "") + kmBand(stats[key] ? stats[key][1] : null) +
+                (quiet ? " none" : "") + (sun ? " sun" : "") + (key === todayKey ? " today" : "") +
                 (chosen[key] ? " chosen" : "") + '"' + (key <= todayKey ? ' data-k="' + key + '"' : " disabled") +
-                '><span class="n">' + d + '</span><span class="c">' + (n ? n + " 趟" : "") + "</span></button>";
+                '><span class="n">' + d + '</span><span class="c">' + cap + "</span></button>";
       }
-      html += '</div><p class="calnote">共 ' + keys.filter(function (k) { return stats[k][0]; }).length + " 天有保存的行程。</p>";
+      html += '</div><p class="calnote">共 ' + keys.filter(function (k) { return stats[k][0]; }).length +
+              " 天有保存的行程。超過 100 km 加框，超過 250 km 黃底，超過 500 km 紅底。</p>";
       box.innerHTML = html;
       document.getElementById("prev").disabled = view <= first;
       document.getElementById("next").disabled = view >= new Date(now.getFullYear(), now.getMonth(), 1);
@@ -644,6 +722,17 @@
         draw();
       };
       document.getElementById("multi").onclick = function () { multi = !multi; if (!multi) chosen = {}; draw(); };
+      var todayBtn = document.getElementById("today");
+      if (todayBtn) todayBtn.onclick = function () {
+        flashToday = true;
+        view = new Date(now.getFullYear(), now.getMonth(), 1);
+        draw();
+      };
+      if (flashToday) {
+        flashToday = false;
+        var cell = box.querySelector(".day.today");
+        if (cell) cell.classList.add("mark");
+      }
       var clear = document.getElementById("clear");
       if (clear) clear.onclick = function () { chosen = {}; draw(); };
       box.querySelectorAll("[data-k]").forEach(function (b) {
@@ -678,6 +767,8 @@
     function open(key) {
       var dayText = key.slice(0, 4) + "-" + key.slice(4, 6) + "-" + key.slice(6);
       if (files[dayText]) return go({ d: dayText }); // file published: open the map right here
+      var todayText = todayKey.slice(0, 4) + "-" + todayKey.slice(4, 6) + "-" + todayKey.slice(6);
+      if (empty[dayText] && dayText < todayText) return go({ d: dayText }); // already checked: show the time, don't ask again
       if (bot) return askBot(dayText);
       alert("連結缺少 Bot 名稱，請從 Bot 的「📅 選日期」開啟。");
     }
