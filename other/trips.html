@@ -411,6 +411,15 @@
       b.addEventListener("click", function () { pick(i); });
       list.appendChild(b); buttons.push(b);
     });
+    // Show at most 3 trips under the pinned bar; the rest scroll. The map
+    // gets the room that is left. Re-measured when the settings panel opens.
+    function fitList() {
+      if (buttons.length <= 3) { list.style.maxHeight = ""; return; }
+      var rowH = buttons[0].offsetHeight + 6; // 6 = margin-top of .trip
+      list.style.maxHeight = (bar.offsetHeight + rowH * 3 + 10) + "px";
+    }
+    fitList();
+    gear.addEventListener("click", function () { setTimeout(fitList, 0); });
 
     // 車速: each trip drawn in speed colours instead of its own colour.
     function setMode(next) {
@@ -420,6 +429,7 @@
       });
       var legend = document.querySelector(".legend");
       if (legend) legend.hidden = mode !== "speed";
+      fitList(); // the legend changes the bar's height
       trips.forEach(function (t, j) {
         if (mode === "speed") { all.removeLayer(lines[j]); all.addLayer(speedLayers[j]); }
         else { all.removeLayer(speedLayers[j]); all.addLayer(lines[j]); }
