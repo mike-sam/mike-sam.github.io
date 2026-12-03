@@ -18,12 +18,12 @@
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
                font: 15px/1.4 -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif; }
-  body { display: flex; flex-direction: column; }
+  body { display: flex; flex-direction: column; overflow: hidden; } /* only the trip list scrolls */
   header { padding: 12px 16px 8px; }
   h1 { font-size: 17px; margin: 0; font-weight: 600; }
   .sum { color: var(--hint); font-size: 13px; margin-top: 2px; }
-  #map { flex: 1 1 auto; min-height: 55vh; }
-  #list { max-height: 38vh; overflow-y: auto; padding: 8px 12px 16px; }
+  #map { flex: 1 1 auto; min-height: 40vh; }
+  #list { flex: 0 1 auto; max-height: 45vh; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 12px 16px; }
   .trip { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; margin-top: 6px;
           border: 2px solid transparent; border-radius: 12px; background: var(--card); color: var(--text);
           font: inherit; text-align: left; }
@@ -40,7 +40,11 @@
   .datebar button:disabled { opacity: 0.35; }
   .ask { padding: 12px 18px; border: 0; border-radius: 12px; background: var(--accent);
          color: var(--tg-theme-button-text-color, #fff); font: inherit; font-weight: 600; }
-  .modes { margin: 2px 0 4px; }
+  .modes { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 8px 0 6px;
+           box-shadow: 0 6px 6px -6px rgba(0, 0, 0, 0.18); }
+  .opts { display: flex; align-items: center; gap: 14px; margin-top: 8px; color: var(--hint); font-size: 13px; }
+  .opts label { display: inline-flex; align-items: center; gap: 6px; }
+  .opts input { width: 18px; height: 18px; accent-color: var(--accent); margin: 0; }
   .seg2 { display: flex; gap: 6px; }
   .seg2 button { flex: 1; padding: 9px; border-radius: 10px; border: 2px solid transparent; background: var(--card);
                  color: var(--text); font: inherit; }
@@ -255,7 +259,8 @@
       var f = part.split("~");
       var t = { clock: f[0] ? f[0].slice(0, 2) + ":" + f[0].slice(2) : "", km: (+f[1] || 0) / 10,
                 minutes: +f[2] || 0, points: f[3] ? decodePoints(f[3]) : [] };
-      t.speeds = f[4] ? speeds(t.points, decodeValues(f[4])) : [];
+      t.steps = f[4] ? decodeValues(f[4]) : [];
+      t.speeds = t.steps.length ? speeds(t.points, t.steps) : [];
       return finish(t, i);
     }).filter(function (t) { return t.points.length > 1; });
   }
@@ -288,7 +293,7 @@
         for (j = 0; j < n; j++) steps.push(next());
         var pad = function (v) { return (v < 10 ? "0" : "") + v; };
         trips.push(finish({ clock: pad(Math.floor(clock / 60)) + ":" + pad(clock % 60), km: km / 10, minutes: minutes,
-                            points: points, speeds: speeds(points, steps) }, k));
+                            points: points, steps: steps, speeds: speeds(points, steps) }, k));
       }
       return trips.filter(function (t) { return t.points.length > 1; });
     });
@@ -329,19 +334,30 @@
     map.fitBounds(all.getBounds(), { padding: [24, 24] });
 
     var list = document.getElementById("list"), buttons = [], picked = -1;
+    // Recording interval: the typical (median) seconds between GPS points that
+    // day. A simplified link drops points, so its gaps look longer.
+    var gaps = [];
+    trips.forEach(function (t) { (t.steps || []).forEach(function (s) { if (s > 0) gaps.push(s); }); });
+    gaps.sort(function (a, b) { return a - b; });
+    var median = gaps.length ? gaps[Math.floor(gaps.length / 2)] : 0;
+    var interval = median ? (median < 60 ? median + " 秒" : Math.floor(median / 60) + " 分" + (median % 60 ? " " + median % 60 + " 秒" : "")) : "";
     var hasSpeed = trips.some(function (t) { return t.speeds.length; });
-    if (hasSpeed) {
-      var bar = document.createElement("div");
-      bar.className = "modes";
-      bar.innerHTML = '<div class="seg2"><button type="button" data-m="route" aria-pressed="true">路線</button>' +
+    // Stays at the top of the list while it scrolls, so the legend is always in view.
+    var bar = document.createElement("div");
+    bar.className = "modes";
+    bar.innerHTML = (hasSpeed ? '<div class="seg2"><button type="button" data-m="route" aria-pressed="true">路線</button>' +
                       '<button type="button" data-m="speed" aria-pressed="false">車速</button></div>' +
                       '<div class="legend" hidden>' + SPEED_BANDS.map(function (b) {
-                        return '<span><i style="background:' + b[1] + '"></i>' + b[2] + "</span>"; }).join("") + " km/h</div>";
-      list.appendChild(bar);
-      bar.querySelectorAll("[data-m]").forEach(function (b) {
-        b.addEventListener("click", function () { setMode(b.getAttribute("data-m")); });
-      });
-    }
+                        return '<span><i style="background:' + b[1] + '"></i>' + b[2] + "</span>"; }).join("") + " km/h</div>" : "") +
+                    '<div class="opts"><label><input type="checkbox" id="showArrows" checked>方向箭頭</label>' +
+                    (interval ? "<span>記錄間隔約 " + interval + "</span>" : "") + "</div>";
+    list.appendChild(bar);
+    bar.querySelectorAll("[data-m]").forEach(function (b) {
+      b.addEventListener("click", function () { setMode(b.getAttribute("data-m")); });
+    });
+    document.getElementById("showArrows").addEventListener("change", function (e) {
+      arrowLayers.forEach(function (group) { if (e.target.checked) all.addLayer(group); else all.removeLayer(group); });
+    });
     trips.forEach(function (t, i) {
       var b = document.createElement("button");
       b.type = "button"; b.className = "trip";
