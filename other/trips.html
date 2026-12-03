@@ -155,6 +155,13 @@
       if (!bytes) return missing(day);
       return unpackBytes(bytes).then(function (trips) { main(day, trips); });
     }).catch(function () { missing(day); });
+  } else if (KEY) {
+    // Opened from 🗺️ 行程 (no date): show the newest published day.
+    loadFile("index").then(function (bytes) {
+      var days = bytes ? Object.keys(JSON.parse(new TextDecoder().decode(bytes)).days || {}).sort() : [];
+      if (days.length) return go({ d: days[days.length - 1] });
+      go({ view: "cal" });
+    }).catch(function () { go({ view: "cal" }); });
   } else {
     missing(day);
   }
