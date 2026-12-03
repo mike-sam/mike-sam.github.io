@@ -54,6 +54,8 @@
   .day { aspect-ratio: 1 / 1.05; border: 0; border-radius: 10px; background: transparent; color: var(--hint);
          font: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
   .day.has { background: var(--card); color: var(--text); }
+  .day[data-k] { color: var(--text); }
+  .day:disabled { opacity: 0.35; }
   .day .n { font-size: 16px; font-variant-numeric: tabular-nums; }
   .day .c { font-size: 11px; color: var(--accent); font-weight: 600; min-height: 13px; }
   .day.today .n { text-decoration: underline; text-underline-offset: 3px; }
@@ -128,102 +130,149 @@
   var q = new URLSearchParams(location.search);
   if (q.get("view") === "cal") { calendar(q); return; }
   var day = q.get("d") || "";
-  var trips = (q.get("r") || "").split(".").filter(Boolean).map(function (part, i) {
-    var f = part.split("~");
-    var t = { clock: f[0] ? f[0].slice(0, 2) + ":" + f[0].slice(2) : "", km: (+f[1] || 0) / 10,
-              minutes: +f[2] || 0, points: f[3] ? decodePoints(f[3]) : [], color: COLORS[i % COLORS.length] };
-    t.speeds = f[4] ? speeds(t.points, decodeValues(f[4])) : []; // older links have no times
+  var first = Math.max(1, parseInt(q.get("o"), 10) || 1); // a part starts at this trip number
+  var part = /^[0-9]+\/[0-9]+$/.test(q.get("p") || "") ? q.get("p") : "";
+  if (q.get("z")) {
+    unpack(q.get("z")).then(function (trips) { main(day, trips); }, function () {
+      document.getElementById("map").outerHTML = '<div class="empty">這個連結無法解開；請更新 Telegram／手機系統後再試。</div>';
+    });
+  } else {
+    main(day, legacy(q.get("r") || "")); // links made before v0.4.37
+  }
+
+  function finish(t, i) {
+    t.color = COLORS[(i + first - 1) % COLORS.length];
     var known = t.speeds.filter(function (s) { return s != null && s < 250; }); // drop GPS jumps
     t.top = known.length ? Math.max.apply(null, known) : null;
     return t;
-  }).filter(function (t) { return t.points.length > 1; });
-
-  document.getElementById("title").textContent = "🗺️ 行程地圖" + (day ? "｜" + day : "");
-  if (!trips.length) {
-    document.getElementById("map").outerHTML = '<div class="empty">這個連結沒有行程路線。請從 Bot 的行程頁按「🗺️ 地圖」開啟。</div>';
-    return;
-  }
-  var km = trips.reduce(function (s, t) { return s + t.km; }, 0);
-  var min = trips.reduce(function (s, t) { return s + t.minutes; }, 0);
-  document.getElementById("sum").textContent = trips.length + " 段｜" + km.toFixed(1) + " km｜" + min + " 分鐘｜線條依 GPS 點連接";
-
-  var map = L.map("map", { zoomControl: false, attributionControl: true });
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-              { maxZoom: 19, attribution: "&copy; OpenStreetMap" }).addTo(map);
-
-  var all = L.featureGroup().addTo(map), lines = [], speedLayers = [], mode = "route";
-  trips.forEach(function (t, i) {
-    var line = L.polyline(t.points, { color: t.color, weight: 5, opacity: 0.85 }).addTo(all);
-    var segs = L.featureGroup();
-    t.speeds.forEach(function (kmh, j) {
-      L.polyline([t.points[j], t.points[j + 1]], { color: speedColor(kmh), weight: 6, opacity: 0.95 })
-        .bindTooltip(kmh == null ? "時間不明" : "約 " + Math.round(kmh) + " km/h")
-        .on("click", function () { pick(i); }).addTo(segs);
-    });
-    speedLayers.push(segs);
-    L.circleMarker(t.points[0], { radius: 6, color: "#fff", weight: 2, fillColor: t.color, fillOpacity: 1 })
-      .bindTooltip((i + 1) + ". 出發 " + t.clock).addTo(all);
-    L.circleMarker(t.points[t.points.length - 1], { radius: 6, color: t.color, weight: 3, fillColor: "#fff", fillOpacity: 1 })
-      .bindTooltip((i + 1) + ". 到達").addTo(all);
-    line.on("click", function () { pick(i); });
-    lines.push(line);
-  });
-  map.fitBounds(all.getBounds(), { padding: [24, 24] });
-
-  var list = document.getElementById("list"), buttons = [], picked = -1;
-  var hasSpeed = trips.some(function (t) { return t.speeds.length; });
-  if (hasSpeed) {
-    var bar = document.createElement("div");
-    bar.className = "modes";
-    bar.innerHTML = '<div class="seg2"><button type="button" data-m="route" aria-pressed="true">路線</button>' +
-                    '<button type="button" data-m="speed" aria-pressed="false">車速</button></div>' +
-                    '<div class="legend" hidden>' + SPEED_BANDS.map(function (b) {
-                      return '<span><i style="background:' + b[1] + '"></i>' + b[2] + "</span>"; }).join("") + " km/h</div>";
-    list.appendChild(bar);
-    bar.querySelectorAll("[data-m]").forEach(function (b) {
-      b.addEventListener("click", function () { setMode(b.getAttribute("data-m")); });
-    });
-  }
-  trips.forEach(function (t, i) {
-    var b = document.createElement("button");
-    b.type = "button"; b.className = "trip";
-    b.innerHTML = '<span class="dot" style="background:' + t.color + '"></span><b>' + (i + 1) + ". " + t.clock +
-                  '</b><span class="meta">' + t.km.toFixed(1) + " km｜" + t.minutes + " 分鐘" +
-                  (t.top != null ? "｜最高約 " + Math.round(t.top) : "") + "</span>";
-    b.addEventListener("click", function () { pick(i); });
-    list.appendChild(b); buttons.push(b);
-  });
-
-  // 車速: each trip drawn in speed colours instead of its own colour.
-  function setMode(next) {
-    mode = next;
-    document.querySelectorAll("[data-m]").forEach(function (b) {
-      b.setAttribute("aria-pressed", String(b.getAttribute("data-m") === mode));
-    });
-    var legend = document.querySelector(".legend");
-    if (legend) legend.hidden = mode !== "speed";
-    trips.forEach(function (t, j) {
-      if (mode === "speed") { all.removeLayer(lines[j]); all.addLayer(speedLayers[j]); }
-      else { all.removeLayer(speedLayers[j]); all.addLayer(lines[j]); }
-    });
-    restyle();
   }
 
-  function restyle() {
-    lines.forEach(function (line, j) {
-      line.setStyle({ opacity: picked < 0 || picked === j ? 0.85 : 0.15, weight: picked === j ? 7 : 5 });
-    });
-    speedLayers.forEach(function (segs, j) {
-      segs.setStyle({ opacity: picked < 0 || picked === j ? 0.95 : 0.12, weight: picked === j ? 8 : 6 });
+  function legacy(text) {
+    return text.split(".").filter(Boolean).map(function (part, i) {
+      var f = part.split("~");
+      var t = { clock: f[0] ? f[0].slice(0, 2) + ":" + f[0].slice(2) : "", km: (+f[1] || 0) / 10,
+                minutes: +f[2] || 0, points: f[3] ? decodePoints(f[3]) : [] };
+      t.speeds = f[4] ? speeds(t.points, decodeValues(f[4])) : [];
+      return finish(t, i);
+    }).filter(function (t) { return t.points.length > 1; });
+  }
+
+  // z = base64url of raw-deflated zigzag varints (history_view._pack):
+  // trips; per trip clock (minutes), km×10, minutes, n, n lat/lon delta pairs, n time steps.
+  function unpack(text) {
+    var b64 = text.replace(/-/g, "+").replace(/_/g, "/");
+    while (b64.length % 4) b64 += "=";
+    var bin = atob(b64), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    return new Response(stream).arrayBuffer().then(function (buf) {
+      var raw = new Uint8Array(buf), at = 0;
+      function next() {
+        var number = 0, shift = 0, byte;
+        do { byte = raw[at++]; number += (byte & 0x7f) * Math.pow(2, shift); shift += 7; } while (byte & 0x80);
+        return number % 2 ? -(number + 1) / 2 : number / 2;
+      }
+      var trips = [], count = next();
+      for (var k = 0; k < count; k++) {
+        var clock = next(), km = next(), minutes = next(), n = next(), points = [], steps = [], lat = 0, lon = 0;
+        for (var j = 0; j < n; j++) { lat += next(); lon += next(); points.push([lat / 1e5, lon / 1e5]); }
+        for (j = 0; j < n; j++) steps.push(next());
+        var pad = function (v) { return (v < 10 ? "0" : "") + v; };
+        trips.push(finish({ clock: pad(Math.floor(clock / 60)) + ":" + pad(clock % 60), km: km / 10, minutes: minutes,
+                            points: points, speeds: speeds(points, steps) }, k));
+      }
+      return trips.filter(function (t) { return t.points.length > 1; });
     });
   }
 
-  function pick(i) {
-    picked = picked === i ? -1 : i; // tap again to see the whole day
-    restyle();
-    buttons.forEach(function (b, j) { b.setAttribute("aria-pressed", String(picked === j)); });
-    map.fitBounds(picked < 0 ? all.getBounds() : lines[picked].getBounds(), { padding: [24, 24] });
-    if (tg && tg.HapticFeedback) tg.HapticFeedback.selectionChanged();
+  function main(day, trips) {
+  document.getElementById("title").textContent = "🗺️ 行程地圖" + (day ? "｜" + day : "") + (part ? "（第 " + part + " 段）" : "");
+    if (!trips.length) {
+      document.getElementById("map").outerHTML = '<div class="empty">這個連結沒有行程路線。請從 Bot 的行程頁按「🗺️ 地圖」開啟。</div>';
+      return;
+    }
+    var km = trips.reduce(function (s, t) { return s + t.km; }, 0);
+    var min = trips.reduce(function (s, t) { return s + t.minutes; }, 0);
+    document.getElementById("sum").textContent = trips.length + " 段｜" + km.toFixed(1) + " km｜" + min + " 分鐘｜線條依 GPS 點連接";
+
+    var map = L.map("map", { zoomControl: false, attributionControl: true });
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+                { maxZoom: 19, attribution: "&copy; OpenStreetMap" }).addTo(map);
+
+    var all = L.featureGroup().addTo(map), lines = [], speedLayers = [], mode = "route";
+    trips.forEach(function (t, i) {
+      var line = L.polyline(t.points, { color: t.color, weight: 5, opacity: 0.85 }).addTo(all);
+      var segs = L.featureGroup();
+      t.speeds.forEach(function (kmh, j) {
+        L.polyline([t.points[j], t.points[j + 1]], { color: speedColor(kmh), weight: 6, opacity: 0.95 })
+          .bindTooltip(kmh == null ? "時間不明" : "約 " + Math.round(kmh) + " km/h")
+          .on("click", function () { pick(i); }).addTo(segs);
+      });
+      speedLayers.push(segs);
+      L.circleMarker(t.points[0], { radius: 6, color: "#fff", weight: 2, fillColor: t.color, fillOpacity: 1 })
+        .bindTooltip((i + first) + ". 出發 " + t.clock).addTo(all);
+      L.circleMarker(t.points[t.points.length - 1], { radius: 6, color: t.color, weight: 3, fillColor: "#fff", fillOpacity: 1 })
+        .bindTooltip((i + first) + ". 到達").addTo(all);
+      line.on("click", function () { pick(i); });
+      lines.push(line);
+    });
+    map.fitBounds(all.getBounds(), { padding: [24, 24] });
+
+    var list = document.getElementById("list"), buttons = [], picked = -1;
+    var hasSpeed = trips.some(function (t) { return t.speeds.length; });
+    if (hasSpeed) {
+      var bar = document.createElement("div");
+      bar.className = "modes";
+      bar.innerHTML = '<div class="seg2"><button type="button" data-m="route" aria-pressed="true">路線</button>' +
+                      '<button type="button" data-m="speed" aria-pressed="false">車速</button></div>' +
+                      '<div class="legend" hidden>' + SPEED_BANDS.map(function (b) {
+                        return '<span><i style="background:' + b[1] + '"></i>' + b[2] + "</span>"; }).join("") + " km/h</div>";
+      list.appendChild(bar);
+      bar.querySelectorAll("[data-m]").forEach(function (b) {
+        b.addEventListener("click", function () { setMode(b.getAttribute("data-m")); });
+      });
+    }
+    trips.forEach(function (t, i) {
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "trip";
+      b.innerHTML = '<span class="dot" style="background:' + t.color + '"></span><b>' + (i + first) + ". " + t.clock +
+                    '</b><span class="meta">' + t.km.toFixed(1) + " km｜" + t.minutes + " 分鐘" +
+                    (t.top != null ? "｜最高約 " + Math.round(t.top) : "") + "</span>";
+      b.addEventListener("click", function () { pick(i); });
+      list.appendChild(b); buttons.push(b);
+    });
+
+    // 車速: each trip drawn in speed colours instead of its own colour.
+    function setMode(next) {
+      mode = next;
+      document.querySelectorAll("[data-m]").forEach(function (b) {
+        b.setAttribute("aria-pressed", String(b.getAttribute("data-m") === mode));
+      });
+      var legend = document.querySelector(".legend");
+      if (legend) legend.hidden = mode !== "speed";
+      trips.forEach(function (t, j) {
+        if (mode === "speed") { all.removeLayer(lines[j]); all.addLayer(speedLayers[j]); }
+        else { all.removeLayer(speedLayers[j]); all.addLayer(lines[j]); }
+      });
+      restyle();
+    }
+
+    function restyle() {
+      lines.forEach(function (line, j) {
+        line.setStyle({ opacity: picked < 0 || picked === j ? 0.85 : 0.15, weight: picked === j ? 7 : 5 });
+      });
+      speedLayers.forEach(function (segs, j) {
+        segs.setStyle({ opacity: picked < 0 || picked === j ? 0.95 : 0.12, weight: picked === j ? 8 : 6 });
+      });
+    }
+
+    function pick(i) {
+      picked = picked === i ? -1 : i; // tap again to see the whole day
+      restyle();
+      buttons.forEach(function (b, j) { b.setAttribute("aria-pressed", String(picked === j)); });
+      map.fitBounds(picked < 0 ? all.getBounds() : lines[picked].getBounds(), { padding: [24, 24] });
+      if (tg && tg.HapticFeedback) tg.HapticFeedback.selectionChanged();
+    }
   }
 
   // Calendar: c=YYYYMMDD:count,... are the days the Bot has trips for. A tap
@@ -232,7 +281,7 @@
     document.getElementById("map").remove();
     document.getElementById("list").remove();
     document.getElementById("title").textContent = "📅 選日期";
-    document.getElementById("sum").textContent = "有行程的日期可以點；點了回到 Bot 顯示當天行程與地圖。";
+    document.getElementById("sum").textContent = "點任何一天回到 Bot 顯示當天行程與地圖；標了趟數的是已保存的日期，其他日期會向 LCLink 查詢。";
     var bot = (q.get("b") || "").replace(/[^A-Za-z0-9_]/g, "");
     var counts = {};
     (q.get("c") || "").split(",").forEach(function (item) {
@@ -243,7 +292,9 @@
     var now = new Date();
     var view = keys.length ? new Date(+keys[keys.length - 1].slice(0, 4), +keys[keys.length - 1].slice(4, 6) - 1, 1)
                            : new Date(now.getFullYear(), now.getMonth(), 1);
-    var first = keys.length ? new Date(+keys[0].slice(0, 4), +keys[0].slice(4, 6) - 1, 1) : view;
+    var yearAgo = new Date(now.getFullYear() - 1, now.getMonth(), 1); // unsaved days can still be asked for
+    var first = keys.length ? new Date(+keys[0].slice(0, 4), +keys[0].slice(4, 6) - 1, 1) : yearAgo;
+    if (first > yearAgo) first = yearAgo;
     var box = document.createElement("div");
     box.id = "cal";
     document.body.appendChild(box);
@@ -260,7 +311,7 @@
       for (var d = 1; d <= total; d++) {
         var key = y + pad(m + 1) + pad(d), n = counts[key], sun = new Date(y, m, d).getDay() === 0;
         html += '<button type="button" class="day' + (n ? " has" : "") + (sun ? " sun" : "") + (key === todayKey ? " today" : "") +
-                '"' + (n ? ' data-k="' + key + '"' : " disabled") + '><span class="n">' + d + '</span><span class="c">' +
+                '"' + (key <= todayKey ? ' data-k="' + key + '"' : " disabled") + '><span class="n">' + d + '</span><span class="c">' +
                 (n ? n + " 趟" : "") + "</span></button>";
       }
       html += '</div><p class="calnote">共 ' + keys.length + " 天有保存的行程。</p>";
