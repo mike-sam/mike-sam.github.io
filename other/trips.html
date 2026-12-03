@@ -130,9 +130,8 @@
     return out;
   }
 
-  var SPEED_BANDS = [[10, "#c92a2a", "<10"], [30, "#f76707", "10–30"], [50, "#fab005", "30–50"],
-                     [70, "#74b816", "50–70"], [90, "#1c7ed6", "70–90"], [110, "#5f3dc4", "90–110"],
-                     [1e9, "#212529", "≥110"]];
+  var SPEED_BANDS = [[20, "#c92a2a", "<20"], [60, "#f59f00", "20–60"], [90, "#2f9e44", "60–90"],
+                     [110, "#1c7ed6", "90–110"], [1e9, "#5f3dc4", "≥110"]];
   function speedColor(kmh) {
     if (kmh == null) return "#adb5bd";
     for (var i = 0; i < SPEED_BANDS.length; i++) if (kmh < SPEED_BANDS[i][0]) return SPEED_BANDS[i][1];
