@@ -93,6 +93,17 @@
   .day.km250 { background: #fff3bf; color: #5c4000; } /* >250 km */
   .day.km250 .c { color: #e67700; }
   .day.km500 { background: #ffc9c9; color: #7f1d1d; } /* >500 km */
+  .vchart { width: 100%; height: auto; display: block; margin: 8px 0; }
+  .vchart .grid { stroke: var(--card); stroke-width: 1; }
+  .vchart .warn { stroke: #f08c00; stroke-width: 1.5; stroke-dasharray: 5 4; }
+  .vchart .ax { font-size: 10px; fill: var(--hint, #888); }
+  .vchart .vline { fill: none; stroke: #868e96; stroke-width: 1.2; }
+  .vchart .run { fill: #f76707; } .vchart .park { fill: #1c7ed6; }
+  .vlegend { display: flex; gap: 14px; font-size: 13px; margin: 2px 4px 8px; }
+  .vlegend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+  .vlegend i.run { background: #f76707; } .vlegend i.park { background: #1c7ed6; }
+  .vlegend i.warn { background: none; border-top: 2px dashed #f08c00; border-radius: 0; height: 0; width: 14px; }
+  #volt { padding: 0 12px 16px; }
   .day.km500 .c { color: #c92a2a; }
   .day.km250 .n, .day.km500 .n { font-weight: 700; }
   .day.none .c { color: var(--hint); font-weight: 500; }
@@ -183,6 +194,7 @@
   function savePrefs() { try { localStorage.setItem("tripsPrefs", JSON.stringify(PREFS)); } catch (e) {} }
   var BOT = (q.get("b") || "").replace(/[^A-Za-z0-9_]/g, "");
   if (q.get("view") === "cal") { calendar(q); return; }
+  if (q.get("view") === "volt") { voltage(); return; }
   var day = /^\d{4}-\d{2}-\d{2}$/.test(q.get("d") || "") ? q.get("d") : "";
   var first = Math.max(1, parseInt(q.get("o"), 10) || 1); // a part starts at this trip number
   var part = /^[0-9]+\/[0-9]+$/.test(q.get("p") || "") ? q.get("p") : "";
@@ -386,8 +398,9 @@
         for (var j = 0; j < n; j++) { lat += next(); lon += next(); points.push([lat / 1e5, lon / 1e5]); }
         for (j = 0; j < n; j++) steps.push(next());
         var pad = function (v) { return (v < 10 ? "0" : "") + v; };
-        trips.push(finish({ clock: pad(Math.floor(clock / 60)) + ":" + pad(clock % 60), km: km / 10, minutes: minutes,
-                            points: points, steps: steps, speeds: speeds(points, steps) }, k));
+        // km < 0: a drive continued from the day before (cut at midnight); shown, not counted here
+        trips.push(finish({ clock: pad(Math.floor(clock / 60)) + ":" + pad(clock % 60), km: Math.abs(km) / 10, minutes: minutes,
+                            continued: km < 0, points: points, steps: steps, speeds: speeds(points, steps) }, k));
       }
       return trips.filter(function (t) { return t.points.length > 1; });
     });
@@ -399,10 +412,12 @@
       document.getElementById("map").outerHTML = '<div class="empty">這個連結沒有行程路線。請從 Bot 的行程頁按「🗺️ 地圖」開啟。</div>';
       return;
     }
-    var km = trips.reduce(function (s, t) { return s + t.km; }, 0);
-    var min = trips.reduce(function (s, t) { return s + t.minutes; }, 0);
+    var own = trips.filter(function (t) { return !t.continued; });
+    var km = own.reduce(function (s, t) { return s + t.km; }, 0);
+    var min = own.reduce(function (s, t) { return s + t.minutes; }, 0);
     var sum = document.getElementById("sum");
-    sum.textContent = trips.length + " 段｜" + km.toFixed(1) + " km｜" + min + " 分鐘｜線條依 GPS 點連接";
+    sum.textContent = own.length + " 段｜" + km.toFixed(1) + " km｜" + min + " 分鐘｜線條依 GPS 點連接" +
+                      (own.length < trips.length ? "｜含前一天延續" : "");
     sum.className = "sum" + kmBand(km);
 
     var map = L.map("map", { zoomControl: false, attributionControl: true });
@@ -526,7 +541,7 @@
     trips.forEach(function (t, i) {
       var b = document.createElement("button");
       b.type = "button"; b.className = "trip";
-      b.innerHTML = '<span class="dot" style="background:' + t.color + '"></span><b>' + (i + first) + ". " + t.clock +
+      b.innerHTML = '<span class="dot" style="background:' + t.color + '"></span><b>' + (i + first) + ". " + (t.continued ? "前一天 " : "") + t.clock +
                     '</b><span class="meta">' + t.km.toFixed(1) + " km｜" + t.minutes + " 分鐘" +
                     (t.top != null ? "｜最高約 " + Math.round(t.top) : "") + "</span>";
       b.addEventListener("click", function () { pick(i); });
@@ -612,6 +627,71 @@
 
   // Calendar: c=YYYYMMDD:count,... are the days the Bot has trips for. A tap
   // opens t.me/<bot>?start=dYYYYMMDD; the Bot answers with that day's page.
+  // Voltage: the Bot publishes {"v": [[unix, volts×10, running], ...], "alert": V} about hourly.
+  function voltage() {
+    document.getElementById("map").remove();
+    document.getElementById("list").remove();
+    document.getElementById("title").textContent = "🔋 電瓶電壓";
+    var sum = document.getElementById("sum");
+    sum.textContent = "讀取中…";
+    var box = document.createElement("div");
+    box.id = "volt";
+    document.body.appendChild(box);
+    var range = 7, data = [], alert = 12.2;
+    function draw() {
+      var now = Date.now() / 1000, from = now - range * 86400;
+      var pts = data.filter(function (p) { return p[0] >= from; });
+      var bar = '<div class="calbar">' + [[1, "1 天"], [7, "7 天"], [30, "30 天"], [90, "90 天"]].map(function (r) {
+        return '<button type="button" data-r="' + r[0] + '" aria-pressed="' + (range === r[0]) + '">' + r[1] + "</button>"; }).join("") +
+        '<button type="button" id="vcal">📅 日曆</button></div>';
+      if (!pts.length) { box.innerHTML = bar + '<p class="calnote">這段時間沒有電壓紀錄。刷新車況或每天 23:00 的採集會記錄。</p>'; bind(); return; }
+      var W = 360, H = 220, L = 34, R = 8, T = 10, B = 24, lo = 11.5, hi = 14.6;
+      var x = function (t) { return L + (t - from) / (now - from) * (W - L - R); };
+      var y = function (v) { return T + (hi - Math.max(lo, Math.min(hi, v))) / (hi - lo) * (H - T - B); };
+      var svg = '<svg viewBox="0 0 ' + W + " " + H + '" class="vchart" role="img" aria-label="電壓曲線">';
+      [12, 12.5, 13, 13.5, 14].forEach(function (v) {
+        svg += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '" class="grid"/>' +
+               '<text x="' + (L - 4) + '" y="' + (y(v) + 4) + '" class="ax" text-anchor="end">' + v.toFixed(1) + "</text>";
+      });
+      svg += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(alert) + '" y2="' + y(alert) + '" class="warn"/>';
+      var days = range <= 1 ? 6 : range <= 7 ? range : 6;
+      for (var i = 0; i <= days; i++) {
+        var t = from + (now - from) * i / days, d = new Date(t * 1000);
+        var label = range <= 1 ? ("0" + d.getHours()).slice(-2) + ":00" : (d.getMonth() + 1) + "/" + d.getDate();
+        svg += '<text x="' + x(t) + '" y="' + (H - 6) + '" class="ax" text-anchor="middle">' + label + "</text>";
+      }
+      var path = "", gap = 2 * 3600;
+      pts.forEach(function (p, i) { path += (i && p[0] - pts[i - 1][0] < gap ? "L" : "M") + x(p[0]).toFixed(1) + "," + y(p[1] / 10).toFixed(1); });
+      svg += '<path d="' + path + '" class="vline"/>';
+      pts.forEach(function (p) { svg += '<circle cx="' + x(p[0]).toFixed(1) + '" cy="' + y(p[1] / 10).toFixed(1) + '" r="2.2" class="' + (p[2] ? "run" : "park") + '"/>'; });
+      svg += "</svg>";
+      var parked = pts.filter(function (p) { return !p[2]; }).map(function (p) { return p[1] / 10; });
+      var running = pts.filter(function (p) { return p[2]; }).map(function (p) { return p[1] / 10; });
+      var last = pts[pts.length - 1], when = new Date(last[0] * 1000);
+      var stat = function (list) { return list.length ? Math.min.apply(null, list).toFixed(1) + "–" + Math.max.apply(null, list).toFixed(1) + " V" : "—"; };
+      box.innerHTML = bar + svg +
+        '<div class="vlegend"><span><i class="park"></i>熄火</span><span><i class="run"></i>運轉</span><span><i class="warn"></i>提醒線 ' + alert.toFixed(1) + " V</span></div>" +
+        '<div class="tot"><b>最新</b>：' + (last[1] / 10).toFixed(1) + " V（" + (last[2] ? "運轉" : "熄火") + "）" +
+        (when.getMonth() + 1) + "/" + when.getDate() + " " + ("0" + when.getHours()).slice(-2) + ":" + ("0" + when.getMinutes()).slice(-2) + "</div>" +
+        '<div class="tot sub"><b>熄火</b> ' + stat(parked) + "｜<b>運轉</b> " + stat(running) + "｜" + pts.length + " 筆</div>" +
+        '<p class="calnote">停車時約 12.6 V 滿電、12.4 V 約 75%、12.2 V 約一半，12.0 V 以下可能發動困難；剛熄火的讀值會偏高。運轉時 13.5–14.5 V 表示正在充電。電壓約每小時更新到這頁。</p>';
+      bind();
+    }
+    function bind() {
+      Array.prototype.forEach.call(box.querySelectorAll("[data-r]"), function (b) {
+        b.onclick = function () { range = +b.getAttribute("data-r"); draw(); };
+      });
+      document.getElementById("vcal").onclick = function () { go({ view: "cal" }); };
+    }
+    loadFile("voltage").then(function (bytes) {
+      if (!bytes) { sum.textContent = "還沒有發布電壓資料。"; data = []; draw(); return; }
+      var parsed = JSON.parse(new TextDecoder().decode(bytes));
+      data = parsed.v || []; alert = parsed.alert || 12.2;
+      sum.textContent = "熄火電壓看電瓶電量；運轉電壓看充電。";
+      draw();
+    }).catch(function () { sum.textContent = "電壓資料讀取失敗。"; });
+  }
+
   function calendar(q) {
     document.getElementById("map").remove();
     document.getElementById("list").remove();
@@ -696,6 +776,7 @@
                  '<button type="button" id="next" aria-label="下個月">›</button></div>' + summary +
                  '<div class="calbar"><button type="button" id="multi" aria-pressed="' + multi + '">' + (multi ? "✓ 多選中" : "☑ 多選加總") + "</button>" +
                  (thisMonth ? "" : '<button type="button" id="today">回到今日</button>') +
+                 (KEY ? '<button type="button" id="volt">🔋 電壓</button>' : "") +
                  (multi && picked.length ? '<button type="button" id="clear">清除</button>' : "") + '</div><div class="grid">';
       "日一二三四五六".split("").forEach(function (w, i) { html += '<div class="wd' + (i === 0 ? " sun" : "") + '">' + w + "</div>"; });
       var lead = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate();
@@ -714,6 +795,8 @@
       html += '</div><p class="calnote">共 ' + keys.filter(function (k) { return stats[k][0]; }).length +
               " 天有保存的行程。超過 100 km 加框，超過 250 km 黃底，超過 500 km 紅底。</p>";
       box.innerHTML = html;
+      var voltButton = document.getElementById("volt");
+      if (voltButton) voltButton.onclick = function () { go({ view: "volt" }); };
       document.getElementById("prev").disabled = view <= first;
       document.getElementById("next").disabled = view >= new Date(now.getFullYear(), now.getMonth(), 1);
       document.getElementById("prev").onclick = function () { move(-1); };
