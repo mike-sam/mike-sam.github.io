@@ -259,8 +259,8 @@
     if (BOT) next.set("b", BOT);
     location.replace(location.pathname + "?" + next.toString());
   }
-  function askBot(dayText) { // no file for that day: the Bot fetches it from LCLink
-    var link = "https://t.me/" + BOT + "?start=d" + dayText.replace(/-/g, "");
+  function askBot(dayText, again) { // no file for that day (d), or fetch it again (r): the Bot asks LCLink
+    var link = "https://t.me/" + BOT + "?start=" + (again ? "r" : "d") + dayText.replace(/-/g, "");
     if (tg && tg.openTelegramLink && BOT) { tg.openTelegramLink(link); setTimeout(function () { tg.close(); }, 300); }
     else if (BOT) { location.href = link; }
   }
@@ -296,12 +296,14 @@
                     shift(dayText, 1).slice(5) + " ›</button>";
     var header = document.querySelector("header");
     header.appendChild(bar);
-    if (dayText !== todayText) {
+    if (dayText !== todayText || BOT) {
       var home = document.createElement("div");
       home.className = "datebar";
-      home.innerHTML = '<button type="button" id="dtoday">回到今日</button>';
+      home.innerHTML = (dayText !== todayText ? '<button type="button" id="dtoday">回到今日</button>' : "") +
+                       (BOT ? '<button type="button" id="drefetch">🔁 重新抓取</button>' : "");
       header.appendChild(home);
-      document.getElementById("dtoday").onclick = function () { go({ d: todayText }); };
+      if (dayText !== todayText) document.getElementById("dtoday").onclick = function () { go({ d: todayText }); };
+      if (BOT) document.getElementById("drefetch").onclick = function () { askBot(dayText, true); };
     }
     document.getElementById("dprev").onclick = function () { go({ d: shift(dayText, -1) }); };
     document.getElementById("dnext").onclick = function () { go({ d: shift(dayText, 1) }); };
