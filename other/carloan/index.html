@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>车贷计算：Flat ⇄ EIR · 78 法则</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#151412,#ece8e2);--mut:light-dark(#625d56,#a8a198);--pan:light-dark(#fff,#24211e);--line:light-dark(#cdc7be,#3b3631);--acc:#c8371e;--good:light-dark(#2f7a3a,#6cc07a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:720px;margin:0 auto;padding:14px 12px 40px}
+h1{font-size:22px;margin:4px 0 2px}
+.sub{color:var(--mut);font-size:14px;margin:0 0 12px}
+.tabs{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--pan);margin-bottom:12px}
+.tabs button{flex:1;border:0;background:none;font:inherit;color:inherit;padding:10px 6px;cursor:pointer}
+.tabs button+button{border-left:1px solid var(--line)}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);font-weight:600}
+section[hidden]{display:none}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 12px}
+label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
+input,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 10px;width:100%;font-variant-numeric:tabular-nums}
+input:focus,select:focus{outline:2px solid var(--acc);outline-offset:1px}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.seg button{font:inherit;font-size:14px;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.out{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.kv{background:var(--bg);border-radius:10px;padding:10px 12px}
+.kv b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.kv span{font-size:13px;color:var(--mut)}
+.kv.hi{outline:2px solid var(--acc)}
+.note{font-size:13px;color:var(--mut);margin:10px 0 0}
+.diff{font-size:15px;margin:12px 0 0;padding:10px 12px;border-radius:10px;background:var(--bg)}
+.diff b{color:var(--acc)}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 6px;text-align:right;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--mut);font-weight:500}
+tr.now td{background:color-mix(in srgb,var(--acc) 10%,transparent)}
+.bar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--line);margin-top:3px}
+.bar i{display:block;background:var(--acc)}
+.bar i+i{background:var(--mut)}
+h2{font-size:17px;margin:0 0 10px}
+.law{font-size:14px;line-height:1.6}
+.law li{margin:4px 0}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:999px;background:var(--bg);border:1px solid var(--line);margin-left:6px}
+</style>
+</head>
+<body>
+<main>
+<h1>车贷计算</h1>
+<p class="sub">马来西亚租购（Hire Purchase）：flat rate 与实际利率 EIR 互转，以及提早还清时 78 法则和递减本金的差别。</p>
+
+<div class="tabs" role="tablist">
+  <button role="tab" aria-selected="true" data-t="conv">Flat ⇄ EIR 换算</button>
+  <button role="tab" aria-selected="false" data-t="early">提早还清对比</button>
+</div>
+
+<!-- ---------------- 换算 ---------------- -->
+<section id="conv">
+  <div class="card">
+    <div class="seg" role="group" aria-label="已知">
+      <button data-k="flat" aria-pressed="true">已知 flat rate</button>
+      <button data-k="eir" aria-pressed="false">已知 EIR</button>
+    </div>
+    <div class="grid">
+      <label>贷款额 (RM)<input id="c-p" type="number" inputmode="decimal" value="100000" min="0" step="1000"></label>
+      <label>年限 (年)<input id="c-y" type="number" inputmode="decimal" value="9" min="1" max="15" step="1"></label>
+      <label><span id="c-rl">Flat rate (% 每年)</span><input id="c-r" type="number" inputmode="decimal" value="3" min="0" step="0.01"></label>
+    </div>
+  </div>
+  <div class="card">
+    <div class="out">
+      <div class="kv hi"><span id="c-ol">实际利率 EIR</span><b id="c-o">–</b></div>
+      <div class="kv"><span>月供</span><b id="c-m">–</b></div>
+      <div class="kv"><span>总利息</span><b id="c-i">–</b></div>
+      <div class="kv"><span>总还款</span><b id="c-t">–</b></div>
+    </div>
+    <p class="note" id="c-n"></p>
+  </div>
+</section>
+
+<!-- ---------------- 提早还清 ---------------- -->
+<section id="early" hidden>
+  <div class="card">
+    <div class="grid">
+      <label>贷款额 (RM)<input id="e-p" type="number" inputmode="decimal" value="100000" min="0" step="1000"></label>
+      <label>Flat rate (% 每年)<input id="e-r" type="number" inputmode="decimal" value="3" min="0" step="0.01"></label>
+      <label>年限 (年)<input id="e-y" type="number" inputmode="decimal" value="9" min="1" max="15" step="1"></label>
+      <label>已供了几个月<input id="e-k" type="number" inputmode="numeric" value="48" min="0" step="1"></label>
+      <label>签约日期<input id="e-d" type="date"></label>
+    </div>
+    <p class="note" id="e-law"></p>
+  </div>
+  <div class="card">
+    <div class="out">
+      <div class="kv"><span>78 法则：还清要付</span><b id="e-78">–</b></div>
+      <div class="kv"><span>递减本金：还清要付</span><b id="e-rb">–</b></div>
+      <div class="kv"><span>78 法则退回利息</span><b id="e-rebate">–</b></div>
+      <div class="kv"><span>月供（两者相同）</span><b id="e-m">–</b></div>
+    </div>
+    <p class="diff" id="e-diff"></p>
+    <p class="note">同样的月供、同样的年限，两种方法的总利息一样；差别只在<strong>提早还清</strong>或多还本金时。银行实际结算可能另有手续费、提早还清费或 goodwill 折扣，以银行报价为准。</p>
+  </div>
+  <div class="card">
+    <h2>每年利息分布</h2>
+    <table>
+      <thead><tr><th>年</th><th>78 法则利息</th><th>递减本金利息</th><th>年底未还本金 (78 / 递减)</th></tr></thead>
+      <tbody id="e-tb"></tbody>
+    </table>
+    <p class="note">78 法则把利息往前期堆，所以前几年还的大多是利息、本金减得慢，提早还清就吃亏。</p>
+  </div>
+</section>
+
+<div class="card law">
+  <h2>2026 年新规定 <span class="tag">Hire-Purchase (Amendment) Act 2026</span></h2>
+  <ul>
+    <li>2026 年 1 月 30 日宪报公布；国家银行指南定 <b>2026 年 6 月 1 日</b>起，新的租购贷款改用<b>递减本金</b>（像房贷）计息，并须公布 EIR。固定、浮动利率都适用。</li>
+    <li>6 月 1 日前签的约，以及过渡期（至 2027 年 3 月 31 日）内签的约，仍可能按 78 法则；银行对这些旧约提早还清提供 goodwill 折扣。</li>
+    <li>各银行实际转换日期不一（有的 2026 年 8 月，有的到 2027 年 4 月），以银行公告为准。</li>
+  </ul>
+  <p class="note">公式：flat 总利息 = 本金 × 利率 × 年数；月供 = (本金 + 总利息) ÷ 月数。78 法则退回利息 = 总利息 × k(k+1) ÷ [N(N+1)]，k = 剩余月数，N = 总月数。EIR 由月供反推（年金公式），粗估 EIR ≈ flat × 2N ÷ (N+1)。本页仅供参考，不构成财务建议。</p>
+</div>
+</main>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const rm=v=>isFinite(v)?'RM'+v.toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2}):'–';
+const pct=v=>isFinite(v)?v.toFixed(2)+'%':'–';
+const num=id=>parseFloat($(id).value);
+
+// monthly rate r such that the annuity of payment m over n months is worth p
+function solveRate(p,m,n){
+  if(!(p>0&&m>0&&n>0)||m*n<=p)return 0;
+  let lo=0,hi=1;
+  for(let i=0;i<200;i++){const r=(lo+hi)/2,pv=m*(1-Math.pow(1+r,-n))/r;if(pv>p)lo=r;else hi=r}
+  return (lo+hi)/2;
+}
+const payment=(p,r,n)=>r?p*r/(1-Math.pow(1+r,-n)):p/n;
+
+/* tabs */
+document.querySelectorAll('[role=tab]').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('[role=tab]').forEach(x=>x.setAttribute('aria-selected',x===b));
+  $('#conv').hidden=b.dataset.t!=='conv';$('#early').hidden=b.dataset.t!=='early';
+  history.replaceState(null,'','#'+b.dataset.t);
+});
+if(location.hash==='#early')document.querySelector('[data-t=early]').click();
+
+/* conversion */
+let known='flat';
+document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{
+  if(b.dataset.k===known)return;
+  const cur=$('#c-o').dataset.v;
+  known=b.dataset.k;
+  document.querySelectorAll('[data-k]').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  if(cur)$('#c-r').value=(+cur).toFixed(2);
+  conv();
+});
+function conv(){
+  const p=num('#c-p'),y=num('#c-y'),r=num('#c-r'),n=Math.round(y*12);
+  $('#c-rl').textContent=known==='flat'?'Flat rate (% 每年)':'EIR (% 每年)';
+  $('#c-ol').textContent=known==='flat'?'实际利率 EIR':'相当于 flat rate';
+  let m,flat,eir;
+  if(known==='flat'){flat=r;m=(p+p*r/100*y)/n;eir=solveRate(p,m,n)*1200}
+  else{eir=r;m=payment(p,r/1200,n);flat=(m*n-p)/p/y*100}
+  const ok=p>0&&n>0&&r>=0;
+  const out=known==='flat'?eir:flat;
+  $('#c-o').textContent=ok?pct(out):'–';$('#c-o').dataset.v=ok?out:'';
+  $('#c-m').textContent=ok?rm(m):'–';
+  $('#c-i').textContent=ok?rm(m*n-p):'–';
+  $('#c-t').textContent=ok?rm(m*n):'–';
+  $('#c-n').textContent=ok?`粗估：EIR ≈ flat × 2N/(N+1) = ${pct(flat*2*n/(n+1))}（精确值是 ${pct(eir)}）。flat ${pct(flat)} 看起来低，是因为它一直按原始本金算利息。`:'';
+}
+['#c-p','#c-y','#c-r'].forEach(id=>$(id).oninput=conv);
+
+/* early settlement */
+function lawText(d){
+  if(!d)return '填签约日期，看看你的贷款适用哪种算法。';
+  if(d<'2026-06-01')return '📌 2026 年 6 月 1 日前签约：按 78 法则。提早还清可向银行问 goodwill 折扣。';
+  if(d<='2027-03-31')return '📌 过渡期内签约（2026-06-01 至 2027-03-31）：要看银行何时转换，可能还是 78 法则，也可能已是递减本金。向银行确认。';
+  return '📌 2027 年 3 月 31 日后签约：应按递减本金计息。';
+}
+function early(){
+  const p=num('#e-p'),r=num('#e-r'),y=num('#e-y'),N=Math.round(y*12);
+  let paid=Math.max(0,Math.min(N,Math.round(num('#e-k'))||0));
+  $('#e-law').textContent=lawText($('#e-d').value);
+  if(!(p>0&&N>0&&r>=0)){['#e-78','#e-rb','#e-rebate','#e-m'].forEach(i=>$(i).textContent='–');$('#e-tb').innerHTML='';$('#e-diff').textContent='';return}
+  const I=p*r/100*y,m=(p+I)/N,rr=solveRate(p,m,N),S=N*(N+1)/2;
+  const k=N-paid,rebate=I*k*(k+1)/(N*(N+1)),set78=m*k-rebate;
+  let b=p;for(let i=0;i<paid;i++)b=b*(1+rr)-m;
+  const setRb=Math.max(0,b);
+  $('#e-78').textContent=rm(set78);$('#e-rb').textContent=rm(setRb);
+  $('#e-rebate').textContent=rm(rebate);$('#e-m').textContent=rm(m);
+  const d=set78-setRb;
+  $('#e-diff').innerHTML=k===0?'已全部供完，没有提早还清的差别。':
+    `供了 ${paid} 个月（剩 ${k} 个月）时还清，78 法则要多付 <b>${rm(d)}</b>。（相当于 EIR ${pct(rr*1200)}）`;
+  // yearly table
+  let rows='',bal=p,b78=p,t=0;
+  for(let yr=1;yr<=Math.ceil(N/12);yr++){
+    let i78=0,irb=0;
+    for(let mo=0;mo<12&&t<N;mo++,t++){
+      const a=I*(N-t)/S;i78+=a;b78-=m-a;
+      const ir=bal*rr;irb+=ir;bal-=m-ir;
+    }
+    const now=paid>(yr-1)*12&&paid<=yr*12;
+    rows+=`<tr${now?' class="now"':''}><td>${yr}</td><td>${rm(i78)}</td><td>${rm(irb)}</td><td>${rm(Math.max(0,b78))} / ${rm(Math.max(0,bal))}</td></tr>`;
+  }
+  $('#e-tb').innerHTML=rows;
+}
+['#e-p','#e-r','#e-y','#e-k','#e-d'].forEach(id=>$(id).oninput=early);
+
+conv();early();
+}
+</script>
+</body>
+</html>
