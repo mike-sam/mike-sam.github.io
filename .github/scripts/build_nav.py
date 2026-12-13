@@ -1,0 +1,74 @@
+"""Build the navbar list for /other/ at deploy time.
+
+Scans other/*.html and other/*/index.html, reads each page's title (or
+<meta name="nav-title">), writes other/nav.json, and adds the navbar script
+tag to each listed page that lacks it. Pages are skipped when they are in
+SKIP, redirect elsewhere, or carry <meta name="nav" content="hide">.
+Runs in the Pages workflow on the checked-out copy; nothing is committed.
+"""
+import html
+import json
+import pathlib
+import re
+import sys
+
+ROOT = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ".")
+OTHER = ROOT / "other"
+SKIP = {"index.html", "ac.html", "trips.html"}  # hub page; LCLink bot mini-app pages
+TAG = '<script src="/other/nav.js" defer></script>'
+
+
+def meta(text, name):
+    for tag in re.findall(r"<meta\b[^>]*>", text, re.I):
+        if re.search(r'name\s*=\s*["\']' + name + r'["\']', tag, re.I):
+            m = re.search(r'content\s*=\s*"([^"]*)"|content\s*=\s*\'([^\']*)\'', tag, re.I)
+            if m:
+                return html.unescape(m.group(1) or m.group(2) or "").strip()
+    return None
+
+
+def short(title):
+    for sep in ("：", ": ", " - ", " | ", " · ", " — "):
+        if sep in title:
+            head = title.split(sep)[0].strip()
+            if head:
+                return head
+    return title
+
+
+def main():
+    if not OTHER.is_dir():
+        return
+    pages = []
+    files = sorted(OTHER.glob("*.html")) + sorted(OTHER.glob("*/index.html"))
+    for path in files:
+        rel = path.relative_to(OTHER).as_posix()
+        if rel in SKIP or path.parent.name.startswith(("_", ".")):
+            continue
+        try:
+            text = path.read_bytes().decode("utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        if (meta(text, "nav") or "").lower() == "hide":
+            continue
+        if re.search(r'http-equiv\s*=\s*["\']refresh|location\.replace\(', text, re.I):
+            continue
+        title = meta(text, "nav-title")
+        if not title:
+            m = re.search(r"<title[^>]*>(.*?)</title>", text, re.I | re.S)
+            title = short(html.unescape(m.group(1)).strip()) if m else ""
+        title = title or path.stem
+        url = "/other/" + (rel[: -len("index.html")] if rel.endswith("/index.html") else rel)
+        pages.append({"title": title, "url": url})
+        if "/other/nav.js" not in text:
+            if re.search(r"</body>", text, re.I):
+                text = re.sub(r"</body>", TAG + "\n</body>", text, count=1, flags=re.I)
+            else:
+                text += "\n" + TAG + "\n"
+            path.write_bytes(text.encode("utf-8"))
+    (OTHER / "nav.json").write_text(json.dumps(pages, ensure_ascii=False, indent=1), "utf-8")
+    print(f"nav: {len(pages)} pages", *(p["url"] for p in pages), sep="\n  ")
+
+
+if __name__ == "__main__":
+    main()

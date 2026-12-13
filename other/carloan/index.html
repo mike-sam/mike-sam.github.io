@@ -43,6 +43,11 @@ tr.now td{background:color-mix(in srgb,var(--acc) 10%,transparent)}
 h2{font-size:17px;margin:0 0 10px}
 .law{font-size:14px;line-height:1.6}
 .law li{margin:4px 0}
+.steps summary{font-weight:600;font-size:17px;cursor:pointer}
+.steps ol{margin:10px 0 0;padding-left:22px;font-size:14px;line-height:1.7}
+.steps li{margin:6px 0}
+.steps code{font:13px/1.5 ui-monospace,Consolas,monospace;background:var(--bg);border-radius:6px;padding:2px 6px;display:inline-block;margin-top:2px;white-space:normal;word-break:break-word}
+.steps .r{color:var(--acc);font-weight:600}
 .tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:999px;background:var(--bg);border:1px solid var(--line);margin-left:6px}
 </style>
 </head>
@@ -78,6 +83,7 @@ h2{font-size:17px;margin:0 0 10px}
     </div>
     <p class="note" id="c-n"></p>
   </div>
+  <details class="card steps" open><summary>计算过程</summary><ol id="c-steps"></ol></details>
 </section>
 
 <!-- ---------------- 提早还清 ---------------- -->
@@ -102,6 +108,7 @@ h2{font-size:17px;margin:0 0 10px}
     <p class="diff" id="e-diff"></p>
     <p class="note">同样的月供、同样的年限，两种方法的总利息一样；差别只在<strong>提早还清</strong>或多还本金时。银行实际结算可能另有手续费、提早还清费或 goodwill 折扣，以银行报价为准。</p>
   </div>
+  <details class="card steps" open><summary>计算过程</summary><ol id="e-steps"></ol></details>
   <div class="card">
     <h2>每年利息分布</h2>
     <table>
@@ -171,7 +178,22 @@ function conv(){
   $('#c-i').textContent=ok?rm(m*n-p):'–';
   $('#c-t').textContent=ok?rm(m*n):'–';
   $('#c-n').textContent=ok?`粗估：EIR ≈ flat × 2N/(N+1) = ${pct(flat*2*n/(n+1))}（精确值是 ${pct(eir)}）。flat ${pct(flat)} 看起来低，是因为它一直按原始本金算利息。`:'';
+  const i=eir/1200,P=n0(p),N=n;
+  $('#c-steps').innerHTML=!ok?'':(known==='flat'?[
+    `月数 N = ${y} 年 × 12 = <span class="r">${N}</span> 个月`,
+    `总利息（flat，一直按原始本金算）<br><code>${P} × ${r}% × ${y} = ${rm(p*r/100*y)}</code>`,
+    `月供 = (本金 + 总利息) ÷ N<br><code>(${P} + ${n0(p*r/100*y)}) ÷ ${N} = <span class="r">${rm(m)}</span></code>`,
+    `找月利率 i，让同样的月供按递减本金（年金公式）刚好还清本金：<br><code>${n0(m,2)} × [1 − (1+i)<sup>−${N}</sup>] ÷ i = ${P}</code><br>逐步试算（二分法）得 <code>i = ${(i*100).toFixed(4)}%</code>`,
+    `EIR = i × 12 = ${(i*100).toFixed(4)}% × 12 = <span class="r">${pct(eir)}</span>`,
+    `对照第 1 个月利息：flat 每月 <code>${rm(p*r/100*y/N)}</code>（每个月都一样）；递减本金 <code>${P} × ${(i*100).toFixed(4)}% = ${rm(p*i)}</code>，之后随本金减少而下降。`
+  ]:[
+    `月数 N = ${y} 年 × 12 = <span class="r">${N}</span> 个月；月利率 i = ${r}% ÷ 12 = <code>${(i*100).toFixed(4)}%</code>`,
+    `月供（年金公式）= 本金 × i ÷ [1 − (1+i)<sup>−N</sup>]<br><code>${P} × ${(i*100).toFixed(4)}% ÷ [1 − (1+${i.toFixed(6)})<sup>−${N}</sup>] = <span class="r">${rm(m)}</span></code>`,
+    `总利息 = 月供 × N − 本金<br><code>${n0(m,2)} × ${N} − ${P} = ${rm(m*N-p)}</code>`,
+    `换成 flat = 总利息 ÷ 本金 ÷ 年数<br><code>${n0(m*N-p,2)} ÷ ${P} ÷ ${y} = <span class="r">${pct(flat)}</span></code>`
+  ]).map(s=>`<li>${s}</li>`).join('');
 }
+function n0(v,d=0){return v.toLocaleString('en-MY',{minimumFractionDigits:d,maximumFractionDigits:d})}
 ['#c-p','#c-y','#c-r'].forEach(id=>$(id).oninput=conv);
 
 /* early settlement */
@@ -195,6 +217,17 @@ function early(){
   const d=set78-setRb;
   $('#e-diff').innerHTML=k===0?'已全部供完，没有提早还清的差别。':
     `供了 ${paid} 个月（剩 ${k} 个月）时还清，78 法则要多付 <b>${rm(d)}</b>。（相当于 EIR ${pct(rr*1200)}）`;
+  const i=rr,P=n0(p),g=Math.pow(1+i,paid);
+  $('#e-steps').innerHTML=[
+    `总利息 = <code>${P} × ${r}% × ${y} = ${rm(I)}</code>；月供 = <code>(${P} + ${n0(I)}) ÷ ${N} = ${rm(m)}</code>`,
+    `已供 ${paid} 个月，剩 k = ${N} − ${paid} = <span class="r">${k}</span> 个月`,
+    `<b>78 法则</b>：把 1 到 N 加起来当分母 <code>1+2+…+${N} = ${N}×${N+1}÷2 = ${n0(S)}</code>；第 t 个月分到的利息 = 总利息 × (N − t + 1) ÷ ${n0(S)}，第 1 个月 <code>${rm(I*N/S)}</code>，最后一个月 <code>${rm(I/S)}</code>`,
+    `剩下 ${k} 个月还没摊到的利息（退回）= 总利息 × k(k+1) ÷ [N(N+1)]<br><code>${n0(I)} × ${k}×${k+1} ÷ (${N}×${N+1}) = ${rm(rebate)}</code>`,
+    `78 法则还清 = 剩余月供 − 退回利息<br><code>${n0(m,2)} × ${k} − ${n0(rebate,2)} = <span class="r">${rm(set78)}</span></code>`,
+    `<b>递减本金</b>：同样月供对应月利率 i = <code>${(i*100).toFixed(4)}%</code>（EIR ${pct(i*1200)}）；每月利息 = 当时余额 × i，其余还本金`,
+    `供了 ${paid} 个月后的余额 = 本金 × (1+i)<sup>p</sup> − 月供 × [(1+i)<sup>p</sup> − 1] ÷ i<br><code>${P} × ${g.toFixed(5)} − ${n0(m,2)} × ${((g-1)/(i||1)).toFixed(3)} = <span class="r">${rm(setRb)}</span></code>`,
+    `差额 = <code>${n0(set78,2)} − ${n0(setRb,2)} = <span class="r">${rm(d)}</span></code>`
+  ].map(s=>`<li>${s}</li>`).join('');
   // yearly table
   let rows='',bal=p,b78=p,t=0;
   for(let yr=1;yr<=Math.ceil(N/12);yr++){

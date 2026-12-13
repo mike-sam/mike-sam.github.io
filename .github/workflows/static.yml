@@ -29,6 +29,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Build tool navbar for other/
+        # lists other/ pages by title for /other/nav.js; a failure here must not block the deploy
+        run: python3 .github/scripts/build_nav.py . || echo "navbar build skipped"
       - name: Setup Pages
         uses: actions/configure-pages@v4
       - name: Upload artifact
