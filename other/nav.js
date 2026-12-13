@@ -12,7 +12,7 @@
   background:#1c1a18;color:#ece8e2;font:14px/1.2 -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;
   -webkit-text-size-adjust:100%;text-align:left;letter-spacing:normal}
 .msnav *{box-sizing:border-box}
-.msnav a{color:inherit;text-decoration:none;display:inline-flex;align-items:center;white-space:nowrap;min-height:34px;padding:0 12px;border-radius:999px;touch-action:manipulation}
+.msnav a{flex:none;min-width:auto;color:inherit;text-decoration:none;display:inline-flex;align-items:center;white-space:nowrap;min-height:34px;padding:0 12px;border-radius:999px;touch-action:manipulation}
 .msnav a:hover{background:rgba(255,255,255,.1)}
 .msnav a:focus-visible{outline:2px solid #e8674f;outline-offset:1px}
 .msnav a[aria-current=page]{background:#c8371e;color:#fff;font-weight:600}
