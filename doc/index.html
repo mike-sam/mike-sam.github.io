@@ -28,7 +28,7 @@ h2{font-size:15px;color:var(--mut);font-weight:600;margin:22px 0 8px;text-transf
 </main>
 <script>
 /* Directory for /doc/ and /doc/pdf/ (the same file). The list comes from /doc/index.json, which the Pages
-   workflow builds from every doc/**/index.html; pages under the current folder are shown, grouped by subfolder. */
+   workflow builds from every index.html under doc/; pages under the current folder are shown, grouped by subfolder. */
 (async()=>{
   const here=location.pathname.replace(/index\.html$/,'').replace(/\/?$/,'/');
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
