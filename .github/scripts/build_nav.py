@@ -4,6 +4,8 @@ Scans other/*.html and other/*/index.html, reads each page's title (or
 <meta name="nav-title">), writes other/nav.json, and adds the navbar script
 tag to each listed page that lacks it. Pages are skipped when they are in
 SKIP, redirect elsewhere, or carry <meta name="nav" content="hide">.
+Also lists the pages under doc/ (doc/**/index.html, skipping hubs marked
+<meta name="nav" content="hub">) in doc/index.json for the /doc/ directory pages.
 Runs in the Pages workflow on the checked-out copy; nothing is committed.
 """
 import html
@@ -54,7 +56,40 @@ def short(title):
     return title
 
 
+def page_title(text, fallback):
+    title = meta(text, "nav-title")
+    if not title:
+        m = re.search(r"<title[^>]*>(.*?)</title>", text, re.I | re.S)
+        title = short(html.unescape(m.group(1)).strip()) if m else ""
+    return title or fallback
+
+
+def build_doc():
+    """doc/index.json: every tool page under doc/, for the /doc/ and /doc/pdf/ directory pages."""
+    doc = ROOT / "doc"
+    if not doc.is_dir():
+        return
+    pages = []
+    for path in sorted(doc.rglob("index.html")):
+        rel = path.relative_to(doc).as_posix()
+        if any(part.startswith(("_", ".")) for part in path.relative_to(doc).parts):
+            continue
+        try:
+            text = path.read_bytes().decode("utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        if (meta(text, "nav") or "").lower() in ("hide", "hub"):
+            continue
+        if re.search(r'http-equiv\s*=\s*["\']refresh|location\.replace\(', text, re.I):
+            continue
+        url = "/doc/" + rel[: -len("index.html")]
+        pages.append({"title": page_title(text, path.parent.name), "url": url, "desc": meta(text, "description") or ""})
+    (doc / "index.json").write_text(json.dumps(pages, ensure_ascii=False, indent=1), "utf-8")
+    print(f"doc: {len(pages)} pages", *(p["url"] for p in pages), sep="\n  ")
+
+
 def main():
+    build_doc()
     if not OTHER.is_dir():
         return
     pages = []
