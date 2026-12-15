@@ -268,7 +268,7 @@ const say=(t,keep)=>{const el=$('#toast');el.textContent=t;el.classList.remove('
 const T=v=>Math.round(v*S);
 try{window.claude&&window.claude.use&&window.claude.use('downloads').then(n=>{dl=n}).catch(()=>{})}catch(e){}
 // Fonts and CJK character maps pdf.js needs to draw PDFs that don't embed their fonts; without them text can come out garbled.
-const DOCOPT={cMapUrl:'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/',cMapPacked:true,standardFontDataUrl:'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/standard_fonts/'};
+const DOCOPT={useSystemFonts:false,cMapUrl:'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/',cMapPacked:true,standardFontDataUrl:'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/standard_fonts/'};
 const CDN={pdfjsLib:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',PDFLib:'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js'};
 async function libs(){
   for(const k in CDN)if(!window[k])await new Promise(r=>{const sc=document.createElement('script');sc.src=CDN[k];sc.onload=sc.onerror=r;document.head.append(sc)});
