@@ -267,6 +267,8 @@ let toastT=0;
 const say=(t,keep)=>{const el=$('#toast');el.textContent=t;el.classList.remove('off');clearTimeout(toastT);if(!keep)toastT=setTimeout(()=>el.classList.add('off'),4500)};
 const T=v=>Math.round(v*S);
 try{window.claude&&window.claude.use&&window.claude.use('downloads').then(n=>{dl=n}).catch(()=>{})}catch(e){}
+// Fonts and CJK character maps pdf.js needs to draw PDFs that don't embed their fonts; without them text can come out garbled.
+const DOCOPT={cMapUrl:'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/',cMapPacked:true,standardFontDataUrl:'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/standard_fonts/'};
 const CDN={pdfjsLib:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',PDFLib:'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js'};
 async function libs(){
   for(const k in CDN)if(!window[k])await new Promise(r=>{const sc=document.createElement('script');sc.src=CDN[k];sc.onload=sc.onerror=r;document.head.append(sc)});
@@ -412,11 +414,11 @@ async function open(file){
     fname=(file.name||'form').replace(/\.[^.]+$/,'')||'form';
     let buf=/^image\//.test(file.type)||/\.(jpe?g|png|heic|webp)$/i.test(file.name||'')?await imgToPdf(file):new Uint8Array(await file.arrayBuffer());
     let restored=null;
-    try{const probe=await pdfjsLib.getDocument({data:buf.slice()}).promise,at=await probe.getAttachments();
+    try{const probe=await pdfjsLib.getDocument({...DOCOPT,data:buf.slice()}).promise,at=await probe.getAttachments();
       if(at&&at['fill-original.pdf']&&at['fill-fields.json']){restored=JSON.parse(new TextDecoder().decode(at['fill-fields.json'].content));buf=new Uint8Array(at['fill-original.pdf'].content);fname=fname.replace(/-filled$/,'')}
       probe.destroy()}catch(_){restored=null}
     srcBytes=buf.slice();fields=[];undo=[];redo=[];sel=null;pages=[];$('#pages').innerHTML='';$('#empty').hidden=true;syncUi();
-    const doc=await pdfjsLib.getDocument({data:buf.slice()}).promise;let nT=0,nC=0;
+    const doc=await pdfjsLib.getDocument({...DOCOPT,data:buf.slice()}).promise;let nT=0,nC=0;
     for(let i=1;i<=doc.numPages;i++){
       say(`正在识别第 ${i} / ${doc.numPages} 页…`,true);
       const p=await doc.getPage(i),vp1=p.getViewport({scale:1}),vp=p.getViewport({scale:S});
