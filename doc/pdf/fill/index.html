@@ -717,7 +717,8 @@ function syncEdi(){
 }
 function step(d,stay){if(!cur)return;const o=order(),i=o.indexOf(cur),n=o[i+d];if(n)edit(n);else if(stay)say(d>0?'已经是最后一格了。':'已经是第一格了。');else edit(null)}
 edi.addEventListener('input',()=>{if(!cur)return;
-  if(!cur.comb||(cur.rows||1)===1){if(edi.value.includes('\n')){const at=edi.selectionStart;edi.value=edi.value.replace(/\n/g,' ');edi.setSelectionRange(at,at)}} // one-line boxes take no line breaks
+  if((!cur.comb||(cur.rows||1)===1)&&edi.value.includes('\n')){ // a line break in a one-line box is Android's 下一项 / Next key
+    edi.value=edi.value.replace(/\n/g,'');cur.v=edi.value;paint(cur);step(1,true);return}
   if(!cur.comb){cur.v=edi.value;paint(cur);return}
   if((cur.rows||1)>1){ // a block: keep what fits in its rows
     const lay=combLayout(cur,edi.value),last=lay.length?lay[lay.length-1].i:-1,ch=[...edi.value],rest=ch.slice(last+1).join('');
@@ -733,6 +734,8 @@ edi.addEventListener('input',()=>{if(!cur)return;
   const tgt=[...last.v].length>=last.comb?nextComb(last):last;
   if(tgt&&tgt!==cur)edit(tgt);else edi.value=cur.v;
 });
+edi.addEventListener('beforeinput',e=>{ // Android keyboards send their 下一项 key as a line break, not as an Enter keypress
+  if(cur&&(e.inputType==='insertLineBreak'||e.inputType==='insertParagraph')&&!(cur.comb&&(cur.rows||1)>1)){e.preventDefault();step(1,true)}});
 edi.addEventListener('keydown',e=>{if(e.key==='Tab'||(e.key==='Enter'&&!(cur&&cur.comb&&(cur.rows||1)>1))){e.preventDefault();step(e.shiftKey?-1:1,e.key==='Tab')}if(e.key==='Escape')edit(null)});
 /* ↑ / ↓ (hardware keyboard): the box above / below, at the same spot across the page */
 let vx=null; // the column kept across ↑ ↓ presses, like a text editor
