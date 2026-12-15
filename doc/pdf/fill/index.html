@@ -1444,9 +1444,8 @@ $('#tsplit').onclick=()=>{
 };
 $('#refx').onclick=hideRef;
 $('#refsw').onclick=()=>{if(refId)switchTab(refId)};
-renderTabs();
-{let act=null;try{act=JSON.parse(localStorage.getItem(TK)||'null').active}catch(_){} // reopen where we left off
-  const first=tabs.find(t=>t.id===act)||null;if(first)switchTab(first.id)}
+{let act=null;try{act=JSON.parse(localStorage.getItem(TK)||'null').active}catch(_){} // read before renderTabs saves over it
+  renderTabs();const first=tabs.find(t=>t.id===act)||null;if(first)switchTab(first.id)} // reopen where we left off
 renderRecent();
 
 /* ---------- inputs ---------- */
