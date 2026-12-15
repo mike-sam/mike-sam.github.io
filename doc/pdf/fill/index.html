@@ -109,7 +109,7 @@ h1{flex:none;font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;whi
     <dl>
       <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A2 2 0 0 1 5 5.5h4l2 2h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></dt><dd>打开 PDF 表格。文件只在你的设备上处理，不会上传。</dd>
       <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></dt><dd><b>填写</b>：点浅红色的格子，或点任何空白处新增，在顶部输入栏打字（可长按粘贴），按 Tab 或 Enter 跳到下一格，Shift+Tab 回上一格。方框格满了会自动跳到下一行。点勾选框依次切换 ✓ ✗ ● 空白。</dd>
-      <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></svg></dt><dd><b>编辑</b>：点空白处新增文字、方框格、勾选或<b>修正带</b>（盖住 PDF 上原有的字，再在上面填新的；可只清某个颜色，或用「只清字」清掉和格线同色的旧字、保留格线）。用鼠标拖出一个范围，就按那个范围新增，方框格会自动数格数；按住格子拖动，拖四角或四边的圆点改大小；底部工具条可改字号、格数、复制、删除。</dd>
+      <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></svg></dt><dd><b>编辑</b>：点空白处新增文字、方框格、勾选或<b>修正带</b>（盖住 PDF 上原有的字，再在上面填新的；可「按颜色清」只清某个颜色，或用「清字留线」清掉和格线同色的旧字、保留格线）。用鼠标拖出一个范围，就按那个范围新增，方框格会自动数格数；按住格子拖动，拖四角或四边的圆点改大小；底部工具条可改字号、格数、复制、删除。</dd>
       <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 13L4 8l5-5"/><path d="M4 8h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></dt><dd>撤销 / 重做，任何修改都能退回。</dd>
       <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M7.5 10.5h6M10.5 7.5v6M20 20l-4.5-4.5"/></svg></dt><dd>放大缩小表格。也可以在表格上用两指捏合，工具栏不会跟着动。</dd>
       <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 16c2.5-.5 3.5-9 6-9 2.2 0-.6 9 2.2 9 2.3 0 2.6-4.5 4.8-4.5 1.6 0 .8 3.5 2.6 3.5 1 0 1.6-.6 2.4-1.4"/><path d="M3 20.5h18"/></svg></dt><dd><b>签名</b>：拍照或上传签名，裁切、去背、微调后放到表格上，拖到位置、拖圆点调大小。签名可存在这台设备，下次直接选。</dd>
@@ -196,7 +196,7 @@ body.picking #pages{cursor:crosshair}body.drawing #view,body.drawing .pg,body.dr
 #loupe span{font:600 12px/1 ui-monospace,monospace;padding:4px 7px;border-radius:6px;background:rgba(0,0,0,.75);color:#fff}
 #wik i{display:inline-block;width:14px;height:14px;border-radius:4px;border:1px solid rgba(127,127,127,.6);vertical-align:-2px;margin-left:6px}
 #wt{width:84px;accent-color:var(--acc)}
-#bar #wln[aria-pressed=true]{background:var(--bg);color:var(--ink)}body.m-fill .f.w{pointer-events:none} /* white-out sits under every other box and never catches a tap while filling */
+#bar .dp{vertical-align:-3px;margin-right:4px}body.m-fill .f.w{pointer-events:none} /* white-out sits under every other box and never catches a tap while filling */
 .f.t{background:var(--fld);border-bottom:1.5px solid var(--fldb)}
 .f.t.has{background:transparent;border-bottom-color:transparent}
 .f .tx{display:flex;align-items:center;width:100%;height:100%;padding:0 .12em;color:var(--txt,#0a0a0a);font-family:Helvetica,Arial,"PingFang SC","Noto Sans SC",sans-serif;line-height:1;white-space:pre;overflow:hidden;cursor:text}
@@ -288,13 +288,11 @@ body.m-adj #pages .pg{cursor:crosshair}body.m-adj .f{cursor:move}
   <span class="tgrp"><button id="fsp" aria-label="放大字号">A+</button></span>
   <span class="sep tgrp"></span>
   <span class="wgrp"><label class="wsw" title="盖上去的颜色（通常是纸的颜色）"><input type="color" id="wc" aria-label="盖上去的颜色"></label></span>
-  <span class="wgrp"><button id="wpk" title="从页面吸取盖上去的颜色">吸底色</button></span>
+  <span class="wgrp"><button id="wpk" title="从页面吸取盖上去的颜色（通常是纸的颜色）"><svg class="dp" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 4.5a2.1 2.1 0 0 0-3 0L14 7l-1-1-1.5 1.5 1 1L5 16v3h3l7.5-7.5 1 1L18 11l-1-1 2.5-2.5a2.1 2.1 0 0 0 0-3z"/><path d="M5 19l-1.5 1.5"/></svg>吸纸色</button></span>
   <span class="sep wgrp"></span>
-  <span class="wgrp"><button id="wln" title="清掉方块里的字，保留格子的直线（字和格线同色时用）">只清字</button></span>
-  <span class="wgrp"><button id="wik" title="吸取旧字的颜色，方框里只清掉这个颜色，线条保留">只清某色</button></span>
+  <span class="wgrp seg2" role="group" aria-label="修正带的方式"><button id="wix" aria-pressed="true" title="整个方块都盖掉">整块盖住</button><button id="wln" aria-pressed="false" title="清掉方块里的字，保留格子的直线（字和格线同色时用）">清字留线</button><button id="wik" aria-pressed="false" title="吸取旧字的颜色，只清掉这个颜色，线条保留"><svg class="dp" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 4.5a2.1 2.1 0 0 0-3 0L14 7l-1-1-1.5 1.5 1 1L5 16v3h3l7.5-7.5 1 1L18 11l-1-1 2.5-2.5a2.1 2.1 0 0 0 0-3z"/><path d="M5 19l-1.5 1.5"/></svg>按颜色清</button></span>
   <span class="wigrp"><input type="range" id="wt" min="15" max="160" aria-label="颜色范围" title="颜色范围：越大清得越多"></span>
-  <span class="wigrp"><button id="wkp" title="吸取要保留的颜色（例如格线），它永远不会被盖掉">保留某色</button></span>
-  <span class="wigrp"><button id="wix" title="改回整块盖住">整块</button></span>
+  <span class="wigrp"><button id="wkp" title="吸取要保留的颜色（例如格线），它永远不会被盖掉"><svg class="dp" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 4.5a2.1 2.1 0 0 0-3 0L14 7l-1-1-1.5 1.5 1 1L5 16v3h3l7.5-7.5 1 1L18 11l-1-1 2.5-2.5a2.1 2.1 0 0 0 0-3z"/><path d="M5 19l-1.5 1.5"/></svg>保留某色</button></span>
   <span class="sep wgrp"></span>
   <button id="fillb" class="selg tgrp" title="切到填写模式，直接打这一格">✎ 填写</button>
   <span class="sgrp"><button data-sc="orig" title="改回签名原来的颜色">原色</button><button data-sc="#0a0a0a">黑</button><button data-sc="#1d3fbf">蓝</button></span>
@@ -797,7 +795,7 @@ function syncUi(){document.body.classList.toggle('home',!srcBytes);
   $('#undo').disabled=!undo.length;$('#redo').disabled=!redo.length;$('#exp').disabled=!srcBytes;$('#sig').disabled=!srcBytes;
   $('#bar').hidden=mode!=='adj'||!srcBytes;barPos();document.querySelectorAll('.seg button').forEach(b=>b.disabled=!srcBytes);
   const show=(c,on)=>document.querySelectorAll(c).forEach(e=>e.style.display=on?'':'none');
-  show('.addg',!sel);show('.sgrp',sel&&sel.t==='s');{const nl=fields.filter(f=>f.lock).length,u=$('#unl');u.hidden=!nl;u.textContent='🔒 '+nl+' · 全部解锁'}show('.selg',!!sel);show('.tgrp',sel&&sel.t==='t');show('.cgrp',sel&&!!sel.comb);show('.lgrp',sel&&sel.t==='t'&&!sel.comb);if(sel&&sel.t==='t'){$('#tcomb').textContent=sel.comb?'取消方框格':'▦ 方框格';$('#lsv').textContent=(sel.ls||0)+' pt'}show('.wgrp',sel&&sel.t==='w');show('.wigrp',sel&&sel.t==='w'&&!!(sel.ink||sel.lines));if(sel&&sel.t==='w'){$('#wt').style.display=sel.ink?'':'none';$('#wkp').style.display=sel.ink?'':'none';$('#wln').setAttribute('aria-pressed',!!sel.lines)}if(sel&&sel.t==='w'){$('#wc').value=sel.col||'#ffffff';$('#wt').value=sel.tol||60;$('#wik').innerHTML=sel.ink?`只清<i style="background:${sel.ink}"></i>`:'只清某色';$('#wkp').innerHTML=sel.keep?`保留<i style="background:${sel.keep}"></i>`:'保留某色'}
+  show('.addg',!sel);show('.sgrp',sel&&sel.t==='s');{const nl=fields.filter(f=>f.lock).length,u=$('#unl');u.hidden=!nl;u.textContent='🔒 '+nl+' · 全部解锁'}show('.selg',!!sel);show('.tgrp',sel&&sel.t==='t');show('.cgrp',sel&&!!sel.comb);show('.lgrp',sel&&sel.t==='t'&&!sel.comb);if(sel&&sel.t==='t'){$('#tcomb').textContent=sel.comb?'取消方框格':'▦ 方框格';$('#lsv').textContent=(sel.ls||0)+' pt'}show('.wgrp',sel&&sel.t==='w');show('.wigrp',sel&&sel.t==='w'&&!!sel.ink);if(sel&&sel.t==='w'){$('#wln').setAttribute('aria-pressed',!!sel.lines);$('#wik').setAttribute('aria-pressed',!!sel.ink);$('#wix').setAttribute('aria-pressed',!sel.lines&&!sel.ink)}if(sel&&sel.t==='w'){$('#wc').value=sel.col||'#ffffff';$('#wt').value=sel.tol||60;$('#wik').innerHTML=`<svg class="dp" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 4.5a2.1 2.1 0 0 0-3 0L14 7l-1-1-1.5 1.5 1 1L5 16v3h3l7.5-7.5 1 1L18 11l-1-1 2.5-2.5a2.1 2.1 0 0 0 0-3z"/><path d="M5 19l-1.5 1.5"/></svg>按颜色清`+(sel.ink?`<i style="background:${sel.ink}"></i>`:'');$('#wkp').innerHTML=`<svg class="dp" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 4.5a2.1 2.1 0 0 0-3 0L14 7l-1-1-1.5 1.5 1 1L5 16v3h3l7.5-7.5 1 1L18 11l-1-1 2.5-2.5a2.1 2.1 0 0 0 0-3z"/><path d="M5 19l-1.5 1.5"/></svg>保留某色`+(sel.keep?`<i style="background:${sel.keep}"></i>`:'')}
   if(sel){$('#fsv').textContent=fsOf(sel)+' pt';if(sel.comb){$('#cv').textContent=sel.comb+' 格';$('#rwv').textContent=(sel.rows||1)+' 行'}
     $('#lock').textContent=sel.lock?'解锁':'锁定';$('#del').disabled=!!sel.lock}
 }
@@ -904,7 +902,7 @@ $('#wc').addEventListener('input',e=>{if(sel&&sel.t==='w'&&!sel.ink&&!sel.lines)
 $('#wc').addEventListener('change',e=>setWc(e.target.value));
 $('#wt').addEventListener('input',e=>{if(sel&&sel.t==='w'){sel.tol=+e.target.value;wSched(sel)}});
 $('#wt').addEventListener('pointerdown',()=>{if(sel)pushUndo()});
-$('#wix').onclick=()=>{if(!sel||sel.t!=='w')return;pushUndo();delete sel.ink;delete sel.keep;delete sel.lines;wPaint(sel);syncUi();say('已改回整块盖住。')};
+$('#wix').onclick=()=>{if(!sel||sel.t!=='w'||(!sel.ink&&!sel.lines&&!sel.keep))return;pushUndo();delete sel.ink;delete sel.keep;delete sel.lines;wPaint(sel);syncUi();say('已改回整块盖住。')};
 /* eyedropper with a magnifier: hover (mouse) or press and slide (finger), let go to take the colour */
 let picking=null,pickDown=false,eatClick=false;const loupe=$('#loupe');
 const pp={pg:null,x:0,y:0,w:0,h:0}; // close-up: the selected box and its surroundings, in page-canvas pixels
@@ -928,8 +926,8 @@ function startPick(kind){
 function stopPick(){picking=null;pickDown=false;document.body.classList.remove('picking');loupe.hidden=true;$('#pp').hidden=true}
 $('#wpk').onclick=()=>startPick('bg');
 $('#wik').onclick=()=>startPick('ink');
-$('#wln').onclick=()=>{if(!sel||sel.t!=='w')return;pushUndo();if(sel.lines)delete sel.lines;else{sel.lines=true;delete sel.ink;delete sel.keep}wPaint(sel);syncUi();
-  say(sel.lines?'方块里的字清掉，格线保留。方块要盖住整排格子（含上下边线），效果最好。':'已改回整块盖住。')};
+$('#wln').onclick=()=>{if(!sel||sel.t!=='w'||sel.lines)return;pushUndo();sel.lines=true;delete sel.ink;delete sel.keep;wPaint(sel);syncUi();
+  say('方块里的字清掉，格线保留。方块要盖住整排格子（含上下边线），效果最好。')};
 $('#wkp').onclick=()=>startPick('keep');
 function srcAt(e){
   if(!$('#pp').hidden){const r=$('#ppc').getBoundingClientRect();
