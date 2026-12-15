@@ -56,8 +56,8 @@ h1{flex:none;font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;whi
 #info dl{display:grid;grid-template-columns:30px 1fr;gap:10px 8px;margin:0}#info dt{display:grid;place-items:center;color:var(--acc)}#info dd{margin:0}
 #info p{margin:12px 0 0;color:var(--mut);font-size:13px}
 #file{position:absolute;opacity:0;width:1px;height:1px}
-#toast{position:fixed;z-index:40;left:50%;transform:translateX(-50%);bottom:calc(max(16px,env(safe-area-inset-bottom)) + 70px);max-width:calc(100vw - 24px);padding:10px 16px;border-radius:12px;background:var(--ink);color:var(--bg);font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.3);pointer-events:none;transition:opacity .25s}
-#toast:empty,#toast.off{opacity:0}
+#toast{position:fixed;z-index:40;left:50%;transform:translateX(-50%);bottom:calc(max(16px,env(safe-area-inset-bottom)) + 70px);max-width:calc(100vw - 24px);padding:10px 16px;border-radius:12px;background:var(--ink);color:var(--bg);font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.3);pointer-events:auto;cursor:pointer;transition:opacity .25s}
+#toast:empty,#toast.off{opacity:0;pointer-events:none}
 @media(max-width:640px){h1,.zv,#zo,#zi,.seg svg{display:none}.ib{width:36px;height:38px}.seg button{height:36px;padding:0 7px}.tb{gap:3px}header{padding:7px 6px}}
 </style>
 <header>
@@ -386,7 +386,17 @@ const S=2; // canvas pixels per PDF point
 let srcBytes=null,fname='form',pages=[],fields=[],mode='fill',sel=null,undo=[],nid=1,drag=null,dl=null;
 const imgs={}; // signature images by key: fields hold the key, so undo snapshots stay small
 let toastT=0;
-const say=(t,keep)=>{const el=$('#toast');el.textContent=t;el.classList.remove('off');clearTimeout(toastT);if(!keep)toastT=setTimeout(()=>el.classList.add('off'),4500)};
+const say=(t,keep)=>{const el=$('#toast');el.textContent=t;el.classList.remove('off');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.add('off'),keep?15000:4500)};
+/* iOS slides the whole page up under the keyboard, taking the header with it. Instead the page is made as tall as the
+   space above the keyboard and moved down by however far iOS scrolled, so the header stays at the top; the box being
+   typed in is then scrolled into view inside the form. */
+if(window.visualViewport){const vv=visualViewport;let kbT=0;
+  const fit=()=>{const kb=innerHeight-vv.height>80,b=document.body.style;
+    if(kb){b.height=vv.height+'px';b.transform=vv.offsetTop?`translateY(${vv.offsetTop}px)`:''}else{b.height='';b.transform=''}
+    clearTimeout(kbT);kbT=setTimeout(()=>{if(cur)reveal(cur)},120)};
+  vv.addEventListener('resize',fit);vv.addEventListener('scroll',fit)}
+const hush=()=>{clearTimeout(toastT);$('#toast').classList.add('off')};
+$('#toast').addEventListener('click',hush); // tap a hint to close it
 const T=v=>Math.round(v*S);
 try{window.claude&&window.claude.use&&window.claude.use('downloads').then(n=>{dl=n}).catch(()=>{})}catch(e){}
 // Fonts and CJK character maps pdf.js needs to draw PDFs that don't embed their fonts; without them text can come out garbled.
@@ -642,11 +652,13 @@ function edit(f){
   edi.maxLength=524288;edi.setAttribute('autocapitalize',f.comb?'characters':'sentences');
   edi.value=f.v;$('#edl').textContent=f.comb?((f.rows||1)>1?(f.rows+'×'+f.comb+' 格'):f.comb+' 格方框'):'文字';syncEdi();
   edi.focus();try{edi.setSelectionRange(f.v.length,f.v.length)}catch(_){}
-  requestAnimationFrame(()=>{const r=f.el.getBoundingClientRect(),hd=document.querySelector('header').getBoundingClientRect().bottom;
+  requestAnimationFrame(()=>reveal(f));
+}
+function reveal(f){if(!f||!f.el)return;{const r=f.el.getBoundingClientRect();
     const V=$('#view'),vr=V.getBoundingClientRect();let dy=0,dx=0;
     if(r.top<vr.top+12||r.bottom>vr.top+vr.height*.6)dy=r.top-vr.top-Math.min(120,vr.height*.2);
     if(r.left<vr.left+8||r.right>vr.right-8)dx=r.left-vr.left-24;
-    if(dx||dy)V.scrollBy({left:dx,top:dy,behavior:'smooth'})});
+    if(dx||dy)V.scrollBy({left:dx,top:dy,behavior:'smooth'})}
 }
 /* caret: tapping a filled box puts the cursor at that character; a blinking line shows where typing goes */
 function caretX(f,i){ // points from the box's left edge to before character i
@@ -1089,7 +1101,7 @@ $('#lock').onclick=()=>{if(!sel)return;pushUndo();sel.lock=!sel.lock;if(sel.lock
 $('#fillb').onclick=()=>{const f=sel;if(!f||f.t!=='t')return;setDraw(false);setMode('fill');edit(f);say('已切到填写模式。要继续调整格子，点上方的「编辑」。')};
 $('#unl').onclick=()=>{const ls=fields.filter(f=>f.lock);if(!ls.length)return;pushUndo();for(const f of ls){delete f.lock;if(f.el)delete f.el.dataset.lock}syncUi();say('已解锁 '+ls.length+' 个格子。')};
 let addType='t',hadSel=false,drawMode=false;
-function setDraw(on){drawMode=on;document.body.classList.toggle('drawing',on);$('#drawb').setAttribute('aria-pressed',on)}
+function setDraw(on){if(drawMode&&!on)hush();drawMode=on;document.body.classList.toggle('drawing',on);$('#drawb').setAttribute('aria-pressed',on)}
 $('#drawb').onclick=()=>{setDraw(!drawMode);if(drawMode)say('用一根手指拖出范围；两根手指照常移动、缩放。',true);else say('已取消拉框。')};
 document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{addType=b.dataset.a;document.querySelectorAll('[data-a]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
 const rowsBy=d=>{if(!sel||!sel.comb)return;pushUndo();const n=Math.max(1,Math.min(30,(sel.rows||1)+d));if(n>1)sel.rows=n;else delete sel.rows;place(sel);paint(sel);syncUi()};
