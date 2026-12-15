@@ -26,7 +26,8 @@ button{font:inherit;color:inherit;cursor:pointer}button:focus-visible,label:focu
 <style>
 header{flex:none;position:relative;z-index:20;background:var(--bg);border-bottom:1px solid var(--line);padding:8px max(2vw,8px);display:grid;gap:8px}
 .tb{display:flex;align-items:center;gap:6px;overflow-x:auto;scrollbar-width:none}.tb::-webkit-scrollbar{display:none}
-h1{font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;white-space:nowrap}
+h1{flex:none;font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;white-space:nowrap}
+@media(max-width:860px){h1{display:none}} /* the long name would be squeezed under the buttons */
 .ib{flex:none;display:inline-grid;place-items:center;width:42px;height:42px;border:1px solid var(--line);background:var(--pan);border-radius:10px;padding:0;touch-action:manipulation}
 .ib.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
 .ib:disabled{opacity:.35;cursor:default}
