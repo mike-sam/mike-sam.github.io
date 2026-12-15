@@ -34,6 +34,11 @@ input:focus,select:focus{outline:2px solid var(--acc);outline-offset:1px}
 .go{font:inherit;font-size:14px;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:8px 14px;cursor:pointer;margin-top:10px}
 .go.pri{background:var(--acc);border-color:var(--acc);color:#fff}
 .carry{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 12px;padding:10px 12px;border-radius:10px;background:var(--bg);font-size:14px}.carry[hidden]{display:none}.carry .go{margin:0}
+.stm{margin-top:10px}.stm summary,.sched summary{cursor:pointer;color:var(--mut);font-size:14px}.stm .grid{margin-top:10px}
+.sched summary h2{display:inline;font-size:inherit;color:var(--ink)}
+.tw{max-height:60vh;overflow:auto;margin-top:8px}.tw thead th{position:sticky;top:0;background:var(--pan)}
+.tw input{width:96px;padding:5px 6px;text-align:right}
+.kv.mine{outline:2px solid var(--acc)}.kv.mine span::after{content:" · 你的贷款";color:var(--acc)}
 .diff{font-size:15px;margin:12px 0 0;padding:10px 12px;border-radius:10px;background:var(--bg)}
 .diff b{color:var(--acc)}
 table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
@@ -110,10 +115,22 @@ h2{font-size:17px;margin:0 0 10px}
       <label>贷款额 (RM)<input id="e-p" type="number" inputmode="decimal" value="100000" min="0" step="1000"></label>
       <label>Flat rate (% 每年)<input id="e-r" type="number" inputmode="decimal" value="3" min="0" step="0.01"></label>
       <label>年限 (年)<input id="e-y" type="number" inputmode="decimal" value="9" min="1" max="15" step="1"></label>
-      <label>已供了几个月<input id="e-k" type="number" inputmode="numeric" value="48" min="0" step="1"></label>
       <label>签约日期<input id="e-d" type="date"></label>
+      <label>已供了几个月<input id="e-k" type="number" inputmode="numeric" value="48" min="0" step="1"></label>
     </div>
+    <p class="note" id="e-auto"></p>
     <p class="note" id="e-law"></p>
+    <details class="stm"><summary>有银行结单或结清报价？填进来对照（可选）</summary>
+      <div class="grid">
+        <label>结单 / 报价上的金额 (RM)<input id="e-o" type="number" inputmode="decimal" min="0" step="0.01" placeholder="例如 98000"></label>
+        <label>这个金额是<select id="e-ot">
+          <option value="gross">剩余分期总额（含未到期利息）</option>
+          <option value="settle">银行给的提早结清金额</option>
+          <option value="prin">剩余本金</option>
+        </select></label>
+      </div>
+      <p class="diff" id="e-os" hidden></p>
+    </details>
   </div>
   <div class="card">
     <div class="out">
@@ -126,6 +143,15 @@ h2{font-size:17px;margin:0 0 10px}
     <p class="note">同样的月供、同样的年限，两种方法的总利息一样；差别只在<strong>提早还清</strong>或多还本金时。银行实际结算可能另有手续费、提早还清费或 goodwill 折扣，以银行报价为准。</p>
   </div>
   <details class="card steps" open><summary>计算过程</summary><ol id="e-steps"></ol></details>
+  <details class="card sched"><summary><h2>逐月明细（可填额外还款）</h2></summary>
+    <p class="note">某一期多还了钱，填在那一期的「额外还款」，上面的结清金额和下面的余额会一起更新。<b>递减本金</b>：多还的直接扣本金，之后利息变少、提早还完。<b>78 法则</b>：多还的当作预付月供，利息不会因此变少，要等结清时才按 78 法则退利息。</p>
+    <p class="diff" id="e-xs" hidden></p>
+    <div class="tw"><table>
+      <thead><tr><th>期</th><th>到期日</th><th>额外还款</th><th>78 法则结清额</th><th>递减本金余额</th></tr></thead>
+      <tbody id="e-mb"></tbody>
+    </table></div>
+    <button class="go" id="e-xc">清除所有额外还款</button>
+  </details>
   <div class="card">
     <h2>每年利息分布</h2>
     <table>
@@ -235,45 +261,84 @@ function lawText(d){
   if(d<='2027-03-31')return '📌 过渡期内签约（2026-06-01 至 2027-03-31）：要看银行何时转换，可能还是 78 法则，也可能已是递减本金。向银行确认。';
   return '📌 2027 年 3 月 31 日后签约：应按递减本金计息。';
 }
+const EX={}; // extra payment by instalment number
+let autoK=true,schedKey='';
+function addMonths(ds,n){const[y,m,d]=ds.split('-').map(Number),t=new Date(y,m-1+n,1),last=new Date(t.getFullYear(),t.getMonth()+1,0).getDate();t.setDate(Math.min(d,last));return t}
+const ymd=t=>t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
+function duesBy(ds,today,N){let n=0;while(n<N&&addMonths(ds,n+1)<=today)n++;return n} // instalments due by today; the first falls a month after signing
 function early(){
-  const p=num('#e-p'),r=num('#e-r'),y=num('#e-y'),N=Math.round(y*12);
+  const p=num('#e-p'),r=num('#e-r'),y=num('#e-y'),N=Math.round(y*12),ds=$('#e-d').value,today=new Date();today.setHours(23,59,59);
+  $('#e-law').textContent=lawText(ds);
+  if(ds&&autoK&&N>0){$('#e-k').value=duesBy(ds,today,N)}
+  $('#e-auto').textContent=ds&&N>0?(autoK?`按签约日期算，到今天（${ymd(today)}）已到期 ${$('#e-k').value} 期；第一期 ${ymd(addMonths(ds,1))}，最后一期 ${ymd(addMonths(ds,N))}。`:`「已供了几个月」是你自己填的。清空它就会按签约日期自动算。`):'';
   let paid=Math.max(0,Math.min(N,Math.round(num('#e-k'))||0));
-  $('#e-law').textContent=lawText($('#e-d').value);
-  if(!(p>0&&N>0&&r>=0)){['#e-78','#e-rb','#e-rebate','#e-m'].forEach(i=>$(i).textContent='–');$('#e-tb').innerHTML='';$('#e-diff').textContent='';return}
+  document.querySelectorAll('#early .kv').forEach(k=>k.classList.remove('mine'));
+  if(ds){const mine=ds<'2026-06-01'?'#e-78':ds>'2027-03-31'?'#e-rb':null;if(mine)$(mine).parentElement.classList.add('mine')}
+  if(!(p>0&&N>0&&r>=0)){['#e-78','#e-rb','#e-rebate','#e-m'].forEach(i=>$(i).textContent='–');$('#e-tb').innerHTML='';$('#e-mb').innerHTML='';schedKey='';$('#e-diff').textContent='';return}
   const I=p*r/100*y,m=(p+I)/N,rr=solveRate(p,m,N),S=N*(N+1)/2;
-  const k=N-paid,rebate=I*k*(k+1)/(N*(N+1)),set78=m*k-rebate;
-  let b=p;for(let i=0;i<paid;i++)b=b*(1+rr)-m;
-  const setRb=Math.max(0,b);
+  // month by month, with extra payments
+  const cum=[0],rb=[p];let bal=p,intRb=0,finRb=0;
+  for(let t=1;t<=N;t++){cum[t]=cum[t-1]+(+EX[t]||0);
+    if(bal>0){const it=bal*rr;intRb+=it;bal=bal+it-m-(+EX[t]||0);if(bal<=0&&!finRb)finRb=t}
+    rb[t]=Math.max(0,bal)}
+  const reb=k=>I*k*(k+1)/(N*(N+1)),s78=t=>m*(N-t)-cum[t]-reb(N-t);
+  let fin78=0;for(let t=1;t<=N;t++)if(s78(t)<=0.005){fin78=t;break}
+  const k=N-paid,rebate=reb(k),set78=Math.max(0,s78(paid)),setRb=rb[paid],hasX=cum[N]>0;
   $('#e-78').textContent=rm(set78);$('#e-rb').textContent=rm(setRb);
   $('#e-rebate').textContent=rm(rebate);$('#e-m').textContent=rm(m);
   const d=set78-setRb;
   $('#e-diff').innerHTML=k===0?'已全部供完，没有提早还清的差别。':
-    `供了 ${paid} 个月（剩 ${k} 个月）时还清，78 法则要多付 <b>${rm(d)}</b>。（相当于 EIR ${pct(rr*1200)}）`;
+    `供了 ${paid} 个月（剩 ${k} 个月）时还清，78 法则要多付 <b>${rm(d)}</b>。（相当于 EIR ${pct(rr*1200)}）`+(cum[paid]>0?`<br>已算进到第 ${paid} 期为止的额外还款 ${rm(cum[paid])}。`:'');
+  const xs=$('#e-xs');xs.hidden=!hasX;
+  if(hasX){const when=t=>t?`第 ${t} 期`+(ds?`（${ymd(addMonths(ds,t)).slice(0,7)}）`:''):'到期';
+    xs.innerHTML=`额外还款共 <b>${rm(cum[N])}</b>。递减本金：${when(finRb)}还完，比原定早 ${finRb?N-finRb:0} 期，利息共 ${rm(intRb)}，省 <b>${rm(m*N-p-intRb)}</b>。78 法则：${when(fin78)}可以结清`+(fin78?`，结清时退回利息 ${rm(reb(N-fin78))}`:'')+'。'}
+  // bank statement / quote
+  const ov=num('#e-o'),ot=$('#e-ot').value,os=$('#e-os');os.hidden=!(ov>0);
+  if(ov>0){
+    if(ot==='gross'){const kk=(ov+cum[paid])/m,pp=N-Math.round(kk);
+      os.innerHTML=`剩余分期总额 ${rm(ov)} ÷ 月供 ${rm(m)} ≈ <b>还剩 ${kk.toFixed(1)} 期</b>，也就是已供 ${pp} 期。`+(Math.abs(pp-paid)>=1?` 和上面的 ${paid} 期不同，要不要把「已供了几个月」改成 ${pp}？`:' 和上面一致。')+`<br>照这个算，现在结清：78 法则 ${rm(Math.max(0,s78(Math.max(0,Math.min(N,pp)))))}，递减本金 ${rm(rb[Math.max(0,Math.min(N,pp))])}。`}
+    else if(ot==='settle'){const a=Math.abs(ov-set78),b=Math.abs(ov-setRb),near=a<b?'78 法则':'递减本金',dd=Math.min(a,b);
+      os.innerHTML=`银行报价 ${rm(ov)}，最接近 <b>${near}</b>（差 ${rm(dd)}）。`+(dd>Math.max(50,ov*.01)?' 差得较多，可能另有手续费、goodwill 折扣，或已供期数不同（看结清日期是哪一期）。':'')+` 用递减本金算是 ${rm(setRb)}，${ov>setRb?'比报价少 '+rm(ov-setRb):'不比报价少'}。`}
+    else{const n=rr>0&&ov*rr<m?Math.ceil(-Math.log(1-ov*rr/m)/Math.log(1+rr)):NaN,sch=rb[paid];
+      os.innerHTML=`剩余本金 ${rm(ov)}，按目前月供 ${rm(m)}、月利率 ${(rr*100).toFixed(4)}%（递减本金）还要 <b>${isFinite(n)?n+' 期':'还不完（月供不够付利息）'}</b>`+(isFinite(n)?`，利息约 ${rm(m*n-ov)}`:'')+`。按时还款的话第 ${paid} 期后应剩 ${rm(sch)}，`+(ov<sch-1?`你的比较少 ${rm(sch-ov)}（多还过），会早 ${Math.max(0,N-paid-n)} 期还完。`:ov>sch+1?`你的比较多 ${rm(ov-sch)}（可能有欠款或已供期数不同）。`:'差不多。')+'（78 法则的贷款通常不看「剩余本金」，以结清报价为准。）'}
+  }
+  // month table: rebuild only when its shape changes so typing keeps focus
+  const key=N+'|'+ds;
+  if(key!==schedKey){schedKey=key;let h='';
+    for(let t=1;t<=N;t++)h+=`<tr data-t="${t}"><td>${t}</td><td>${ds?ymd(addMonths(ds,t)):'–'}</td><td><input type="number" inputmode="decimal" min="0" step="100" data-x="${t}" value="${EX[t]||''}" aria-label="第 ${t} 期额外还款"></td><td></td><td></td></tr>`;
+    $('#e-mb').innerHTML=h}
+  for(const tr of $('#e-mb').rows){const t=+tr.dataset.t;tr.classList.toggle('now',t===paid);
+    tr.cells[3].textContent=t>=fin78&&fin78?'已结清':rm(Math.max(0,s78(t)));tr.cells[4].textContent=rb[t]<=0?'已还完':rm(rb[t])}
   const i=rr,P=n0(p),g=Math.pow(1+i,paid);
   $('#e-steps').innerHTML=[
     `总利息 = <code>${P} × ${r}% × ${y} = ${rm(I)}</code>；月供 = <code>(${P} + ${n0(I)}) ÷ ${N} = ${rm(m)}</code>`,
-    `已供 ${paid} 个月，剩 k = ${N} − ${paid} = <span class="r">${k}</span> 个月`,
+    `已供 ${paid} 个月，剩 k = ${N} − ${paid} = <span class="r">${k}</span> 个月`+(ds&&autoK?`（按签约日期 ${ds} 算到今天）`:''),
     `<b>78 法则</b>：把 1 到 N 加起来当分母 <code>1+2+…+${N} = ${N}×${N+1}÷2 = ${n0(S)}</code>；第 t 个月分到的利息 = 总利息 × (N − t + 1) ÷ ${n0(S)}，第 1 个月 <code>${rm(I*N/S)}</code>，最后一个月 <code>${rm(I/S)}</code>`,
     `剩下 ${k} 个月还没摊到的利息（退回）= 总利息 × k(k+1) ÷ [N(N+1)]<br><code>${n0(I)} × ${k}×${k+1} ÷ (${N}×${N+1}) = ${rm(rebate)}</code>`,
-    `78 法则还清 = 剩余月供 − 退回利息<br><code>${n0(m,2)} × ${k} − ${n0(rebate,2)} = <span class="r">${rm(set78)}</span></code>`,
+    `78 法则还清 = 剩余月供 − 退回利息`+(cum[paid]>0?' − 已付的额外还款':'')+`<br><code>${n0(m,2)} × ${k}`+(cum[paid]>0?` − ${n0(cum[paid],2)}`:'')+` − ${n0(rebate,2)} = <span class="r">${rm(set78)}</span></code>`,
     `<b>递减本金</b>：同样月供对应月利率 i = <code>${(i*100).toFixed(4)}%</code>（EIR ${pct(i*1200)}）；每月利息 = 当时余额 × i，其余还本金`,
+    cum[paid]>0?`逐月计算（每期：余额 × (1+i) − 月供 − 当期额外还款），供了 ${paid} 个月后余额 = <span class="r">${rm(setRb)}</span>`:
     `供了 ${paid} 个月后的余额 = 本金 × (1+i)<sup>p</sup> − 月供 × [(1+i)<sup>p</sup> − 1] ÷ i<br><code>${P} × ${g.toFixed(5)} − ${n0(m,2)} × ${((g-1)/(i||1)).toFixed(3)} = <span class="r">${rm(setRb)}</span></code>`,
     `差额 = <code>${n0(set78,2)} − ${n0(setRb,2)} = <span class="r">${rm(d)}</span></code>`
   ].map(s=>`<li>${s}</li>`).join('');
-  // yearly table
-  let rows='',bal=p,b78=p,t=0;
+  // yearly table (no extra payments: the plain schedule)
+  let rows='',bl=p,b78=p,t=0;
   for(let yr=1;yr<=Math.ceil(N/12);yr++){
-    let i78=0,irb=0;
+    let i78=0,irb=0;const t0=t+1;
     for(let mo=0;mo<12&&t<N;mo++,t++){
       const a=I*(N-t)/S;i78+=a;b78-=m-a;
-      const ir=bal*rr;irb+=ir;bal-=m-ir;
+      const ir=bl*rr;irb+=ir;bl-=m-ir;
     }
-    const now=paid>(yr-1)*12&&paid<=yr*12;
-    rows+=`<tr${now?' class="now"':''}><td>${yr}</td><td>${rm(i78)}</td><td>${rm(irb)}</td><td>${rm(Math.max(0,b78))} / ${rm(Math.max(0,bal))}</td></tr>`;
+    const now=paid>(yr-1)*12&&paid<=yr*12,lab=ds?`${yr}<br><small>${ymd(addMonths(ds,t0)).slice(0,7)}～${ymd(addMonths(ds,t)).slice(0,7)}</small>`:yr;
+    rows+=`<tr${now?' class="now"':''}><td>${lab}</td><td>${rm(i78)}</td><td>${rm(irb)}</td><td>${rm(Math.max(0,b78))} / ${rm(Math.max(0,bl))}</td></tr>`;
   }
   $('#e-tb').innerHTML=rows;
 }
-['#e-p','#e-r','#e-y','#e-k','#e-d'].forEach(id=>$(id).oninput=early);
+['#e-p','#e-r','#e-y','#e-d','#e-o','#e-ot'].forEach(id=>$(id).oninput=early);
+$('#e-k').oninput=()=>{autoK=$('#e-k').value==='';early()};
+$('#e-d').addEventListener('input',()=>{autoK=true;early()});
+$('#e-mb').addEventListener('input',e=>{const t=e.target.dataset.x;if(!t)return;const v=parseFloat(e.target.value);if(v>0)EX[t]=v;else delete EX[t];early()});
+$('#e-xc').onclick=()=>{for(const k in EX)delete EX[k];schedKey='';early()};
 
 conv();early();
 }
