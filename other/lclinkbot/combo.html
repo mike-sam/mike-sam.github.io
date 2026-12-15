@@ -76,6 +76,8 @@
   .adds button { padding: 6px 9px; border-radius: 9px; border: 0; background: var(--card); color: var(--text); font-size: 13.5px; }
   .adds button:disabled { opacity: .4; }
   .stepper { display: flex; align-items: center; gap: 6px; }
+  .stepper { margin-top: 4px; width: 100%; }
+  .stepper .mini .ic { width: 22px; height: 22px; vertical-align: middle; margin: 0; }
   .stepper b { min-width: 58px; text-align: center; font-weight: 600; font-size: 14.5px; }
 </style>
 </head>
@@ -122,6 +124,8 @@
   var ws = num(q.get("ws"), 10), wv = num(q.get("wv"), 15), dmin = num(q.get("d"), 10);
   if (DURATIONS.indexOf(dmin) < 0) dmin = 10;
   var family = q.get("fam") === "1";
+  var ac = { t: clampInt(q.get("t"), 16, 31, 22), f: clampInt(q.get("f"), 1, 8, 5), c: null };
+  function clampInt(v, lo, hi, d) { v = parseInt(v, 10); return isNaN(v) ? d : Math.min(hi, Math.max(lo, v)); }
   var stale = q.get("v") && q.get("v") !== String(VERSION);
   if (family) { document.body.classList.add("fam"); document.getElementById("famNote").hidden = false; }
 
@@ -183,6 +187,20 @@
       '<path d="M3.5 3.5L20.5 20.5" stroke="' + color + '" stroke-width="2" stroke-linecap="round"/>';
     return out;
   }
+  function thermo(color, level) {  // tube and bulb; the column shows cold (low) or hot (high)
+    return '<rect x="9.4" y="2.2" width="5.2" height="14" rx="2.6" fill="none" stroke="' + color + '" stroke-width="1.6"/>' +
+      '<circle cx="12" cy="17.6" r="4.4" fill="' + color + '"/>' +
+      '<rect x="10.9" y="' + level + '" width="2.2" height="' + (16 - level) + '" fill="' + color + '"/>';
+  }
+  function fan(full) {  // eight blades round a hub; "low" fills four and dashes the rest
+    var out = "";
+    for (var i = 0; i < 8; i++) {
+      var on = full || i % 2 === 0;
+      out += '<ellipse cx="12" cy="5.6" rx="1.75" ry="3.6" transform="rotate(' + (i * 45) + ' 12 12) rotate(18 12 5.6)" ' +
+        (on ? 'style="fill:currentColor"' : 'fill="none" style="stroke:currentColor" stroke-width=".9" stroke-dasharray="1.5 1.1"') + "/>";
+    }
+    return out + '<circle cx="12" cy="12" r="2.9" style="fill:var(--bg)"/><circle cx="12" cy="12" r="2.1" style="fill:currentColor"/>';
+  }
   var SVG = {
     unlock: '<rect x="2.5" y="10.5" width="13" height="10.5" rx="2.2" fill="#f4511e"/><path d="M12.6 10.6V7.2a3.9 3.9 0 0 1 7.8 0V9" fill="none" stroke="#f4511e" stroke-width="2.3" stroke-linecap="round"/>',
     lock: '<rect x="5" y="10.5" width="14" height="10.5" rx="2.2" style="fill:currentColor"/><path d="M8.1 10.6V7.4a3.9 3.9 0 0 1 7.8 0v3.2" fill="none" style="stroke:currentColor" stroke-width="2.3"/>',
@@ -192,7 +210,11 @@
     windows_vent: door(8.2, false),
     windows_open: door(16.6, false),
     ac_on: flake("#228be6"),
-    ac_off: flake("#868e96", true)
+    ac_off: flake("#868e96", true),
+    cold: thermo("#4dabf7", 11.5),
+    hot: thermo("#fa5252", 4.5),
+    fan_low: fan(false),
+    fan_high: fan(true)
   };
   var EMOJI = {};
   function icon(a) {
@@ -277,6 +299,23 @@
           s1.appendChild(b);
         });
         wrap.appendChild(s1);
+      }
+      if (on && action(state, k) === "ac_on") {
+        var s3 = el("div", "sub");
+        s3.appendChild(el("span", null, "溫度／風量（這次；和冷氣頁共用）"));
+        var row1 = el("div", "stepper");
+        var colder = button("mini edit", "", function () { ac.t = Math.max(16, ac.t - 1); }, "降低溫度"); colder.appendChild(icon("cold"));
+        var hotter = button("mini edit", "", function () { ac.t = Math.min(31, ac.t + 1); }, "提高溫度"); hotter.appendChild(icon("hot"));
+        colder.disabled = ac.t <= 16; hotter.disabled = ac.t >= 31;
+        row1.appendChild(colder); row1.appendChild(el("b", null, ac.t + "°C")); row1.appendChild(hotter);
+        var row2 = el("div", "stepper");
+        var slower = button("mini edit", "", function () { ac.f = Math.max(1, ac.f - 1); }, "降低風量"); slower.appendChild(icon("fan_low"));
+        var faster = button("mini edit", "", function () { ac.f = Math.min(8, ac.f + 1); }, "提高風量"); faster.appendChild(icon("fan_high"));
+        slower.disabled = ac.f <= 1; faster.disabled = ac.f >= 8;
+        row2.appendChild(slower); row2.appendChild(el("b", null, "第 " + ac.f + " 檔")); row2.appendChild(faster);
+        s3.appendChild(row1); s3.appendChild(row2);
+        if (family) { s3.textContent = ""; s3.appendChild(el("span", null, "冷氣 " + ac.t + "°C｜第 " + ac.f + " 檔")); }
+        wrap.appendChild(s3);
       }
       if (on && action(state, k) === "engine_start") {
         var s2 = el("div", "sub");
@@ -380,8 +419,15 @@
     var data;
     if (current && current.kind === "b" && snap() === pristine) data = { kind: "combo", v: VERSION, t: BUILTIN[current.index].id };
     else data = { kind: "combo", v: VERSION, steps: steps, min: state.m };
+    var cooling = steps.some(function (st) { return st[0] === "ac_on"; });
+    if (cooling) data.ac = [ac.t, ac.f];
     if (!(tg && tg.sendData)) { alert("請從 Telegram 的「🧩 組合」按鈕開啟這個頁面。"); return; }
-    tg.sendData(JSON.stringify(data)); // closes the page; the Bot runs it and shows progress in the chat
+    var done = false;
+    function go() { if (!done) { done = true; tg.sendData(JSON.stringify(data)); } } // closes the page; the Bot runs it
+    if (cooling && cloud) {  // the ❄️ 冷氣 page opens with these next time
+      try { cloud.setItem("ac", JSON.stringify({ v: 1, t: ac.t, f: ac.f, c: ac.c }), go); setTimeout(go, 400); return; } catch (e) {}
+    }
+    go();
   }
   // Saved templates live in this person's Telegram cloud storage (synced across their devices).
   var cloud = tg && tg.CloudStorage && tg.isVersionAtLeast && tg.isVersionAtLeast("6.9") ? tg.CloudStorage : null;
@@ -426,7 +472,13 @@
   render();
   if (!family) {
     try {
-      if (cloud) cloud.getItem(KEY, function (err, val) { if (!err) accept(val); });
+      if (cloud) {
+        cloud.getItem(KEY, function (err, val) { if (!err) accept(val); });
+        cloud.getItem("ac", function (err, val) {
+          if (err || !val) return;
+          try { var v = JSON.parse(val); ac.t = clampInt(v.t, 16, 31, ac.t); ac.f = clampInt(v.f, 1, 8, ac.f); ac.c = v.c == null ? null : v.c; render(); } catch (e) {}
+        });
+      }
       else accept(localStorage.getItem(KEY));
     } catch (e) { /* no storage: built-in templates only */ }
   }

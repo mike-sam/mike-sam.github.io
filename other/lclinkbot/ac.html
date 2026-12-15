@@ -28,7 +28,7 @@
   .stepper button { width: 44px; height: 44px; border-radius: 12px; border: 0; font-size: 22px;
                     background: var(--bg); color: var(--accent); }
   input[type=range] { flex: 1; accent-color: var(--accent); height: 32px; }
-  .ico { width: 30px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6;
+  .ico { width: 42px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.6;
          stroke-linecap: round; stroke-linejoin: round; display: block; margin: 0 auto 4px; }
   #off .ico { width: 18px; height: 18px; display: inline-block; vertical-align: -3px; margin: 0 6px 0 0; stroke-width: 2.2; }
   .quick { display: flex; gap: 8px; margin-top: 10px; }
@@ -59,6 +59,7 @@
   </div>
   <div class="quick" role="group" aria-label="常用溫度">
     <button type="button" data-set="t,18">18°</button>
+    <button type="button" data-set="t,20">20°</button>
     <button type="button" data-set="t,22">22°</button>
     <button type="button" data-set="t,24">24°</button>
     <button type="button" data-set="t,26">26°</button>
@@ -74,17 +75,18 @@
   </div>
   <div class="quick" role="group" aria-label="常用風量">
     <button type="button" data-set="f,1">1</button>
-    <button type="button" data-set="f,3">3</button>
-    <button type="button" data-set="f,5">5</button>
-    <button type="button" data-set="f,7">7</button>
+    <button type="button" data-set="f,2">2</button>
+    <button type="button" data-set="f,4">4</button>
+    <button type="button" data-set="f,6">6</button>
+    <button type="button" data-set="f,8">8</button>
   </div>
 </div>
 
 <div class="card">
   <div class="row"><span class="label">循環</span></div>
   <div class="seg" role="group" aria-label="循環">
-    <button type="button" data-c="inner"><svg class="ico" viewBox="0 0 32 20" aria-hidden="true"><path d="M3 15h26M6 15l2.5-6.5A2 2 0 0 1 10.4 7h11.2a2 2 0 0 1 1.9 1.5L26 15"/><circle cx="9" cy="16.5" r="1.6"/><circle cx="23" cy="16.5" r="1.6"/><path d="M12.5 12a3.5 3 0 1 1 6.5 1.2"/><path d="M19.6 10.4l-.4 2.9-2.7-1"/></svg>內循環</button>
-    <button type="button" data-c="outer"><svg class="ico" viewBox="0 0 32 20" aria-hidden="true"><path d="M3 15h26M6 15l2.5-6.5A2 2 0 0 1 10.4 7h11.2a2 2 0 0 1 1.9 1.5L26 15"/><circle cx="9" cy="16.5" r="1.6"/><circle cx="23" cy="16.5" r="1.6"/><path d="M1 4.5h9c3 0 4 3 7 3h14"/><path d="M28 5l3 2.5-3 2.5"/></svg>外循環</button>
+    <button type="button" data-c="inner"><svg class="ico" viewBox="0 0 32 20" aria-hidden="true"><path d="M4.2 15C3.1 15 2.4 14.3 2.4 13.3c0-1.6 1-2.6 3.2-2.9l3.9-.6c1.7-2.6 3.8-3.9 6.7-3.9 3.1 0 5.1 1.3 7 3.8l3.6.6c1.9.3 2.8 1.4 2.8 2.9 0 1.1-.6 2.1-1.8 2.1h-1.2a2.4 2.4 0 0 1-4.8 0h-9.6a2.4 2.4 0 0 1-4.8 0Z" style="fill:currentColor"/><g style="stroke:var(--bg)" stroke-width="1.5"><path d="M20.6 9.3h-7.2a1.6 1.6 0 0 0 0 3.2h5.6"/><path d="M17.6 11l1.5 1.5-1.5 1.5"/></g></svg>內循環</button>
+    <button type="button" data-c="outer"><svg class="ico" viewBox="0 0 32 20" aria-hidden="true"><path d="M4.2 15C3.1 15 2.4 14.3 2.4 13.3c0-1.6 1-2.6 3.2-2.9l3.9-.6c1.7-2.6 3.8-3.9 6.7-3.9 3.1 0 5.1 1.3 7 3.8l3.6.6c1.9.3 2.8 1.4 2.8 2.9 0 1.1-.6 2.1-1.8 2.1h-1.2a2.4 2.4 0 0 1-4.8 0h-9.6a2.4 2.4 0 0 1-4.8 0Z"/><path d="M1.2 4.2c3.4 0 5.5.9 7.7 3.1 2.3 2.3 4.6 4 9.9 4"/><path d="M17.2 9.8l1.7 1.5-1.7 1.5"/></svg>外循環</button>
   </div>
 </div>
 
