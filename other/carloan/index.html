@@ -45,6 +45,7 @@ table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:ta
 th,td{padding:6px 6px;text-align:right;border-bottom:1px solid var(--line)}
 th:first-child,td:first-child{text-align:left}
 th{color:var(--mut);font-weight:500}
+td.hi{color:#e0705a}td.lo{color:#5fae7a}
 tr.now td{background:color-mix(in srgb,var(--acc) 10%,transparent)}
 .bar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--line);margin-top:3px}
 .bar i{display:block;background:var(--acc)}
@@ -155,10 +156,10 @@ h2{font-size:17px;margin:0 0 10px}
   <div class="card">
     <h2>每年利息分布</h2>
     <table>
-      <thead><tr><th>年</th><th>78 法则利息</th><th>递减本金利息</th><th>年底未还本金 (78 / 递减)</th></tr></thead>
+      <thead><tr><th>年</th><th>Flat 平均摊</th><th>78 法则利息</th><th>递减本金利息</th><th>年底未还本金 (78 / 递减)</th></tr></thead>
       <tbody id="e-tb"></tbody>
     </table>
-    <p class="note">78 法则把利息往前期堆，所以前几年还的大多是利息、本金减得慢，提早还清就吃亏。</p>
+    <p class="note">「Flat 平均摊」是 flat rate 字面上的样子：总利息平均分到每一年，每年一样。实际上银行用 78 法则记账，利息头重尾轻，前几年比平均多、后几年比平均少（绿色比平均少，红色比平均多）。所以前几年还的大多是利息、本金减得慢，提早还清就吃亏。递减本金也是头重尾轻，但比 78 法则平缓一些。</p>
   </div>
 </section>
 
@@ -324,13 +325,14 @@ function early(){
   // yearly table (no extra payments: the plain schedule)
   let rows='',bl=p,b78=p,t=0;
   for(let yr=1;yr<=Math.ceil(N/12);yr++){
-    let i78=0,irb=0;const t0=t+1;
+    let i78=0,irb=0,ifl=0;const t0=t+1;
     for(let mo=0;mo<12&&t<N;mo++,t++){
-      const a=I*(N-t)/S;i78+=a;b78-=m-a;
+      const a=I*(N-t)/S;i78+=a;b78-=m-a;ifl+=I/N;
       const ir=bl*rr;irb+=ir;bl-=m-ir;
     }
     const now=paid>(yr-1)*12&&paid<=yr*12,lab=ds?`${yr}<br><small>${ymd(addMonths(ds,t0)).slice(0,7)}～${ymd(addMonths(ds,t)).slice(0,7)}</small>`:yr;
-    rows+=`<tr${now?' class="now"':''}><td>${lab}</td><td>${rm(i78)}</td><td>${rm(irb)}</td><td>${rm(Math.max(0,b78))} / ${rm(Math.max(0,bl))}</td></tr>`;
+    const cmp=v=>v>ifl+.005?'hi':v<ifl-.005?'lo':'';
+    rows+=`<tr${now?' class="now"':''}><td>${lab}</td><td>${rm(ifl)}</td><td class="${cmp(i78)}">${rm(i78)}</td><td class="${cmp(irb)}">${rm(irb)}</td><td>${rm(Math.max(0,b78))} / ${rm(Math.max(0,bl))}</td></tr>`;
   }
   $('#e-tb').innerHTML=rows;
 }
