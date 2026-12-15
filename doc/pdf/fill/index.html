@@ -649,7 +649,7 @@ document.addEventListener('selectionchange',()=>{if(document.activeElement===edi
 function syncEdi(){
   if(!cur||!cur.el||edi.parentElement!==$('#pages'))return;const tx=cur.el.querySelector('.tx');if(!tx)return;
   const cs=getComputedStyle(tx),fs=parseFloat(cs.fontSize)||12,k=fs/16,ls=parseFloat(cs.letterSpacing)||0,fr=cur.el.getBoundingClientRect(),pr=$('#pages').getBoundingClientRect();
-  Object.assign(edi.style,{left:fr.left-pr.left+'px',top:fr.top-pr.top+'px',width:fr.width/k+'px',height:fr.height/k+'px',transform:`scale(${k})`,letterSpacing:ls/k+'px',paddingLeft:(parseFloat(cs.paddingLeft)||0)/k+'px',
+  Object.assign(edi.style,{left:fr.left-pr.left+'px',top:fr.top-pr.top+'px',width:(fr.width+(cur.comb?fr.width/cur.comb:0)+4)/k+'px',height:fr.height/k+'px',transform:`scale(${k})`,letterSpacing:ls/k+'px',paddingLeft:(parseFloat(cs.paddingLeft)||0)/k+'px',
     fontFamily:cs.fontFamily,textTransform:cur.comb?'uppercase':'none'});
 }
 function step(d,stay){if(!cur)return;const o=order(),i=o.indexOf(cur),n=o[i+d];if(n)edit(n);else if(stay)say(d>0?'已经是最后一格了。':'已经是第一格了。');else edit(null)}
