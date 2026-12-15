@@ -98,7 +98,7 @@ h1{flex:none;font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;whi
   </div>
   <div id="ed" hidden>
     <span id="edl">文字</span>
-    <input id="edi" autocomplete="off" spellcheck="false" enterkeyhint="next" aria-label="填写内容">
+    <span id="edslot" hidden></span><input id="edi" autocomplete="off" spellcheck="false" enterkeyhint="next" aria-label="填写内容">
     <label class="inkw" title="字和勾选的颜色（所有格子、所有文件）"><input type="color" id="inkc" aria-label="字的颜色"></label><button id="edp" aria-label="上一格">◀</button><button id="edn" aria-label="下一格">▶</button><button id="edd" class="ok">完成</button>
   </div>
   <div id="info" hidden>
@@ -208,6 +208,11 @@ body.picking #pages{cursor:crosshair}body.drawing #view,body.drawing .pg,body.dr
 #ed .ok{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .f.c{border:1.5px dashed var(--fldb);background:var(--fld);border-radius:2px;cursor:pointer}
 .f.c.has{border-color:transparent;background:transparent}
+#pages{position:relative}
+#pages #edi{position:absolute;left:0;top:0;z-index:6;flex:none;min-height:0;margin:0;padding:0;border:0;border-radius:0;outline:none;background:transparent;
+  color:var(--txt,#0a0a0a);caret-color:var(--acc);font-size:16px;line-height:normal;transform-origin:0 0;-webkit-appearance:none;appearance:none}
+.f.editing .tx{visibility:hidden}
+#ed #edi{display:none}
 .f .cr{position:absolute;top:10%;bottom:10%;width:1.5px;margin-left:-.75px;background:var(--acc);pointer-events:none;animation:crb 1s steps(1) infinite}
 .f .cr.cell{width:auto;margin:0;top:0;bottom:0;background:none;box-shadow:inset 0 -3px 0 var(--acc)}
 @keyframes crb{50%{opacity:0}}
@@ -605,16 +610,16 @@ function nextComb(f){
 let cur=null,curBefore=null,fresh=null,freshPre=null;const edi=$('#edi');
 const order=()=>fields.filter(f=>f.t==='t').sort((a,b)=>a.p-b.p||(Math.abs(a.y-b.y)<3?a.x-b.x:a.y-b.y));
 function edit(f){
-  if(cur&&cur.el)cur.el.classList.remove('act');
+  if(cur&&cur.el)cur.el.classList.remove('act','editing');
   if(cur&&cur===fresh){ // a box made by tapping blank space: keep it only if something was typed
     if(!cur.v){fields=fields.filter(x=>x!==cur);if(cur.el)cur.el.remove();syncUi()}else pushUndo(freshPre);
     fresh=freshPre=null;
   }else if(cur&&curBefore&&curBefore.v!==cur.v)pushUndo(curBefore.s);
   cur=f;curBefore=f?{s:snap(),v:f.v}:null;
-  if(!f){$('#ed').hidden=true;edi.blur();showCaret();return}
-  f.el.classList.add('act');$('#ed').hidden=false;
+  if(!f){$('#ed').hidden=true;edi.blur();$('#edslot').after(edi);edi.removeAttribute('style');return}
+  f.el.classList.add('act','editing');$('#ed').hidden=false;if(edi.parentElement!==$('#pages'))$('#pages').append(edi); // stays put between boxes, so the keyboard stays up
   edi.maxLength=524288;edi.setAttribute('autocapitalize',f.comb?'characters':'sentences');
-  edi.value=f.v;$('#edl').textContent=f.comb?f.comb+' 格方框':'文字';
+  edi.value=f.v;$('#edl').textContent=f.comb?f.comb+' 格方框':'文字';syncEdi();
   edi.focus();try{edi.setSelectionRange(f.v.length,f.v.length)}catch(_){}
   requestAnimationFrame(()=>{const r=f.el.getBoundingClientRect(),hd=document.querySelector('header').getBoundingClientRect().bottom;
     const V=$('#view'),vr=V.getBoundingClientRect();let dy=0,dx=0;
@@ -631,7 +636,7 @@ function caretX(f,i){ // points from the box's left edge to before character i
 function caretAt(f,p){const n=[...f.v].length;if(f.comb)return Math.max(0,Math.min(n,Math.floor((p.x-f.x)/(f.w/f.comb))));
   let best=0,bd=Infinity;for(let i=0;i<=n;i++){const d=Math.abs(p.x-f.x-caretX(f,i));if(d<bd){bd=d;best=i}}return best}
 function setCaret(i){if(!cur)return;const off=[...cur.v].slice(0,i).join('').length;edi.focus();try{edi.setSelectionRange(off,off)}catch(_){}showCaret()}
-function showCaret(){document.querySelectorAll('.f .cr').forEach(c=>c.remove());
+function showCaret(){document.querySelectorAll('.f .cr').forEach(c=>c.remove());return; // the input on the box shows the real caret now
   if(!cur||!cur.el||document.activeElement!==edi||edi.selectionStart!==edi.selectionEnd)return;
   const i=[...edi.value.slice(0,edi.selectionStart)].length,c=document.createElement('span');c.className='cr';
   if(cur.comb){c.classList.add('cell');const k=Math.min(i,cur.comb-1);c.style.left=k/cur.comb*100+'%';c.style.width=100/cur.comb+'%'}
@@ -639,6 +644,14 @@ function showCaret(){document.querySelectorAll('.f .cr').forEach(c=>c.remove());
   cur.el.append(c)}
 for(const ev of['keyup','click','focus','blur'])edi.addEventListener(ev,()=>setTimeout(showCaret));
 document.addEventListener('selectionchange',()=>{if(document.activeElement===edi)showCaret()});
+/* the input sits on the box itself, matching its font, size and spacing. Its own font stays 16px, scaled down to the
+   box, because iOS zooms the page into any input whose text is smaller than 16px */
+function syncEdi(){
+  if(!cur||!cur.el||edi.parentElement!==$('#pages'))return;const tx=cur.el.querySelector('.tx');if(!tx)return;
+  const cs=getComputedStyle(tx),fs=parseFloat(cs.fontSize)||12,k=fs/16,ls=parseFloat(cs.letterSpacing)||0,fr=cur.el.getBoundingClientRect(),pr=$('#pages').getBoundingClientRect();
+  Object.assign(edi.style,{left:fr.left-pr.left+'px',top:fr.top-pr.top+'px',width:fr.width/k+'px',height:fr.height/k+'px',transform:`scale(${k})`,letterSpacing:ls/k+'px',paddingLeft:(parseFloat(cs.paddingLeft)||0)/k+'px',
+    fontFamily:cs.fontFamily,textTransform:cur.comb?'uppercase':'none'});
+}
 function step(d,stay){if(!cur)return;const o=order(),i=o.indexOf(cur),n=o[i+d];if(n)edit(n);else if(stay)say(d>0?'已经是最后一格了。':'已经是第一格了。');else edit(null)}
 edi.addEventListener('input',()=>{if(!cur)return;
   if(!cur.comb){cur.v=edi.value;paint(cur);showCaret();return}
@@ -663,6 +676,7 @@ function place(f){
   if(f.t==='t'){const k=pg.el.clientWidth/W,fs=fsOf(f)*k,st=f.el.firstChild.style;st.fontSize=fs+'px';
     if(f.comb){const cw=f.w/f.comb*k,gap=cw-.6*fs;st.letterSpacing=gap+'px';st.paddingLeft=Math.max(0,gap/2)+'px';st.paddingRight='0'}
     else{st.letterSpacing=f.ls?f.ls*k+'px':'';st.paddingLeft=st.paddingRight=''}}
+  if(f===cur)syncEdi();
 }
 function renderPage(pg){pg.lay.textContent='';for(const f of fields)if(f.p===pg.i)mount(f,pg)}
 new ResizeObserver(()=>{for(const f of fields)if(f.el&&f.t==='t')place(f)}).observe($('#pages'));
@@ -727,9 +741,10 @@ function smartBox(pg,x,y){
   return{x:x0/S,y:yc/S-h/S/2,w:Math.min(w/S,pg.vp1.width-x0/S),h:h/S};
 }
 $('#pages').addEventListener('click',e=>{
+  if(e.target===edi)return; // taps inside the box being typed in move the caret natively
   const pg=pgOf(e.target);if(!pg)return;const fe=e.target.closest('.f');
   if(fe&&fe._f.t==='s'){if(mode==='fill'){setMode('adj');select(fe._f)}return}
-  if(mode==='fill'&&fe&&fe._f.t==='t'){const f=fe._f;if(cur!==f)edit(f);setCaret(caretAt(f,ptOf(e,pg)));return} // the caret goes where you tapped
+  if(mode==='fill'&&fe&&fe._f.t==='t'){const f=fe._f;if(cur!==f){edit(f);setCaret(caretAt(f,ptOf(e,pg)))}return} // first tap: cursor at that character; after that the input handles taps itself // the caret goes where you tapped
   if(mode==='fill'&&!fe&&cur){edit(null);return}
   if(mode==='fill'&&!fe){const p=ptOf(e,pg),b=smartBox(pg,p.x,p.y);freshPre=snap();
     const f={t:'t',v:'',...b,id:nid++,p:pg.i};fields.push(f);mount(f,pg);fresh=f;edit(f);return}
