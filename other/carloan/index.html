@@ -296,9 +296,9 @@ function early(){
   const ov=num('#e-o'),ot=$('#e-ot').value,os=$('#e-os');os.hidden=!(ov>0);
   if(ov>0){
     if(ot==='gross'){const kk=(ov+cum[paid])/m,pp=N-Math.round(kk);
-      os.innerHTML=`剩余分期总额 ${rm(ov)} ÷ 月供 ${rm(m)} ≈ <b>还剩 ${kk.toFixed(1)} 期</b>，也就是已供 ${pp} 期。`+(Math.abs(pp-paid)>=1?` 和上面的 ${paid} 期不同，要不要把「已供了几个月」改成 ${pp}？`:' 和上面一致。')+`<br>照这个算，现在结清：78 法则 ${rm(Math.max(0,s78(Math.max(0,Math.min(N,pp)))))}，递减本金 ${rm(rb[Math.max(0,Math.min(N,pp))])}。`}
+      os.innerHTML=`剩余分期总额 ${rm(ov)} ÷ 月供 ${rm(m)} ≈ <b>还剩 ${kk.toFixed(1)} 期</b>，也就是已供 ${pp} 期。`+(Math.abs(pp-paid)>=1?` 和上面的 ${paid} 期不同。<button class="go" data-setk="${pp}">把已供改成 ${pp} 期</button>`:' 和上面一致。')+`<br>照这个算，现在结清：78 法则 ${rm(Math.max(0,s78(Math.max(0,Math.min(N,pp)))))}，递减本金 ${rm(rb[Math.max(0,Math.min(N,pp))])}。`}
     else if(ot==='settle'){const a=Math.abs(ov-set78),b=Math.abs(ov-setRb),near=a<b?'78 法则':'递减本金',dd=Math.min(a,b);
-      os.innerHTML=`银行报价 ${rm(ov)}，最接近 <b>${near}</b>（差 ${rm(dd)}）。`+(dd>Math.max(50,ov*.01)?' 差得较多，可能另有手续费、goodwill 折扣，或已供期数不同（看结清日期是哪一期）。':'')+` 用递减本金算是 ${rm(setRb)}，${ov>setRb?'比报价少 '+rm(ov-setRb):'不比报价少'}。`}
+      os.innerHTML=`银行报价 ${rm(ov)}，最接近<b>${near}</b>（差 ${rm(dd)}）。`+(dd>Math.max(50,ov*.01)?' 差得较多，可能另有手续费、goodwill 折扣，或已供期数不同（看结清日期是哪一期）。':'')+` 用递减本金算是 ${rm(setRb)}，${ov>setRb?'比报价少 '+rm(ov-setRb):'比报价多 '+rm(setRb-ov)}。`}
     else{const n=rr>0&&ov*rr<m?Math.ceil(-Math.log(1-ov*rr/m)/Math.log(1+rr)):NaN,sch=rb[paid];
       os.innerHTML=`剩余本金 ${rm(ov)}，按目前月供 ${rm(m)}、月利率 ${(rr*100).toFixed(4)}%（递减本金）还要 <b>${isFinite(n)?n+' 期':'还不完（月供不够付利息）'}</b>`+(isFinite(n)?`，利息约 ${rm(m*n-ov)}`:'')+`。按时还款的话第 ${paid} 期后应剩 ${rm(sch)}，`+(ov<sch-1?`你的比较少 ${rm(sch-ov)}（多还过），会早 ${Math.max(0,N-paid-n)} 期还完。`:ov>sch+1?`你的比较多 ${rm(ov-sch)}（可能有欠款或已供期数不同）。`:'差不多。')+'（78 法则的贷款通常不看「剩余本金」，以结清报价为准。）'}
   }
@@ -338,6 +338,7 @@ function early(){
 $('#e-k').oninput=()=>{autoK=$('#e-k').value==='';early()};
 $('#e-d').addEventListener('input',()=>{autoK=true;early()});
 $('#e-mb').addEventListener('input',e=>{const t=e.target.dataset.x;if(!t)return;const v=parseFloat(e.target.value);if(v>0)EX[t]=v;else delete EX[t];early()});
+$('#e-os').addEventListener('click',e=>{const v=e.target.dataset&&e.target.dataset.setk;if(v){$('#e-k').value=v;autoK=false;early()}});
 $('#e-xc').onclick=()=>{for(const k in EX)delete EX[k];schedKey='';early()};
 
 conv();early();
