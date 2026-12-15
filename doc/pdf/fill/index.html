@@ -242,6 +242,7 @@ body.m-adj .f.sel[data-lock] .rz{display:none}
 #pick b{flex:none;display:inline-grid;place-items:center;min-width:22px;height:22px;border-radius:11px;background:var(--acc);color:#fff;font-size:13px}
 #pick span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 body.m-adj .f.sel .rz{display:block}
+body.m-adj .f.sel{z-index:4}body.m-adj .f.w.sel{mix-blend-mode:multiply} /* the selected box comes to the front so its handles are reachable; a white-out lets what's under it show while it does */
 #bar{position:fixed;z-index:30;left:50%;transform:translateX(-50%);bottom:max(16px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:2px;padding:6px;border-radius:14px;background:var(--ink);color:var(--bg);box-shadow:0 6px 24px rgba(0,0,0,.3)}
 #bar[hidden]{display:none}
 #bar.fl{transform:none;bottom:auto}
@@ -951,7 +952,10 @@ function hitsAt(pg,p){const m=3/Math.max(.2,p.k); // locked boxes are skipped: t
 $('#pages').addEventListener('pointerdown',e=>{
   if(mode!=='adj'||ptrs.size>1)return;closePick();
   const pg=pgOf(e.target);if(!pg)return;const p=ptOf(e,pg);
-  const onRz=e.target.classList.contains('rz')&&sel&&e.target.parentElement===sel.el&&!sel.lock?e.target.dataset.h:false;
+  let onRz=e.target.classList.contains('rz')&&sel&&e.target.parentElement===sel.el&&!sel.lock?e.target.dataset.h:false;
+  if(!onRz&&sel&&!sel.lock&&sel.el){ // a handle of the selected box wins even when another box lies on top of it
+    const r=sel.el.getBoundingClientRect(),xs={w:r.left,c:r.left+r.width/2,e:r.right},ys={n:r.top,m:r.top+r.height/2,s:r.bottom};let bd=e.pointerType==='mouse'?11:18;
+    for(const h of(sel.t==='s'?['nw','ne','se','sw']:['nw','n','ne','e','se','s','sw','w'])){const x=xs[h.includes('w')?'w':h.includes('e')?'e':'c'],y=ys[h.includes('n')?'n':h.includes('s')?'s':'m'],d=Math.hypot(e.clientX-x,e.clientY-y);if(d<bd){bd=d;onRz=h}}}
   const hits=drawMode?[]:onRz?[sel]:hitsAt(pg,p);
   if(!hits.length){hadSel=!!sel;select(null);
     if(e.pointerType==='mouse'||e.pointerType==='pen'||drawMode){e.preventDefault();const b=document.createElement('div');b.className='band';pg.lay.append(b);
