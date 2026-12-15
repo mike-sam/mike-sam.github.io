@@ -57,6 +57,7 @@
   .wait .sec { min-width: 84px; padding: 5px 8px; border-radius: 9px; border: 0; background: var(--bg); color: var(--text);
                font-size: 13.5px; font-variant-numeric: tabular-nums; }
   .wait .sec.off { color: var(--hint); }
+  .hint { color: var(--hint); font-size: 11.5px; padding: 0 0 6px 74px; margin-top: -3px; }
   .row { display: flex; gap: 6px; margin-top: 10px; }
   .row input { flex: 1; min-width: 0; font-size: 15px; border: 0; border-radius: 10px; height: 38px; padding: 0 10px;
                background: var(--card); color: var(--text); }
@@ -77,7 +78,11 @@
   .adds button:disabled { opacity: .4; }
   .stepper { display: flex; align-items: center; gap: 6px; }
   .stepper { margin-top: 4px; width: 100%; }
-  .stepper .mini .ic { width: 22px; height: 22px; vertical-align: middle; margin: 0; }
+  .sub .pm, .pm { width: 58px; height: 38px; padding: 0; border: 0; border-radius: 10px; background: var(--bg); color: var(--accent);
+        display: inline-flex; align-items: center; justify-content: center; gap: 1px; flex: none; }
+  .pm:disabled { opacity: .35; }
+  .pm .sign { font-size: 18px; font-weight: 600; line-height: 1; color: inherit; width: auto; }
+  .stepper .pm .ic { width: 22px; height: 22px; margin: 0; vertical-align: middle; }
   .stepper b { min-width: 58px; text-align: center; font-weight: 600; font-size: 14.5px; }
 </style>
 </head>
@@ -225,6 +230,11 @@
     }
     return el("span", "emo", EMOJI[a] || "");
   }
+  function signed(b, sign, a) {  // "− icon" / "＋ icon": a stepper button that says what it does
+    var mark = el("span", "sign", sign);  // − on the left, ＋ on the right
+    if (sign === "＋") { b.appendChild(icon(a)); b.appendChild(mark); } else { b.appendChild(mark); b.appendChild(icon(a)); }
+    return b;
+  }
   function labelled(b, a, prefix) {  // a button showing [prefix] icon name
     var text = b.textContent; b.textContent = prefix || "";
     b.appendChild(icon(a)); b.appendChild(document.createTextNode(text)); return b;
@@ -302,15 +312,15 @@
       }
       if (on && action(state, k) === "ac_on") {
         var s3 = el("div", "sub");
-        s3.appendChild(el("span", null, "溫度／風量（這次；和冷氣頁共用）"));
+        s3.appendChild(el("span", null, "溫度／風量（這次）"));
         var row1 = el("div", "stepper");
-        var colder = button("mini edit", "", function () { ac.t = Math.max(16, ac.t - 1); }, "降低溫度"); colder.appendChild(icon("cold"));
-        var hotter = button("mini edit", "", function () { ac.t = Math.min(31, ac.t + 1); }, "提高溫度"); hotter.appendChild(icon("hot"));
+        var colder = signed(button("pm edit", "", function () { ac.t = Math.max(16, ac.t - 1); }, "降低溫度"), "−", "cold");
+        var hotter = signed(button("pm edit", "", function () { ac.t = Math.min(31, ac.t + 1); }, "提高溫度"), "＋", "hot");
         colder.disabled = ac.t <= 16; hotter.disabled = ac.t >= 31;
         row1.appendChild(colder); row1.appendChild(el("b", null, ac.t + "°C")); row1.appendChild(hotter);
         var row2 = el("div", "stepper");
-        var slower = button("mini edit", "", function () { ac.f = Math.max(1, ac.f - 1); }, "降低風量"); slower.appendChild(icon("fan_low"));
-        var faster = button("mini edit", "", function () { ac.f = Math.min(8, ac.f + 1); }, "提高風量"); faster.appendChild(icon("fan_high"));
+        var slower = signed(button("pm edit", "", function () { ac.f = Math.max(1, ac.f - 1); }, "降低風量"), "−", "fan_low");
+        var faster = signed(button("pm edit", "", function () { ac.f = Math.min(8, ac.f + 1); }, "提高風量"), "＋", "fan_high");
         slower.disabled = ac.f <= 1; faster.disabled = ac.f >= 8;
         row2.appendChild(slower); row2.appendChild(el("b", null, "第 " + ac.f + " 檔")); row2.appendChild(faster);
         s3.appendChild(row1); s3.appendChild(row2);
@@ -335,6 +345,7 @@
           function () { if (!family) x[1] = x[1] ? 0 : 1; }, "切換等待"));
         if (!family) w.appendChild(button("mini edit", "＋", function () { x[1] = 1; x[0] = Math.min(MAX_WAIT, x[0] < 5 ? 5 : x[0] + 5); }, "增加等待"));
         wrap.appendChild(w);
+        if (!family) wrap.appendChild(el("div", "hint", x[1] ? "點秒數＝取消等待" : "點一下恢復等待"));
       }
       box.appendChild(wrap);
     });

@@ -28,6 +28,8 @@
   .stepper button { width: 44px; height: 44px; border-radius: 12px; border: 0; font-size: 22px;
                     background: var(--bg); color: var(--accent); }
   input[type=range] { flex: 1; accent-color: var(--accent); height: 32px; }
+  .stepper button.pm { width: 58px; display: inline-flex; align-items: center; justify-content: center; gap: 1px; font-size: 19px; font-weight: 600; padding: 0; }
+  .pm svg { width: 24px; height: 24px; }
   .ico { width: 42px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.6;
          stroke-linecap: round; stroke-linejoin: round; display: block; margin: 0 auto 4px; }
   #off .ico { width: 18px; height: 18px; display: inline-block; vertical-align: -3px; margin: 0 6px 0 0; stroke-width: 2.2; }
@@ -129,6 +131,31 @@
 
   document.getElementById("t").addEventListener("input", function (e) { state.t = +e.target.value; render(); tick(); });
   document.getElementById("f").addEventListener("input", function (e) { state.f = +e.target.value; render(); tick(); });
+  // − / ＋ with a picture: thermometers (cold / hot) and fans (half / full), as on the 🧩 組合 page.
+  (function () {
+    function thermo(color, level) {
+      return '<rect x="9.4" y="2.2" width="5.2" height="14" rx="2.6" fill="none" stroke="' + color + '" stroke-width="1.6"/>' +
+        '<circle cx="12" cy="17.6" r="4.4" fill="' + color + '"/>' +
+        '<rect x="10.9" y="' + level + '" width="2.2" height="' + (16 - level) + '" fill="' + color + '"/>';
+    }
+    function fan(full) {
+      var out = "";
+      for (var i = 0; i < 8; i++) {
+        var on = full || i % 2 === 0;
+        out += '<ellipse cx="12" cy="5.6" rx="1.75" ry="3.6" transform="rotate(' + (i * 45) + ' 12 12) rotate(18 12 5.6)" ' +
+          (on ? 'style="fill:currentColor"' : 'fill="none" style="stroke:currentColor" stroke-width=".9" stroke-dasharray="1.5 1.1"') + "/>";
+      }
+      return out + '<circle cx="12" cy="12" r="2.9" style="fill:var(--bg)"/><circle cx="12" cy="12" r="2.1" style="fill:currentColor"/>';
+    }
+    var pics = { "t,-1": thermo("#4dabf7", 11.5), "t,1": thermo("#fa5252", 4.5), "f,-1": fan(false), "f,1": fan(true) };
+    document.querySelectorAll("[data-step]").forEach(function (b) {
+      var key = b.getAttribute("data-step"), sign = key.indexOf("-") > 0 ? "−" : "＋";
+      if (!pics[key]) return;
+      b.classList.add("pm");
+      var pic = '<svg viewBox="0 0 24 24" aria-hidden="true" style="color:var(--text)">' + pics[key] + "</svg>", mark = "<span>" + sign + "</span>";
+      b.innerHTML = sign === "＋" ? pic + mark : mark + pic;  // − on the left, ＋ on the right
+    });
+  })();
   document.querySelectorAll("[data-step]").forEach(function (b) {
     b.addEventListener("click", function () {
       var p = b.getAttribute("data-step").split(","), k = p[0], d = +p[1];
