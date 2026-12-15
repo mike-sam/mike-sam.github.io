@@ -206,11 +206,13 @@ body.picking #pages{cursor:crosshair}body.drawing #view,body.drawing .pg,body.dr
 .f.t.act{outline:2.5px solid var(--acc);outline-offset:1px;background:rgba(200,55,30,.2);z-index:2}
 .f.t.act .tx::after{content:"";width:1.5px;height:70%;background:var(--acc);animation:blink 1s steps(1) infinite}
 @keyframes blink{50%{opacity:0}}
-#ed{flex-basis:100%;display:flex;gap:6px;align-items:center}
+#ed{flex-basis:100%;display:flex;gap:6px;align-items:center;padding-top:2px}
+header:has(#ed:not([hidden])) #tabs{max-height:0;opacity:0;padding-top:0;margin-top:0;border-top-color:transparent} /* typing: the tabs step aside */
+@media (pointer:coarse){#edp,#edn{display:none}} /* the iPhone keyboard has its own ^ ∨ */
 #ed[hidden]{display:none}
 #edl{font-size:13px;color:var(--mut);white-space:nowrap}
 #edi{flex:1;min-height:44px;font:inherit;font-size:17px;padding:0 12px;border:2px solid var(--acc);border-radius:10px;background:var(--pan);color:var(--ink);outline:none}
-#ed button{min-width:44px;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--pan);font-size:15px;padding:0 10px}
+#ed button{min-width:40px;min-height:34px;border:1px solid var(--line);border-radius:9px;background:var(--pan);font-size:14px;padding:0 12px}
 #ed .ok{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .f.c{border:1.5px dashed var(--fldb);background:var(--fld);border-radius:2px;cursor:pointer}
 .f.c.has{border-color:transparent;background:transparent}
@@ -225,7 +227,7 @@ body.picking #pages{cursor:crosshair}body.drawing #view,body.drawing .pg,body.dr
 .f .cr.cell{width:auto;margin:0;top:0;bottom:0;background:none;box-shadow:inset 0 -3px 0 var(--acc)}
 @keyframes crb{50%{opacity:0}}
 .f.c svg{display:block;width:100%;height:100%;pointer-events:none;color:var(--txt,#0a0a0a)}
-.inkw{flex:none;display:inline-grid;place-items:center;width:40px;height:44px}.inkw input{width:30px;height:30px;padding:0;border:1px solid var(--line);border-radius:8px;background:none;cursor:pointer}
+.inkw{flex:none;display:inline-grid;place-items:center;width:36px;height:34px}.inkw input{width:26px;height:26px;padding:0;border:1px solid var(--line);border-radius:8px;background:none;cursor:pointer}
 body.m-adj .f{touch-action:none;cursor:move;border:1.5px dashed var(--fldb)}
 body.m-adj .f .tx{cursor:move}
 .f.sel{outline:2px solid var(--acc);outline-offset:1px}
