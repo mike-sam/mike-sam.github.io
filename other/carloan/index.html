@@ -31,6 +31,9 @@ input:focus,select:focus{outline:2px solid var(--acc);outline-offset:1px}
 .kv span{font-size:13px;color:var(--mut)}
 .kv.hi{outline:2px solid var(--acc)}
 .note{font-size:13px;color:var(--mut);margin:10px 0 0}
+.go{font:inherit;font-size:14px;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:8px 14px;cursor:pointer;margin-top:10px}
+.go.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.carry{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 12px;padding:10px 12px;border-radius:10px;background:var(--bg);font-size:14px}.carry[hidden]{display:none}.carry .go{margin:0}
 .diff{font-size:15px;margin:12px 0 0;padding:10px 12px;border-radius:10px;background:var(--bg)}
 .diff b{color:var(--acc)}
 table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
@@ -94,6 +97,7 @@ h2{font-size:17px;margin:0 0 10px}
       <div class="kv"><span>总还款</span><b id="c-t">–</b></div>
     </div>
     <p class="note" id="c-n"></p>
+    <button class="go" id="c-go">用这组数字算提早还清 →</button>
   </div>
   <details class="card steps" open><summary>计算过程</summary><ol id="c-steps"></ol></details>
 </section>
@@ -101,6 +105,7 @@ h2{font-size:17px;margin:0 0 10px}
 <!-- ---------------- 提早还清 ---------------- -->
 <section id="early" hidden>
   <div class="card">
+    <p class="carry" id="e-carry" hidden><span id="e-ct"></span><button class="go pri" id="e-use">带入</button><button class="go" id="e-no">不用</button></p>
     <div class="grid">
       <label>贷款额 (RM)<input id="e-p" type="number" inputmode="decimal" value="100000" min="0" step="1000"></label>
       <label>Flat rate (% 每年)<input id="e-r" type="number" inputmode="decimal" value="3" min="0" step="0.01"></label>
@@ -164,6 +169,20 @@ document.querySelectorAll('[role=tab]').forEach(b=>b.onclick=()=>{
   $('#conv').hidden=b.dataset.t!=='conv';$('#early').hidden=b.dataset.t!=='early';
   history.replaceState(null,'','#'+b.dataset.t);
 });
+/* carry the conversion tab's loan over to the early-settlement tab, if wanted */
+let cv=null,skip='';
+const cvKey=()=>cv&&[cv.p,cv.y,cv.flat.toFixed(4)].join();
+function useConv(){if(!cv)return;$('#e-p').value=cv.p;$('#e-y').value=cv.y;$('#e-r').value=+cv.flat.toFixed(4);$('#e-carry').hidden=true;early()}
+function offerConv(){
+  const same=cv&&num('#e-p')===cv.p&&num('#e-y')===cv.y&&Math.abs(num('#e-r')-cv.flat)<5e-5;
+  if(!cv||same||skip===cvKey()){$('#e-carry').hidden=true;return}
+  $('#e-ct').innerHTML=`换算页的贷款：<b>RM${n0(cv.p)} · ${cv.y} 年 · flat ${+cv.flat.toFixed(4)}%</b>`+(cv.known==='eir'?`（由 EIR ${cv.r}% 换算）`:'')+'，要带入吗？';
+  $('#e-carry').hidden=false;
+}
+$('#e-use').onclick=useConv;
+$('#e-no').onclick=()=>{skip=cvKey();$('#e-carry').hidden=true};
+$('#c-go').onclick=()=>{useConv();document.querySelector('[data-t=early]').click();scrollTo({top:0,behavior:'smooth'})};
+document.querySelector('[data-t=early]').addEventListener('click',()=>offerConv());
 if(location.hash==='#early')document.querySelector('[data-t=early]').click();
 
 /* conversion */
@@ -185,6 +204,7 @@ function conv(){
   else{eir=r;m=payment(p,r/1200,n);flat=(m*n-p)/p/y*100}
   const ok=p>0&&n>0&&r>=0;
   const out=known==='flat'?eir:flat;
+  cv=ok?{p,y,flat,r,known}:null;$('#c-go').disabled=!ok;
   $('#c-o').textContent=ok?pct(out):'–';$('#c-o').dataset.v=ok?out:'';
   $('#c-m').textContent=ok?rm(m):'–';
   $('#c-i').textContent=ok?rm(m*n-p):'–';
