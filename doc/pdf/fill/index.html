@@ -208,6 +208,9 @@ body.picking #pages{cursor:crosshair}body.drawing #view,body.drawing .pg,body.dr
 #ed .ok{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .f.c{border:1.5px dashed var(--fldb);background:var(--fld);border-radius:2px;cursor:pointer}
 .f.c.has{border-color:transparent;background:transparent}
+.f .cr{position:absolute;top:10%;bottom:10%;width:1.5px;margin-left:-.75px;background:var(--acc);pointer-events:none;animation:crb 1s steps(1) infinite}
+.f .cr.cell{width:auto;margin:0;top:0;bottom:0;background:none;box-shadow:inset 0 -3px 0 var(--acc)}
+@keyframes crb{50%{opacity:0}}
 .f.c svg{display:block;width:100%;height:100%;pointer-events:none;color:var(--txt,#0a0a0a)}
 .inkw{flex:none;display:inline-grid;place-items:center;width:40px;height:44px}.inkw input{width:30px;height:30px;padding:0;border:1px solid var(--line);border-radius:8px;background:none;cursor:pointer}
 body.m-adj .f{touch-action:none;cursor:move;border:1.5px dashed var(--fldb)}
@@ -608,7 +611,7 @@ function edit(f){
     fresh=freshPre=null;
   }else if(cur&&curBefore&&curBefore.v!==cur.v)pushUndo(curBefore.s);
   cur=f;curBefore=f?{s:snap(),v:f.v}:null;
-  if(!f){$('#ed').hidden=true;edi.blur();return}
+  if(!f){$('#ed').hidden=true;edi.blur();showCaret();return}
   f.el.classList.add('act');$('#ed').hidden=false;
   edi.maxLength=524288;edi.setAttribute('autocapitalize',f.comb?'characters':'sentences');
   edi.value=f.v;$('#edl').textContent=f.comb?f.comb+' 格方框':'文字';
@@ -619,11 +622,30 @@ function edit(f){
     if(r.left<vr.left+8||r.right>vr.right-8)dx=r.left-vr.left-24;
     if(dx||dy)V.scrollBy({left:dx,top:dy,behavior:'smooth'})});
 }
+/* caret: tapping a filled box puts the cursor at that character; a blinking line shows where typing goes */
+function caretX(f,i){ // points from the box's left edge to before character i
+  if(f.comb)return Math.min(i,f.comb)*f.w/f.comb;
+  const fs=fsOf(f),cx=caretX.c||(caretX.c=document.createElement('canvas').getContext('2d'));cx.font=`${fs}px Helvetica,Arial,"PingFang SC","Noto Sans SC",sans-serif`;
+  let x=fs*.12;const ch=[...f.v];for(let k=0;k<i&&k<ch.length;k++)x+=cx.measureText(ch[k]).width+(f.ls||0);return x;
+}
+function caretAt(f,p){const n=[...f.v].length;if(f.comb)return Math.max(0,Math.min(n,Math.floor((p.x-f.x)/(f.w/f.comb))));
+  let best=0,bd=Infinity;for(let i=0;i<=n;i++){const d=Math.abs(p.x-f.x-caretX(f,i));if(d<bd){bd=d;best=i}}return best}
+function setCaret(i){if(!cur)return;const off=[...cur.v].slice(0,i).join('').length;edi.focus();try{edi.setSelectionRange(off,off)}catch(_){}showCaret()}
+function showCaret(){document.querySelectorAll('.f .cr').forEach(c=>c.remove());
+  if(!cur||!cur.el||document.activeElement!==edi||edi.selectionStart!==edi.selectionEnd)return;
+  const i=[...edi.value.slice(0,edi.selectionStart)].length,c=document.createElement('span');c.className='cr';
+  if(cur.comb){c.classList.add('cell');const k=Math.min(i,cur.comb-1);c.style.left=k/cur.comb*100+'%';c.style.width=100/cur.comb+'%'}
+  else c.style.left=caretX(cur,i)/cur.w*100+'%';
+  cur.el.append(c)}
+for(const ev of['keyup','click','focus','blur'])edi.addEventListener(ev,()=>setTimeout(showCaret));
+document.addEventListener('selectionchange',()=>{if(document.activeElement===edi)showCaret()});
 function step(d,stay){if(!cur)return;const o=order(),i=o.indexOf(cur),n=o[i+d];if(n)edit(n);else if(stay)say(d>0?'已经是最后一格了。':'已经是第一格了。');else edit(null)}
 edi.addEventListener('input',()=>{if(!cur)return;
-  if(!cur.comb){cur.v=edi.value;paint(cur);return}
-  let ch=[...edi.value];
-  if(ch.length<cur.comb){cur.v=edi.value;paint(cur);return}
+  if(!cur.comb){cur.v=edi.value;paint(cur);showCaret();return}
+  let ch=[...edi.value];const at=edi.selectionStart,mid=at!=null&&at<edi.value.length;
+  if(mid&&ch.length===cur.comb+1){ // typing inside a full row overwrites the next cell instead of pushing a character out
+    const i=[...edi.value.slice(0,at)].length;ch.splice(i,1);edi.value=ch.join('');const off=ch.slice(0,i).join('').length;edi.setSelectionRange(off,off)}
+  if(ch.length<cur.comb||(mid&&ch.length<=cur.comb)){cur.v=edi.value;paint(cur);showCaret();return}
   // full (or pasted past the end): spill the rest into the following comb rows
   cur.v=ch.slice(0,cur.comb).join('');paint(cur);ch=ch.slice(cur.comb);let last=cur;
   while(ch.length){const n=nextComb(last);if(!n)break;n.v=ch.slice(0,n.comb).join('');ch=ch.slice(n.comb);paint(n);last=n}
@@ -707,7 +729,7 @@ function smartBox(pg,x,y){
 $('#pages').addEventListener('click',e=>{
   const pg=pgOf(e.target);if(!pg)return;const fe=e.target.closest('.f');
   if(fe&&fe._f.t==='s'){if(mode==='fill'){setMode('adj');select(fe._f)}return}
-  if(mode==='fill'&&fe&&fe._f.t==='t'){edit(fe._f);return}
+  if(mode==='fill'&&fe&&fe._f.t==='t'){const f=fe._f;if(cur!==f)edit(f);setCaret(caretAt(f,ptOf(e,pg)));return} // the caret goes where you tapped
   if(mode==='fill'&&!fe&&cur){edit(null);return}
   if(mode==='fill'&&!fe){const p=ptOf(e,pg),b=smartBox(pg,p.x,p.y);freshPre=snap();
     const f={t:'t',v:'',...b,id:nid++,p:pg.i};fields.push(f);mount(f,pg);fresh=f;edit(f);return}
