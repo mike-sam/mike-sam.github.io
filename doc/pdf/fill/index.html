@@ -18,7 +18,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#151412,#ece8e2);--mut:light-dark(#625d56,#a8a198);--pan:light-dark(#fff,#24211e);--line:light-dark(#cdc7be,#3b3631);--acc:#c8371e;--fld:rgba(200,55,30,.09);--fldb:rgba(200,55,30,.6)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-html{height:100%}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",-apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;-webkit-text-size-adjust:100%;display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;touch-action:pan-x pan-y}
+html{height:100%}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",-apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;-webkit-text-size-adjust:100%;display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;touch-action:manipulation}
 button{font:inherit;color:inherit;cursor:pointer}button:focus-visible,label:focus-within{outline:2px solid var(--acc);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -49,7 +49,7 @@ h1{flex:none;font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;whi
 .chk.o2 small{display:block;font-size:12px;opacity:.8;word-break:break-all}
 #fa{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 12px;border-top:1px solid var(--line);font-size:14px}#fa[hidden]{display:none}
 #fa p{margin:0;flex:1 1 260px;color:var(--mut)}
-.seg:has(button:disabled){opacity:.4}.seg button:disabled{cursor:default}
+.seg:has(button:disabled){opacity:.4}.seg button:disabled[aria-pressed=true]{background:none;color:inherit}.seg button:disabled{cursor:default}
 .chk{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:14px;color:var(--mut);white-space:nowrap}.chk input{width:18px;height:18px;accent-color:var(--acc)}
 #info{position:absolute;top:calc(100% + 6px);right:8px;width:min(400px,calc(100vw - 16px));max-height:70vh;overflow:auto;background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:0 12px 40px rgba(0,0,0,.25);font-size:14px;line-height:1.5}
 #info[hidden]{display:none}
@@ -78,6 +78,12 @@ h1{flex:none;font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;whi
     <button class="ib" id="sig" disabled title="加签名" aria-label="加签名"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 16c2.5-.5 3.5-9 6-9 2.2 0-.6 9 2.2 9 2.3 0 2.6-4.5 4.8-4.5 1.6 0 .8 3.5 2.6 3.5 1 0 1.6-.6 2.4-1.4"/><path d="M3 20.5h18"/></svg></button>
     <button class="ib" id="exp" disabled title="保存 PDF" aria-label="保存 PDF"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg></button>
     <button class="ib" id="inf" title="说明" aria-label="说明" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.4"/></svg></button>
+  </div>
+  <div id="tabs" hidden>
+    <div id="tablist" role="tablist" aria-label="打开的文件"></div>
+    <button id="tnew" title="打开新文件（开在新分页）" aria-label="打开新文件">＋</button>
+    <button id="tdup" title="复制目前这份，开在新分页">⧉ 复制</button>
+    <button id="tsplit" hidden title="右边并排显示另一个分页（只能看）">◫ 并排</button>
   </div>
   <div id="sm" hidden>
     <label class="fnl">文件名<input id="o-name" autocomplete="off" spellcheck="false" enterkeyhint="done"></label>
@@ -109,6 +115,7 @@ h1{flex:none;font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;whi
     <p><button class="btn" id="home">回到首页（最近编辑）</button></p>
   </div>
 </header>
+<aside id="ref" hidden><div class="rh"><b id="refn"></b><span>只读参考</span><button id="refsw">改成编辑这份</button><button id="refx" aria-label="关闭并排">✕</button></div><div id="refp"></div></aside>
 <main id="view">
 
 <style>
@@ -158,6 +165,21 @@ body.m-adj .lay{cursor:crosshair}
 .wsw{display:inline-grid;place-items:center;width:40px;height:36px}.wsw input{width:30px;height:30px;padding:0;border:1px solid var(--line);border-radius:8px;background:none;cursor:pointer}
 header,#bar,#pages,#pick,#fa{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 header input,#bar input{-webkit-user-select:text;user-select:text}
+#tabs{display:flex;align-items:flex-end;gap:6px;padding:6px 8px 0;margin:6px -8px -8px;border-top:1px solid var(--line)}#tabs[hidden]{display:none}
+#tablist{flex:1;min-width:0;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}#tablist::-webkit-scrollbar{display:none}
+.tab{flex:none;display:flex;align-items:center;max-width:220px;border:1px solid var(--line);border-bottom:0;border-radius:10px 10px 0 0;background:var(--pan);color:var(--mut)}
+.tab.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}.tab.ref{box-shadow:inset 0 -3px 0 var(--acc)}
+.tab .tn{min-width:0;border:0;background:none;color:inherit;font:inherit;font-size:13px;padding:8px 2px 8px 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.tab .tx{flex:none;width:30px;height:32px;border:0;background:none;color:inherit;opacity:.6;font-size:13px;cursor:pointer}.tab .tx:hover{opacity:1}
+#tabs>button{flex:none;height:32px;margin-bottom:4px;padding:0 10px;border:1px solid var(--line);border-radius:9px;background:var(--pan);color:var(--ink);font:inherit;font-size:13px;cursor:pointer}#tabs>button:disabled{opacity:.4}#tabs>button[hidden]{display:none}
+body.split #view{margin-right:50vw}
+#ref{position:fixed;right:0;bottom:0;width:50vw;z-index:20;background:var(--bg);border-left:2px solid var(--line);display:flex;flex-direction:column}#ref[hidden]{display:none}
+.rh{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line);font-size:14px}.rh b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rh span{flex:1;color:var(--mut);font-size:12px;white-space:nowrap}
+.rh button{flex:none;min-height:32px;padding:0 10px;border:1px solid var(--line);border-radius:9px;background:var(--pan);color:var(--ink);font:inherit;font-size:13px;cursor:pointer}
+#refp{flex:1;overflow:auto;padding:10px;display:grid;gap:14px;justify-items:center;align-content:start}
+.rpg{position:relative;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.18)}.rpg canvas{display:block}
+.rf{position:absolute;display:flex;align-items:center;padding:0 .12em;color:#0a0a0a;font-family:Helvetica,Arial,"PingFang SC","Noto Sans SC",sans-serif;line-height:1;white-space:pre;overflow:hidden;pointer-events:none}.rf span{text-align:center}
+body.home #view{touch-action:manipulation} /* nothing open: let the browser pinch-zoom (and zoom back out) */
 body.picking #pages{cursor:crosshair}body.drawing #view,body.drawing .pg,body.drawing .f{touch-action:none}
 #bar #drawb[aria-pressed=true]{background:var(--bg);color:var(--ink)}body.picking #view,body.picking .pg,body.picking .f{touch-action:none}
 #pp{position:fixed;z-index:45;left:50%;transform:translateX(-50%);bottom:max(10px,env(safe-area-inset-bottom));width:min(calc(100vw - 16px),560px);padding:10px;border-radius:14px;background:var(--ink);color:var(--bg);box-shadow:0 8px 30px rgba(0,0,0,.4);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -656,7 +678,7 @@ function setMode(m){mode=m;document.body.className='m-'+m;closePick();
   edit(null);select(null);syncUi();if(document.activeElement&&document.activeElement.blur)document.activeElement.blur()}
 document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{setDraw(false);if(picking)stopPick();setMode(b.dataset.m)}); // runs after init, so the later lets exist
 function select(f){if(sel&&sel.el)sel.el.classList.remove('sel');sel=f;if(f)f.el.classList.add('sel');syncUi()}
-function syncUi(){
+function syncUi(){document.body.classList.toggle('home',!srcBytes);
   $('#undo').disabled=!undo.length;$('#redo').disabled=!redo.length;$('#exp').disabled=!srcBytes;$('#sig').disabled=!srcBytes;
   $('#bar').hidden=mode!=='adj'||!srcBytes;barPos();document.querySelectorAll('.seg button').forEach(b=>b.disabled=!srcBytes);
   const show=(c,on)=>document.querySelectorAll(c).forEach(e=>e.style.display=on?'':'none');
@@ -1300,14 +1322,14 @@ let docId=null,exported='',lastAuto='';
 const dirty=()=>!!srcBytes&&snap()!==exported; // changed since it was opened or last saved as a PDF
 const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('pdf-fill',1);r.onupgradeneeded=()=>r.result.createObjectStore('docs',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 async function store(mode,fn){const db=await idb();return new Promise((res,rej)=>{const tx=db.transaction('docs',mode),q=fn(tx.objectStore('docs'));tx.oncomplete=()=>{db.close();res(q&&q.result)};tx.onerror=()=>rej(tx.error)})}
-async function autosave(){
-  if(!srcBytes||!docId)return;const s=snap();if(s===lastAuto)return;lastAuto=s;
+async function autosave(force){
+  if(!srcBytes||!docId)return;const s=snap();if(!force&&s===lastAuto)return;lastAuto=s;
   const used={};for(const f of fields)if(f.t==='s'&&imgs[f.img])used[f.img]=imgs[f.img];
   let thumb='';try{const c=pages[0].el.querySelector('canvas'),t=document.createElement('canvas');t.width=96;t.height=Math.round(96*c.height/c.width);t.getContext('2d').drawImage(c,0,0,t.width,t.height);thumb=t.toDataURL('image/jpeg',.6)}catch(_){}
   const rec={id:docId,name:fname,t:Date.now(),n:fields.filter(f=>f.t==='s'||(f.t==='t'&&f.v)||(f.t==='c'&&f.s)).length,src:srcBytes,data:{v:2,name:fname,fields:JSON.parse(s),imgs:used},thumb};
   try{await store('readwrite',st=>st.put(rec));
-    const all=await store('readonly',st=>st.getAll());all.sort((a,b)=>b.t-a.t);
-    for(const r of all.slice(10))await store('readwrite',st=>st.delete(r.id))}catch(e){console.warn('autosave',e)}
+    const open=new Set(tabs.map(t=>t.id)),all=(await store('readonly',st=>st.getAll())).filter(r=>!open.has(r.id));all.sort((a,b)=>b.t-a.t);
+    for(const r of all.slice(Math.max(0,10-open.size)))await store('readwrite',st=>st.delete(r.id))}catch(e){console.warn('autosave',e)}
 }
 setInterval(autosave,3000);
 addEventListener('visibilitychange',()=>{if(document.hidden)autosave()});
@@ -1321,22 +1343,110 @@ async function renderRecent(){
     if(r.thumb)li.querySelector('img').src=r.thumb;else li.querySelector('img').remove();
     li.querySelector('b').textContent=r.name+'.pdf';li.querySelector('span').textContent=when(r.t)+' · 已填 '+r.n+' 项';
     li.querySelector('.rb').onclick=()=>open(null,{buf:new Uint8Array(r.src),restored:r.data,name:r.name,id:r.id,msg:''});
-    li.querySelector('.rx').onclick=async()=>{if(!confirm('从最近编辑删除「'+r.name+'」？这台设备上的这份进度会一起删掉。'))return;await store('readwrite',st=>st.delete(r.id));renderRecent()};
+    li.querySelector('.rx').onclick=async()=>{if(!confirm('从最近编辑删除「'+r.name+'」？这台设备上的这份进度会一起删掉。'))return;await store('readwrite',st=>st.delete(r.id));tabs=tabs.filter(t=>t.id!==r.id);if(refId===r.id)hideRef();renderTabs();renderRecent()};
     ul.append(li)}
 }
-async function open(file,pre){
-  if(!pre&&dirty()&&!confirm('目前的修改还没存成 PDF。\n（进度已自动存在这台设备的「最近编辑」，之后还能接着改。）\n\n要关掉它，打开新文件吗？'))return;
+const newId=()=>'d'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+async function open(file,pre){ // every form opens in its own tab, so nothing open is closed by this
   if(srcBytes)await autosave();
-  const id=pre&&pre.id?pre.id:pre?docId:'d'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  const id=pre&&pre.id?pre.id:pre?docId:newId();
   await openDoc(file,pre);
-  if(srcBytes){docId=id;exported=lastAuto=snap()}
+  if(srcBytes){docId=id;exported=lastAuto=snap();if(!pre)await autosave(true);addTab(docId,fname)}
 }
-$('#home').onclick=async()=>{
-  if(dirty()&&!confirm('目前的修改还没存成 PDF。\n（进度已自动存在「最近编辑」，之后还能接着改。）\n\n要回到首页吗？'))return;
-  await autosave();edit(null);select(null);closePick();
+function goHome(){
+  edit(null);select(null);closePick();hideRef();
   srcBytes=null;docId=null;fields=[];pages=[];undo=[];redo=[];$('#pages').innerHTML='';$('#fa').hidden=true;$('#sm').hidden=true;$('#info').hidden=true;
-  $('#empty').hidden=false;setMode('fill');syncUi();renderRecent();
+  $('#empty').hidden=false;setMode('fill');syncUi();renderRecent();renderTabs();
+}
+$('#home').onclick=async()=>{await autosave();goHome()};
+
+/* ---------- tabs: the open forms, like a browser; each one is its record in IndexedDB ---------- */
+const TK='fill-tabs';let tabs=[],refId=null;
+try{const t=JSON.parse(localStorage.getItem(TK)||'null');if(t&&Array.isArray(t.list))tabs=t.list}catch(_){}
+function keepTabs(){try{localStorage.setItem(TK,JSON.stringify({list:tabs,active:docId}))}catch(_){}}
+function renderTabs(){
+  const box=$('#tabs'),l=$('#tablist');box.hidden=!tabs.length;l.textContent='';
+  for(const t of tabs){const d=document.createElement('div');d.className='tab'+(t.id===docId?' on':'')+(t.id===refId?' ref':'');d.title=t.name+'.pdf（双击改名）';
+    d.innerHTML='<button class="tn" role="tab"></button><button class="tx" aria-label="关闭这个分页">✕</button>';
+    d.firstChild.textContent=t.name;d.firstChild.setAttribute('aria-selected',t.id===docId);
+    d.firstChild.onclick=()=>switchTab(t.id);d.firstChild.ondblclick=()=>renameTab(t.id);d.lastChild.onclick=()=>closeTab(t.id);l.append(d)}
+  $('#tdup').disabled=!docId;$('#tsplit').hidden=!(tabs.length>1&&docId&&matchMedia('(min-width:900px)').matches);
+  $('#tsplit').textContent=refId?'◫ 取消并排':'◫ 并排';
+  const on=l.querySelector('.on');if(on)on.scrollIntoView({block:'nearest',inline:'nearest'});
+  keepTabs();
+}
+function addTab(id,name){const t=tabs.find(x=>x.id===id);if(t)t.name=name;else tabs.push({id,name});renderTabs()}
+async function loadRec(id){try{return await store('readonly',st=>st.get(id))}catch(_){return null}}
+async function switchTab(id){
+  if(id===docId)return;if(srcBytes)await autosave();const r=await loadRec(id);
+  if(!r){tabs=tabs.filter(t=>t.id!==id);renderTabs();say('这个分页的资料找不到了（可能被清除）。');return}
+  const swap=id===refId,prev=docId; // switching to the reference pane's form: they trade places
+  await open(null,{buf:new Uint8Array(r.src),restored:r.data,name:r.name,id:r.id,msg:''});
+  say('已切到「'+r.name+'」。');
+  if(swap&&prev)showRef(prev);else if(refId&&refId===docId)hideRef();else renderTabs();
+}
+async function closeTab(id){
+  const i=tabs.findIndex(t=>t.id===id);if(i<0)return;
+  if(id===docId)await autosave();
+  tabs.splice(i,1);if(id===refId)hideRef();
+  if(id===docId){const n=tabs[i]||tabs[i-1];if(n)await switchTab(n.id);else goHome()}
+  renderTabs();say('已关闭。进度还在首页的「最近编辑」，随时能再打开。');
+}
+async function renameTab(id){
+  const t=tabs.find(x=>x.id===id);if(!t)return;const n=(prompt('文件名',t.name)||'').trim();if(!n||n===t.name)return;
+  t.name=n;
+  if(id===docId){fname=n;$('#o-name').dataset.auto='1';await autosave(true)}
+  else{const r=await loadRec(id);if(r){r.name=n;if(r.data)r.data.name=n;await store('readwrite',st=>st.put(r))}}
+  renderTabs();
+}
+$('#tdup').onclick=async()=>{
+  if(!docId)return;await autosave(true);const r=await loadRec(docId);if(!r)return;
+  const id=newId(),name=r.name+'（副本）',c={...r,id,name,t:Date.now(),data:{...r.data,name}};
+  await store('readwrite',st=>st.put(c));tabs.splice(tabs.findIndex(t=>t.id===docId)+1,0,{id,name});await switchTab(id);
+  say('已复制成新分页「'+name+'」。双击分页可以改名。');
 };
+$('#tnew').onclick=()=>$('#file').click();
+/* side by side: another tab on the right, read-only; only the left one is edited */
+async function showRef(id){
+  const r=await loadRec(id);if(!r||!window.pdfjsLib){hideRef();return}
+  refId=id;document.body.classList.add('split');$('#ref').hidden=false;$('#refn').textContent=r.name;placeRef();renderTabs();setBase();
+  const box=$('#refp');box.textContent='载入中…';
+  const doc=await pdfjsLib.getDocument({...DOCOPT,data:new Uint8Array(r.src)}).promise;box.textContent='';
+  const W=Math.max(200,box.clientWidth-24),dpr=devicePixelRatio||1,fl=(r.data&&r.data.fields)||[],im=(r.data&&r.data.imgs)||{};
+  for(let i=1;i<=doc.numPages;i++){
+    if(refId!==id)break;
+    const pg=await doc.getPage(i),v1=pg.getViewport({scale:1}),k=W/v1.width,vp=pg.getViewport({scale:k*dpr});
+    const wrap=document.createElement('div');wrap.className='rpg';const cv=document.createElement('canvas');cv.width=Math.floor(vp.width);cv.height=Math.floor(vp.height);cv.style.width=W+'px';
+    wrap.append(cv);box.append(wrap);await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
+    for(const f of fl){if(f.p!==i-1)continue;const d=document.createElement('div');d.className='rf';
+      Object.assign(d.style,{left:f.x*k+'px',top:f.y*k+'px',width:f.w*k+'px',height:f.h*k+'px'});
+      if(f.t==='t'&&f.v){d.style.fontSize=fsOf(f)*k+'px';
+        if(f.comb){d.style.display='grid';d.style.gridTemplateColumns=`repeat(${f.comb},1fr)`;for(const ch of [...f.v.toUpperCase()].slice(0,f.comb)){const sp=document.createElement('span');sp.textContent=ch;d.append(sp)}}
+        else d.textContent=f.v}
+      else if(f.t==='c'&&f.s){d.textContent={v:'✓',x:'✗',o:'●'}[f.s]||'';d.style.fontSize=Math.min(f.w,f.h)*k*.9+'px';d.style.justifyContent='center'}
+      else if(f.t==='s'&&im[f.img]){const g=document.createElement('img');g.src=im[f.img];g.alt='';g.style.cssText='width:100%;height:100%';d.append(g)}
+      else if(f.t==='w'&&!f.ink&&!f.lines)d.style.background=f.col||'#fff';
+      else continue;
+      wrap.append(d)}
+  }
+  doc.destroy();
+}
+function hideRef(){if(!refId&&$('#ref').hidden)return;refId=null;document.body.classList.remove('split');$('#ref').hidden=true;$('#refp').textContent='';renderTabs();setBase()}
+function placeRef(){$('#ref').style.top=$('header').getBoundingClientRect().bottom+'px'}
+addEventListener('resize',()=>{if(refId){if(!matchMedia('(min-width:900px)').matches)hideRef();else placeRef()}renderTabs()});
+$('#tsplit').onclick=()=>{
+  if(refId){hideRef();return}
+  const others=tabs.filter(t=>t.id!==docId);if(!others.length)return;
+  if(others.length===1){showRef(others[0].id);return}
+  closePick();const box=$('#pick');box.innerHTML='<p>右边要并排看哪一份？</p>';
+  others.forEach((t,i)=>{const b=document.createElement('button');b.setAttribute('role','menuitem');b.innerHTML=`<b>${i+1}</b><span></span>`;b.lastChild.textContent=t.name;b.onclick=()=>{closePick();showRef(t.id)};box.append(b)});
+  box.hidden=false;const r=$('#tsplit').getBoundingClientRect();box.style.left=Math.max(8,Math.min(innerWidth-box.offsetWidth-8,r.right-box.offsetWidth))+'px';box.style.top=r.bottom+6+'px';
+};
+$('#refx').onclick=hideRef;
+$('#refsw').onclick=()=>{if(refId)switchTab(refId)};
+renderTabs();
+{let act=null;try{act=JSON.parse(localStorage.getItem(TK)||'null').active}catch(_){} // reopen where we left off
+  const first=tabs.find(t=>t.id===act)||null;if(first)switchTab(first.id)}
 renderRecent();
 
 /* ---------- inputs ---------- */
