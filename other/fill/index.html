@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<title>填表</title>
+<title>PDF Fill &amp; Sign</title>
 <meta name="claude:search" content="A free PDF form filler that runs in the browser on phone, tablet or computer. Open a PDF or a photo of a paper form; it finds blank lines, table cells and checkboxes, and you tap to type or tick. Fields can be dragged, resized and given a different font size, then the filled form is saved as a PDF. Similar to Adobe Fill and Sign or Smallpdf form filling.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
@@ -38,7 +38,14 @@ h1{font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;white-space:n
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border:1px solid var(--line);background:var(--pan);border-radius:10px;font-size:15px;white-space:nowrap}
 .btn.pri{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:600}
 .btn[hidden],.ib[hidden]{display:none}
-#sm{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px}#sm[hidden]{display:none}
+#sm{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}#sm[hidden]{display:none}
+.fnl{display:flex;align-items:center;gap:8px;flex:1 1 100%;font-size:14px;color:var(--mut)}
+.fnl input{flex:1;min-width:0;height:40px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
+.chk.o2{white-space:normal;align-items:flex-start;padding-top:6px;min-height:40px}.chk.o2 input{margin-top:2px;flex:none}
+.chk.o2 small{display:block;font-size:12px;opacity:.8;word-break:break-all}
+#fa{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 12px;border-top:1px solid var(--line);font-size:14px}#fa[hidden]{display:none}
+#fa p{margin:0;flex:1 1 260px;color:var(--mut)}
+.seg:has(button:disabled){opacity:.4}.seg button:disabled{cursor:default}
 .chk{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:14px;color:var(--mut);white-space:nowrap}.chk input{width:18px;height:18px;accent-color:var(--acc)}
 #info{position:absolute;top:calc(100% + 6px);right:8px;width:min(400px,calc(100vw - 16px));max-height:70vh;overflow:auto;background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:0 12px 40px rgba(0,0,0,.25);font-size:14px;line-height:1.5}
 #info[hidden]{display:none}
@@ -51,7 +58,7 @@ h1{font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;white-space:n
 </style>
 <header>
   <div class="tb">
-    <h1>填表</h1>
+    <h1>PDF Fill &amp; Sign</h1>
     <label class="ib pri" for="file" title="打开 PDF / 照片" aria-label="打开 PDF 或照片"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A2 2 0 0 1 5 5.5h4l2 2h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></label>
     <input id="file" type="file" accept="application/pdf,.pdf,image/*">
     <div class="seg" role="group" aria-label="模式">
@@ -69,10 +76,15 @@ h1{font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;white-space:n
     <button class="ib" id="inf" title="说明" aria-label="说明" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.4"/></svg></button>
   </div>
   <div id="sm" hidden>
-    <label class="chk" title="把表单字段压成普通内容，别人无法再修改字段"><input type="checkbox" id="o-flat" checked> 拍平 (flatten)</label>
-    <label class="chk" title="夹带空白原件和格子资料，下次用本工具打开可继续编辑"><input type="checkbox" id="o-meta" checked> 保留可再编辑资料</label>
-    <button class="btn pri" id="sv-go">下载 PDF</button>
+    <label class="fnl">文件名<input id="o-name" autocomplete="off" spellcheck="false" enterkeyhint="done"></label>
+    <label class="chk o2"><input type="checkbox" id="o-keep" checked><span>自己留底，可继续编辑<small id="o-kn"></small></span></label>
+    <label class="chk o2"><input type="checkbox" id="o-send" checked><span>给别人，已拍平不能再改<small id="o-sn"></small></span></label>
+    <button class="btn pri" id="sv-go">下载</button>
     <button class="btn" id="sv-share" hidden>分享…</button>
+  </div>
+  <div id="fa" hidden>
+    <p id="fa-t"></p>
+    <button class="btn pri" id="fa-cv">转成可修改的格子</button><button class="btn" id="fa-rm">全部清除</button><button class="btn" id="fa-x">保留</button>
   </div>
   <div id="ed" hidden>
     <span id="edl">文字</span>
@@ -87,7 +99,7 @@ h1{font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;white-space:n
       <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 13L4 8l5-5"/><path d="M4 8h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></dt><dd>撤销 / 重做，任何修改都能退回。</dd>
       <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M7.5 10.5h6M10.5 7.5v6M20 20l-4.5-4.5"/></svg></dt><dd>放大缩小表格。也可以在表格上用两指捏合，工具栏不会跟着动。</dd>
       <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 16c2.5-.5 3.5-9 6-9 2.2 0-.6 9 2.2 9 2.3 0 2.6-4.5 4.8-4.5 1.6 0 .8 3.5 2.6 3.5 1 0 1.6-.6 2.4-1.4"/><path d="M3 20.5h18"/></svg></dt><dd><b>签名</b>：拍照或上传签名，裁切、去背、微调后放到表格上，拖到位置、拖圆点调大小。签名可存在这台设备，下次直接选。</dd>
-      <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg></dt><dd>下载 PDF（手机上另有「分享」）。<b>拍平</b>：别人无法再改字段。<b>保留可再编辑资料</b>：之后用这里打开，格子和内容都还在。</dd>
+      <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg></dt><dd>保存时可改文件名，默认是「日期_保单号」（认不出保单号就用原文件名）。可一次存两份：<b>自己留底</b>（…_filled.pdf，之后用这里打开，格子和内容都还在）和<b>给别人</b>（已拍平，不带可编辑资料）。</dd>
     </dl>
     <p>漏掉或认错的格子，切到「编辑格子」新增或删除。</p>
   </div>
@@ -110,7 +122,7 @@ h1{font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;white-space:n
       <li><b>填写</b>：点格子打字，点空白处直接新增文字；点勾选框会依次切换 ✓ → ✗ → ● → 空白。</li>
       <li><b>编辑格子</b>：点空白处新增（文字、方框格或勾选）；点住格子拖动，拖右下角圆点改大小；底部可改字号、格数、复制或删除。</li>
       <li><b>签名</b>：点顶部的签名按钮，拍照或上传，裁切、去背后放到签名位置。</li>
-      <li>保存时勾选「保留可再编辑资料」，下次用这里打开那个 PDF，格子和内容都还在。</li>
+      <li>保存时可以一次存两份：自己留底的（_filled，下次用这里打开还能改）和给别人的（已拍平）。</li>
     </ol>
     <div class="row"><label class="btn pri" for="file">打开文件</label><button class="btn" id="demo">用示例表格试试</button></div>
   </div>
@@ -420,18 +432,20 @@ async function imgToPdf(file){
   const pw=595,ph=pw*c.height/c.width;doc.addPage([pw,ph]).drawImage(img,{x:0,y:0,width:pw,height:ph});
   return doc.save();
 }
-async function open(file){
+let foreign=[]; // annotations other apps added (typed text, ink, stamps…)
+async function open(file,pre){
   const miss=await libs();
   if(miss.length){say('组件加载失败（'+miss.join('、')+'），请检查网络后重新整理页面。');return}
   try{
     say('正在读取…',true);
-    fname=(file.name||'form').replace(/\.[^.]+$/,'')||'form';
-    let buf=/^image\//.test(file.type)||/\.(jpe?g|png|heic|webp)$/i.test(file.name||'')?await imgToPdf(file):new Uint8Array(await file.arrayBuffer());
-    let restored=null;
-    try{const probe=await pdfjsLib.getDocument({...DOCOPT,data:buf.slice()}).promise,at=await probe.getAttachments();
-      if(at&&at['fill-original.pdf']&&at['fill-fields.json']){restored=JSON.parse(new TextDecoder().decode(at['fill-fields.json'].content));buf=new Uint8Array(at['fill-original.pdf'].content);fname=fname.replace(/-filled$/,'')}
+    let buf,restored=null;
+    if(pre)buf=pre.buf;
+    else{fname=(file.name||'form').replace(/\.[^.]+$/,'')||'form';$('#o-name').dataset.auto='1';
+      buf=/^image\//.test(file.type)||/\.(jpe?g|png|heic|webp)$/i.test(file.name||'')?await imgToPdf(file):new Uint8Array(await file.arrayBuffer())}
+    if(!pre)try{const probe=await pdfjsLib.getDocument({...DOCOPT,data:buf.slice()}).promise,at=await probe.getAttachments();
+      if(at&&at['fill-original.pdf']&&at['fill-fields.json']){restored=JSON.parse(new TextDecoder().decode(at['fill-fields.json'].content));buf=new Uint8Array(at['fill-original.pdf'].content);fname=(!Array.isArray(restored)&&restored.name)||fname.replace(/[_-]filled( \(\d+\))?$/,'')}
       probe.destroy()}catch(_){restored=null}
-    srcBytes=buf.slice();fields=[];undo=[];redo=[];sel=null;pages=[];$('#pages').innerHTML='';$('#empty').hidden=true;syncUi();
+    srcBytes=buf.slice();fields=[];undo=[];redo=[];sel=null;pages=[];foreign=[];$('#fa').hidden=true;$('#pages').innerHTML='';$('#empty').hidden=true;syncUi();
     const doc=await pdfjsLib.getDocument({...DOCOPT,data:buf.slice()}).promise;let nT=0,nC=0;
     for(let i=1;i<=doc.numPages;i++){
       say(`正在识别第 ${i} / ${doc.numPages} 页…`,true);
@@ -441,9 +455,13 @@ async function open(file){
       await p.render({canvasContext:ctx,viewport:vp,annotationMode:pdfjsLib.AnnotationMode.ENABLE}).promise;
       const el=document.createElement('div');el.className='pg';const lay=document.createElement('div');lay.className='lay';
       el.append(cv,lay);$('#pages').append(el);
-      const pg={i:i-1,vp1,el,lay,W:cv.width,H:cv.height};pages.push(pg);
+      const pg={i:i-1,vp1,el,lay,W:cv.width,H:cv.height,txt:[]};pages.push(pg);
+      try{for(const t of (await p.getTextContent()).items){if(!t.str||!t.str.trim())continue;const[x,y]=vp1.convertToViewportPoint(t.transform[4],t.transform[5]);pg.txt.push({s:t.str,x,y,w:t.width||0})}}catch(_){}
       const list=[];
       if(!restored)for(const a of await p.getAnnotations()){
+        if(a.rect&&!['Widget','Link','Popup'].includes(a.subtype)){
+          const r=vp1.convertToViewportRectangle(a.rect),tx=((a.contentsObj&&a.contentsObj.str)||a.contents||(Array.isArray(a.textContent)?a.textContent.join(' '):'')||'').replace(/\s*\n\s*/g,' ').trim();
+          foreign.push({p:i-1,sub:a.subtype,g:{x:Math.min(r[0],r[2]),y:Math.min(r[1],r[3]),w:Math.abs(r[2]-r[0]),h:Math.abs(r[3]-r[1])},v:a.subtype==='FreeText'?tx:'',fs:a.defaultAppearanceData&&a.defaultAppearanceData.fontSize||0})}
         if(a.subtype!=='Widget'||!a.rect||a.hidden)continue;
         const r=vp1.convertToViewportRectangle(a.rect),g={x:Math.min(r[0],r[2]),y:Math.min(r[1],r[3]),w:Math.abs(r[2]-r[0]),h:Math.abs(r[3]-r[1])};
         if(a.fieldType==='Tx')list.push({...g,t:'t',v:typeof a.fieldValue==='string'?a.fieldValue:'',acro:a.fieldName});
@@ -454,6 +472,11 @@ async function open(file){
       for(let k=0,j=0;k<bin.length;k++,j+=4){const g=(d[j]*299+d[j+1]*587+d[j+2]*114)/1000;gray[k]=g;bin[k]=g<170?1:0}
       pg.bin=bin;
       if(!restored)for(const f of detect(bin,gray,pg.W,pg.H)){const g={...f,x:f.x/S,y:f.y/S,w:f.w/S,h:f.h/S};if(!list.some(h=>ov(g,h)>.3))list.push(g)}
+      if(pre&&pre.conv)for(const c of pre.conv){if(c.p!==i-1)continue; // old typed text: drop it into the box under it, or make a box of its own
+        const ar=g=>{const ix=Math.max(0,Math.min(g.x+g.w,c.g.x+c.g.w)-Math.max(g.x,c.g.x)),iy=Math.max(0,Math.min(g.y+g.h,c.g.y+c.g.h)-Math.max(g.y,c.g.y));return ix*iy/Math.max(1e-6,c.g.w*c.g.h)};
+        const host=list.filter(f=>f.t==='t'&&!f.v).sort((a,b)=>ar(b)-ar(a))[0];
+        if(host&&ar(host)>.4)host.v=host.comb?c.v.replace(/\s+/g,'').slice(0,host.comb):c.v;
+        else list.push({t:'t',x:c.g.x,y:c.g.y,w:Math.max(c.g.w,20),h:Math.max(c.g.h,10),v:c.v,...(c.fs?{fs:c.fs}:{})})}
       for(const f of list){f.id=nid++;f.p=i-1;if(f.t==='t')f.v=f.v||'';else f.s=f.s||'';fields.push(f);f.t==='t'?nT++:nC++}
       renderPage(pg);
       await new Promise(r=>setTimeout(r,0));
@@ -461,6 +484,10 @@ async function open(file){
     if(restored){const rs=Array.isArray(restored)?{fields:restored}:restored;Object.assign(imgs,rs.imgs||{});
       fields=(rs.fields||[]).filter(f=>f.p<pages.length&&(f.t!=='s'||imgs[f.img])).map(f=>({...f,id:nid++}));pages.forEach(renderPage);
       say(`已还原上次的 ${fields.length} 个格子和内容，可以继续编辑。`);syncUi();return}
+    if(pre){say(pre.msg);syncUi();return}
+    if(foreign.length){const nt=foreign.filter(a=>a.v).length;
+      $('#fa-t').textContent=`这份 PDF 里有 ${foreign.length} 个其他 App 加上去的注释`+(nt?`（其中 ${nt} 段文字，例如「${foreign.find(a=>a.v).v.slice(0,24)}」）`:'')+'。要清掉吗？';
+      $('#fa-cv').hidden=!nt;$('#fa').hidden=false}
     say(nT+nC?`识别到 ${nT} 个格子、${nC} 个勾选框。点空白处也能直接打字；要移动或改大小，切到「编辑格子」。`:'没认出格子。直接点要写字的地方就能打字；要移动或改大小，切到「编辑格子」。');
   }catch(e){console.error(e);say('打不开这个文件：'+(e&&e.message||e))}
   syncUi();
@@ -574,7 +601,7 @@ document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>setMode(b.data
 function select(f){if(sel&&sel.el)sel.el.classList.remove('sel');sel=f;if(f)f.el.classList.add('sel');syncUi()}
 function syncUi(){
   $('#undo').disabled=!undo.length;$('#redo').disabled=!redo.length;$('#exp').disabled=!srcBytes;$('#sig').disabled=!srcBytes;
-  $('#bar').hidden=mode!=='adj';
+  $('#bar').hidden=mode!=='adj'||!srcBytes;document.querySelectorAll('.seg button').forEach(b=>b.disabled=!srcBytes);
   const show=(c,on)=>document.querySelectorAll(c).forEach(e=>e.style.display=on?'':'none');
   show('.addg',!sel);show('.selg',!!sel);show('.tgrp',sel&&sel.t==='t');show('.cgrp',sel&&!!sel.comb);
   if(sel){$('#fsv').textContent=fsOf(sel)+' pt';if(sel.comb)$('#cv').textContent=sel.comb+' 格';
@@ -687,7 +714,7 @@ addEventListener('keydown',e=>{
 });
 
 /* ---------- export ---------- */
-async function build(flat,meta){
+async function build(flat,meta,base){
   const{PDFDocument,StandardFonts,rgb,degrees,LineCapStyle}=PDFLib;
   const doc=await PDFDocument.load(srcBytes,{ignoreEncryption:true}),font=await doc.embedFont(StandardFonts.Helvetica);
   let form=null;try{form=doc.getForm()}catch(_){}
@@ -741,15 +768,39 @@ async function build(flat,meta){
   }
   if(flat&&form){try{form.flatten()}catch(_){try{form.flatten({updateFieldAppearances:false})}catch(__){}}}
   if(meta){
-    await doc.attach(srcBytes.slice(),'fill-original.pdf',{mimeType:'application/pdf',description:'Blank form (for re-editing in 填表)'});
+    await doc.attach(srcBytes.slice(),'fill-original.pdf',{mimeType:'application/pdf',description:'Blank form (for re-editing in PDF Fill & Sign)'});
     const used={};for(const f of fields)if(f.t==='s'&&imgs[f.img])used[f.img]=imgs[f.img];
-    await doc.attach(new TextEncoder().encode(JSON.stringify({v:2,fields:JSON.parse(snap()),imgs:used})),'fill-fields.json',{mimeType:'application/json',description:'Field positions and values (for re-editing in 填表)'});
+    await doc.attach(new TextEncoder().encode(JSON.stringify({v:2,name:base||fname,fields:JSON.parse(snap()),imgs:used})),'fill-fields.json',{mimeType:'application/json',description:'Field positions and values (for re-editing in PDF Fill & Sign)'});
   }
   try{return await doc.save()}catch(_){return await doc.save({updateFieldAppearances:false})}
 }
-$('#exp').onclick=()=>{edit(null);$('#sm').hidden=!$('#sm').hidden};
-$('#sv-go').onclick=()=>save($('#o-flat').checked,$('#o-meta').checked,false);
-$('#sv-share').onclick=()=>save($('#o-flat').checked,$('#o-meta').checked,true);
+$('#exp').onclick=()=>{edit(null);const sm=$('#sm');sm.hidden=!sm.hidden;
+  if(!sm.hidden){if($('#o-name').dataset.auto||!$('#o-name').value)$('#o-name').value=baseName(),$('#o-name').dataset.auto='1';names()}};
+$('#sv-go').onclick=()=>save(false);
+$('#sv-share').onclick=()=>save(true);
+// The policy / account number typed into the form, found by the label printed beside it.
+function policyNo(){
+  const lab=/polic(y|e)\s*(no|num|#)|no\.?\s*polisi|保单号|保單號|保单编号/i;
+  for(const f of fields)if(f.t==='t'&&f.acro&&/polic/i.test(f.acro)&&f.v.trim())return f.v;
+  for(const pg of pages)for(const t of pg.txt||[]){
+    if(!lab.test(t.s))continue;
+    let best=null,bd=1e9;
+    for(const f of fields){if(f.p!==pg.i||f.t!=='t'||!f.v.trim())continue;
+      const cy=f.y+f.h/2,right=f.x>=t.x-2&&Math.abs(cy-(t.y-4))<Math.max(14,f.h),below=f.y>t.y-4&&f.y-t.y<40&&f.x<t.x+t.w+40;
+      if(!right&&!below)continue;const d=Math.hypot(f.x-t.x,cy-t.y);if(d<bd){bd=d;best=f}}
+    if(best)return best.v;
+  }
+  return '';
+}
+const today=()=>{const d=new Date(),z=n=>String(n).padStart(2,'0');return d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())};
+const clean=s=>s.replace(/[\\/:*?"<>|\x00-\x1f]+/g,'_').replace(/\s+/g,' ').trim().replace(/^[ ._]+|[ ._]+$/g,'');
+function baseName(){
+  const pn=clean(policyNo()).replace(/ /g,'');
+  return today()+'_'+(pn||clean(fname.replace(/^\d{8}_/,''))||'form');
+}
+function names(){const b=clean($('#o-name').value.replace(/\.pdf$/i,''))||baseName();$('#o-kn').textContent=b+'_filled.pdf';$('#o-sn').textContent=b+'.pdf';return b}
+$('#o-name').addEventListener('input',()=>{$('#o-name').dataset.auto='';names()});
+$('#o-name').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();save(false)}});
 // Share is offered on phones only; on a computer the system share sheet hands the file to other apps instead of saving it.
 try{$('#sv-share').hidden=!(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files:[new File(['x'],'x.pdf',{type:'application/pdf'})]}))}catch(_){}
 function download(blob,name){
@@ -757,17 +808,22 @@ function download(blob,name){
   a.href=u;a.download=name;a.rel='noopener';document.body.append(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(u),60000);
 }
-async function save(flat,meta,share){
-  $('#sm').hidden=true;
+async function save(share){
+  const keep=$('#o-keep').checked,send=$('#o-send').checked;
+  if(!keep&&!send){say('请至少勾选一份。');return}
+  const base=names();$('#sm').hidden=true;
   const btn=$('#exp');btn.disabled=true;say('正在生成 PDF…',true);
   try{
-    const bytes=await build(flat,meta),name=fname+'-filled.pdf',blob=new Blob([bytes],{type:'application/pdf'});
-    if(dl&&!share){try{await dl.save({filename:name,data:blob});say('已保存：'+name);return}
+    const outs=[]; // own copy: fields stay live and the blank form rides along; copy for others: flattened, nothing to re-edit
+    if(keep)outs.push({name:base+'_filled.pdf',blob:new Blob([await build(false,true,base)],{type:'application/pdf'})});
+    if(send)outs.push({name:base+'.pdf',blob:new Blob([await build(true,false)],{type:'application/pdf'})});
+    const list=outs.map(o=>o.name).join('、');
+    if(dl&&!share){try{for(const o of outs)await dl.save({filename:o.name,data:o.blob});say('已保存：'+list);return}
       catch(e){const c=e&&e.code;if(c==='declined'){say('已取消保存。');return}if(c==='rate_limited'){say('请稍等几秒再保存。');return}}}
-    if(share){const file=new File([blob],name,{type:'application/pdf'});
-      try{await navigator.share({files:[file]});say('已分享：'+name);return}catch(e){if(e&&e.name==='AbortError'){say('已取消。');return}}}
-    download(blob,name);
-    say('已下载：'+name);
+    if(share){const files=outs.map(o=>new File([o.blob],o.name,{type:'application/pdf'}));
+      try{if(navigator.canShare&&!navigator.canShare({files}))throw 0;await navigator.share({files});say('已分享：'+list);return}catch(e){if(e&&e.name==='AbortError'){say('已取消。');return}}}
+    for(let i=0;i<outs.length;i++){if(i)await new Promise(r=>setTimeout(r,600));download(outs[i].blob,outs[i].name)}
+    say('已下载：'+list+(outs.length>1?'。浏览器若问「是否允许下载多个文件」，请选允许。':''));
   }catch(e){console.error(e);say('生成失败：'+(e&&e.message||e))}
   finally{btn.disabled=!srcBytes}
 };
@@ -966,6 +1022,26 @@ function placeSig(url){
   im.onerror=()=>say('这个签名图片坏了，请重新加一次。');
   im.src=url;
 }
+
+/* ---------- annotations other apps added: turn their text into boxes, or remove them ---------- */
+async function dropForeign(convert){
+  $('#fa').hidden=true;say('正在清除…',true);
+  try{
+    const{PDFDocument,PDFName,PDFArray}=PDFLib,doc=await PDFDocument.load(srcBytes,{ignoreEncryption:true});let n=0;
+    for(const pg of doc.getPages()){
+      const arr=pg.node.lookupMaybe(PDFName.of('Annots'),PDFArray);if(!arr)continue;
+      const keep=[];
+      for(let i=0;i<arr.size();i++){const ref=arr.get(i),d=doc.context.lookup(ref),st=d&&d.get&&d.get(PDFName.of('Subtype'));
+        if(st&&['/Widget','/Link'].includes(String(st)))keep.push(ref);else n++}
+      pg.node.set(PDFName.of('Annots'),doc.context.obj(keep));
+    }
+    const conv=convert?foreign.filter(a=>a.v):[],buf=await doc.save();
+    await open(null,{buf,conv,msg:convert?`已把 ${conv.length} 段旧文字转成格子，可以直接改或删；其余 ${Math.max(0,n-conv.length)} 个注释已清除。`:`已清除 ${n} 个旧注释。`});
+  }catch(e){console.error(e);say('清除失败：'+(e&&e.message||e))}
+}
+$('#fa-cv').onclick=()=>dropForeign(true);
+$('#fa-rm').onclick=()=>dropForeign(false);
+$('#fa-x').onclick=()=>{$('#fa').hidden=true};
 
 /* ---------- inputs ---------- */
 const pick=e=>{const f=e.target.files&&e.target.files[0];if(f){open(f);e.target.value=''}};$('#file').addEventListener('change',pick);$('#file').addEventListener('input',pick);
