@@ -6,6 +6,38 @@
   const norm = u => u.replace(/index\.html$/, '').replace(/\/+$/, '/');
   const here = norm(location.pathname);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  /* Remember what was typed into each tool, per page, in localStorage. Fields need an id; a page opts out with
+     <meta name="remember" content="off">, a field with data-noremember. Values in the URL (share links) win. */
+  const RK = 'remember:' + here;
+  const off = document.querySelector('meta[name=remember][content=off]');
+  const fieldsToKeep = () => [...document.querySelectorAll('input[id],select[id],textarea[id]')].filter(el =>
+    !el.readOnly && !el.disabled && !el.closest('[data-noremember]') && !el.hasAttribute('data-noremember') &&
+    !/^(file|password|hidden|button|submit|reset)$/i.test(el.type || ''));
+  let saved = null, cleared = false;
+  if (!off) {
+    try { saved = JSON.parse(localStorage.getItem(RK)); } catch (_) {}
+    const fromUrl = new URLSearchParams(location.search);
+    if (saved && typeof saved === 'object') {
+      for (const el of fieldsToKeep()) {
+        if (!(el.id in saved) || fromUrl.has(el.id)) continue;
+        const v = saved[el.id];
+        if (el.type === 'checkbox' || el.type === 'radio') { if (el.checked === !!v) continue; el.checked = !!v; }
+        else { if (el.value === String(v)) continue; el.value = v; }
+        el.dispatchEvent(new Event('input', {bubbles: true}));
+        el.dispatchEvent(new Event('change', {bubbles: true}));
+      }
+    }
+    let t = 0;
+    const save = () => { clearTimeout(t); t = setTimeout(() => {
+      if (cleared) return;
+      const o = {};
+      for (const el of fieldsToKeep()) o[el.id] = el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.value;
+      try { localStorage.setItem(RK, JSON.stringify(o)); } catch (_) {}
+    }, 300); };
+    document.addEventListener('input', save, true);
+    document.addEventListener('change', save, true);
+  }
+
   const css = `
 .msnav{position:relative;z-index:30;flex:none;display:flex;align-items:center;gap:4px;box-sizing:border-box;width:auto;height:44px;padding:0 6px 0 4px;
   padding-left:max(4px,env(safe-area-inset-left));padding-right:max(6px,env(safe-area-inset-right));
@@ -20,6 +52,8 @@
 .msnav-s{flex:1;min-width:0;display:flex;gap:2px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch;
   -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);padding-right:20px}
 .msnav-s::-webkit-scrollbar{display:none}
+.msnav-rs{flex:none;border:0;background:none;color:inherit;opacity:.7;font:inherit;font-size:13px;min-height:34px;padding:0 8px;border-radius:999px;cursor:pointer;white-space:nowrap}
+.msnav-rs:hover{opacity:1;background:rgba(255,255,255,.1)}
 @media print{.msnav{display:none}}`;
 
   fetch('/other/nav.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : []).then(list => {
@@ -33,13 +67,22 @@
     nav.setAttribute('aria-label', '工具');
     const isHub = here === '/other/';
     nav.innerHTML = `<a class="msnav-home" href="/other/" title="全部工具" aria-label="全部工具"${isHub ? ' aria-current="page"' : ''}>☰</a>`
-      + `<div class="msnav-s">${list.map(p => `<a href="${esc(p.url)}"${norm(p.url) === here ? ' aria-current="page"' : ''}>${esc(p.title)}</a>`).join('')}</div>`;
+      + `<div class="msnav-s">${list.map(p => `<a href="${esc(p.url)}"${norm(p.url) === here ? ' aria-current="page"' : ''}>${esc(p.title)}</a>`).join('')}</div>`
+      + (!off && fieldsToKeep().length ? '<button class="msnav-rs" type="button" title="清除这页记住的输入，回到预设值">↺ 重填</button>' : '');
 
     // full-bleed: cancel the page's own body margin
     const bs = getComputedStyle(document.body);
     const [mt, mr, ml] = [bs.marginTop, bs.marginRight, bs.marginLeft].map(parseFloat);
     if (mt || mr || ml) nav.style.margin = `${-mt}px ${-mr}px ${mt}px ${-ml}px`;
     document.body.prepend(nav);
+
+    const rs = nav.querySelector('.msnav-rs');
+    if (rs) rs.onclick = () => {
+      if (!confirm('清除这页记住的输入，回到预设值？')) return;
+      try { localStorage.removeItem(RK); } catch (_) {}
+      dispatchEvent(new Event('remember-reset')); // pages that keep more than plain fields clear theirs too
+      cleared = true; location.reload();
+    };
 
     const cur = nav.querySelector('.msnav-s [aria-current]');
     if (cur) {

@@ -160,6 +160,7 @@ h2{font-size:17px;margin:0 0 10px}
       <thead><tr><th>年</th><th>Flat 平均摊</th><th>78 法则利息</th><th>递减本金利息</th><th>年底未还本金 (78 / 递减)</th></tr></thead>
       <tbody id="e-tb"></tbody>
     </table></div>
+    <p class="note" id="e-yx" hidden>已算进你在逐月明细填的额外还款（「Flat 平均摊」一栏除外，它是原定的平均数）。78 法则一栏到能结清的那一期为止。</p>
     <p class="note">「Flat 平均摊」是 flat rate 字面上的样子：总利息平均分到每一年，每年一样。实际上银行用 78 法则记账，利息头重尾轻，前几年比平均多、后几年比平均少（绿色比平均少，红色比平均多）。所以前几年还的大多是利息、本金减得慢，提早还清就吃亏。递减本金也是头重尾轻，但比 78 法则平缓一些。</p>
   </div>
 </section>
@@ -221,7 +222,7 @@ document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{
   known=b.dataset.k;
   document.querySelectorAll('[data-k]').forEach(x=>x.setAttribute('aria-pressed',x===b));
   if(cur)$('#c-r').value=(+cur).toFixed(2);
-  conv();
+  keepX();$('#c-r').dispatchEvent(new Event('input',{bubbles:true}));
 });
 function conv(){
   const p=num('#c-p'),y=num('#c-y'),r=num('#c-r'),n=Math.round(y*12);
@@ -264,6 +265,11 @@ function lawText(d){
   return '📌 2027 年 3 月 31 日后签约：应按递减本金计息。';
 }
 const EX={}; // extra payment by instalment number
+/* the typed numbers are remembered by /other/nav.js; this page also keeps its mode and extra payments */
+const XK='carloan:x';
+addEventListener('remember-reset',()=>{try{localStorage.removeItem(XK)}catch(_){}});
+function keepX(){try{localStorage.setItem(XK,JSON.stringify({known,EX}))}catch(_){}}
+try{const x=JSON.parse(localStorage.getItem(XK)||'null');if(x){Object.assign(EX,x.EX||{});if(x.known==='eir'||x.known==='flat'){known=x.known;document.querySelectorAll('[data-k]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===known))}}}catch(_){}
 let autoK=true,schedKey='';
 function addMonths(ds,n){const[y,m,d]=ds.split('-').map(Number),t=new Date(y,m-1+n,1),last=new Date(t.getFullYear(),t.getMonth()+1,0).getDate();t.setDate(Math.min(d,last));return t}
 const ymd=t=>t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
@@ -272,6 +278,7 @@ function early(){
   const p=num('#e-p'),r=num('#e-r'),y=num('#e-y'),N=Math.round(y*12),ds=$('#e-d').value,today=new Date();today.setHours(23,59,59);
   $('#e-law').textContent=lawText(ds);
   if(ds&&autoK&&N>0){$('#e-k').value=duesBy(ds,today,N)}
+  $('#e-k').toggleAttribute('data-noremember',!!ds&&autoK); // counted from the date: recount on the next visit
   $('#e-auto').textContent=ds&&N>0?(autoK?`按签约日期算，到今天（${ymd(today)}）已到期 ${$('#e-k').value} 期；第一期 ${ymd(addMonths(ds,1))}，最后一期 ${ymd(addMonths(ds,N))}。`:`「已供了几个月」是你自己填的。清空它就会按签约日期自动算。`):'';
   let paid=Math.max(0,Math.min(N,Math.round(num('#e-k'))||0));
   document.querySelectorAll('#early .kv').forEach(k=>k.classList.remove('mine'));
@@ -279,9 +286,9 @@ function early(){
   if(!(p>0&&N>0&&r>=0)){['#e-78','#e-rb','#e-rebate','#e-m'].forEach(i=>$(i).textContent='–');$('#e-tb').innerHTML='';$('#e-mb').innerHTML='';schedKey='';$('#e-diff').textContent='';return}
   const I=p*r/100*y,m=(p+I)/N,rr=solveRate(p,m,N),S=N*(N+1)/2;
   // month by month, with extra payments
-  const cum=[0],rb=[p];let bal=p,intRb=0,finRb=0;
+  const cum=[0],rb=[p],ri=[0];let bal=p,intRb=0,finRb=0;
   for(let t=1;t<=N;t++){cum[t]=cum[t-1]+(+EX[t]||0);
-    if(bal>0){const it=bal*rr;intRb+=it;bal=bal+it-m-(+EX[t]||0);if(bal<=0&&!finRb)finRb=t}
+    ri[t]=0;if(bal>0){const it=bal*rr;ri[t]=it;intRb+=it;bal=bal+it-m-(+EX[t]||0);if(bal<=0&&!finRb)finRb=t}
     rb[t]=Math.max(0,bal)}
   const reb=k=>I*k*(k+1)/(N*(N+1)),s78=t=>m*(N-t)-cum[t]-reb(N-t);
   let fin78=0;for(let t=1;t<=N;t++)if(s78(t)<=0.005){fin78=t;break}
@@ -323,26 +330,28 @@ function early(){
     `供了 ${paid} 个月后的余额 = 本金 × (1+i)<sup>p</sup> − 月供 × [(1+i)<sup>p</sup> − 1] ÷ i<br><code>${P} × ${g.toFixed(5)} − ${n0(m,2)} × ${((g-1)/(i||1)).toFixed(3)} = <span class="r">${rm(setRb)}</span></code>`,
     `差额 = <code>${n0(set78,2)} − ${n0(setRb,2)} = <span class="r">${rm(d)}</span></code>`
   ].map(s=>`<li>${s}</li>`).join('');
-  // yearly table (no extra payments: the plain schedule)
-  let rows='',bl=p,b78=p,t=0;
+  // yearly table, extra payments included. Rule 78: interest earned up to month t is the sum of its monthly shares, so
+  // settling (or prepaying to zero) at month t stops it there; the principal left is cut by extra payments too.
+  let rows='',b78=p,t=0;const end78=fin78||N,endRb=finRb||N;
   for(let yr=1;yr<=Math.ceil(N/12);yr++){
     let i78=0,irb=0,ifl=0;const t0=t+1;
-    for(let mo=0;mo<12&&t<N;mo++,t++){
-      const a=I*(N-t)/S;i78+=a;b78-=m-a;ifl+=I/N;
-      const ir=bl*rr;irb+=ir;bl-=m-ir;
-    }
+    for(let mo=0;mo<12&&t<N;mo++,t++){const tt=t+1;ifl+=I/N;
+      if(tt<=end78){const a=I*(N-t)/S;i78+=a;b78-=m-a+(+EX[tt]||0)}
+      irb+=ri[tt]||0}
+    const bl=rb[t],b7=t>=end78?0:Math.max(0,b78);
     const now=paid>(yr-1)*12&&paid<=yr*12,lab=ds?`${yr}<br><small>${ymd(addMonths(ds,t0)).slice(0,7)}～${ymd(addMonths(ds,t)).slice(0,7)}</small>`:yr;
     const cmp=v=>v>ifl+.005?'hi':v<ifl-.005?'lo':'';
-    rows+=`<tr${now?' class="now"':''}><td>${lab}</td><td>${rm(ifl)}</td><td class="${cmp(i78)}">${rm(i78)}</td><td class="${cmp(irb)}">${rm(irb)}</td><td>${rm(Math.max(0,b78))}<wbr> / ${rm(Math.max(0,bl))}</td></tr>`;
+    rows+=`<tr${now?' class="now"':''}><td>${lab}</td><td>${rm(ifl)}</td><td class="${cmp(i78)}">${rm(i78)}</td><td class="${cmp(irb)}">${rm(irb)}</td><td>${rm(b7)}<wbr> / ${rm(Math.max(0,bl))}</td></tr>`;
   }
+  $('#e-yx').hidden=!hasX;
   $('#e-tb').innerHTML=rows;
 }
 ['#e-p','#e-r','#e-y','#e-d','#e-o','#e-ot'].forEach(id=>$(id).oninput=early);
 $('#e-k').oninput=()=>{autoK=$('#e-k').value==='';early()};
 $('#e-d').addEventListener('input',()=>{autoK=true;early()});
-$('#e-mb').addEventListener('input',e=>{const t=e.target.dataset.x;if(!t)return;const v=parseFloat(e.target.value);if(v>0)EX[t]=v;else delete EX[t];early()});
+$('#e-mb').addEventListener('input',e=>{const t=e.target.dataset.x;if(!t)return;const v=parseFloat(e.target.value);if(v>0)EX[t]=v;else delete EX[t];keepX();early()});
 $('#e-os').addEventListener('click',e=>{const v=e.target.dataset&&e.target.dataset.setk;if(v){$('#e-k').value=v;autoK=false;early()}});
-$('#e-xc').onclick=()=>{for(const k in EX)delete EX[k];schedKey='';early()};
+$('#e-xc').onclick=()=>{for(const k in EX)delete EX[k];keepX();schedKey='';early()};
 
 conv();early();
 }
