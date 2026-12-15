@@ -212,6 +212,7 @@ body.picking #pages{cursor:crosshair}body.drawing #view,body.drawing .pg,body.dr
 #pages #edi{position:absolute;left:0;top:0;z-index:6;flex:none;min-height:0;margin:0;padding:0;border:0;border-radius:0;outline:none;background:transparent;
   color:var(--txt,#0a0a0a);caret-color:var(--acc);font-size:16px;line-height:normal;transform-origin:0 0;-webkit-appearance:none;appearance:none}
 .f.editing .tx{visibility:hidden}
+.navpx{position:absolute;width:1px;height:1px;padding:0;border:0;margin:0;opacity:0;font-size:16px;pointer-events:none;caret-color:transparent}
 #ed #edi{display:none}
 .f .cr{position:absolute;top:10%;bottom:10%;width:1.5px;margin-left:-.75px;background:var(--acc);pointer-events:none;animation:crb 1s steps(1) infinite}
 .f .cr.cell{width:auto;margin:0;top:0;bottom:0;background:none;box-shadow:inset 0 -3px 0 var(--acc)}
@@ -616,8 +617,8 @@ function edit(f){
     fresh=freshPre=null;
   }else if(cur&&curBefore&&curBefore.v!==cur.v)pushUndo(curBefore.s);
   cur=f;curBefore=f?{s:snap(),v:f.v}:null;
-  if(!f){$('#ed').hidden=true;edi.blur();$('#edslot').after(edi);edi.removeAttribute('style');return}
-  f.el.classList.add('act','editing');$('#ed').hidden=false;if(edi.parentElement!==$('#pages'))$('#pages').append(edi); // stays put between boxes, so the keyboard stays up
+  if(!f){$('#ed').hidden=true;edi.blur();$('#edslot').after(edi);edi.removeAttribute('style');navPrev.remove();navNext.remove();return}
+  f.el.classList.add('act','editing');$('#ed').hidden=false;if(edi.parentElement!==$('#pages')){$('#pages').append(navPrev,edi,navNext)} // stays put between boxes, so the keyboard stays up
   edi.maxLength=524288;edi.setAttribute('autocapitalize',f.comb?'characters':'sentences');
   edi.value=f.v;$('#edl').textContent=f.comb?f.comb+' 格方框':'文字';syncEdi();
   edi.focus();try{edi.setSelectionRange(f.v.length,f.v.length)}catch(_){}
@@ -646,9 +647,15 @@ for(const ev of['keyup','click','focus','blur'])edi.addEventListener(ev,()=>setT
 document.addEventListener('selectionchange',()=>{if(document.activeElement===edi)showCaret()});
 /* the input sits on the box itself, matching its font, size and spacing. Its own font stays 16px, scaled down to the
    box, because iOS zooms the page into any input whose text is smaller than 16px */
+/* iOS's ^ ∨ keys above the keyboard move to the previous / next input on the page. Two invisible inputs on either side
+   of the box being typed in catch that and move to the previous / next box instead. */
+const navPx=d=>{const i=document.createElement('input');i.className='navpx';i.setAttribute('aria-hidden','true');i.autocomplete='off';
+  i.addEventListener('focus',()=>{step(d,true);edi.focus()});return i};
+const navPrev=navPx(-1),navNext=navPx(1);
 function syncEdi(){
   if(!cur||!cur.el||edi.parentElement!==$('#pages'))return;const tx=cur.el.querySelector('.tx');if(!tx)return;
   const cs=getComputedStyle(tx),fs=parseFloat(cs.fontSize)||12,k=fs/16,ls=parseFloat(cs.letterSpacing)||0,fr=cur.el.getBoundingClientRect(),pr=$('#pages').getBoundingClientRect();
+  for(const n of[navPrev,navNext]){n.style.left=fr.left-pr.left+'px';n.style.top=fr.top-pr.top+'px'}
   Object.assign(edi.style,{left:fr.left-pr.left+'px',top:fr.top-pr.top+'px',width:(fr.width+(cur.comb?fr.width/cur.comb:0)+4)/k+'px',height:fr.height/k+'px',transform:`scale(${k})`,letterSpacing:ls/k+'px',paddingLeft:(parseFloat(cs.paddingLeft)||0)/k+'px',
     fontFamily:cs.fontFamily,textTransform:cur.comb?'uppercase':'none'});
 }
