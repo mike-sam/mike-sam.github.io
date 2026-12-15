@@ -34,7 +34,16 @@
   .tpl[aria-pressed=true] { border-color: var(--accent); }
   .tpl[aria-pressed=true] b { color: var(--accent); }
   .card { background: var(--card); border-radius: 14px; padding: 6px 8px; }
-  .item.dragging { opacity: .6; }
+  .item { position: relative; border-radius: 12px; }
+  .item.dragging { z-index: 5; background: var(--bg); box-shadow: 0 10px 24px rgba(0,0,0,.22); transition: box-shadow .15s; }
+  .item.dragging .grip { color: var(--accent); }
+  .sorting { user-select: none; -webkit-user-select: none; }
+  .sorting .item:not(.dragging) { opacity: .75; }
+  h2.flowhead { display: flex; align-items: center; justify-content: space-between; }
+  #reset { width: 34px; height: 30px; border: 0; border-radius: 9px; background: var(--card); color: #8b2e2e; padding: 0;
+           display: inline-flex; align-items: center; justify-content: center; }
+  #reset:disabled { color: var(--hint); filter: grayscale(1); opacity: .55; }
+  #reset svg { width: 20px; height: 20px; }
   .step { display: flex; align-items: center; gap: 8px; padding: 6px 2px; cursor: pointer; }
   .grip { width: 26px; height: 34px; flex: none; display: flex; align-items: center; justify-content: center; color: var(--hint);
           font-size: 18px; touch-action: none; cursor: grab; }
@@ -90,7 +99,7 @@
 <h1>🧩 組合</h1>
 <h2>預設啟動組合</h2>
 <div class="tpls" id="templates"></div>
-<h2>流程（由上到下執行）</h2>
+<h2 class="flowhead"><span>流程（由上到下執行）</span><button type="button" id="reset" class="edit" aria-label="還原這次的改動" title="還原" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 9.5A8 8 0 1 1 4 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M3 4.5v5.5h5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></h2>
 <div class="card" id="flow"></div>
 <div class="warn" id="warn"></div>
 <h2 class="edit">加動作（加在最後，可拖動）</h2>
@@ -293,6 +302,7 @@
     var save = document.getElementById("save");
     save.textContent = renamed ? "💾 另存" : "💾 儲存";  // same name: save over it; new name: a new combo
     save.disabled = !name || !(renamed || changed);
+    document.getElementById("reset").disabled = !changed;  // grey until something changed
   }
 
   function renderFlow() {
@@ -380,25 +390,45 @@
     grip.addEventListener("click", function (ev) { ev.stopPropagation(); });
     grip.addEventListener("pointerdown", function (ev) {
       if (family) return;
-      ev.preventDefault(); wrap.classList.add("dragging");
-      var box = wrap.parentNode;
+      ev.preventDefault();
+      var box = wrap.parentNode, startY = ev.clientY, lastY = ev.clientY;
+      wrap.classList.add("dragging"); box.classList.add("sorting");
+      function others() { return Array.prototype.filter.call(box.children, function (n) { return n !== wrap; }); }
+      function follow() { wrap.style.transform = "translateY(" + (lastY - startY) + "px) scale(1.02)"; }
       function move(e) {
-        var items = Array.prototype.slice.call(box.children), before = null;
-        for (var i = 0; i < items.length; i++) {
-          if (items[i] === wrap) continue;
-          var r = items[i].getBoundingClientRect();
-          if (e.clientY < r.top + r.height / 2) { before = items[i]; break; }
+        lastY = e.clientY;
+        var list = others(), before = null;
+        for (var i = 0; i < list.length; i++) {
+          var r = list[i].getBoundingClientRect();
+          if (lastY < r.top + r.height / 2) { before = list[i]; break; }
         }
-        if (before !== wrap.nextSibling) { box.insertBefore(wrap, before); tick(); }
+        if (before !== wrap.nextSibling) {
+          // The other rows slide to their new places; the held row stays under the finger.
+          var tops = list.map(function (n) { return n.offsetTop; }), held = wrap.offsetTop;
+          box.insertBefore(wrap, before);
+          startY += wrap.offsetTop - held;
+          list.forEach(function (n, j) {
+            var d = tops[j] - n.offsetTop;
+            if (!d) return;
+            n.style.transition = "none"; n.style.transform = "translateY(" + d + "px)";
+            void n.offsetHeight;
+            n.style.transition = "transform .16s ease"; n.style.transform = "";
+          });
+          tick();
+        }
+        follow();
       }
       function up() {
         window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up);
+        wrap.classList.remove("dragging"); box.classList.remove("sorting"); wrap.style.transform = "";
         state.order = Array.prototype.map.call(box.children, function (n) { return n.dataset.key; });
         render();
       }
+      follow();
       window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", up);
     });
   }
+
 
   function plan() {
     var steps = [], pending = 0;
@@ -471,6 +501,10 @@
     saved.splice(current.index, 1); persist(); load("b", 0); render();
   }
   document.getElementById("save").addEventListener("click", store);
+  document.getElementById("reset").addEventListener("click", function () {  // back to how this combo was loaded
+    if (!pristine) return;
+    state = JSON.parse(pristine); tick(); render();
+  });
   document.getElementById("del").addEventListener("click", remove);
   document.getElementById("name").addEventListener("input", renderTemplates);
   document.getElementById("run").addEventListener("click", execute);
