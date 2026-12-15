@@ -19,7 +19,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{height:100%}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",-apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;-webkit-text-size-adjust:100%;display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;touch-action:manipulation}
-button{font:inherit;color:inherit;cursor:pointer}button:focus-visible,label:focus-within:not(.fnl){outline:2px solid var(--acc);outline-offset:2px}
+button{font:inherit;color:inherit;cursor:pointer}button:focus-visible,label:has(:focus-visible):not(.fnl){outline:2px solid var(--acc);outline-offset:2px} /* rows outlined for keyboard use only, not on a tap */
 .fnl input:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
