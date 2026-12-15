@@ -19,7 +19,8 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{height:100%}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",-apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;-webkit-text-size-adjust:100%;display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;touch-action:manipulation}
-button{font:inherit;color:inherit;cursor:pointer}button:focus-visible,label:focus-within{outline:2px solid var(--acc);outline-offset:2px}
+button{font:inherit;color:inherit;cursor:pointer}button:focus-visible,label:focus-within:not(.fnl){outline:2px solid var(--acc);outline-offset:2px}
+.fnl input:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -88,7 +89,7 @@ h1{flex:none;font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;whi
     <button id="tsplit" hidden title="右边并排显示另一个分页（只能看）">◫ 并排</button>
   </div>
   <div id="sm" hidden>
-    <label class="fnl">文件名<input id="o-name" autocomplete="off" spellcheck="false" enterkeyhint="done"></label>
+    <label class="fnl">文件名<input id="o-file" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" data-1p-ignore></label>
     <label class="chk o2"><input type="checkbox" id="o-keep" checked><span>自己留底，可继续编辑<small id="o-kn"></small></span></label>
     <label class="chk o2"><input type="checkbox" id="o-send" checked><span>给别人，已拍平不能再改<small id="o-sn"></small></span></label>
     <label class="chk o2" id="o-zipw"><input type="checkbox" id="o-zip"><span>两份打包成一个 zip<small id="o-zn"></small></span></label>
@@ -549,8 +550,8 @@ async function openDoc(file,pre){
   try{
     say('正在读取…',true);
     let buf,restored=null;
-    if(pre){buf=pre.buf;if(pre.restored){restored=pre.restored;fname=pre.name||fname;$('#o-name').dataset.auto='1'}}
-    else{fname=(file.name||'form').replace(/\.[^.]+$/,'')||'form';$('#o-name').dataset.auto='1';
+    if(pre){buf=pre.buf;if(pre.restored){restored=pre.restored;fname=pre.name||fname;$('#o-file').dataset.auto='1'}}
+    else{fname=(file.name||'form').replace(/\.[^.]+$/,'')||'form';$('#o-file').dataset.auto='1';
       buf=/^image\//.test(file.type)||/\.(jpe?g|png|heic|webp)$/i.test(file.name||'')?await imgToPdf(file):new Uint8Array(await file.arrayBuffer())}
     if(!pre)try{const probe=await pdfjsLib.getDocument({...DOCOPT,data:buf.slice()}).promise,at=await probe.getAttachments();
       if(at&&at['fill-original.pdf']&&at['fill-fields.json']){restored=JSON.parse(new TextDecoder().decode(at['fill-fields.json'].content));buf=new Uint8Array(at['fill-original.pdf'].content);fname=(!Array.isArray(restored)&&restored.name)||fname.replace(/[_-]filled( \(\d+\))?$/,'')}
@@ -1198,7 +1199,7 @@ async function build(flat,meta,base){
   try{return await doc.save()}catch(_){return await doc.save({updateFieldAppearances:false})}
 }
 $('#exp').onclick=()=>{edit(null);const sm=$('#sm');sm.hidden=!sm.hidden;setTimeout(prebuild,50);
-  if(!sm.hidden){if($('#o-name').dataset.auto||!$('#o-name').value)$('#o-name').value=baseName(),$('#o-name').dataset.auto='1';names()}};
+  if(!sm.hidden){if($('#o-file').dataset.auto||!$('#o-file').value)$('#o-file').value=baseName(),$('#o-file').dataset.auto='1';names()}};
 $('#sv-go').onclick=()=>save(false);
 $('#sv-share').onclick=()=>save(true);
 // The policy / account number typed into the form, found by the label printed beside it.
@@ -1240,9 +1241,9 @@ async function zipOf(items){ // items: [{name, blob}]
 try{$('#o-zip').checked=localStorage.getItem('fill-zip')==='1'}catch(_){}
 $('#o-zip').addEventListener('change',()=>{try{localStorage.setItem('fill-zip',$('#o-zip').checked?'1':'0')}catch(_){}names()});
 for(const id of['#o-keep','#o-send'])$(id).addEventListener('change',()=>names());
-function names(){const b=clean($('#o-name').value.replace(/\.pdf$/i,''))||baseName();$('#o-kn').textContent=b+'_filled.pdf';$('#o-sn').textContent=b+'.pdf';$('#o-zipw').hidden=!($('#o-keep').checked&&$('#o-send').checked);$('#o-zn').textContent=b+'.zip';return b}
-$('#o-name').addEventListener('input',()=>{$('#o-name').dataset.auto='';names()});
-$('#o-name').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();save(false)}});
+function names(){const b=clean($('#o-file').value.replace(/\.pdf$/i,''))||baseName();$('#o-kn').textContent=b+'_filled.pdf';$('#o-sn').textContent=b+'.pdf';$('#o-zipw').hidden=!($('#o-keep').checked&&$('#o-send').checked);$('#o-zn').textContent=b+'.zip';return b}
+$('#o-file').addEventListener('input',()=>{$('#o-file').dataset.auto='';names()});
+$('#o-file').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();save(false)}});
 // Share is offered on phones only; on a computer the system share sheet hands the file to other apps instead of saving it.
 const PHONE=matchMedia('(pointer:coarse)').matches;
 $('#sv-share').hidden=true; // on phones 下载 already goes through the share sheet
@@ -1270,7 +1271,7 @@ async function prebuild(){
   if(prep.busy===my)$('#sv-go').classList.remove('wait');
 }
 let prepT=0;const reprep=()=>{clearTimeout(prepT);prepT=setTimeout(prebuild,350)};
-for(const id of['#o-keep','#o-send','#o-zip'])$(id).addEventListener('change',reprep);$('#o-name').addEventListener('input',reprep);
+for(const id of['#o-keep','#o-send','#o-zip'])$(id).addEventListener('change',reprep);$('#o-file').addEventListener('input',reprep);
 async function save(share){
   const keep=$('#o-keep').checked,send=$('#o-send').checked;
   if(!keep&&!send){say('请至少勾选一份。');return}
@@ -1599,7 +1600,7 @@ async function closeTab(id){
 async function renameTab(id){
   const t=tabs.find(x=>x.id===id);if(!t)return;const n=(prompt('文件名',t.name)||'').trim();if(!n||n===t.name)return;
   t.name=n;
-  if(id===docId){fname=n;$('#o-name').dataset.auto='1';await autosave(true)}
+  if(id===docId){fname=n;$('#o-file').dataset.auto='1';await autosave(true)}
   else{const r=await loadRec(id);if(r){r.name=n;if(r.data)r.data.name=n;await store('readwrite',st=>st.put(r))}}
   renderTabs();
 }
