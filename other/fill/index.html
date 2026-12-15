@@ -47,7 +47,7 @@ h1{font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;white-space:n
 #file{position:absolute;opacity:0;width:1px;height:1px}
 #toast{position:fixed;z-index:40;left:50%;transform:translateX(-50%);bottom:calc(max(16px,env(safe-area-inset-bottom)) + 70px);max-width:calc(100vw - 24px);padding:10px 16px;border-radius:12px;background:var(--ink);color:var(--bg);font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.3);pointer-events:none;transition:opacity .25s}
 #toast:empty,#toast.off{opacity:0}
-@media(max-width:640px){h1,.tl,.zv{display:none}.ib{width:38px;height:38px}.seg button{height:36px;padding:0 7px}.tb{gap:3px}header{padding:7px 6px}}
+@media(max-width:640px){h1,.zv,#zo,#zi,.seg svg{display:none}.ib{width:38px;height:38px}.seg button{height:36px;padding:0 7px}.tb{gap:3px}header{padding:7px 6px}}
 </style>
 <header>
   <div class="tb">
@@ -82,7 +82,7 @@ h1{font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;white-space:n
   <div id="info" hidden>
     <dl>
       <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A2 2 0 0 1 5 5.5h4l2 2h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></dt><dd>打开 PDF，或一张纸质表格的照片。文件只在你的设备上处理，不会上传。</dd>
-      <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></dt><dd><b>填写</b>：点浅红色的格子，在顶部输入栏打字（可长按粘贴）。方框格满了会自动跳到下一行。点勾选框依次切换 ✓ ✗ ● 空白。</dd>
+      <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></dt><dd><b>填写</b>：点浅红色的格子，或点任何空白处新增，在顶部输入栏打字（可长按粘贴）。方框格满了会自动跳到下一行。点勾选框依次切换 ✓ ✗ ● 空白。</dd>
       <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></svg></dt><dd><b>编辑格子</b>：点空白处新增文字、方框格或勾选；按住格子拖动，拖右下角圆点改大小；底部工具条可改字号、格数、复制、删除。</dd>
       <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 13L4 8l5-5"/><path d="M4 8h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></dt><dd>撤销 / 重做，任何修改都能退回。</dd>
       <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M7.5 10.5h6M10.5 7.5v6M20 20l-4.5-4.5"/></svg></dt><dd>放大缩小表格。也可以在表格上用两指捏合，工具栏不会跟着动。</dd>
@@ -107,7 +107,7 @@ h1{font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;white-space:n
     <ol>
       <li>打开 PDF，或者拍一张纸质表格的照片。</li>
       <li>空白的横线、表格格子和勾选框会被自动标出来（浅红色）。</li>
-      <li><b>填写</b>：点格子打字；点勾选框会依次切换 ✓ → ✗ → ● → 空白。</li>
+      <li><b>填写</b>：点格子打字，点空白处直接新增文字；点勾选框会依次切换 ✓ → ✗ → ● → 空白。</li>
       <li><b>编辑格子</b>：点空白处新增（文字、方框格或勾选）；点住格子拖动，拖右下角圆点改大小；底部可改字号、格数、复制或删除。</li>
       <li><b>签名</b>：点顶部的签名按钮，拍照或上传，裁切、去背后放到签名位置。</li>
       <li>保存时勾选「保留可再编辑资料」，下次用这里打开那个 PDF，格子和内容都还在。</li>
@@ -447,7 +447,7 @@ async function open(file){
     if(restored){const rs=Array.isArray(restored)?{fields:restored}:restored;Object.assign(imgs,rs.imgs||{});
       fields=(rs.fields||[]).filter(f=>f.p<pages.length&&(f.t!=='s'||imgs[f.img])).map(f=>({...f,id:nid++}));pages.forEach(renderPage);
       say(`已还原上次的 ${fields.length} 个格子和内容，可以继续编辑。`);syncUi();return}
-    say(`识别到 ${nT} 个格子、${nC} 个勾选框。认错或漏掉的，切到编辑格子处理。`);
+    say(nT+nC?`识别到 ${nT} 个格子、${nC} 个勾选框。点空白处也能直接打字；要移动或改大小，切到「编辑格子」。`:'没认出格子。直接点要写字的地方就能打字；要移动或改大小，切到「编辑格子」。');
   }catch(e){console.error(e);say('打不开这个文件：'+(e&&e.message||e))}
   syncUi();
 }
@@ -477,11 +477,14 @@ function nextComb(f){
   return best;
 }
 /* ---------- editor bar: one big input, mirrored into the field ---------- */
-let cur=null,curBefore=null;const edi=$('#edi');
+let cur=null,curBefore=null,fresh=null,freshPre=null;const edi=$('#edi');
 const order=()=>fields.filter(f=>f.t==='t').sort((a,b)=>a.p-b.p||(Math.abs(a.y-b.y)<3?a.x-b.x:a.y-b.y));
 function edit(f){
   if(cur&&cur.el)cur.el.classList.remove('act');
-  if(cur&&curBefore&&curBefore.v!==cur.v)pushUndo(curBefore.s);
+  if(cur&&cur===fresh){ // a box made by tapping blank space: keep it only if something was typed
+    if(!cur.v){fields=fields.filter(x=>x!==cur);if(cur.el)cur.el.remove();syncUi()}else pushUndo(freshPre);
+    fresh=freshPre=null;
+  }else if(cur&&curBefore&&curBefore.v!==cur.v)pushUndo(curBefore.s);
   cur=f;curBefore=f?{s:snap(),v:f.v}:null;
   if(!f){$('#ed').hidden=true;edi.blur();return}
   f.el.classList.add('act');$('#ed').hidden=false;
@@ -580,6 +583,8 @@ $('#pages').addEventListener('click',e=>{
   if(fe&&fe._f.t==='s'){if(mode==='fill'){setMode('adj');select(fe._f)}return}
   if(mode==='fill'&&fe&&fe._f.t==='t'){edit(fe._f);return}
   if(mode==='fill'&&!fe&&cur){edit(null);return}
+  if(mode==='fill'&&!fe){const p=ptOf(e,pg),b=smartBox(pg,p.x,p.y);freshPre=snap();
+    const f={t:'t',v:'',...b,id:nid++,p:pg.i};fields.push(f);mount(f,pg);fresh=f;edit(f);return}
   if(mode==='fill'&&fe&&fe._f.t==='c'){pushUndo();const f=fe._f;f.s={'':'v',v:'x',x:'o',o:''}[f.s];paint(f);return}
   if(mode==='adj'&&!fe){
     if(hadSel){hadSel=false;return}
