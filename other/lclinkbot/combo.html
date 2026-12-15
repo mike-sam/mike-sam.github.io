@@ -61,6 +61,7 @@
   .row { display: flex; gap: 6px; margin-top: 10px; }
   .row input { flex: 1; min-width: 0; font-size: 15px; border: 0; border-radius: 10px; height: 38px; padding: 0 10px;
                background: var(--card); color: var(--text); }
+  .row button:disabled { color: var(--hint); }
   .row button { padding: 0 12px; border-radius: 10px; border: 0; background: var(--card); color: var(--accent); font-size: 14px; height: 38px; }
   .note { color: var(--hint); font-size: 11.5px; margin: 8px 4px 0; }
   .note.big { font-size: 13px; }
@@ -69,7 +70,6 @@
   #run { position: fixed; left: 14px; right: 14px; bottom: 14px; padding: 15px; border: 0; border-radius: 14px;
          background: var(--accent); color: var(--accent-text); font-size: 17px; font-weight: 600; }
   #run:disabled { opacity: .45; }
-  body.tg #run { display: none; }
   body.fam .edit { display: none !important; }
   body.fam .step { cursor: default; }
   .x { width: 30px; height: 30px; border-radius: 8px; border: 0; background: var(--bg); color: var(--hint); flex: none; }
@@ -88,6 +88,7 @@
 </head>
 <body>
 <h1>🧩 組合</h1>
+<h2>預設啟動組合</h2>
 <div class="tpls" id="templates"></div>
 <h2>流程（由上到下執行）</h2>
 <div class="card" id="flow"></div>
@@ -95,9 +96,8 @@
 <h2 class="edit">加動作（加在最後，可拖動）</h2>
 <div class="adds edit" id="adds"></div>
 <p class="note edit">點一行＝開／關；拖 ≡ 改順序；等待用 −／＋ 每次 5 秒，點秒數＝不等待。</p>
-<p class="note big" id="famNote" hidden>家人只能執行模板，不能修改流程。</p>
 <div class="row edit">
-  <input id="name" maxlength="20" placeholder="模板名稱" aria-label="模板名稱">
+  <input id="name" maxlength="20" placeholder="組合名稱" aria-label="組合名稱">
   <button type="button" id="save">💾 儲存</button>
   <button type="button" id="del" hidden>🗑</button>
 </div>
@@ -128,11 +128,10 @@
   function num(v, d) { v = parseInt(v, 10); return isNaN(v) ? d : v; }
   var ws = num(q.get("ws"), 10), wv = num(q.get("wv"), 15), dmin = num(q.get("d"), 10);
   if (DURATIONS.indexOf(dmin) < 0) dmin = 10;
-  var family = q.get("fam") === "1";
+  var family = false;  // family may edit too (since v0.4.81)
   var ac = { t: clampInt(q.get("t"), 16, 31, 22), f: clampInt(q.get("f"), 1, 8, 5), c: null };
   function clampInt(v, lo, hi, d) { v = parseInt(v, 10); return isNaN(v) ? d : Math.min(hi, Math.max(lo, v)); }
   var stale = q.get("v") && q.get("v") !== String(VERSION);
-  if (family) { document.body.classList.add("fam"); document.getElementById("famNote").hidden = false; }
 
   // A state: {order:[keys], on:{key:1}, w:{key:[seconds, waitOn]} (the wait AFTER that step),
   //           win:"open"|"vent", m:minutes, x:{key: action} for added rows}
@@ -255,7 +254,7 @@
     state = kind === "b" ? BUILTIN[index].s() : clone(saved[index].s);
     state.x = state.x || {};
     if (DURATIONS.indexOf(state.m) < 0) state.m = dmin;
-    document.getElementById("name").value = kind === "s" ? saved[index].n : "";
+    document.getElementById("name").value = kind === "s" ? saved[index].n : BUILTIN[index].n;
     pristine = snap();
   }
 
@@ -276,11 +275,24 @@
       b.addEventListener("click", function () { load(kind, i); tick(); render(); });
       box.appendChild(b);
     }
-    BUILTIN.forEach(function (t, i) { add(t.n, t.s(), "b", i); });
-    if (!family) saved.forEach(function (t, i) { add("⭐ " + t.n, t.s, "s", i); });
+    // A preset saved under its own name replaces that preset here (🗑 brings the preset back).
+    function mineNamed(n) { for (var j = 0; j < saved.length; j++) if (saved[j].n === n) return j; return -1; }
+    BUILTIN.forEach(function (t, i) {
+      var j = mineNamed(t.n);
+      if (j >= 0) add("⭐ " + t.n, saved[j].s, "s", j); else add(t.n, t.s(), "b", i);
+    });
+    saved.forEach(function (t, i) {
+      if (!BUILTIN.some(function (b) { return b.n === t.n; })) add("⭐ " + t.n, t.s, "s", i);
+    });
     var mine = current && current.kind === "s", name = document.getElementById("name").value.trim();
-    document.getElementById("del").hidden = !mine;
-    document.getElementById("save").textContent = mine && name === saved[current.index].n ? "💾 覆蓋" : mine ? "💾 另存" : "💾 儲存";
+    var del = document.getElementById("del");
+    del.hidden = !mine;
+    del.textContent = mine && BUILTIN.some(function (b) { return b.n === saved[current.index].n; }) ? "↩ 還原預設" : "🗑";
+    var was = !current ? "" : current.kind === "s" ? saved[current.index].n : BUILTIN[current.index].n;
+    var renamed = name !== was, changed = snap() !== pristine;
+    var save = document.getElementById("save");
+    save.textContent = renamed ? "💾 另存" : "💾 儲存";  // same name: save over it; new name: a new combo
+    save.disabled = !name || !(renamed || changed);
   }
 
   function renderFlow() {
@@ -419,9 +431,6 @@
     var ok = steps.length > 0 && steps.length <= MAX_STEPS && !stale && (!family || (current && current.kind === "b"));
     var label = steps.length ? "▶ 執行（" + steps.length + " 步" + (secs ? "，約 " + secs + " 秒" : "") + "）" : "▶ 執行";
     var run = document.getElementById("run"); run.textContent = label; run.disabled = !ok;
-    if (tg && tg.MainButton && document.body.classList.contains("tg")) {
-      tg.MainButton.setParams({ text: label, is_active: !!ok });  // one update: text and state together
-    }
   }
 
   function execute() {
@@ -448,7 +457,7 @@
   }
   function store() {
     var name = document.getElementById("name").value.trim();
-    if (!name) { alert("請先輸入模板名稱。"); return; }
+    if (!name) { alert("請先輸入名稱。"); return; }
     var at = -1;
     saved.forEach(function (t, i) { if (t.n === name) at = i; });
     var entry = { n: name, s: clone(state) };
@@ -457,7 +466,8 @@
   }
   function remove() {
     if (!(current && current.kind === "s")) return;
-    if (!confirm("刪除模板「" + saved[current.index].n + "」？")) return;
+    var preset = BUILTIN.some(function (b) { return b.n === saved[current.index].n; });
+    if (!confirm(preset ? "還原「" + saved[current.index].n + "」為預設流程？" : "刪除組合「" + saved[current.index].n + "」？")) return;
     saved.splice(current.index, 1); persist(); load("b", 0); render();
   }
   document.getElementById("save").addEventListener("click", store);
@@ -475,10 +485,7 @@
   load("b", 0);
   if (tg) {
     tg.ready(); tg.expand();
-    if (tg.initData !== undefined && tg.platform !== "unknown") {
-      document.body.classList.add("tg");
-      tg.MainButton.onClick(execute); tg.MainButton.show();
-    }
+    if (tg.MainButton) tg.MainButton.hide();
   }
   render();
   if (!family) {
