@@ -25,7 +25,12 @@
   .tpls { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
   .tpl { text-align: left; padding: 8px 10px; border-radius: 12px; border: 2px solid transparent; background: var(--card); color: var(--text); }
   .tpl b { display: block; font-size: 15px; font-weight: 600; }
-  .tpl small { display: block; font-size: 13px; color: var(--hint); letter-spacing: 1px; margin-top: 2px; }
+  .tpl small { display: flex; align-items: center; gap: 2px; font-size: 12px; color: var(--hint); margin-top: 4px; }
+  .ic { width: 24px; height: 24px; vertical-align: -6px; flex: none; color: var(--text); }
+  .tpl small .ic { width: 18px; height: 18px; }
+  .sub .ic, .adds .ic { width: 18px; height: 18px; vertical-align: -4px; margin-right: 3px; }
+  .emo { font-size: 18px; }
+  .tpl small .emo, .sub .emo, .adds .emo { font-size: 14px; }
   .tpl[aria-pressed=true] { border-color: var(--accent); }
   .tpl[aria-pressed=true] b { color: var(--accent); }
   .card { background: var(--card); border-radius: 14px; padding: 6px 8px; }
@@ -108,9 +113,9 @@
     unlock2: { n: "開門", i: "🔓", a: "unlock" }  // sent twice, 1 s apart, to be sure it is unlocked
   };
   var WIN = { open: { n: "開窗", i: "⬇️", a: "windows_open" }, vent: { n: "透氣", i: "💨", a: "windows_vent" } };
-  var EXTRA = { unlock: "🔓 開門", lock: "🔒 鎖門", engine_start: "🔑 啟動", engine_stop: "🛑 熄火",
-                windows_open: "⬇️ 開窗", windows_vent: "💨 透氣", windows_close: "⬆️ 關窗",
-                ac_on: "❄️ 開冷氣", ac_off: "🧊 關冷氣" };
+  var EXTRA = { unlock: "開門", lock: "鎖門", engine_start: "啟動", engine_stop: "熄火",
+                windows_open: "開窗", windows_vent: "透氣", windows_close: "關窗",
+                ac_on: "開冷氣", ac_off: "關冷氣" };
   var tg = window.Telegram && window.Telegram.WebApp;
   var q = new URLSearchParams(location.search);
   function num(v, d) { v = parseInt(v, 10); return isNaN(v) ? d : v; }
@@ -129,10 +134,10 @@
     return st;
   }
   var BUILTIN = [
-    { id: "start_ac", n: "❄️ 預冷", s: function () { return make(["start", "ac"], { start: ws }); } },
-    { id: "start_vent_ac_lock", n: "💨 透氣預冷", s: function () { return make(["start", "win", "ac", "lock"], { start: ws }, "vent"); } },
-    { id: "start_open_ac_close", n: "☀️ 散熱預冷", s: function () { return make(["start", "win", "ac", "close"], { start: ws, win: wv }); } },
-    { id: "start_unlocks", n: "🔓 開門啟動", s: function () { return make(["unlock1", "start", "unlock2"]); } }
+    { id: "start_ac", n: "預冷", s: function () { return make(["start", "ac"], { start: ws }); } },
+    { id: "start_vent_ac_lock", n: "透氣預冷", s: function () { return make(["start", "win", "ac", "lock"], { start: ws }, "vent"); } },
+    { id: "start_open_ac_close", n: "散熱預冷", s: function () { return make(["start", "win", "ac", "close"], { start: ws, win: wv }); } },
+    { id: "start_unlocks", n: "開門啟動", s: function () { return make(["unlock1", "start", "unlock2"]); } }
   ];
   var saved = [];   // [{n, s: state}]
   var current = null, state = null, pristine = "";
@@ -146,8 +151,64 @@
   }
   function tick() { if (tg && tg.HapticFeedback) tg.HapticFeedback.selectionChanged(); }
   function action(st, k) { return st.x && st.x[k] ? st.x[k] : k === "win" ? WIN[st.win].a : ITEMS[k].a; }
+  // Drawn icons: lock and unlock differ in colour and shackle; start/stop look like the push button;
+  // the window shows how far the glass is (dark) with the direction it moves.
+  function door(level, up) {  // the window alone: frame, glass (filled) up to a level, and the way it moves
+    var frame = "M2.5 19L8.5 5H21.5V19Z", left = 2.5 + (19 - level) * (6 / 14);
+    var glass = '<path d="M' + left.toFixed(2) + " " + level + 'H21.5V19H2.5Z" style="fill:currentColor"/>';
+    var onGlass = level < 12;
+    var arrow = up ? "M14 6.3L17.6 10.4H15.1V15.6H12.9V10.4H10.4Z" : "M12.9 6.6H15.1V11.4H17.6L14 15.6L10.4 11.4H12.9Z";
+    return glass + '<path d="' + frame + '" fill="none" style="stroke:currentColor" stroke-width="1.7" stroke-linejoin="round"/>' +
+      '<path d="' + arrow + '" style="fill:' + (onGlass ? "var(--bg)" : "currentColor") + ';stroke:' + (onGlass ? "currentColor" : "var(--bg)") + '" stroke-width=".6"/>';
+  }
+  function button3(ring, word) {
+    return '<circle cx="12" cy="12" r="11.3" fill="#adb5bd"/><circle cx="12" cy="12" r="10" fill="#212529"/>' +
+      '<circle cx="12" cy="12" r="8.6" fill="none" stroke="' + ring + '" stroke-width="1.5"/>' +
+      '<rect x="9.6" y="6" width="4.8" height="1.7" rx=".85" fill="' + ring + '"/>' +
+      '<text x="12" y="15.3" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="' +
+      (word.length > 4 ? 5 : 5.6) + '" fill="#fff">' + word + '</text>';
+  }
+  function flake(color, off) {  // six spokes with small branches; "off" greys it and adds a slash
+    var d = "";
+    for (var i = 0; i < 6; i++) {
+      var t = i * Math.PI / 3, c = Math.cos(t), sn = Math.sin(t);
+      d += "M12 12L" + (12 + 9.5 * c).toFixed(2) + " " + (12 + 9.5 * sn).toFixed(2);
+      var bx = 12 + 6 * c, by = 12 + 6 * sn;
+      [-0.7, 0.7].forEach(function (side) {
+        d += "M" + bx.toFixed(2) + " " + by.toFixed(2) + "L" + (bx + 3 * Math.cos(t + side)).toFixed(2) + " " + (by + 3 * Math.sin(t + side)).toFixed(2);
+      });
+    }
+    var out = '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="1.9" stroke-linecap="round"/>';
+    if (off) out += '<path d="M3.5 3.5L20.5 20.5" style="stroke:var(--card)" stroke-width="4.2" stroke-linecap="round"/>' +
+      '<path d="M3.5 3.5L20.5 20.5" stroke="' + color + '" stroke-width="2" stroke-linecap="round"/>';
+    return out;
+  }
+  var SVG = {
+    unlock: '<rect x="2.5" y="10.5" width="13" height="10.5" rx="2.2" fill="#f4511e"/><path d="M12.6 10.6V7.2a3.9 3.9 0 0 1 7.8 0V9" fill="none" stroke="#f4511e" stroke-width="2.3" stroke-linecap="round"/>',
+    lock: '<rect x="5" y="10.5" width="14" height="10.5" rx="2.2" style="fill:currentColor"/><path d="M8.1 10.6V7.4a3.9 3.9 0 0 1 7.8 0v3.2" fill="none" style="stroke:currentColor" stroke-width="2.3"/>',
+    engine_start: button3("#22b8cf", "START"),
+    engine_stop: button3("#fa5252", "STOP"),
+    windows_close: door(5, true),
+    windows_vent: door(8.2, false),
+    windows_open: door(16.6, false),
+    ac_on: flake("#228be6"),
+    ac_off: flake("#868e96", true)
+  };
+  var EMOJI = {};
+  function icon(a) {
+    if (SVG[a]) {
+      var holder = document.createElement("span");
+      holder.innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + SVG[a] + "</svg>";
+      return holder.firstChild;
+    }
+    return el("span", "emo", EMOJI[a] || "");
+  }
+  function labelled(b, a, prefix) {  // a button showing [prefix] icon name
+    var text = b.textContent; b.textContent = prefix || "";
+    b.appendChild(icon(a)); b.appendChild(document.createTextNode(text)); return b;
+  }
   function look(st, k) {
-    if (st.x && st.x[k]) { var t = EXTRA[st.x[k]]; return { i: t.split(" ")[0], n: t.split(" ")[1] }; }
+    if (st.x && st.x[k]) return { a: st.x[k], n: EXTRA[st.x[k]] };
     return k === "win" ? WIN[st.win] : ITEMS[k];
   }
 
@@ -167,13 +228,18 @@
   }
 
   function icons(st) {
-    return st.order.filter(function (k) { return st.on[k]; }).map(function (k) { return look(st, k).i; }).join("→");
+    var box = el("small");
+    st.order.filter(function (k) { return st.on[k]; }).forEach(function (k, i) {
+      if (i) box.appendChild(document.createTextNode("→"));
+      box.appendChild(icon(look(st, k).a));
+    });
+    return box;
   }
   function renderTemplates() {
     var box = document.getElementById("templates"); box.textContent = "";
     function add(name, st, kind, i) {
       var b = el("button", "tpl"); b.type = "button";
-      b.appendChild(el("b", null, name)); b.appendChild(el("small", null, icons(st)));
+      b.appendChild(el("b", null, name)); b.appendChild(icons(st));
       b.setAttribute("aria-pressed", String(!!current && current.kind === kind && current.index === i));
       b.addEventListener("click", function () { load(kind, i); tick(); render(); });
       box.appendChild(b);
@@ -195,7 +261,8 @@
       var grip = el("span", "grip edit", "≡"); grip.setAttribute("aria-label", "拖動改順序");
       row.appendChild(grip); drag(grip, wrap);
       var name = el("span", "name");
-      name.appendChild(el("span", "icon", it.i + " ")); name.appendChild(document.createTextNode(k === "win" ? "車窗：" + it.n : it.n));
+      var ic = icon(it.a); ic.classList.add("icon"); name.appendChild(ic);
+      name.appendChild(document.createTextNode(" " + (k === "win" ? "車窗：" + it.n : it.n)));
       row.appendChild(name);
       if (state.x[k] && !family) row.appendChild(button("x", "✕", function () {
         state.order.splice(state.order.indexOf(k), 1); delete state.x[k]; delete state.on[k]; delete state.w[k]; }, "移除"));
@@ -205,7 +272,7 @@
       if (on && k === "win") {
         var s1 = el("div", "sub");
         Object.keys(WIN).forEach(function (m) {
-          var b = button("", WIN[m].i + " " + WIN[m].n, function () { if (!family) state.win = m; });
+          var b = labelled(button("", WIN[m].n, function () { if (!family) state.win = m; }), WIN[m].a);
           b.setAttribute("aria-pressed", String(state.win === m)); if (family) b.disabled = state.win !== m;
           s1.appendChild(b);
         });
@@ -238,10 +305,10 @@
     var box = document.getElementById("adds"); box.textContent = "";
     var full = plan().length >= MAX_STEPS;
     Object.keys(EXTRA).forEach(function (a) {
-      var b = button("", "＋ " + EXTRA[a], function () {
+      var b = labelled(button("", EXTRA[a], function () {
         var n = 0; while (state.w["x" + n]) n++;
         var k = "x" + n; state.x[k] = a; state.on[k] = 1; state.w[k] = [5, 0]; state.order.push(k);
-      });
+      }), a, "＋ ");
       b.disabled = full; box.appendChild(b);
     });
   }
