@@ -89,6 +89,7 @@ h1{flex:none;font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;whi
     <label class="fnl">文件名<input id="o-name" autocomplete="off" spellcheck="false" enterkeyhint="done"></label>
     <label class="chk o2"><input type="checkbox" id="o-keep" checked><span>自己留底，可继续编辑<small id="o-kn"></small></span></label>
     <label class="chk o2"><input type="checkbox" id="o-send" checked><span>给别人，已拍平不能再改<small id="o-sn"></small></span></label>
+    <label class="chk o2" id="o-zipw"><input type="checkbox" id="o-zip"><span>两份打包成一个 zip<small id="o-zn"></small></span></label>
     <button class="btn pri" id="sv-go">下载</button>
     <button class="btn" id="sv-share" hidden>分享…</button>
   </div>
@@ -1217,7 +1218,26 @@ function baseName(){
   const pn=clean(policyNo()).replace(/ /g,'');
   return today()+'_'+(pn||clean(fname.replace(/^\d{8}_/,''))||'form');
 }
-function names(){const b=clean($('#o-name').value.replace(/\.pdf$/i,''))||baseName();$('#o-kn').textContent=b+'_filled.pdf';$('#o-sn').textContent=b+'.pdf';return b}
+/* a plain (stored, uncompressed) zip: PDFs are compressed already, and iOS Files previews zips directly */
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc32=b=>{let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=CRC[(c^b[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};
+async function zipOf(items){ // items: [{name, blob}]
+  const enc=new TextEncoder(),d=new Date(),time=(d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1),date=((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate();
+  const parts=[],cen=[];let off=0;
+  for(const it of items){const data=new Uint8Array(await it.blob.arrayBuffer()),nm=enc.encode(it.name),crc=crc32(data);
+    const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,0,true);
+    h.setUint16(10,time,true);h.setUint16(12,date,true);h.setUint32(14,crc,true);h.setUint32(18,data.length,true);h.setUint32(22,data.length,true);h.setUint16(26,nm.length,true);h.setUint16(28,0,true);
+    parts.push(h,nm,data);
+    const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(10,0,true);
+    c.setUint16(12,time,true);c.setUint16(14,date,true);c.setUint32(16,crc,true);c.setUint32(20,data.length,true);c.setUint32(24,data.length,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);
+    cen.push(c,nm);off+=30+nm.length+data.length}
+  const size=cen.reduce((a,x)=>a+x.byteLength,0),e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,items.length,true);e.setUint16(10,items.length,true);e.setUint32(12,size,true);e.setUint32(16,off,true);
+  return new Blob([...parts,...cen,e],{type:'application/zip'});
+}
+try{$('#o-zip').checked=localStorage.getItem('fill-zip')==='1'}catch(_){}
+$('#o-zip').addEventListener('change',()=>{try{localStorage.setItem('fill-zip',$('#o-zip').checked?'1':'0')}catch(_){}names()});
+for(const id of['#o-keep','#o-send'])$(id).addEventListener('change',()=>names());
+function names(){const b=clean($('#o-name').value.replace(/\.pdf$/i,''))||baseName();$('#o-kn').textContent=b+'_filled.pdf';$('#o-sn').textContent=b+'.pdf';$('#o-zipw').hidden=!($('#o-keep').checked&&$('#o-send').checked);$('#o-zn').textContent=b+'.zip';return b}
 $('#o-name').addEventListener('input',()=>{$('#o-name').dataset.auto='';names()});
 $('#o-name').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();save(false)}});
 // Share is offered on phones only; on a computer the system share sheet hands the file to other apps instead of saving it.
@@ -1238,6 +1258,7 @@ async function save(share){
     const outs=[]; // own copy: fields stay live and the blank form rides along; copy for others: flattened, nothing to re-edit
     if(keep)outs.push({name:base+'_filled.pdf',blob:new Blob([await build(false,true,base)],{type:'application/pdf'})});
     if(send)outs.push({name:base+'.pdf',blob:new Blob([await build(true,false)],{type:'application/pdf'})});
+    if(outs.length>1&&$('#o-zip').checked){const z=await zipOf(outs);outs.length=0;outs.push({name:base+'.zip',blob:z})} // one zip holding both
     const list=outs.map(o=>o.name).join('、');
     if(dl&&!share){try{for(const o of outs)await dl.save({filename:o.name,data:o.blob});exported=snap();say('已保存：'+list);return}
       catch(e){const c=e&&e.code;if(c==='declined'){say('已取消保存。');return}if(c==='rate_limited'){say('请稍等几秒再保存。');return}}}
@@ -1246,12 +1267,12 @@ async function save(share){
     exported=snap();
     if(PHONE){ // a phone: Safari shows a downloaded PDF in place of this page, so hand the files over instead, on a tap of
       // their own (the share sheet and new tabs both need one)
-      const files=outs.map(o=>new File([o.blob],o.name,{type:'application/pdf'}));let canShare=false;try{canShare=!!(navigator.canShare&&navigator.canShare({files}))}catch(_){}
-      if(canShare){say(`PDF 准备好了：点这里储存或分享（${files.length} 份）`,true);
+      const files=outs.map(o=>new File([o.blob],o.name,{type:o.blob.type||'application/pdf'}));let canShare=false;try{canShare=!!(navigator.canShare&&navigator.canShare({files}))}catch(_){}
+      if(canShare){say(`${/\.zip$/.test(files[0].name)?'zip':'PDF'} 准备好了：点这里储存或分享`+(files.length>1?`（${files.length} 份）`:''),true);
         toastAct=async()=>{try{await navigator.share({files});say('完成：'+list)}catch(e){if(!(e&&e.name==='AbortError'))say('分享失败，请再试一次。')}}}
       else{const open1=k=>{const u=URL.createObjectURL(outs[k].blob);window.open(u,'_blank');setTimeout(()=>URL.revokeObjectURL(u),60000);
           if(k+1<outs.length){say('已在新分页打开「'+outs[k].name+'」。点这里打开下一份「'+outs[k+1].name+'」',true);toastAct=()=>open1(k+1)}else say('已在新分页打开。在那里按分享 → 储存到文件。')};
-        say('PDF 准备好了：点这里在新分页打开「'+outs[0].name+'」',true);toastAct=()=>open1(0)}
+        say('准备好了：点这里在新分页打开「'+outs[0].name+'」',true);toastAct=()=>open1(0)}
     }else{
       for(let i=0;i<outs.length;i++){if(i)await new Promise(r=>setTimeout(r,600));download(outs[i].blob,outs[i].name)}
       say('已下载：'+list+(outs.length>1?'。浏览器若问「是否允许下载多个文件」，请选允许。':''));
