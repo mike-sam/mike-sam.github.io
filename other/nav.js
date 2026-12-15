@@ -48,7 +48,14 @@
 .msnav a:hover{background:rgba(255,255,255,.1)}
 .msnav a:focus-visible{outline:2px solid #e8674f;outline-offset:1px}
 .msnav a[aria-current=page]{background:#c8371e;color:#fff;font-weight:600}
-.msnav-home{flex:none;width:38px;justify-content:center;padding:0!important;font-size:18px}
+.msnav-home{flex:none;width:38px;height:34px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:999px;background:none;color:inherit;font:inherit;font-size:18px;cursor:pointer;touch-action:manipulation}
+.msnav-home:hover,.msnav-home[aria-expanded=true]{background:rgba(255,255,255,.12)}
+.msnav-home:focus-visible{outline:2px solid #e8674f;outline-offset:1px}
+.msnav-m{position:absolute;left:max(4px,env(safe-area-inset-left));top:calc(100% + 4px);min-width:220px;max-width:calc(100vw - 8px);max-height:calc(100vh - 60px);overflow:auto;
+  display:grid;gap:2px;padding:6px;border-radius:12px;background:#1c1a18;box-shadow:0 10px 30px rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.12)}
+.msnav-m[hidden]{display:none}
+.msnav-m a{border-radius:8px;min-height:40px}
+.msnav-m hr{border:0;border-top:1px solid rgba(255,255,255,.12);margin:4px 2px}
 .msnav-s{flex:1;min-width:0;display:flex;gap:2px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch;
   -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);padding-right:20px}
 .msnav-s::-webkit-scrollbar{display:none}
@@ -66,7 +73,9 @@
     nav.className = 'msnav';
     nav.setAttribute('aria-label', '工具');
     const isHub = here === '/other/';
-    nav.innerHTML = `<a class="msnav-home" href="/other/" title="全部工具" aria-label="全部工具"${isHub ? ' aria-current="page"' : ''}>☰</a>`
+    const item = p => `<a href="${esc(p.url)}"${norm(p.url) === here ? ' aria-current="page"' : ''}>${esc(p.title)}</a>`;
+    nav.innerHTML = `<button class="msnav-home" type="button" title="工具菜单" aria-label="工具菜单" aria-expanded="false" aria-controls="msnav-m">☰</button>`
+      + `<div class="msnav-m" id="msnav-m" hidden><a href="/other/"${isHub ? ' aria-current="page"' : ''}>全部工具</a><hr>${list.map(item).join('')}</div>`
       + `<div class="msnav-s">${list.map(p => `<a href="${esc(p.url)}"${norm(p.url) === here ? ' aria-current="page"' : ''}>${esc(p.title)}</a>`).join('')}</div>`
       + (!off && fieldsToKeep().length ? '<button class="msnav-rs" type="button" title="清除这页记住的输入，回到预设值">↺ 重填</button>' : '');
 
@@ -75,6 +84,12 @@
     const [mt, mr, ml] = [bs.marginTop, bs.marginRight, bs.marginLeft].map(parseFloat);
     if (mt || mr || ml) nav.style.margin = `${-mt}px ${-mr}px ${mt}px ${-ml}px`;
     document.body.prepend(nav);
+
+    const btn = nav.querySelector('.msnav-home'), menu = nav.querySelector('.msnav-m');
+    const show = on => { menu.hidden = !on; btn.setAttribute('aria-expanded', on); };
+    btn.onclick = () => show(menu.hidden);
+    document.addEventListener('pointerdown', e => { if (!menu.hidden && !nav.contains(e.target)) show(false); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { show(false); btn.focus(); } });
 
     const rs = nav.querySelector('.msnav-rs');
     if (rs) rs.onclick = () => {
