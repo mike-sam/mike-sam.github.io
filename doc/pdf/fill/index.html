@@ -1221,7 +1221,9 @@ function names(){const b=clean($('#o-name').value.replace(/\.pdf$/i,''))||baseNa
 $('#o-name').addEventListener('input',()=>{$('#o-name').dataset.auto='';names()});
 $('#o-name').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();save(false)}});
 // Share is offered on phones only; on a computer the system share sheet hands the file to other apps instead of saving it.
-try{$('#sv-share').hidden=!(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files:[new File(['x'],'x.pdf',{type:'application/pdf'})]}))}catch(_){}
+const PHONE=matchMedia('(pointer:coarse)').matches;
+$('#sv-share').hidden=true; // on phones 下载 already goes through the share sheet
+if(PHONE)$('#sv-go').textContent='储存 / 分享';
 function download(blob,name){
   const u=URL.createObjectURL(blob),a=document.createElement('a');
   a.href=u;a.download=name;a.rel='noopener';document.body.append(a);a.click();a.remove();
@@ -1242,9 +1244,14 @@ async function save(share){
     if(share){const files=outs.map(o=>new File([o.blob],o.name,{type:'application/pdf'}));
       try{if(navigator.canShare&&!navigator.canShare({files}))throw 0;await navigator.share({files});exported=snap();say('已分享：'+list);return}catch(e){if(e&&e.name==='AbortError'){say('已取消。');return}}}
     exported=snap();
-    if(outs.length>1&&matchMedia('(pointer:coarse)').matches){ // phones allow one download per tap: the second waits for a tap of its own
-      download(outs[0].blob,outs[0].name);const nx=outs[1];
-      say('已下载「'+outs[0].name+'」。还有一份：点这里下载「'+nx.name+'」',true);toastAct=()=>{download(nx.blob,nx.name);say('已下载「'+nx.name+'」。')};
+    if(PHONE){ // a phone: Safari shows a downloaded PDF in place of this page, so hand the files over instead, on a tap of
+      // their own (the share sheet and new tabs both need one)
+      const files=outs.map(o=>new File([o.blob],o.name,{type:'application/pdf'}));let canShare=false;try{canShare=!!(navigator.canShare&&navigator.canShare({files}))}catch(_){}
+      if(canShare){say(`PDF 准备好了：点这里储存或分享（${files.length} 份）`,true);
+        toastAct=async()=>{try{await navigator.share({files});say('完成：'+list)}catch(e){if(!(e&&e.name==='AbortError'))say('分享失败，请再试一次。')}}}
+      else{const open1=k=>{const u=URL.createObjectURL(outs[k].blob);window.open(u,'_blank');setTimeout(()=>URL.revokeObjectURL(u),60000);
+          if(k+1<outs.length){say('已在新分页打开「'+outs[k].name+'」。点这里打开下一份「'+outs[k+1].name+'」',true);toastAct=()=>open1(k+1)}else say('已在新分页打开。在那里按分享 → 储存到文件。')};
+        say('PDF 准备好了：点这里在新分页打开「'+outs[0].name+'」',true);toastAct=()=>open1(0)}
     }else{
       for(let i=0;i<outs.length;i++){if(i)await new Promise(r=>setTimeout(r,600));download(outs[i].blob,outs[i].name)}
       say('已下载：'+list+(outs.length>1?'。浏览器若问「是否允许下载多个文件」，请选允许。':''));
