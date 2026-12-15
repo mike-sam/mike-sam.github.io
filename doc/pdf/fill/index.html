@@ -97,7 +97,7 @@ h1{flex:none;font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;whi
   <div id="info" hidden>
     <dl>
       <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A2 2 0 0 1 5 5.5h4l2 2h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></dt><dd>打开 PDF，或一张纸质表格的照片。文件只在你的设备上处理，不会上传。</dd>
-      <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></dt><dd><b>填写</b>：点浅红色的格子，或点任何空白处新增，在顶部输入栏打字（可长按粘贴）。方框格满了会自动跳到下一行。点勾选框依次切换 ✓ ✗ ● 空白。</dd>
+      <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></dt><dd><b>填写</b>：点浅红色的格子，或点任何空白处新增，在顶部输入栏打字（可长按粘贴），按 Tab 或 Enter 跳到下一格，Shift+Tab 回上一格。方框格满了会自动跳到下一行。点勾选框依次切换 ✓ ✗ ● 空白。</dd>
       <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></svg></dt><dd><b>编辑格子</b>：点空白处新增文字、方框格、勾选或<b>遮白</b>（盖住 PDF 上原有的字，再在上面填新的；可只清某个颜色、保留格线）。用鼠标拖出一个范围，就按那个范围新增，方框格会自动数格数；按住格子拖动，拖右下角圆点改大小；底部工具条可改字号、格数、复制、删除。</dd>
       <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 13L4 8l5-5"/><path d="M4 8h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></dt><dd>撤销 / 重做，任何修改都能退回。</dd>
       <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M7.5 10.5h6M10.5 7.5v6M20 20l-4.5-4.5"/></svg></dt><dd>放大缩小表格。也可以在表格上用两指捏合，工具栏不会跟着动。</dd>
@@ -590,7 +590,7 @@ edi.addEventListener('input',()=>{if(!cur)return;
   const tgt=[...last.v].length>=last.comb?nextComb(last):last;
   if(tgt&&tgt!==cur)edit(tgt);else edi.value=cur.v;
 });
-edi.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();step(1)}if(e.key==='Escape')edit(null)});
+edi.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key==='Tab'){e.preventDefault();step(e.shiftKey?-1:1)}if(e.key==='Escape')edit(null)}); // Tab / Enter: next box, with Shift: previous
 for(const[id,fn]of[['edp',()=>step(-1)],['edn',()=>step(1)],['edd',()=>edit(null)]]){const b=$('#'+id);
   b.addEventListener('pointerdown',e=>e.preventDefault());b.addEventListener('click',fn)}
 function place(f){
