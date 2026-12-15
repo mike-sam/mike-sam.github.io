@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="nav" content="hide">
 <title>組合</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
@@ -20,67 +21,94 @@
          font: 16px/1.4 -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif; }
   h1 { font-size: 18px; margin: 2px 0 10px; font-weight: 600; }
   h2 { font-size: 13px; color: var(--hint); font-weight: 500; margin: 14px 4px 6px; }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  .chips button { padding: 8px 10px; border-radius: 10px; border: 2px solid transparent; background: var(--card);
-                  color: var(--text); font-size: 14px; }
-  .chips button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
-  .card { background: var(--card); border-radius: 14px; padding: 6px 10px; }
-  .step { display: flex; align-items: center; gap: 6px; padding: 8px 0; }
-  .num { width: 20px; color: var(--hint); font-size: 13px; text-align: right; flex: none; }
-  .act { flex: 1; text-align: left; padding: 9px 10px; border-radius: 10px; border: 0; background: var(--bg);
-         color: var(--text); font-size: 15px; }
-  .act.off { opacity: .4; text-decoration: line-through; }
-  .mini { width: 32px; height: 34px; border-radius: 9px; border: 0; background: var(--bg); color: var(--accent); font-size: 15px; flex: none; }
-  .mini:disabled { opacity: .3; }
-  .wait { display: flex; align-items: center; gap: 6px; padding: 0 0 0 26px; }
-  .wait .line { width: 2px; height: 26px; background: color-mix(in srgb, var(--hint) 40%, transparent); margin: 0 8px 0 6px; }
-  .wait .sec { min-width: 84px; padding: 6px 8px; border-radius: 9px; border: 0; background: var(--bg); color: var(--text);
-               font-size: 14px; font-variant-numeric: tabular-nums; }
+  button { font: inherit; }
+  .tpls { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .tpl { text-align: left; padding: 8px 10px; border-radius: 12px; border: 2px solid transparent; background: var(--card); color: var(--text); }
+  .tpl b { display: block; font-size: 15px; font-weight: 600; }
+  .tpl small { display: block; font-size: 13px; color: var(--hint); letter-spacing: 1px; margin-top: 2px; }
+  .tpl[aria-pressed=true] { border-color: var(--accent); }
+  .tpl[aria-pressed=true] b { color: var(--accent); }
+  .card { background: var(--card); border-radius: 14px; padding: 6px 8px; }
+  .item.dragging { opacity: .6; }
+  .step { display: flex; align-items: center; gap: 8px; padding: 6px 2px; cursor: pointer; }
+  .grip { width: 26px; height: 34px; flex: none; display: flex; align-items: center; justify-content: center; color: var(--hint);
+          font-size: 18px; touch-action: none; cursor: grab; }
+  .name { flex: 1; font-size: 15.5px; }
+  .name small { color: var(--hint); font-size: 12.5px; }
+  .item.off .step { padding: 2px 2px; }
+  .item.off .name { color: var(--hint); font-size: 14px; }
+  .item.off .icon { filter: grayscale(1); opacity: .55; }
+  .sw { width: 44px; height: 26px; border-radius: 13px; background: color-mix(in srgb, var(--hint) 45%, transparent); position: relative; flex: none; transition: background .15s; }
+  .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: left .15s; }
+  .item.on .sw { background: var(--accent); }
+  .item.on .sw::after { left: 21px; }
+  .item.off .sw { transform: scale(.85); }
+  .sub { padding: 0 0 6px 34px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .sub span { color: var(--hint); font-size: 12.5px; width: 100%; }
+  .sub button { padding: 4px 8px; border-radius: 8px; border: 2px solid transparent; background: var(--bg); color: var(--text); font-size: 13.5px; }
+  .sub button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .wait { display: flex; align-items: center; gap: 6px; padding: 0 0 6px 34px; }
+  .mini { width: 32px; height: 30px; border-radius: 9px; border: 0; background: var(--bg); color: var(--accent); font-size: 15px; flex: none; }
+  .wait .sec { min-width: 84px; padding: 5px 8px; border-radius: 9px; border: 0; background: var(--bg); color: var(--text);
+               font-size: 13.5px; font-variant-numeric: tabular-nums; }
   .wait .sec.off { color: var(--hint); }
-  .mins { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 0 6px 26px; }
-  .mins span { color: var(--hint); font-size: 12.5px; width: 100%; }
-  .mins button { padding: 4px 7px; border-radius: 8px; border: 2px solid transparent; background: var(--bg); color: var(--text); font-size: 13px; }
-  .mins button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
-  .row { display: flex; gap: 6px; margin-top: 8px; }
+  .row { display: flex; gap: 6px; margin-top: 10px; }
   .row input { flex: 1; min-width: 0; font-size: 15px; border: 0; border-radius: 10px; height: 38px; padding: 0 10px;
                background: var(--card); color: var(--text); }
   .row button { padding: 0 12px; border-radius: 10px; border: 0; background: var(--card); color: var(--accent); font-size: 14px; height: 38px; }
-  .note { color: var(--hint); font-size: 13px; margin: 8px 4px 0; }
+  .note { color: var(--hint); font-size: 11.5px; margin: 8px 4px 0; }
+  .note.big { font-size: 13px; }
   .warn { color: var(--warn); font-size: 13.5px; margin: 8px 4px 0; }
   .warn:empty { display: none; }
-  #summary { font-size: 14px; margin: 12px 4px 0; }
   #run { position: fixed; left: 14px; right: 14px; bottom: 14px; padding: 15px; border: 0; border-radius: 14px;
          background: var(--accent); color: var(--accent-text); font-size: 17px; font-weight: 600; }
   #run:disabled { opacity: .45; }
   body.tg #run { display: none; }
   body.fam .edit { display: none !important; }
+  body.fam .step { cursor: default; }
+  .x { width: 30px; height: 30px; border-radius: 8px; border: 0; background: var(--bg); color: var(--hint); flex: none; }
+  .adds { display: flex; flex-wrap: wrap; gap: 5px; }
+  .adds button { padding: 6px 9px; border-radius: 9px; border: 0; background: var(--card); color: var(--text); font-size: 13.5px; }
+  .adds button:disabled { opacity: .4; }
+  .stepper { display: flex; align-items: center; gap: 6px; }
+  .stepper b { min-width: 58px; text-align: center; font-weight: 600; font-size: 14.5px; }
 </style>
 </head>
 <body>
 <h1>🧩 組合</h1>
-<h2>模板</h2>
-<div class="chips" id="templates"></div>
-<div class="row edit" id="saveRow">
+<div class="tpls" id="templates"></div>
+<h2>流程（由上到下執行）</h2>
+<div class="card" id="flow"></div>
+<div class="warn" id="warn"></div>
+<h2 class="edit">加動作（加在最後，可拖動）</h2>
+<div class="adds edit" id="adds"></div>
+<p class="note edit">點一行＝開／關；拖 ≡ 改順序；等待用 −／＋ 每次 5 秒，點秒數＝不等待。</p>
+<p class="note big" id="famNote" hidden>家人只能執行模板，不能修改流程。</p>
+<div class="row edit">
   <input id="name" maxlength="20" placeholder="模板名稱" aria-label="模板名稱">
   <button type="button" id="save">💾 儲存</button>
-  <button type="button" id="del" hidden>🗑 刪除</button>
+  <button type="button" id="del" hidden>🗑</button>
 </div>
-<h2>流程</h2>
-<div class="card" id="flow"></div>
-<h2 class="edit">加動作</h2>
-<div class="chips edit" id="add"></div>
-<p class="note edit">點動作＝停用／恢復；點秒數＝不等待／恢復；−／＋ 每次 5 秒，最少 1 秒。</p>
-<p class="note" id="famNote" hidden>家人只能執行模板，不能修改流程。</p>
-<div class="warn" id="warn"></div>
-<div id="summary"></div>
 <button type="button" id="run" disabled>▶ 執行</button>
 
 <script>
 (function () {
   "use strict";
-  var VERSION = 1, MAX_STEPS = 8, MAX_WAIT = 120, KEY = "combos";
-  var DURATIONS = [5, 10, 15, 20, 25, 30, 35, 40, 60];
-  var NAMES = { unlock: "🔓 開門", lock: "🔒 鎖門", engine_start: "🔑 啟動", engine_stop: "🛑 熄火",
+  var VERSION = 1, MAX_WAIT = 120, MAX_STEPS = 8, KEY = "combos2";
+  var DURATIONS = [5, 10, 15, 20, 25, 30, 35, 40, 60];  // what the car accepts
+  var ORDER = ["unlock1", "start", "win", "ac", "close", "lock", "unlock2"];
+  // Every combo is this list; a template only switches rows on or off (and sets the waits).
+  var ITEMS = {
+    unlock1: { n: "開門", i: "🔓", a: "unlock" },
+    start: { n: "啟動", i: "🔑", a: "engine_start" },
+    win: { n: "開窗", i: "⬇️", a: "windows_open" },
+    ac: { n: "開冷氣", i: "❄️", a: "ac_on" },
+    close: { n: "關窗", i: "⬆️", a: "windows_close" },
+    lock: { n: "鎖門", i: "🔒", a: "lock" },
+    unlock2: { n: "開門", i: "🔓", a: "unlock" }  // sent twice, 1 s apart, to be sure it is unlocked
+  };
+  var WIN = { open: { n: "開窗", i: "⬇️", a: "windows_open" }, vent: { n: "透氣", i: "💨", a: "windows_vent" } };
+  var EXTRA = { unlock: "🔓 開門", lock: "🔒 鎖門", engine_start: "🔑 啟動", engine_stop: "🛑 熄火",
                 windows_open: "⬇️ 開窗", windows_vent: "💨 透氣", windows_close: "⬆️ 關窗",
                 ac_on: "❄️ 開冷氣", ac_off: "🧊 關冷氣" };
   var tg = window.Telegram && window.Telegram.WebApp;
@@ -92,170 +120,221 @@
   var stale = q.get("v") && q.get("v") !== String(VERSION);
   if (family) { document.body.classList.add("fam"); document.getElementById("famNote").hidden = false; }
 
-  function s(a, w) { return { a: a, on: true, w: w || 5, won: !!w }; }
+  // A state: {order:[keys], on:{key:1}, w:{key:[seconds, waitOn]} (the wait AFTER that step),
+  //           win:"open"|"vent", m:minutes, x:{key: action} for added rows}
+  function make(on, waits, win) {
+    var st = { order: ORDER.slice(), on: {}, w: {}, win: win || "open", m: dmin, x: {} };
+    on.forEach(function (k) { st.on[k] = 1; });
+    ORDER.forEach(function (k) { var w = (waits || {})[k]; st.w[k] = w ? [w, 1] : [5, 0]; });
+    return st;
+  }
   var BUILTIN = [
-    { id: "start_ac", n: "🚀 啟動＋冷氣", f: [s("engine_start"), s("ac_on", ws)] },
-    { id: "start_vent_ac_lock", n: "💨 啟動＋透氣＋冷氣＋鎖門", f: [s("engine_start"), s("windows_vent", ws), s("ac_on"), s("lock")] },
-    { id: "start_open_ac_close", n: "☀️ 啟動＋開窗＋冷氣＋關窗", f: [s("engine_start"), s("windows_open", ws), s("ac_on", wv), s("windows_close")] },
-    { id: "start_unlocks", n: "🔑 開門＋啟動＋開門", f: [s("unlock"), s("engine_start"), s("unlock"), s("unlock", 1)] }
+    { id: "start_ac", n: "❄️ 預冷", s: function () { return make(["start", "ac"], { start: ws }); } },
+    { id: "start_vent_ac_lock", n: "💨 透氣預冷", s: function () { return make(["start", "win", "ac", "lock"], { start: ws }, "vent"); } },
+    { id: "start_open_ac_close", n: "☀️ 散熱預冷", s: function () { return make(["start", "win", "ac", "close"], { start: ws, win: wv }); } },
+    { id: "start_unlocks", n: "🔓 開門啟動", s: function () { return make(["unlock1", "start", "unlock2"]); } }
   ];
-  var saved = [];          // [{n, f:[[a,on,w,won]], m}]
-  var current = null;      // {kind:"b"|"s", index}
-  var flow = [], minutes = dmin, pristine = "";
+  var saved = [];   // [{n, s: state}]
+  var current = null, state = null, pristine = "";
 
-  function copy(f) { return f.map(function (x) { return { a: x.a, on: x.on, w: x.w, won: x.won }; }); }
-  function snapshot() { return JSON.stringify([flow, minutes]); }
+  function clone(x) { return JSON.parse(JSON.stringify(x)); }
+  function snap() { return JSON.stringify(state); }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function button(cls, text, fn, label) {
     var b = el("button", cls, text); b.type = "button"; if (label) b.setAttribute("aria-label", label);
-    b.addEventListener("click", function () { fn(); tick(); render(); }); return b;
+    b.addEventListener("click", function (ev) { ev.stopPropagation(); fn(); tick(); render(); }); return b;
   }
   function tick() { if (tg && tg.HapticFeedback) tg.HapticFeedback.selectionChanged(); }
-
-  function load(kind, index) {
-    current = { kind: kind, index: index };
-    if (kind === "b") { flow = copy(BUILTIN[index].f); minutes = dmin; }
-    else {
-      var t = saved[index];
-      flow = t.f.map(function (x) { return { a: x[0], on: !!x[1], w: x[2] || 5, won: !!x[3] }; });
-      minutes = DURATIONS.indexOf(t.m) >= 0 ? t.m : dmin;
-      document.getElementById("name").value = t.n;
-    }
-    pristine = snapshot();
+  function action(st, k) { return st.x && st.x[k] ? st.x[k] : k === "win" ? WIN[st.win].a : ITEMS[k].a; }
+  function look(st, k) {
+    if (st.x && st.x[k]) { var t = EXTRA[st.x[k]]; return { i: t.split(" ")[0], n: t.split(" ")[1] }; }
+    return k === "win" ? WIN[st.win] : ITEMS[k];
   }
 
+  function valid(st) {
+    if (!st || !Array.isArray(st.order) || !st.w) return false;
+    st.x = st.x || {};
+    return ORDER.every(function (k) { return st.order.indexOf(k) >= 0; }) &&
+      st.order.every(function (k) { return Array.isArray(st.w[k]) && (ITEMS[k] || EXTRA[st.x[k]]); });
+  }
+  function load(kind, index) {
+    current = { kind: kind, index: index };
+    state = kind === "b" ? BUILTIN[index].s() : clone(saved[index].s);
+    state.x = state.x || {};
+    if (DURATIONS.indexOf(state.m) < 0) state.m = dmin;
+    document.getElementById("name").value = kind === "s" ? saved[index].n : "";
+    pristine = snap();
+  }
+
+  function icons(st) {
+    return st.order.filter(function (k) { return st.on[k]; }).map(function (k) { return look(st, k).i; }).join("→");
+  }
   function renderTemplates() {
     var box = document.getElementById("templates"); box.textContent = "";
-    BUILTIN.forEach(function (t, i) {
-      var b = button("", t.n, function () { load("b", i); });
-      b.setAttribute("aria-pressed", String(!!current && current.kind === "b" && current.index === i));
+    function add(name, st, kind, i) {
+      var b = el("button", "tpl"); b.type = "button";
+      b.appendChild(el("b", null, name)); b.appendChild(el("small", null, icons(st)));
+      b.setAttribute("aria-pressed", String(!!current && current.kind === kind && current.index === i));
+      b.addEventListener("click", function () { load(kind, i); tick(); render(); });
       box.appendChild(b);
-    });
-    if (!family) saved.forEach(function (t, i) {
-      var b = button("", "⭐ " + t.n, function () { load("s", i); });
-      b.setAttribute("aria-pressed", String(!!current && current.kind === "s" && current.index === i));
-      box.appendChild(b);
-    });
-    var del = document.getElementById("del");
-    del.hidden = !(current && current.kind === "s");
-    document.getElementById("save").textContent =
-      current && current.kind === "s" && document.getElementById("name").value.trim() === saved[current.index].n ? "💾 覆蓋" : "💾 儲存";
+    }
+    BUILTIN.forEach(function (t, i) { add(t.n, t.s(), "b", i); });
+    if (!family) saved.forEach(function (t, i) { add("⭐ " + t.n, t.s, "s", i); });
+    var mine = current && current.kind === "s", name = document.getElementById("name").value.trim();
+    document.getElementById("del").hidden = !mine;
+    document.getElementById("save").textContent = mine && name === saved[current.index].n ? "💾 覆蓋" : mine ? "💾 另存" : "💾 儲存";
   }
 
   function renderFlow() {
     var box = document.getElementById("flow"); box.textContent = "";
-    if (!flow.length) { box.appendChild(el("p", "note", "還沒有動作。選上面的模板，或從下面加動作。")); return; }
-    flow.forEach(function (x, i) {
-      if (i > 0) {
-        var w = el("div", "wait");
-        w.appendChild(el("span", "line"));
-        if (!family) w.appendChild(button("mini edit", "−", function () { x.won = true; x.w = Math.max(1, x.w - 5); }, "減少等待"));
-        var sec = button("sec" + (x.won ? "" : " off"), x.won ? "⏱ 等 " + x.w + " 秒" : "不等待", function () {
-          if (!family) x.won = !x.won; }, "切換等待");
-        w.appendChild(sec);
-        if (!family) w.appendChild(button("mini edit", "＋", function () { x.won = true; x.w = Math.min(MAX_WAIT, x.w < 5 ? 5 : x.w + 5); }, "增加等待"));
-        box.appendChild(w);
-      }
+    var running = state.order.filter(function (k) { return state.on[k]; });
+    state.order.forEach(function (k) {
+      var on = !!state.on[k], it = look(state, k), wrap = el("div", "item " + (on ? "on" : "off"));
+      wrap.dataset.key = k;
       var row = el("div", "step");
-      row.appendChild(el("span", "num", String(i + 1)));
-      row.appendChild(button("act" + (x.on ? "" : " off"), NAMES[x.a] || x.a, function () { if (!family) x.on = !x.on; }));
-      if (!family) {
-        var up = button("mini", "↑", function () { flow.splice(i - 1, 0, flow.splice(i, 1)[0]); }, "上移"); up.disabled = i === 0;
-        var down = button("mini", "↓", function () { flow.splice(i + 1, 0, flow.splice(i, 1)[0]); }, "下移"); down.disabled = i === flow.length - 1;
-        row.appendChild(up); row.appendChild(down);
-        row.appendChild(button("mini", "✕", function () { flow.splice(i, 1); }, "移除"));
-      }
-      box.appendChild(row);
-      if (x.a === "engine_start" && x.on) {
-        var mins = el("div", "mins");
-        mins.appendChild(el("span", null, "自動熄火（這次）" + (minutes === dmin ? "：預設" : "")));
-        DURATIONS.forEach(function (m) {
-          var b = button("", m + " 分", function () { if (!family) minutes = m; });
-          b.setAttribute("aria-pressed", String(m === minutes)); if (family) b.disabled = m !== minutes;
-          mins.appendChild(b);
+      var grip = el("span", "grip edit", "≡"); grip.setAttribute("aria-label", "拖動改順序");
+      row.appendChild(grip); drag(grip, wrap);
+      var name = el("span", "name");
+      name.appendChild(el("span", "icon", it.i + " ")); name.appendChild(document.createTextNode(k === "win" ? "車窗：" + it.n : it.n));
+      row.appendChild(name);
+      if (state.x[k] && !family) row.appendChild(button("x", "✕", function () {
+        state.order.splice(state.order.indexOf(k), 1); delete state.x[k]; delete state.on[k]; delete state.w[k]; }, "移除"));
+      row.appendChild(el("span", "sw"));
+      row.addEventListener("click", function () { if (family) return; state.on[k] = on ? 0 : 1; tick(); render(); });
+      wrap.appendChild(row);
+      if (on && k === "win") {
+        var s1 = el("div", "sub");
+        Object.keys(WIN).forEach(function (m) {
+          var b = button("", WIN[m].i + " " + WIN[m].n, function () { if (!family) state.win = m; });
+          b.setAttribute("aria-pressed", String(state.win === m)); if (family) b.disabled = state.win !== m;
+          s1.appendChild(b);
         });
-        box.appendChild(mins);
+        wrap.appendChild(s1);
       }
+      if (on && action(state, k) === "engine_start") {
+        var s2 = el("div", "sub");
+        s2.appendChild(el("span", null, "幾分鐘後自動熄火（這次）" + (state.m === dmin ? "｜預設" : "")));
+        var st = el("div", "stepper"), at = DURATIONS.indexOf(state.m);
+        var minus = button("mini edit", "−", function () { state.m = DURATIONS[Math.max(0, at - 1)]; }, "減少分鐘");
+        var plus = button("mini edit", "＋", function () { state.m = DURATIONS[Math.min(DURATIONS.length - 1, at + 1)]; }, "增加分鐘");
+        minus.disabled = at <= 0; plus.disabled = at >= DURATIONS.length - 1;
+        st.appendChild(minus); st.appendChild(el("b", null, state.m + " 分")); st.appendChild(plus);
+        s2.appendChild(st);
+        wrap.appendChild(s2);
+      }
+      if (on && running.indexOf(k) < running.length - 1) {  // the wait after this step, before the next one that runs
+        var w = el("div", "wait"), x = state.w[k];
+        if (!family) w.appendChild(button("mini edit", "−", function () { x[1] = 1; x[0] = Math.max(1, x[0] - 5); }, "減少等待"));
+        w.appendChild(button("sec" + (x[1] ? "" : " off"), x[1] ? "⏱ 執行後等 " + x[0] + " 秒再繼續下一步" : "⏱ 執行後直接繼續下一步",
+          function () { if (!family) x[1] = x[1] ? 0 : 1; }, "切換等待"));
+        if (!family) w.appendChild(button("mini edit", "＋", function () { x[1] = 1; x[0] = Math.min(MAX_WAIT, x[0] < 5 ? 5 : x[0] + 5); }, "增加等待"));
+        wrap.appendChild(w);
+      }
+      box.appendChild(wrap);
     });
   }
 
-  function renderAdd() {
-    var box = document.getElementById("add"); box.textContent = "";
-    Object.keys(NAMES).forEach(function (a) {
-      var b = button("", "＋ " + NAMES[a], function () { if (flow.length < MAX_STEPS) flow.push({ a: a, on: true, w: 5, won: flow.length > 0 }); });
-      b.disabled = flow.length >= MAX_STEPS; box.appendChild(b);
+  function renderAdds() {
+    var box = document.getElementById("adds"); box.textContent = "";
+    var full = plan().length >= MAX_STEPS;
+    Object.keys(EXTRA).forEach(function (a) {
+      var b = button("", "＋ " + EXTRA[a], function () {
+        var n = 0; while (state.w["x" + n]) n++;
+        var k = "x" + n; state.x[k] = a; state.on[k] = 1; state.w[k] = [5, 0]; state.order.push(k);
+      });
+      b.disabled = full; box.appendChild(b);
+    });
+  }
+
+  // Drag a row by its ≡: rows move in the page while dragging; the order is read back on release.
+  function drag(grip, wrap) {
+    grip.addEventListener("click", function (ev) { ev.stopPropagation(); });
+    grip.addEventListener("pointerdown", function (ev) {
+      if (family) return;
+      ev.preventDefault(); wrap.classList.add("dragging");
+      var box = wrap.parentNode;
+      function move(e) {
+        var items = Array.prototype.slice.call(box.children), before = null;
+        for (var i = 0; i < items.length; i++) {
+          if (items[i] === wrap) continue;
+          var r = items[i].getBoundingClientRect();
+          if (e.clientY < r.top + r.height / 2) { before = items[i]; break; }
+        }
+        if (before !== wrap.nextSibling) { box.insertBefore(wrap, before); tick(); }
+      }
+      function up() {
+        window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up);
+        state.order = Array.prototype.map.call(box.children, function (n) { return n.dataset.key; });
+        render();
+      }
+      window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", up);
     });
   }
 
   function plan() {
-    var steps = [];
-    flow.forEach(function (x) { if (x.on) steps.push([x.a, steps.length && x.won ? x.w : 0]); });
+    var steps = [], pending = 0;
+    state.order.forEach(function (k) {
+      if (!state.on[k]) return;
+      steps.push([action(state, k), steps.length ? pending : 0]);
+      if (k === "unlock2") steps.push(["unlock", 1]);
+      var w = state.w[k]; pending = w[1] ? w[0] : 0;
+    });
     return steps;
   }
-  function describe(steps) {
-    return steps.map(function (st, i) {
-      var name = (NAMES[st[0]] || st[0]).replace(/^\S+\s/, "");
-      if (st[0] === "engine_start") name += "（" + minutes + " 分後熄火）";
-      return (i && st[1] ? "等 " + st[1] + " 秒 → " : "") + name;
-    }).join(" → ");
-  }
   function problems(steps) {
-    var p = [], started = false;
+    var p = [], started = false, early = false;
     if (stale) p.push("組合頁和 Bot 的版本不同，請關掉再從「🧩 組合」開啟。");
+    if (steps.length > MAX_STEPS) p.push("最多 " + MAX_STEPS + " 步（兩次開門算 2 步），請關掉幾行。");
     steps.forEach(function (st) {
       if (st[0] === "engine_start") started = true;
       else if (st[0] === "engine_stop") started = false;
-      else if ((st[0] === "ac_on" || st[0].indexOf("windows") === 0) && !started && p.indexOf("w") < 0) {
-        p.push("w");
-      }
+      else if ((st[0] === "ac_on" || st[0].indexOf("windows") === 0) && !started) early = true;
     });
-    return p.map(function (x) { return x === "w" ? "冷氣、車窗排在啟動之前：引擎沒在運轉時這一步會被擋下，後面的步驟也不會送出。" : x; });
+    if (early) p.push("冷氣、車窗排在啟動之前（或熄火之後）：引擎沒在運轉時這一步會被擋下，後面的步驟也不會送出。");
+    return p;
   }
 
   function render() {
-    renderTemplates(); renderFlow(); if (!family) renderAdd();
-    var steps = plan(), warn = problems(steps);
-    document.getElementById("warn").textContent = warn.join(" ");
-    document.getElementById("summary").textContent = steps.length ? "會依序執行：" + describe(steps) : "";
-    var ok = steps.length > 0 && !stale && (!family || (current && current.kind === "b"));
-    var label = steps.length ? "▶ 執行（" + steps.length + " 步）" : "▶ 執行";
+    renderTemplates(); renderFlow(); if (!family) renderAdds();
+    var steps = plan(), secs = 0;
+    steps.forEach(function (st) { secs += st[1]; });
+    document.getElementById("warn").textContent = problems(steps).join(" ");
+    var ok = steps.length > 0 && steps.length <= MAX_STEPS && !stale && (!family || (current && current.kind === "b"));
+    var label = steps.length ? "▶ 執行（" + steps.length + " 步" + (secs ? "，約 " + secs + " 秒" : "") + "）" : "▶ 執行";
     var run = document.getElementById("run"); run.textContent = label; run.disabled = !ok;
     if (tg && tg.MainButton && document.body.classList.contains("tg")) {
-      tg.MainButton.setText(label); if (ok) tg.MainButton.enable(); else tg.MainButton.disable();
+      tg.MainButton.setParams({ text: label, is_active: !!ok });  // one update: text and state together
     }
   }
 
   function execute() {
     var steps = plan();
-    if (!steps.length) return;
+    if (!steps.length || steps.length > MAX_STEPS) return;
     var data;
-    if (current && current.kind === "b" && snapshot() === pristine) data = { kind: "combo", v: VERSION, t: BUILTIN[current.index].id };
-    else data = { kind: "combo", v: VERSION, steps: steps, min: minutes };
+    if (current && current.kind === "b" && snap() === pristine) data = { kind: "combo", v: VERSION, t: BUILTIN[current.index].id };
+    else data = { kind: "combo", v: VERSION, steps: steps, min: state.m };
     if (!(tg && tg.sendData)) { alert("請從 Telegram 的「🧩 組合」按鈕開啟這個頁面。"); return; }
     tg.sendData(JSON.stringify(data)); // closes the page; the Bot runs it and shows progress in the chat
   }
-
   // Saved templates live in this person's Telegram cloud storage (synced across their devices).
-  var cloud = tg && tg.CloudStorage;
+  var cloud = tg && tg.CloudStorage && tg.isVersionAtLeast && tg.isVersionAtLeast("6.9") ? tg.CloudStorage : null;
   function persist() {
     var raw = JSON.stringify(saved);
-    try { if (cloud && cloud.setItem) cloud.setItem(KEY, raw); else localStorage.setItem(KEY, raw); } catch (e) {}
+    try { if (cloud) cloud.setItem(KEY, raw); else localStorage.setItem(KEY, raw); } catch (e) {}
   }
   function store() {
     var name = document.getElementById("name").value.trim();
     if (!name) { alert("請先輸入模板名稱。"); return; }
-    if (!flow.length) { alert("流程是空的。"); return; }
-    var entry = { n: name, f: flow.map(function (x) { return [x.a, x.on ? 1 : 0, x.w, x.won ? 1 : 0]; }), m: minutes };
     var at = -1;
     saved.forEach(function (t, i) { if (t.n === name) at = i; });
+    var entry = { n: name, s: clone(state) };
     if (at >= 0) saved[at] = entry; else { if (saved.length >= 12) { alert("最多 12 個模板。"); return; } saved.push(entry); at = saved.length - 1; }
-    persist(); current = { kind: "s", index: at }; pristine = snapshot(); tick(); render();
+    persist(); current = { kind: "s", index: at }; pristine = snap(); tick(); render();
   }
   function remove() {
     if (!(current && current.kind === "s")) return;
-    var name = saved[current.index].n;
-    if (!confirm("刪除模板「" + name + "」？")) return;
-    saved.splice(current.index, 1); persist(); current = null; document.getElementById("name").value = ""; render();
+    if (!confirm("刪除模板「" + saved[current.index].n + "」？")) return;
+    saved.splice(current.index, 1); persist(); load("b", 0); render();
   }
   document.getElementById("save").addEventListener("click", store);
   document.getElementById("del").addEventListener("click", remove);
@@ -263,7 +342,10 @@
   document.getElementById("run").addEventListener("click", execute);
 
   function accept(raw) {
-    try { var list = JSON.parse(raw || "[]"); if (Array.isArray(list)) saved = list.filter(function (t) { return t && t.n && Array.isArray(t.f); }); } catch (e) {}
+    try {
+      var list = JSON.parse(raw || "[]");
+      if (Array.isArray(list)) saved = list.filter(function (t) { return t && t.n && valid(t.s); });
+    } catch (e) {}
     render();
   }
   load("b", 0);
@@ -277,7 +359,7 @@
   render();
   if (!family) {
     try {
-      if (cloud && cloud.getItem) cloud.getItem(KEY, function (err, val) { if (!err) accept(val); });
+      if (cloud) cloud.getItem(KEY, function (err, val) { if (!err) accept(val); });
       else accept(localStorage.getItem(KEY));
     } catch (e) { /* no storage: built-in templates only */ }
   }
