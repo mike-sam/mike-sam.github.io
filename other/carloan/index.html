@@ -265,7 +265,7 @@ function lawText(d){
   return '📌 2027 年 3 月 31 日后签约：应按递减本金计息。';
 }
 const EX={}; // extra payment by instalment number
-/* the typed numbers are remembered by /other/nav.js; this page also keeps its mode and extra payments */
+/* the typed numbers are remembered by the shared navbar script; this page also keeps its mode and extra payments */
 const XK='carloan:x';
 addEventListener('remember-reset',()=>{try{localStorage.removeItem(XK)}catch(_){}});
 function keepX(){try{localStorage.setItem(XK,JSON.stringify({known,EX}))}catch(_){}}

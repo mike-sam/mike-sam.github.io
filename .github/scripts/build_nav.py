@@ -28,7 +28,7 @@ def nav_src():
 
 
 def add_tag(text, src):
-    if "/other/nav.js" in text:
+    if re.search(r"<script[^>]+src=[\"']/other/nav\.js", text, re.I):  # a real tag, not a mention in a comment
         return re.sub(r"/other/nav\.js(\?v=\w+)?", src, text)
     tag = f'<script src="{src}" defer></script>'
     if re.search(r"</body>", text, re.I):
