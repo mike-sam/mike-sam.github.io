@@ -98,7 +98,7 @@ h1{flex:none;font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;whi
   </div>
   <div id="ed" hidden>
     <span id="edl">文字</span>
-    <span id="edslot" hidden></span><input id="edi" autocomplete="off" spellcheck="false" enterkeyhint="next" aria-label="填写内容">
+    <span id="edslot" hidden></span><textarea id="edi" rows="1" wrap="off" autocomplete="off" spellcheck="false" enterkeyhint="next" aria-label="填写内容"></textarea>
     <label class="inkw" title="字和勾选的颜色（所有格子、所有文件）"><input type="color" id="inkc" aria-label="字的颜色"></label><button id="edp" aria-label="上一格">◀</button><button id="edn" aria-label="下一格">▶</button><button id="edd" class="ok">完成</button>
   </div>
   <div id="info" hidden>
@@ -209,9 +209,10 @@ body.picking #pages{cursor:crosshair}body.drawing #view,body.drawing .pg,body.dr
 .f.c{border:1.5px dashed var(--fldb);background:var(--fld);border-radius:2px;cursor:pointer}
 .f.c.has{border-color:transparent;background:transparent}
 #pages{position:relative}
-#pages #edi{position:absolute;left:0;top:0;z-index:6;flex:none;min-height:0;margin:0;padding:0;border:0;border-radius:0;outline:none;background:transparent;
+#pages #edi{position:absolute;left:0;top:0;z-index:6;resize:none;overflow:hidden;white-space:pre;flex:none;min-height:0;margin:0;padding:0;border:0;border-radius:0;outline:none;background:transparent;
   color:var(--txt,#0a0a0a);caret-color:var(--acc);font-size:16px;line-height:normal;transform-origin:0 0;-webkit-appearance:none;appearance:none}
 .f.editing .tx{visibility:hidden}
+.f.multi .tx{display:block;white-space:pre-wrap;word-break:break-all;overflow-wrap:anywhere;overflow:visible}
 .navpx{position:absolute;width:1px;height:1px;padding:0;border:0;margin:0;opacity:0;font-size:16px;pointer-events:none;caret-color:transparent}
 #ed #edi{display:none}
 .f .cr{position:absolute;top:10%;bottom:10%;width:1.5px;margin-left:-.75px;background:var(--acc);pointer-events:none;animation:crb 1s steps(1) infinite}
@@ -271,6 +272,7 @@ body.m-adj #pages .pg{cursor:crosshair}body.m-adj .f{cursor:move}
   <span class="addg"><button id="drawb" aria-pressed="false" title="按下后用手指拖出一个范围来新增（只这一次）">⬚ 拉框</button></span>
   <span class="addg"><button id="unl" hidden title="锁住的格子点不到，按这里全部解锁"></button></span>
   <span class="cgrp"><button id="cm" aria-label="减少格数">−</button></span><span class="fs cgrp" id="cv">10 格</span><span class="cgrp"><button id="cp" aria-label="增加格数">+</button></span>
+  <span class="cgrp"><button id="rwm" aria-label="减少行数">−</button></span><span class="fs cgrp" id="rwv">1 行</span><span class="cgrp"><button id="rwp" aria-label="增加行数">+</button></span>
   <span class="sep cgrp"></span>
   <span class="tgrp"><button id="tcomb" title="一字一格：把这个文字格变成方框格，格数自动数"></button></span>
   <span class="lgrp"><button id="lsm" aria-label="字距变小">字距−</button></span><span class="fs lgrp" id="lsv">0</span><span class="lgrp"><button id="lsp" aria-label="字距变大">字距+</button></span>
@@ -587,7 +589,7 @@ async function openDoc(file,pre){
 }
 
 /* ---------- fields on screen ---------- */
-const fsOf=f=>f.fs||(f.comb?Math.max(5,Math.min(13,Math.round(Math.min(f.h*.62,f.w/f.comb*.8/.6)*2)/2)):Math.max(6,Math.min(14,Math.round(f.h*.68*2)/2)));
+const fsOf=f=>f.fs||(f.comb?Math.max(5,Math.min(13,Math.round(Math.min(f.h/(f.rows||1)*.62,f.w/f.comb*.8/.6)*2)/2)):Math.max(6,Math.min(14,Math.round(f.h*.68*2)/2)));
 const tick={v:'<polyline points="2,5.5 4.2,7.8 8.2,2.2" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"/>',
   x:'<path d="M2.2 2.2L7.8 7.8M7.8 2.2L2.2 7.8" stroke="currentColor" stroke-width="1.15" stroke-linecap="round"/>',
   o:'<circle cx="5" cy="5" r="2.8" fill="currentColor"/>','':''};
@@ -606,6 +608,18 @@ function mount(f,pg){
   if(f.lock)el.dataset.lock='';
   pg.lay.append(el);place(f);paint(f);
 }
+/* box rows and blocks: the advance of the monospace font is measured on this device, so the letters on the page,
+   the text being typed and the cells all line up */
+const MONO='"Courier New",Courier,monospace';
+function monoW(px){const c=monoW.c||(monoW.c=document.createElement('canvas').getContext('2d'));c.font=`${px}px ${MONO}`;return c.measureText('0').width}
+// which cell each character lands in: rows fill left to right, a full row carries on in the next, Enter starts a new row;
+// a space that lands on an automatic break hangs off the previous row, as the browser shows it
+function combLayout(f,v){const cols=f.comb,rows=f.rows||1,out=[];let r=0,c=0,wrapped=false;const ch=[...(v??f.v??'')];
+  for(let i=0;i<ch.length;i++){const x=ch[i];
+    if(x==='\n'){if(!(wrapped&&c===0))r++;c=0;wrapped=false;continue}
+    if(x===' '&&c===0&&wrapped){wrapped=false;continue}
+    if(r>=rows)break;out.push({i,ch:x,r,c});c++;wrapped=false;if(c>=cols){c=0;r++;wrapped=true}}
+  return out}
 function nextComb(f){
   let best=null;for(const g of fields){if(!g.comb||g===f||g.p!==f.p)continue;
     const same=Math.abs(g.y-f.y)<2,after=same?g.x>f.x:g.y>f.y;if(!after)continue;
@@ -625,7 +639,7 @@ function edit(f){
   if(!f){$('#ed').hidden=true;edi.blur();$('#edslot').after(edi);edi.removeAttribute('style');navPrev.remove();navNext.remove();return}
   f.el.classList.add('act','editing');$('#ed').hidden=false;if(edi.parentElement!==$('#pages')){$('#pages').append(navPrev,edi,navNext)} // stays put between boxes, so the keyboard stays up
   edi.maxLength=524288;edi.setAttribute('autocapitalize',f.comb?'characters':'sentences');
-  edi.value=f.v;$('#edl').textContent=f.comb?f.comb+' 格方框':'文字';syncEdi();
+  edi.value=f.v;$('#edl').textContent=f.comb?((f.rows||1)>1?(f.rows+'×'+f.comb+' 格'):f.comb+' 格方框'):'文字';syncEdi();
   edi.focus();try{edi.setSelectionRange(f.v.length,f.v.length)}catch(_){}
   requestAnimationFrame(()=>{const r=f.el.getBoundingClientRect(),hd=document.querySelector('header').getBoundingClientRect().bottom;
     const V=$('#view'),vr=V.getBoundingClientRect();let dy=0,dx=0;
@@ -635,11 +649,16 @@ function edit(f){
 }
 /* caret: tapping a filled box puts the cursor at that character; a blinking line shows where typing goes */
 function caretX(f,i){ // points from the box's left edge to before character i
+  if(f.comb&&(f.rows||1)>1){const q=combLayout(f).find(q=>q.i>=i);return q?q.c*f.w/f.comb:0}
   if(f.comb)return Math.min(i,f.comb)*f.w/f.comb;
   const fs=fsOf(f),cx=caretX.c||(caretX.c=document.createElement('canvas').getContext('2d'));cx.font=`${fs}px Helvetica,Arial,"PingFang SC","Noto Sans SC",sans-serif`;
   let x=fs*.12;const ch=[...f.v];for(let k=0;k<i&&k<ch.length;k++)x+=cx.measureText(ch[k]).width+(f.ls||0);return x;
 }
-function caretAt(f,p){const n=[...f.v].length;if(f.comb)return Math.max(0,Math.min(n,Math.floor((p.x-f.x)/(f.w/f.comb))));
+function caretAt(f,p){const n=[...f.v].length;
+  if(f.comb&&(f.rows||1)>1){const rh=f.h/f.rows,r=Math.max(0,Math.min(f.rows-1,Math.floor(((p.y??f.y)-f.y)/rh))),c=Math.max(0,Math.floor((p.x-f.x)/(f.w/f.comb))),lay=combLayout(f);
+    const hit=lay.find(q=>q.r===r&&q.c===c);if(hit)return hit.i;const inRow=lay.filter(q=>q.r===r);if(inRow.length)return inRow[inRow.length-1].i+1;
+    const before=lay.filter(q=>q.r<r);return before.length?before[before.length-1].i+1:0}
+  if(f.comb)return Math.max(0,Math.min(n,Math.floor((p.x-f.x)/(f.w/f.comb))));
   let best=0,bd=Infinity;for(let i=0;i<=n;i++){const d=Math.abs(p.x-f.x-caretX(f,i));if(d<bd){bd=d;best=i}}return best}
 function setCaret(i){if(!cur)return;const off=[...cur.v].slice(0,i).join('').length;edi.focus();try{edi.setSelectionRange(off,off)}catch(_){}showCaret()}
 function showCaret(){document.querySelectorAll('.f .cr').forEach(c=>c.remove());return; // the input on the box shows the real caret now
@@ -659,14 +678,23 @@ const navPx=d=>{const i=document.createElement('input');i.className='navpx';i.se
 const navPrev=navPx(-1),navNext=navPx(1);
 function syncEdi(){
   if(!cur||!cur.el||edi.parentElement!==$('#pages'))return;const tx=cur.el.querySelector('.tx');if(!tx)return;
-  const cs=getComputedStyle(tx),fs=parseFloat(cs.fontSize)||12,k=fs/16,ls=parseFloat(cs.letterSpacing)||0,fr=cur.el.getBoundingClientRect(),pr=$('#pages').getBoundingClientRect();
+  const cs=getComputedStyle(tx),fs=parseFloat(cs.fontSize)||12,k=fs/16,fr=cur.el.getBoundingClientRect(),pr=$('#pages').getBoundingClientRect(),rows=cur.comb?cur.rows||1:1;
   for(const n of[navPrev,navNext]){n.style.left=fr.left-pr.left+'px';n.style.top=fr.top-pr.top+'px'}
-  Object.assign(edi.style,{left:fr.left-pr.left+'px',top:fr.top-pr.top+'px',width:(fr.width+(cur.comb?fr.width/cur.comb:0)+4)/k+'px',height:fr.height/k+'px',transform:`scale(${k})`,letterSpacing:ls/k+'px',paddingLeft:(parseFloat(cs.paddingLeft)||0)/k+'px',
-    fontFamily:cs.fontFamily,textTransform:cur.comb?'uppercase':'none'});
+  let ls,pad,w;
+  if(cur.comb){const adv=fr.width/cur.comb/k;ls=adv-monoW(16);pad=ls/2;w=rows>1?cur.comb*adv+pad+1:fr.width/k+adv+4} // in the editor's own 16px units
+  else{ls=(parseFloat(cs.letterSpacing)||0)/k;pad=(parseFloat(cs.paddingLeft)||0)/k;w=fr.width/k+4}
+  edi.wrap=rows>1?'soft':'off';
+  Object.assign(edi.style,{left:fr.left-pr.left+'px',top:fr.top-pr.top+'px',width:w+'px',height:fr.height/k+'px',transform:`scale(${k})`,letterSpacing:ls+'px',paddingLeft:pad+'px',
+    fontFamily:cur.comb?MONO:cs.fontFamily,textTransform:cur.comb?'uppercase':'none',lineHeight:fr.height/rows/k+'px',whiteSpace:rows>1?'pre-wrap':'pre',wordBreak:rows>1?'break-all':'normal'});
 }
 function step(d,stay){if(!cur)return;const o=order(),i=o.indexOf(cur),n=o[i+d];if(n)edit(n);else if(stay)say(d>0?'已经是最后一格了。':'已经是第一格了。');else edit(null)}
 edi.addEventListener('input',()=>{if(!cur)return;
-  if(!cur.comb){cur.v=edi.value;paint(cur);showCaret();return}
+  if(!cur.comb||(cur.rows||1)===1){if(edi.value.includes('\n')){const at=edi.selectionStart;edi.value=edi.value.replace(/\n/g,' ');edi.setSelectionRange(at,at)}} // one-line boxes take no line breaks
+  if(!cur.comb){cur.v=edi.value;paint(cur);return}
+  if((cur.rows||1)>1){ // a block: keep what fits in its rows
+    const lay=combLayout(cur,edi.value),last=lay.length?lay[lay.length-1].i:-1,ch=[...edi.value],rest=ch.slice(last+1).join('');
+    if(rest.trim()){const at=edi.selectionStart;edi.value=ch.slice(0,last+1).join('');edi.setSelectionRange(Math.min(at,edi.value.length),Math.min(at,edi.value.length));say('这块格子满了。')}
+    cur.v=edi.value;paint(cur);return}
   let ch=[...edi.value];const at=edi.selectionStart,mid=at!=null&&at<edi.value.length;
   if(mid&&ch.length===cur.comb+1){ // typing inside a full row overwrites the next cell instead of pushing a character out
     const i=[...edi.value.slice(0,at)].length;ch.splice(i,1);edi.value=ch.join('');const off=ch.slice(0,i).join('').length;edi.setSelectionRange(off,off)}
@@ -677,11 +705,12 @@ edi.addEventListener('input',()=>{if(!cur)return;
   const tgt=[...last.v].length>=last.comb?nextComb(last):last;
   if(tgt&&tgt!==cur)edit(tgt);else edi.value=cur.v;
 });
-edi.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key==='Tab'){e.preventDefault();step(e.shiftKey?-1:1,e.key==='Tab')}if(e.key==='Escape')edit(null)});
+edi.addEventListener('keydown',e=>{if(e.key==='Tab'||(e.key==='Enter'&&!(cur&&cur.comb&&(cur.rows||1)>1))){e.preventDefault();step(e.shiftKey?-1:1,e.key==='Tab')}if(e.key==='Escape')edit(null)});
 /* ↑ / ↓ (hardware keyboard): the box above / below, at the same spot across the page */
 let vx=null; // the column kept across ↑ ↓ presses, like a text editor
 function vstep(d){
-  if(!cur)return false;const i=[...edi.value.slice(0,edi.selectionStart||0)].length,x=vx??cur.x+caretX(cur,i),cy=cur.y+cur.h/2;
+  if(!cur)return false;
+  if(cur.comb&&(cur.rows||1)>1){const i=[...edi.value.slice(0,edi.selectionStart||0)].length,lay=combLayout(cur),q=lay.find(q=>q.i>=i)||lay[lay.length-1],r=q?(q.i>=i?q.r:q.r):0;if((d<0&&r>0)||(d>0&&r<cur.rows-1))return false}const i=[...edi.value.slice(0,edi.selectionStart||0)].length,x=vx??cur.x+caretX(cur,i),cy=cur.y+cur.h/2;
   let best=null,bd=Infinity;
   for(const g of fields){if(g===cur||g.t!=='t'||g.p!==cur.p||g.x>x+2||g.x+g.w<x-2)continue;const gy=g.y+g.h/2,dy=(gy-cy)*d;if(dy<=2)continue;if(dy<bd){bd=dy;best=g}}
   if(!best)return false;const n=[...best.v].length;edit(best);setCaret(Math.min(n,caretAt(best,{x,y:0})));vx=x;return true;
@@ -696,8 +725,9 @@ function place(f){
   if(f.t==='w')wSched(f);
   if(f===sel)barPos();
   if(f.t==='t'){const k=pg.el.clientWidth/W,fs=fsOf(f)*k,st=f.el.firstChild.style;st.fontSize=fs+'px';
-    if(f.comb){const cw=f.w/f.comb*k,gap=cw-.6*fs;st.letterSpacing=gap+'px';st.paddingLeft=Math.max(0,gap/2)+'px';st.paddingRight='0'}
-    else{st.letterSpacing=f.ls?f.ls*k+'px':'';st.paddingLeft=st.paddingRight=''}}
+    if(f.comb){const cw=f.w/f.comb*k,gap=cw-monoW(fs),rows=f.rows||1;st.letterSpacing=gap+'px';st.paddingLeft=gap/2+'px';st.paddingRight='0';
+      f.el.classList.toggle('multi',rows>1);st.lineHeight=rows>1?f.h/rows*k+'px':'';st.width=rows>1?f.comb*cw+gap/2+1+'px':''}
+    else{st.letterSpacing=f.ls?f.ls*k+'px':'';st.paddingLeft=st.paddingRight='';st.lineHeight=st.width='';f.el.classList.remove('multi')}}
   if(f===cur)syncEdi();
 }
 function renderPage(pg){pg.lay.textContent='';for(const f of fields)if(f.p===pg.i)mount(f,pg)}
@@ -746,7 +776,7 @@ function syncUi(){document.body.classList.toggle('home',!srcBytes);
   $('#bar').hidden=mode!=='adj'||!srcBytes;barPos();document.querySelectorAll('.seg button').forEach(b=>b.disabled=!srcBytes);
   const show=(c,on)=>document.querySelectorAll(c).forEach(e=>e.style.display=on?'':'none');
   show('.addg',!sel);{const nl=fields.filter(f=>f.lock).length,u=$('#unl');u.hidden=!nl;u.textContent='🔒 '+nl+' · 全部解锁'}show('.selg',!!sel);show('.tgrp',sel&&sel.t==='t');show('.cgrp',sel&&!!sel.comb);show('.lgrp',sel&&sel.t==='t'&&!sel.comb);if(sel&&sel.t==='t'){$('#tcomb').textContent=sel.comb?'取消方框格':'▦ 方框格';$('#lsv').textContent=(sel.ls||0)+' pt'}show('.wgrp',sel&&sel.t==='w');show('.wigrp',sel&&sel.t==='w'&&!!(sel.ink||sel.lines));if(sel&&sel.t==='w'){$('#wt').style.display=sel.ink?'':'none';$('#wkp').style.display=sel.ink?'':'none';$('#wln').setAttribute('aria-pressed',!!sel.lines)}if(sel&&sel.t==='w'){$('#wc').value=sel.col||'#ffffff';$('#wt').value=sel.tol||60;$('#wik').innerHTML=sel.ink?`只清<i style="background:${sel.ink}"></i>`:'只清某色';$('#wkp').innerHTML=sel.keep?`保留<i style="background:${sel.keep}"></i>`:'保留某色'}
-  if(sel){$('#fsv').textContent=fsOf(sel)+' pt';if(sel.comb)$('#cv').textContent=sel.comb+' 格';
+  if(sel){$('#fsv').textContent=fsOf(sel)+' pt';if(sel.comb){$('#cv').textContent=sel.comb+' 格';$('#rwv').textContent=(sel.rows||1)+' 行'}
     $('#lock').textContent=sel.lock?'解锁':'锁定';$('#del').disabled=!!sel.lock}
 }
 setMode('fill');
@@ -988,14 +1018,21 @@ function combCells(pg,r){
   const edge=T(2.5),l=lines[0].a-X0<=edge,rr=X1-lines[lines.length-1].b<=edge;
   return lines.length-1+(l?0:1)+(rr?0:1);
 }
+function combRows(pg,r){ // horizontal lines across the box → number of rows
+  const W=pg.W,b=pg.bin,X0=T(r.x+r.w*.1),X1=T(r.x+r.w*.9),Y0=T(r.y),Y1=T(r.y+r.h),ww=X1-X0;if(!b||ww<4)return 1;
+  const ys=[];for(let y=Y0;y<=Y1;y++){let n=0;for(let x=X0;x<X1;x++)n+=b[y*W+x];if(n>=ww*.7)ys.push(y)}
+  const lines=[];for(const y of ys){if(!lines.length||y-lines[lines.length-1].b>1)lines.push({a:y,b:y});else lines[lines.length-1].b=y}
+  if(!lines.length)return 1;const edge=T(2.5),t=lines[0].a-Y0<=edge,bt=Y1-lines[lines.length-1].b<=edge;
+  return Math.max(1,lines.length-1+(t?0:1)+(bt?0:1));
+}
 function newBox(pg,r){
   pushUndo();let f;
   if(addType==='c')f={t:'c',s:'',...r};
   else if(addType==='w'){f={t:'w',...r};f.col=bgAt(pg,f)}
-  else if(addType==='comb'){const n=combCells(pg,r)||Math.max(2,Math.round(r.w/Math.max(8,r.h*.9)));f={t:'t',v:'',...r,comb:Math.max(1,n)}}
+  else if(addType==='comb'){const rows=combRows(pg,r),n=combCells(pg,r)||Math.max(2,Math.round(r.w/Math.max(8,r.h/rows*.9)));f={t:'t',v:'',...r,comb:Math.max(1,n)};if(rows>1)f.rows=rows}
   else f={t:'t',v:'',...r};
   f.id=nid++;f.p=pg.i;fields.push(f);mount(f,pg);select(f);
-  if(f.comb)say(`认出 ${f.comb} 格。不对的话用底部的 − / + 调整。`);
+  if(f.comb)say((f.rows>1?`认出 ${f.rows} 行、每行 ${f.comb} 格。`:`认出 ${f.comb} 格。`)+'不对的话用底部的 − / + 调整。');
 }
 /* chooser for overlapping boxes: numbered on the page and in a small menu */
 const kindOf=f=>f.t==='w'?'遮白':f.t==='s'?'签名':f.t==='c'?'勾选':f.comb?f.comb+' 格方框':'文字';
@@ -1051,11 +1088,14 @@ let addType='t',hadSel=false,drawMode=false;
 function setDraw(on){drawMode=on;document.body.classList.toggle('drawing',on);$('#drawb').setAttribute('aria-pressed',on)}
 $('#drawb').onclick=()=>{setDraw(!drawMode);if(drawMode)say('用一根手指拖出范围；两根手指照常移动、缩放。',true);else say('已取消拉框。')};
 document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{addType=b.dataset.a;document.querySelectorAll('[data-a]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+const rowsBy=d=>{if(!sel||!sel.comb)return;pushUndo();const n=Math.max(1,Math.min(30,(sel.rows||1)+d));if(n>1)sel.rows=n;else delete sel.rows;place(sel);paint(sel);syncUi()};
+$('#rwm').onclick=()=>rowsBy(-1);$('#rwp').onclick=()=>rowsBy(1);
 const combBy=d=>{if(!sel||!sel.comb)return;pushUndo();sel.comb=Math.max(1,Math.min(80,sel.comb+d));place(sel);syncUi()};
 $('#cm').onclick=()=>combBy(-1);$('#cp').onclick=()=>combBy(1);
 $('#tcomb').onclick=()=>{if(!sel||sel.t!=='t')return;pushUndo();
-  if(sel.comb){delete sel.comb;say('已改回普通文字格。')}
-  else{const n=combCells(pages[sel.p],sel)||Math.max(2,Math.round(sel.w/Math.max(8,sel.h*.9)));sel.comb=n;delete sel.ls;say(`已变成 ${n} 格的方框格，一个字一格。不对的话用 − / + 调整。`)}
+  if(sel.comb){delete sel.comb;delete sel.rows;say('已改回普通文字格。')}
+  else{const rows=combRows(pages[sel.p],sel),n=combCells(pages[sel.p],sel)||Math.max(2,Math.round(sel.w/Math.max(8,sel.h/rows*.9)));sel.comb=n;if(rows>1)sel.rows=rows;delete sel.ls;
+    say((rows>1?`已变成 ${rows} 行、每行 ${n} 格的方框格`:`已变成 ${n} 格的方框格`)+'，一个字一格。不对的话用 − / + 调整。')}
   sel.el.classList.toggle('comb',!!sel.comb);place(sel);paint(sel);syncUi()};
 const lsBy=d=>{if(!sel||sel.t!=='t'||sel.comb)return;pushUndo();sel.ls=Math.max(-1,Math.min(30,Math.round(((sel.ls||0)+d)*2)/2));if(!sel.ls)delete sel.ls;place(sel);syncUi()};
 $('#lsm').onclick=()=>lsBy(-.5);$('#lsp').onclick=()=>lsBy(.5);
@@ -1089,14 +1129,14 @@ async function build(flat,meta,base){
       if(!f.v)continue;
       let fs=fsOf(f);
       if(f.comb){
-        const cw=f.w/f.comb,chars=[...f.v.toUpperCase()].slice(0,f.comb);
-        for(let i=0;i<chars.length;i++){const ch=chars[i];if(!ch.trim())continue;const xc=f.x+cw*(i+.5);
+        const cw=f.w/f.comb,rh=f.h/(f.rows||1);
+        for(const q of combLayout(f)){const ch=q.ch.toUpperCase();if(!ch.trim())continue;const xc=f.x+cw*(q.c+.5),yc=f.y+rh*(q.r+.5);
           let e=true;try{font.encodeText(ch)}catch(_){e=false}
-          if(e){const o=P(xc-font.widthOfTextAtSize(ch,fs)/2,f.y+f.h/2+fs*.36);dp.drawText(ch,{x:o.x,y:o.y,size:fs,font,color:ink,rotate:degrees(rot)})}
+          if(e){const o=P(xc-font.widthOfTextAtSize(ch,fs)/2,yc+fs*.36);dp.drawText(ch,{x:o.x,y:o.y,size:fs,font,color:ink,rotate:degrees(rot)})}
           else{const sc=4,c=document.createElement('canvas'),cx=c.getContext('2d'),fam='-apple-system,"PingFang SC","Noto Sans SC",sans-serif';
             cx.font=`${fs*sc}px ${fam}`;c.width=Math.ceil(cx.measureText(ch).width+2);c.height=Math.ceil(fs*1.3*sc);
             cx.font=`${fs*sc}px ${fam}`;cx.fillStyle=inkHex;cx.textBaseline='middle';cx.fillText(ch,1,c.height/2);
-            const img=await doc.embedPng(c.toDataURL('image/png')),w=c.width/sc,h=c.height/sc,o=P(xc-w/2,f.y+f.h/2+h/2);
+            const img=await doc.embedPng(c.toDataURL('image/png')),w=c.width/sc,h=c.height/sc,o=P(xc-w/2,yc+h/2);
             dp.drawImage(img,{x:o.x,y:o.y,width:w,height:h,rotate:degrees(rot)})}}
         continue;
       }
@@ -1510,7 +1550,7 @@ async function showRef(id){
     for(const f of fl){if(f.p!==i-1)continue;const d=document.createElement('div');d.className='rf';
       Object.assign(d.style,{left:f.x*k+'px',top:f.y*k+'px',width:f.w*k+'px',height:f.h*k+'px'});
       if(f.t==='t'&&f.v){d.style.fontSize=fsOf(f)*k+'px';
-        if(f.comb){d.style.display='grid';d.style.gridTemplateColumns=`repeat(${f.comb},1fr)`;for(const ch of [...f.v.toUpperCase()].slice(0,f.comb)){const sp=document.createElement('span');sp.textContent=ch;d.append(sp)}}
+        if(f.comb){d.style.display='block';const rh=f.h/(f.rows||1);for(const q of combLayout(f)){const sp=document.createElement('span');sp.textContent=q.ch.toUpperCase();sp.style.cssText=`position:absolute;left:${q.c*f.w/f.comb*k}px;top:${q.r*rh*k}px;width:${f.w/f.comb*k}px;height:${rh*k}px;display:flex;align-items:center;justify-content:center`;d.append(sp)}}
         else d.textContent=f.v}
       else if(f.t==='c'&&f.s){d.textContent={v:'✓',x:'✗',o:'●'}[f.s]||'';d.style.fontSize=Math.min(f.w,f.h)*k*.9+'px';d.style.justifyContent='center'}
       else if(f.t==='s'&&im[f.img]){const g=document.createElement('img');g.src=im[f.img];g.alt='';g.style.cssText='width:100%;height:100%';d.append(g)}
