@@ -296,6 +296,9 @@ body.m-adj #pages .pg{cursor:crosshair}body.m-adj .f{cursor:move}
   <span class="wigrp"><button id="wix" title="改回整块盖住">整块</button></span>
   <span class="sep wgrp"></span>
   <button id="fillb" class="selg tgrp" title="切到填写模式，直接打这一格">✎ 填写</button>
+  <span class="sgrp"><button data-sc="orig" title="改回签名原来的颜色">原色</button><button data-sc="#0a0a0a">黑</button><button data-sc="#1d3fbf">蓝</button></span>
+  <span class="sgrp"><label class="wsw" title="签名改成任何颜色"><input type="color" id="sgc" aria-label="签名颜色"></label></span>
+  <span class="sep sgrp"></span>
   <button id="lock" class="selg">锁定</button>
   <button id="dup" class="selg">复制</button>
   <button id="del" class="selg">删除</button>
@@ -793,7 +796,7 @@ function syncUi(){document.body.classList.toggle('home',!srcBytes);
   $('#undo').disabled=!undo.length;$('#redo').disabled=!redo.length;$('#exp').disabled=!srcBytes;$('#sig').disabled=!srcBytes;
   $('#bar').hidden=mode!=='adj'||!srcBytes;barPos();document.querySelectorAll('.seg button').forEach(b=>b.disabled=!srcBytes);
   const show=(c,on)=>document.querySelectorAll(c).forEach(e=>e.style.display=on?'':'none');
-  show('.addg',!sel);{const nl=fields.filter(f=>f.lock).length,u=$('#unl');u.hidden=!nl;u.textContent='🔒 '+nl+' · 全部解锁'}show('.selg',!!sel);show('.tgrp',sel&&sel.t==='t');show('.cgrp',sel&&!!sel.comb);show('.lgrp',sel&&sel.t==='t'&&!sel.comb);if(sel&&sel.t==='t'){$('#tcomb').textContent=sel.comb?'取消方框格':'▦ 方框格';$('#lsv').textContent=(sel.ls||0)+' pt'}show('.wgrp',sel&&sel.t==='w');show('.wigrp',sel&&sel.t==='w'&&!!(sel.ink||sel.lines));if(sel&&sel.t==='w'){$('#wt').style.display=sel.ink?'':'none';$('#wkp').style.display=sel.ink?'':'none';$('#wln').setAttribute('aria-pressed',!!sel.lines)}if(sel&&sel.t==='w'){$('#wc').value=sel.col||'#ffffff';$('#wt').value=sel.tol||60;$('#wik').innerHTML=sel.ink?`只清<i style="background:${sel.ink}"></i>`:'只清某色';$('#wkp').innerHTML=sel.keep?`保留<i style="background:${sel.keep}"></i>`:'保留某色'}
+  show('.addg',!sel);show('.sgrp',sel&&sel.t==='s');{const nl=fields.filter(f=>f.lock).length,u=$('#unl');u.hidden=!nl;u.textContent='🔒 '+nl+' · 全部解锁'}show('.selg',!!sel);show('.tgrp',sel&&sel.t==='t');show('.cgrp',sel&&!!sel.comb);show('.lgrp',sel&&sel.t==='t'&&!sel.comb);if(sel&&sel.t==='t'){$('#tcomb').textContent=sel.comb?'取消方框格':'▦ 方框格';$('#lsv').textContent=(sel.ls||0)+' pt'}show('.wgrp',sel&&sel.t==='w');show('.wigrp',sel&&sel.t==='w'&&!!(sel.ink||sel.lines));if(sel&&sel.t==='w'){$('#wt').style.display=sel.ink?'':'none';$('#wkp').style.display=sel.ink?'':'none';$('#wln').setAttribute('aria-pressed',!!sel.lines)}if(sel&&sel.t==='w'){$('#wc').value=sel.col||'#ffffff';$('#wt').value=sel.tol||60;$('#wik').innerHTML=sel.ink?`只清<i style="background:${sel.ink}"></i>`:'只清某色';$('#wkp').innerHTML=sel.keep?`保留<i style="background:${sel.keep}"></i>`:'保留某色'}
   if(sel){$('#fsv').textContent=fsOf(sel)+' pt';if(sel.comb){$('#cv').textContent=sel.comb+' 格';$('#rwv').textContent=(sel.rows||1)+' 行'}
     $('#lock').textContent=sel.lock?'解锁':'锁定';$('#del').disabled=!!sel.lock}
 }
@@ -1193,7 +1196,7 @@ async function build(flat,meta,base){
   if(flat&&form){try{form.flatten()}catch(_){try{form.flatten({updateFieldAppearances:false})}catch(__){}}}
   if(meta){
     await doc.attach(srcBytes.slice(),'fill-original.pdf',{mimeType:'application/pdf',description:'Blank form (for re-editing in PDF Fill & Sign)'});
-    const used={};for(const f of fields)if(f.t==='s'&&imgs[f.img])used[f.img]=imgs[f.img];
+    const used={};for(const f of fields)if(f.t==='s')for(const k of[f.img,f.img0])if(k&&imgs[k])used[k]=imgs[k];
     await doc.attach(new TextEncoder().encode(JSON.stringify({v:2,name:base||fname,fields:JSON.parse(snap()),imgs:used})),'fill-fields.json',{mimeType:'application/json',description:'Field positions and values (for re-editing in PDF Fill & Sign)'});
   }
   try{return await doc.save()}catch(_){return await doc.save({updateFieldAppearances:false})}
@@ -1482,6 +1485,22 @@ function finishSig(){
   if($('#sg-keep').checked){const a=savedSigs().filter(u=>u!==url);a.unshift(url);storeSigs(a)}
   placeSig(url);
 }
+/* a signature in another colour: every stroke pixel takes the new colour and keeps its own transparency, so edges stay
+   soft; the original is kept (f.img0) so 原色 brings it back */
+async function recolor(src,hex){
+  const im=new Image();im.src=src;await im.decode();const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;
+  const x=c.getContext('2d');x.drawImage(im,0,0);const d=x.getImageData(0,0,c.width,c.height),a=d.data,[r,g,b]=rgbOf(hex);
+  for(let i=0;i<a.length;i+=4)if(a[i+3]){a[i]=r;a[i+1]=g;a[i+2]=b}
+  x.putImageData(d,0,0);return c.toDataURL('image/png');
+}
+async function sigColor(hex){
+  const f=sel;if(!f||f.t!=='s')return;const orig=f.img0||f.img;
+  if(hex==='orig'){if(!f.img0)return;pushUndo();f.img=f.img0;delete f.img0}
+  else{if(!imgs[orig])return;const url=await recolor(imgs[orig],hex),key='sig'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);imgs[key]=url;pushUndo();f.img0=orig;f.img=key}
+  const im=f.el&&f.el.querySelector('img');if(im)im.src=imgs[f.img];say(hex==='orig'?'签名已改回原色。':'签名改成 '+hex+'。');
+}
+document.querySelectorAll('[data-sc]').forEach(b=>b.onclick=()=>sigColor(b.dataset.sc));
+$('#sgc').addEventListener('change',e=>sigColor(e.target.value));
 function placeSig(url){
   if(!pages.length){say('先打开一份表格，再加签名。');return}
   const im=new Image();
@@ -1529,7 +1548,7 @@ const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('pdf-fill',1);r.onu
 async function store(mode,fn){const db=await idb();return new Promise((res,rej)=>{const tx=db.transaction('docs',mode),q=fn(tx.objectStore('docs'));tx.oncomplete=()=>{db.close();res(q&&q.result)};tx.onerror=()=>rej(tx.error)})}
 async function autosave(force){
   if(!srcBytes||!docId)return;const s=snap();if(!force&&s===lastAuto)return;lastAuto=s;
-  const used={};for(const f of fields)if(f.t==='s'&&imgs[f.img])used[f.img]=imgs[f.img];
+  const used={};for(const f of fields)if(f.t==='s')for(const k of[f.img,f.img0])if(k&&imgs[k])used[k]=imgs[k];
   let thumb='';try{const c=pages[0].el.querySelector('canvas'),t=document.createElement('canvas');t.width=96;t.height=Math.round(96*c.height/c.width);t.getContext('2d').drawImage(c,0,0,t.width,t.height);thumb=t.toDataURL('image/jpeg',.6)}catch(_){}
   const rec={id:docId,name:fname,t:Date.now(),n:fields.filter(f=>f.t==='s'||(f.t==='t'&&f.v)||(f.t==='c'&&f.s)).length,src:srcBytes,data:{v:2,name:fname,fields:JSON.parse(s),imgs:used},thumb};
   try{await store('readwrite',st=>st.put(rec));
