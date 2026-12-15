@@ -169,13 +169,14 @@ body.m-adj .lay{cursor:crosshair}
 .wsw{display:inline-grid;place-items:center;width:40px;height:36px}.wsw input{width:30px;height:30px;padding:0;border:1px solid var(--line);border-radius:8px;background:none;cursor:pointer}
 header,#bar,#pages,#pick,#fa{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 header input,#bar input{-webkit-user-select:text;user-select:text}
-#tabs{display:flex;align-items:flex-end;gap:6px;padding:6px 8px 0;margin:6px -8px -8px;border-top:1px solid var(--line)}#tabs[hidden]{display:none}
+#tabs{display:flex;align-items:flex-end;gap:6px;padding:4px 8px 0;margin:5px -8px -8px;border-top:1px solid var(--line);max-height:40px;overflow:hidden;transition:max-height .2s,opacity .2s,padding .2s,margin .2s}
+header.tabs-up #tabs{max-height:0;opacity:0;padding-top:0;margin-top:0;border-top-color:transparent} /* tucked away while scrolling down the form */#tabs[hidden]{display:none}
 #tablist{flex:1;min-width:0;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}#tablist::-webkit-scrollbar{display:none}
 .tab{flex:none;display:flex;align-items:center;max-width:220px;border:1px solid var(--line);border-bottom:0;border-radius:10px 10px 0 0;background:var(--pan);color:var(--mut)}
 .tab.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}.tab.ref{box-shadow:inset 0 -3px 0 var(--acc)}
-.tab .tn{min-width:0;border:0;background:none;color:inherit;font:inherit;font-size:13px;padding:8px 2px 8px 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
-.tab .tx{flex:none;width:30px;height:32px;border:0;background:none;color:inherit;opacity:.6;font-size:13px;cursor:pointer}.tab .tx:hover{opacity:1}
-#tabs>button{flex:none;height:32px;margin-bottom:4px;padding:0 10px;border:1px solid var(--line);border-radius:9px;background:var(--pan);color:var(--ink);font:inherit;font-size:13px;cursor:pointer}#tabs>button:disabled{opacity:.4}#tabs>button[hidden]{display:none}
+.tab .tn{min-width:0;border:0;background:none;color:inherit;font:inherit;font-size:12.5px;padding:5px 2px 5px 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.tab .tx{flex:none;width:26px;height:26px;border:0;background:none;color:inherit;opacity:.6;font-size:13px;cursor:pointer}.tab .tx:hover{opacity:1}
+#tabs>button{flex:none;height:26px;margin-bottom:3px;padding:0 9px;border:1px solid var(--line);border-radius:9px;background:var(--pan);color:var(--ink);font:inherit;font-size:13px;cursor:pointer}#tabs>button:disabled{opacity:.4}#tabs>button[hidden]{display:none}
 body.split #view{margin-right:50vw}
 #ref{position:fixed;right:0;bottom:0;width:50vw;z-index:20;background:var(--bg);border-left:2px solid var(--line);display:flex;flex-direction:column}#ref[hidden]{display:none}
 .rh{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line);font-size:14px}.rh b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rh span{flex:1;color:var(--mut);font-size:12px;white-space:nowrap}
@@ -1078,7 +1079,11 @@ function openPick(hits,pt){
 }
 addEventListener('pointerdown',e=>{if(!$('#pick').hidden&&!e.target.closest('#pick,#pages'))closePick()});
 addEventListener('keydown',e=>{if(e.key==='Escape')closePick()});
-$('#view').addEventListener('scroll',()=>{if(!$('#pick').hidden)closePick();barPos()},{passive:true});
+$('#view').addEventListener('scroll',()=>{if(!$('#pick').hidden)closePick();barPos();tabsOnScroll()},{passive:true});
+/* the tab strip tucks away while scrolling down the form and comes back on the way up (or at the top) */
+let tabsY=0;function tabsOnScroll(){const V=$('#view'),y=V.scrollTop,h=$('header');
+  if(y<30)h.classList.remove('tabs-up');else if(y-tabsY>12)h.classList.add('tabs-up');else if(tabsY-y>12)h.classList.remove('tabs-up');else return;
+  tabsY=y;if(typeof refId!=='undefined'&&refId)setTimeout(placeRef,220)}
 /* tool bar: sits just under the selected box (above it if there's no room), or where you dragged it */
 var barPin=null,barRaf=0;try{barPin=JSON.parse(localStorage.getItem('fill-bar'))}catch(_){} // var: syncUi runs barPos before this line
 function barPos(){const bar=$('#bar');cancelAnimationFrame(barRaf);barRaf=requestAnimationFrame(()=>{
