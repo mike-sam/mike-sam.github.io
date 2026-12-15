@@ -36,6 +36,7 @@ input:focus,select:focus{outline:2px solid var(--acc);outline-offset:1px}
 .carry{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 12px;padding:10px 12px;border-radius:10px;background:var(--bg);font-size:14px}.carry[hidden]{display:none}.carry .go{margin:0}
 .stm{margin-top:10px}.stm summary,.sched summary{cursor:pointer;color:var(--mut);font-size:14px}.stm .grid{margin-top:10px}
 .sched summary h2{display:inline;font-size:inherit;color:var(--ink)}
+.tx{overflow-x:auto}.tx td{white-space:nowrap}.tx td:last-child{white-space:normal}
 .tw{max-height:60vh;overflow:auto;margin-top:8px}.tw thead th{position:sticky;top:0;background:var(--pan)}
 .tw input{width:96px;padding:5px 6px;text-align:right}
 .kv.mine{outline:2px solid var(--acc)}.kv.mine span::after{content:" · 你的贷款";color:var(--acc)}
@@ -155,10 +156,10 @@ h2{font-size:17px;margin:0 0 10px}
   </details>
   <div class="card">
     <h2>每年利息分布</h2>
-    <table>
+    <div class="tx"><table>
       <thead><tr><th>年</th><th>Flat 平均摊</th><th>78 法则利息</th><th>递减本金利息</th><th>年底未还本金 (78 / 递减)</th></tr></thead>
       <tbody id="e-tb"></tbody>
-    </table>
+    </table></div>
     <p class="note">「Flat 平均摊」是 flat rate 字面上的样子：总利息平均分到每一年，每年一样。实际上银行用 78 法则记账，利息头重尾轻，前几年比平均多、后几年比平均少（绿色比平均少，红色比平均多）。所以前几年还的大多是利息、本金减得慢，提早还清就吃亏。递减本金也是头重尾轻，但比 78 法则平缓一些。</p>
   </div>
 </section>
@@ -332,7 +333,7 @@ function early(){
     }
     const now=paid>(yr-1)*12&&paid<=yr*12,lab=ds?`${yr}<br><small>${ymd(addMonths(ds,t0)).slice(0,7)}～${ymd(addMonths(ds,t)).slice(0,7)}</small>`:yr;
     const cmp=v=>v>ifl+.005?'hi':v<ifl-.005?'lo':'';
-    rows+=`<tr${now?' class="now"':''}><td>${lab}</td><td>${rm(ifl)}</td><td class="${cmp(i78)}">${rm(i78)}</td><td class="${cmp(irb)}">${rm(irb)}</td><td>${rm(Math.max(0,b78))} / ${rm(Math.max(0,bl))}</td></tr>`;
+    rows+=`<tr${now?' class="now"':''}><td>${lab}</td><td>${rm(ifl)}</td><td class="${cmp(i78)}">${rm(i78)}</td><td class="${cmp(irb)}">${rm(irb)}</td><td>${rm(Math.max(0,b78))}<wbr> / ${rm(Math.max(0,bl))}</td></tr>`;
   }
   $('#e-tb').innerHTML=rows;
 }
