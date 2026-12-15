@@ -182,6 +182,10 @@ body.m-adj .f.sel[data-lock] .rz{display:none}
 body.m-adj .f.sel .rz{display:block}
 #bar{position:fixed;z-index:30;left:50%;transform:translateX(-50%);bottom:max(16px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:2px;padding:6px;border-radius:14px;background:var(--ink);color:var(--bg);box-shadow:0 6px 24px rgba(0,0,0,.3)}
 #bar[hidden]{display:none}
+#bar.fl{transform:none;bottom:auto}
+#bar .grip{align-self:stretch;display:grid;place-items:center;width:22px;margin-right:2px;font-size:18px;opacity:.55;cursor:grab;touch-action:none;user-select:none}
+#bar .grip:active{cursor:grabbing}
+.f.w{image-rendering:pixelated}
 #bar{max-width:calc(100vw - 16px);flex-wrap:wrap;justify-content:center}
 #bar .lbl{font-size:14px;padding:0 8px;opacity:.8;white-space:nowrap}
 .seg2{display:flex;background:rgba(127,127,127,.25);border-radius:10px;padding:2px}
@@ -197,6 +201,7 @@ body.m-adj .f.sel .rz{display:block}
 <div id="pick" hidden role="menu" aria-label="选择格子"></div>
 <div id="loupe" hidden aria-hidden="true"><canvas width="132" height="132"></canvas><span></span></div>
 <div id="bar" hidden>
+  <span class="grip" id="bgrip" title="拖动工具条；双击回到自动位置" aria-hidden="true">⠿</span>
   <span class="addg lbl">点空白处新增</span>
   <span class="addg seg2"><button data-a="t" aria-pressed="true">文字</button><button data-a="comb" aria-pressed="false">方框格</button><button data-a="c" aria-pressed="false">勾选</button><button data-a="w" aria-pressed="false" title="白色方块，盖住 PDF 上原有的字">遮白</button></span>
   <span class="cgrp"><button id="cm" aria-label="减少格数">−</button></span><span class="fs cgrp" id="cv">10 格</span><span class="cgrp"><button id="cp" aria-label="增加格数">+</button></span>
@@ -573,6 +578,7 @@ function place(f){
   const pg=pages[f.p],W=pg.vp1.width,H=pg.vp1.height,s=f.el.style;
   s.left=f.x/W*100+'%';s.top=f.y/H*100+'%';s.width=f.w/W*100+'%';s.height=f.h/H*100+'%';
   if(f.t==='w')wSched(f);
+  if(f===sel)barPos();
   if(f.t==='t'){const k=pg.el.clientWidth/W,fs=fsOf(f)*k,st=f.el.firstChild.style;st.fontSize=fs+'px';
     if(f.comb){const cw=f.w/f.comb*k,gap=cw-.6*fs;st.letterSpacing=gap+'px';st.paddingLeft=Math.max(0,gap/2)+'px';st.paddingRight='0'}}
 }
@@ -589,7 +595,7 @@ $('#redo').onclick=()=>{edit(null);const s=redo.pop();if(!s)return;undo.push(sna
 for(const id of['zi','zo','undo','redo'])$('#'+id).addEventListener('pointerdown',e=>e.preventDefault());
 /* ---------- zoom: only the document area scales ---------- */
 const V=$('#view'),PG=$('#pages');let Z=1,zRaf=0;
-function refit(){cancelAnimationFrame(zRaf);zRaf=requestAnimationFrame(()=>{for(const f of fields)if(f.el&&f.t==='t')place(f)})}
+function refit(){cancelAnimationFrame(zRaf);zRaf=requestAnimationFrame(()=>{for(const f of fields)if(f.el&&f.t==='t')place(f);barPos()})}
 function setBase(){PG.style.setProperty('--bw',Math.min(V.clientWidth-16,900)+'px');refit()}
 new ResizeObserver(setBase).observe(V);
 function zoomTo(z,mx,my,cx,cy){
@@ -619,9 +625,9 @@ document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>setMode(b.data
 function select(f){if(sel&&sel.el)sel.el.classList.remove('sel');sel=f;if(f)f.el.classList.add('sel');syncUi()}
 function syncUi(){
   $('#undo').disabled=!undo.length;$('#redo').disabled=!redo.length;$('#exp').disabled=!srcBytes;$('#sig').disabled=!srcBytes;
-  $('#bar').hidden=mode!=='adj'||!srcBytes;document.querySelectorAll('.seg button').forEach(b=>b.disabled=!srcBytes);
+  $('#bar').hidden=mode!=='adj'||!srcBytes;barPos();document.querySelectorAll('.seg button').forEach(b=>b.disabled=!srcBytes);
   const show=(c,on)=>document.querySelectorAll(c).forEach(e=>e.style.display=on?'':'none');
-  show('.addg',!sel);show('.selg',!!sel);show('.tgrp',sel&&sel.t==='t');show('.cgrp',sel&&!!sel.comb);show('.wgrp',sel&&sel.t==='w');show('.wigrp',sel&&sel.t==='w'&&!!sel.ink);if(sel&&sel.t==='w'){$('#wc').value=sel.col||'#ffffff';$('#wt').value=sel.tol||50;$('#wik').innerHTML=sel.ink?`只清<i style="background:${sel.ink}"></i>`:'只清某色'}
+  show('.addg',!sel);show('.selg',!!sel);show('.tgrp',sel&&sel.t==='t');show('.cgrp',sel&&!!sel.comb);show('.wgrp',sel&&sel.t==='w');show('.wigrp',sel&&sel.t==='w'&&!!sel.ink);if(sel&&sel.t==='w'){$('#wc').value=sel.col||'#ffffff';$('#wt').value=sel.tol||60;$('#wik').innerHTML=sel.ink?`只清<i style="background:${sel.ink}"></i>`:'只清某色'}
   if(sel){$('#fsv').textContent=fsOf(sel)+' pt';if(sel.comb)$('#cv').textContent=sel.comb+' 格';
     $('#lock').textContent=sel.lock?'解锁':'锁定';$('#del').disabled=!!sel.lock}
 }
@@ -674,13 +680,13 @@ function wMask(f){
   const pg=pages[f.p],c=pg.el.querySelector('canvas');
   const x0=Math.max(0,T(f.x)),y0=Math.max(0,T(f.y)),x1=Math.min(c.width,T(f.x+f.w)),y1=Math.min(c.height,T(f.y+f.h)),w=x1-x0,h=y1-y0;
   if(w<1||h<1)return null;
-  const d=c.getContext('2d').getImageData(x0,y0,w,h).data,bg=rgbOf(f.col),ink=rgbOf(f.ink),v=ink.map((k,j)=>k-bg[j]),vv=v.reduce((a,b)=>a+b*b,0)||1,tol=f.tol||50;
+  const d=c.getContext('2d').getImageData(x0,y0,w,h).data,bg=rgbOf(f.col),ink=rgbOf(f.ink),v=ink.map((k,j)=>k-bg[j]),vv=v.reduce((a,b)=>a+b*b,0)||1,tol=f.tol||60;
   const m=new Uint8Array(w*h);
   for(let i=0,j=0;i<m.length;i++,j+=4){const q0=d[j]-bg[0],q1=d[j+1]-bg[1],q2=d[j+2]-bg[2],t=(q0*v[0]+q1*v[1]+q2*v[2])/vv;
-    if(t<.15||t>3)continue;const e0=q0-t*v[0],e1=q1-t*v[1],e2=q2-t*v[2];if(e0*e0+e1*e1+e2*e2<tol*tol)m[i]=1}
+    if(t<.08||t>3)continue;const e0=q0-t*v[0],e1=q1-t*v[1],e2=q2-t*v[2];if(e0*e0+e1*e1+e2*e2<tol*tol)m[i]=1}
   const o=document.createElement('canvas');o.width=w;o.height=h;const ox=o.getContext('2d'),im=ox.createImageData(w,h),col=rgbOf(f.col);
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){let hit=0; // grow by a pixel so soft edges go too
-    for(let dy=-1;dy<=1&&!hit;dy++)for(let dx=-1;dx<=1;dx++){const X=x+dx,Y=y+dy;if(X>=0&&Y>=0&&X<w&&Y<h&&m[Y*w+X]){hit=1;break}}
+    for(let dy=-2;dy<=2&&!hit;dy++)for(let dx=-2;dx<=2;dx++){const X=x+dx,Y=y+dy;if(X>=0&&Y>=0&&X<w&&Y<h&&m[Y*w+X]){hit=1;break}}
     if(hit){const k=(y*w+x)*4;im.data[k]=col[0];im.data[k+1]=col[1];im.data[k+2]=col[2];im.data[k+3]=255}}
   ox.putImageData(im,0,0);
   return{url:o.toDataURL('image/png'),x:x0/S,y:y0/S,w:w/S,h:h/S};
@@ -728,7 +734,7 @@ addEventListener('pointerup',e=>{if(!picking||!pickDown)return;e.stopPropagation
   const pg=pgAt(e.clientX,e.clientY),kind=picking;stopPick();if(!pg)return;
   const col=hex(...pxAt(pg,ptOf(e,pg).x,ptOf(e,pg).y));
   if(kind==='bg'){setWc(col);say('盖上去的颜色换成 '+col+'。')}
-  else{if(sel&&sel.t==='w'){pushUndo();sel.ink=col;sel.tol=sel.tol||50;wPaint(sel);syncUi()}say('方框里只清掉 '+col+' 这类颜色，线条保留。清不干净就把「颜色范围」拉大。')}},true);
+  else{if(sel&&sel.t==='w'){pushUndo();sel.ink=col;sel.tol=sel.tol||60;wPaint(sel);syncUi()}say('方框里只清掉 '+col+' 这类颜色，线条保留。清不干净就把「颜色范围」拉大。')}},true);
 addEventListener('pointercancel',()=>{if(pickDown){pickDown=false;loupe.hidden=true}},true);
 addEventListener('keydown',e=>{if(e.key==='Escape'&&picking)stopPick()});
 addEventListener('click',e=>{if(eatClick){eatClick=false;if(pgOf(e.target)){e.preventDefault();e.stopPropagation()}}},true);
@@ -784,7 +790,24 @@ function openPick(hits,pt){
 }
 addEventListener('pointerdown',e=>{if(!$('#pick').hidden&&!e.target.closest('#pick,#pages'))closePick()});
 addEventListener('keydown',e=>{if(e.key==='Escape')closePick()});
-$('#view').addEventListener('scroll',()=>{if(!$('#pick').hidden)closePick()},{passive:true});
+$('#view').addEventListener('scroll',()=>{if(!$('#pick').hidden)closePick();barPos()},{passive:true});
+/* tool bar: sits just under the selected box (above it if there's no room), or where you dragged it */
+var barPin=null,barRaf=0;try{barPin=JSON.parse(localStorage.getItem('fill-bar'))}catch(_){} // var: syncUi runs barPos before this line
+function barPos(){const bar=$('#bar');cancelAnimationFrame(barRaf);barRaf=requestAnimationFrame(()=>{
+  if(bar.hidden)return;const bw=bar.offsetWidth,bh=bar.offsetHeight,cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+  if(barPin){bar.classList.add('fl');bar.style.left=cl(barPin.x,4,innerWidth-bw-4)+'px';bar.style.top=cl(barPin.y,4,innerHeight-bh-4)+'px';return}
+  const vr=$('#view').getBoundingClientRect(),r=sel&&sel.el&&sel.el.getBoundingClientRect();
+  if(!r||r.bottom<vr.top||r.top>vr.bottom){bar.classList.remove('fl');bar.style.left=bar.style.top='';return}
+  let top=r.bottom+12;if(top+bh>innerHeight-8)top=r.top-bh-12;if(top<vr.top+4)top=cl(r.bottom+12,vr.top+4,innerHeight-bh-8);
+  bar.classList.add('fl');bar.style.left=cl(r.left+r.width/2-bw/2,4,innerWidth-bw-4)+'px';bar.style.top=top+'px';
+})}
+addEventListener('resize',barPos);
+{const g=$('#bgrip'),bar=$('#bar');let st=null;
+  g.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();const r=bar.getBoundingClientRect();st={dx:e.clientX-r.left,dy:e.clientY-r.top};g.setPointerCapture(e.pointerId)});
+  g.addEventListener('pointermove',e=>{if(!st)return;barPin={x:e.clientX-st.dx,y:e.clientY-st.dy};barPos()});
+  g.addEventListener('pointerup',()=>{if(!st)return;st=null;try{localStorage.setItem('fill-bar',JSON.stringify(barPin))}catch(_){}});
+  g.addEventListener('dblclick',()=>{barPin=null;try{localStorage.removeItem('fill-bar')}catch(_){}barPos();say('工具条回到自动位置。')});
+}
 addEventListener('pointerup',endDrag);addEventListener('pointercancel',cancelDrag);
 const bump=d=>{if(!sel)return;pushUndo();sel.fs=Math.max(5,Math.min(48,fsOf(sel)+d));place(sel);syncUi()};
 $('#fsm').onclick=()=>bump(-1);$('#fsp').onclick=()=>bump(1);
