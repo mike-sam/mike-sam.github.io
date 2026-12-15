@@ -103,7 +103,7 @@ h1{flex:none;font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;whi
   <div id="ed" hidden>
     <span id="edl">文字</span>
     <span id="edslot" hidden></span><textarea id="edi" rows="1" wrap="off" autocomplete="off" spellcheck="false" enterkeyhint="next" aria-label="填写内容"></textarea>
-    <label class="inkw" title="字和勾选的颜色（所有格子、所有文件）"><input type="color" id="inkc" aria-label="字的颜色"></label><button id="edp" aria-label="上一格">◀</button><button id="edn" aria-label="下一格">▶</button><button id="edd" class="ok">完成</button>
+    <label class="inkw" title="字和勾选的颜色（所有格子、所有文件）"><input type="color" tabindex="-1" id="inkc" aria-label="字的颜色"></label><button id="edp" aria-label="上一格">◀</button><button id="edn" aria-label="下一格">▶</button><button id="edd" class="ok">完成</button>
   </div>
   <div id="info" hidden>
     <dl>
@@ -290,7 +290,7 @@ body.m-adj #pages .pg{cursor:crosshair}body.m-adj .f{cursor:move}
   <span class="fs tgrp" id="fsv">12</span>
   <span class="tgrp"><button id="fsp" aria-label="放大字号">A+</button></span>
   <span class="sep tgrp"></span>
-  <span class="wgrp"><label class="wsw" title="盖上去的颜色（通常是纸的颜色）"><input type="color" id="wc" aria-label="盖上去的颜色"></label></span>
+  <span class="wgrp"><label class="wsw" title="盖上去的颜色（通常是纸的颜色）"><input type="color" tabindex="-1" id="wc" aria-label="盖上去的颜色"></label></span>
   <span class="wgrp"><button id="wpk" title="从页面吸取盖上去的颜色（通常是纸的颜色）"><svg class="dp" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 4.5a2.1 2.1 0 0 0-3 0L14 7l-1-1-1.5 1.5 1 1L5 16v3h3l7.5-7.5 1 1L18 11l-1-1 2.5-2.5a2.1 2.1 0 0 0 0-3z"/><path d="M5 19l-1.5 1.5"/></svg>吸纸色</button></span>
   <span class="sep wgrp"></span>
   <span class="wgrp seg2" role="group" aria-label="修正带的方式"><button id="wix" aria-pressed="true" title="整个方块都盖掉">整块盖住</button><button id="wln" aria-pressed="false" title="清掉方块里的字，保留格子的直线（字和格线同色时用）">清字留线</button><button id="wik" aria-pressed="false" title="吸取旧字的颜色，只清掉这个颜色，线条保留"><svg class="dp" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 4.5a2.1 2.1 0 0 0-3 0L14 7l-1-1-1.5 1.5 1 1L5 16v3h3l7.5-7.5 1 1L18 11l-1-1 2.5-2.5a2.1 2.1 0 0 0 0-3z"/><path d="M5 19l-1.5 1.5"/></svg>按颜色清</button></span>
@@ -299,7 +299,7 @@ body.m-adj #pages .pg{cursor:crosshair}body.m-adj .f{cursor:move}
   <span class="sep wgrp"></span>
   <button id="fillb" class="selg tgrp" title="切到填写模式，直接打这一格">✎ 填写</button>
   <span class="sgrp"><button data-sc="orig" title="改回签名原来的颜色">原色</button><button data-sc="#0a0a0a">黑</button><button data-sc="#1d3fbf">蓝</button></span>
-  <span class="sgrp"><label class="wsw" title="签名改成任何颜色"><input type="color" id="sgc" aria-label="签名颜色"></label></span>
+  <span class="sgrp"><label class="wsw" title="签名改成任何颜色"><input type="color" tabindex="-1" id="sgc" aria-label="签名颜色"></label></span>
   <span class="sep sgrp"></span>
   <button id="lock" class="selg">锁定</button>
   <button id="dup" class="selg">复制</button>
@@ -699,6 +699,10 @@ document.addEventListener('selectionchange',()=>{if(document.activeElement===edi
 const navPx=d=>{const i=document.createElement('input');i.className='navpx';i.setAttribute('aria-hidden','true');i.autocomplete='off';
   i.addEventListener('focus',()=>{step(d,true);edi.focus()});return i};
 const navPrev=navPx(-1),navNext=navPx(1);
+/* if iOS's ^ still lands on the colour swatch above (it is the previous input on the page), treat it as "previous box"
+   unless the swatch was actually tapped */
+let inkTap=0;$('#inkc').addEventListener('pointerdown',()=>{inkTap=Date.now()});
+$('#inkc').addEventListener('focus',e=>{if(cur&&Date.now()-inkTap>800){e.target.blur();step(-1,true);edi.focus()}});
 function syncEdi(){
   if(!cur||!cur.el||edi.parentElement!==$('#pages'))return;const tx=cur.el.querySelector('.tx');if(!tx)return;
   const cs=getComputedStyle(tx),fs=parseFloat(cs.fontSize)||12,k=fs/16,fr=cur.el.getBoundingClientRect(),pr=$('#pages').getBoundingClientRect(),rows=cur.comb?cur.rows||1:1;
