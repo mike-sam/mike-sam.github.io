@@ -102,6 +102,7 @@ h1{font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;white-space:n
       <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg></dt><dd>保存时可改文件名，默认是「日期_保单号」（认不出保单号就用原文件名）。可一次存两份：<b>自己留底</b>（…_filled.pdf，之后用这里打开，格子和内容都还在）和<b>给别人</b>（已拍平，不带可编辑资料）。</dd>
     </dl>
     <p>漏掉或认错的格子，切到「编辑格子」新增或删除。</p>
+    <p><button class="btn" id="home">回到首页（最近编辑）</button></p>
   </div>
 </header>
 <main id="view">
@@ -112,6 +113,13 @@ h1{font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;white-space:n
 .drop h2{font-size:clamp(26px,5vw,40px);line-height:1.1;margin:0;text-wrap:balance}
 .drop ol{margin:0;padding-left:1.3em;color:var(--mut);max-width:62ch}
 .drop .row{display:flex;flex-wrap:wrap;gap:10px}
+#recent{margin-top:18px}#recent[hidden]{display:none}#recent h3{margin:0 0 4px;font-size:18px}.rnote{margin:0 0 10px;color:var(--mut);font-size:13px}
+#recent ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+#recent li{display:flex;align-items:center;gap:12px;padding:8px;background:var(--pan);border:1px solid var(--line);border-radius:12px}
+#recent li img{width:48px;height:64px;object-fit:cover;object-position:top;border-radius:6px;background:#fff;flex:none}
+#recent li .rb{flex:1;min-width:0;display:grid;gap:2px;text-align:left;background:none;border:0;padding:0;cursor:pointer}
+#recent li .rb b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#recent li .rb span{font-size:13px;color:var(--mut)}
+#recent li .rx{flex:none;width:40px;height:40px;border:0;border-radius:10px;background:none;color:var(--mut);font-size:16px}
 </style>
 <section id="empty">
   <div class="drop">
@@ -125,6 +133,11 @@ h1{font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;white-space:n
       <li>保存时可以一次存两份：自己留底的（_filled，下次用这里打开还能改）和给别人的（已拍平）。</li>
     </ol>
     <div class="row"><label class="btn pri" for="file">打开文件</label><button class="btn" id="demo">用示例表格试试</button></div>
+  </div>
+  <div id="recent" hidden>
+    <h3>最近编辑</h3>
+    <p class="rnote">编辑中的表格会自动存在这台设备的浏览器里（最多 10 份），不会上传。清除浏览器资料会一起删掉。</p>
+    <ul></ul>
   </div>
 </section>
 
@@ -457,13 +470,13 @@ async function imgToPdf(file){
   return doc.save();
 }
 let foreign=[]; // annotations other apps added (typed text, ink, stamps…)
-async function open(file,pre){
+async function openDoc(file,pre){
   const miss=await libs();
   if(miss.length){say('组件加载失败（'+miss.join('、')+'），请检查网络后重新整理页面。');return}
   try{
     say('正在读取…',true);
     let buf,restored=null;
-    if(pre)buf=pre.buf;
+    if(pre){buf=pre.buf;if(pre.restored){restored=pre.restored;fname=pre.name||fname;$('#o-name').dataset.auto='1'}}
     else{fname=(file.name||'form').replace(/\.[^.]+$/,'')||'form';$('#o-name').dataset.auto='1';
       buf=/^image\//.test(file.type)||/\.(jpe?g|png|heic|webp)$/i.test(file.name||'')?await imgToPdf(file):new Uint8Array(await file.arrayBuffer())}
     if(!pre)try{const probe=await pdfjsLib.getDocument({...DOCOPT,data:buf.slice()}).promise,at=await probe.getAttachments();
@@ -972,12 +985,12 @@ async function save(share){
     if(keep)outs.push({name:base+'_filled.pdf',blob:new Blob([await build(false,true,base)],{type:'application/pdf'})});
     if(send)outs.push({name:base+'.pdf',blob:new Blob([await build(true,false)],{type:'application/pdf'})});
     const list=outs.map(o=>o.name).join('、');
-    if(dl&&!share){try{for(const o of outs)await dl.save({filename:o.name,data:o.blob});say('已保存：'+list);return}
+    if(dl&&!share){try{for(const o of outs)await dl.save({filename:o.name,data:o.blob});exported=snap();say('已保存：'+list);return}
       catch(e){const c=e&&e.code;if(c==='declined'){say('已取消保存。');return}if(c==='rate_limited'){say('请稍等几秒再保存。');return}}}
     if(share){const files=outs.map(o=>new File([o.blob],o.name,{type:'application/pdf'}));
-      try{if(navigator.canShare&&!navigator.canShare({files}))throw 0;await navigator.share({files});say('已分享：'+list);return}catch(e){if(e&&e.name==='AbortError'){say('已取消。');return}}}
+      try{if(navigator.canShare&&!navigator.canShare({files}))throw 0;await navigator.share({files});exported=snap();say('已分享：'+list);return}catch(e){if(e&&e.name==='AbortError'){say('已取消。');return}}}
     for(let i=0;i<outs.length;i++){if(i)await new Promise(r=>setTimeout(r,600));download(outs[i].blob,outs[i].name)}
-    say('已下载：'+list+(outs.length>1?'。浏览器若问「是否允许下载多个文件」，请选允许。':''));
+    exported=snap();say('已下载：'+list+(outs.length>1?'。浏览器若问「是否允许下载多个文件」，请选允许。':''));
   }catch(e){console.error(e);say('生成失败：'+(e&&e.message||e))}
   finally{btn.disabled=!srcBytes}
 };
@@ -1196,6 +1209,50 @@ async function dropForeign(convert){
 $('#fa-cv').onclick=()=>dropForeign(true);
 $('#fa-rm').onclick=()=>dropForeign(false);
 $('#fa-x').onclick=()=>{$('#fa').hidden=true};
+
+/* ---------- recent: every open form autosaves to IndexedDB on this device ---------- */
+let docId=null,exported='',lastAuto='';
+const dirty=()=>!!srcBytes&&snap()!==exported; // changed since it was opened or last saved as a PDF
+const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('pdf-fill',1);r.onupgradeneeded=()=>r.result.createObjectStore('docs',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+async function store(mode,fn){const db=await idb();return new Promise((res,rej)=>{const tx=db.transaction('docs',mode),q=fn(tx.objectStore('docs'));tx.oncomplete=()=>{db.close();res(q&&q.result)};tx.onerror=()=>rej(tx.error)})}
+async function autosave(){
+  if(!srcBytes||!docId)return;const s=snap();if(s===lastAuto)return;lastAuto=s;
+  const used={};for(const f of fields)if(f.t==='s'&&imgs[f.img])used[f.img]=imgs[f.img];
+  let thumb='';try{const c=pages[0].el.querySelector('canvas'),t=document.createElement('canvas');t.width=96;t.height=Math.round(96*c.height/c.width);t.getContext('2d').drawImage(c,0,0,t.width,t.height);thumb=t.toDataURL('image/jpeg',.6)}catch(_){}
+  const rec={id:docId,name:fname,t:Date.now(),n:fields.filter(f=>f.t==='s'||(f.t==='t'&&f.v)||(f.t==='c'&&f.s)).length,src:srcBytes,data:{v:2,name:fname,fields:JSON.parse(s),imgs:used},thumb};
+  try{await store('readwrite',st=>st.put(rec));
+    const all=await store('readonly',st=>st.getAll());all.sort((a,b)=>b.t-a.t);
+    for(const r of all.slice(10))await store('readwrite',st=>st.delete(r.id))}catch(e){console.warn('autosave',e)}
+}
+setInterval(autosave,3000);
+addEventListener('visibilitychange',()=>{if(document.hidden)autosave()});
+addEventListener('beforeunload',e=>{autosave();if(dirty()){e.preventDefault();e.returnValue=''}});
+const when=t=>{const d=new Date(t),z=n=>String(n).padStart(2,'0');return`${d.getMonth()+1}月${d.getDate()}日 ${z(d.getHours())}:${z(d.getMinutes())}`};
+async function renderRecent(){
+  let all=[];try{all=await store('readonly',st=>st.getAll())}catch(_){}
+  all.sort((a,b)=>b.t-a.t);const box=$('#recent'),ul=box.querySelector('ul');box.hidden=!all.length;ul.textContent='';
+  for(const r of all){const li=document.createElement('li');
+    li.innerHTML='<img alt=""><button class="rb"><b></b><span></span></button><button class="rx" aria-label="从最近编辑删除">✕</button>';
+    if(r.thumb)li.querySelector('img').src=r.thumb;else li.querySelector('img').remove();
+    li.querySelector('b').textContent=r.name+'.pdf';li.querySelector('span').textContent=when(r.t)+' · 已填 '+r.n+' 项';
+    li.querySelector('.rb').onclick=()=>open(null,{buf:new Uint8Array(r.src),restored:r.data,name:r.name,id:r.id,msg:''});
+    li.querySelector('.rx').onclick=async()=>{if(!confirm('从最近编辑删除「'+r.name+'」？这台设备上的这份进度会一起删掉。'))return;await store('readwrite',st=>st.delete(r.id));renderRecent()};
+    ul.append(li)}
+}
+async function open(file,pre){
+  if(!pre&&dirty()&&!confirm('目前的修改还没存成 PDF。\n（进度已自动存在这台设备的「最近编辑」，之后还能接着改。）\n\n要关掉它，打开新文件吗？'))return;
+  if(srcBytes)await autosave();
+  const id=pre&&pre.id?pre.id:pre?docId:'d'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  await openDoc(file,pre);
+  if(srcBytes){docId=id;exported=lastAuto=snap()}
+}
+$('#home').onclick=async()=>{
+  if(dirty()&&!confirm('目前的修改还没存成 PDF。\n（进度已自动存在「最近编辑」，之后还能接着改。）\n\n要回到首页吗？'))return;
+  await autosave();edit(null);select(null);closePick();
+  srcBytes=null;docId=null;fields=[];pages=[];undo=[];redo=[];$('#pages').innerHTML='';$('#fa').hidden=true;$('#sm').hidden=true;$('#info').hidden=true;
+  $('#empty').hidden=false;setMode('fill');syncUi();renderRecent();
+};
+renderRecent();
 
 /* ---------- inputs ---------- */
 const pick=e=>{const f=e.target.files&&e.target.files[0];if(f){open(f);e.target.value=''}};$('#file').addEventListener('change',pick);$('#file').addEventListener('input',pick);
