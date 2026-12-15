@@ -99,7 +99,7 @@ h1{flex:none;font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;whi
   <div id="ed" hidden>
     <span id="edl">文字</span>
     <input id="edi" autocomplete="off" spellcheck="false" enterkeyhint="next" aria-label="填写内容">
-    <button id="edp" aria-label="上一格">◀</button><button id="edn" aria-label="下一格">▶</button><button id="edd" class="ok">完成</button>
+    <label class="inkw" title="字和勾选的颜色（所有格子、所有文件）"><input type="color" id="inkc" aria-label="字的颜色"></label><button id="edp" aria-label="上一格">◀</button><button id="edn" aria-label="下一格">▶</button><button id="edd" class="ok">完成</button>
   </div>
   <div id="info" hidden>
     <dl>
@@ -178,7 +178,7 @@ body.split #view{margin-right:50vw}
 .rh button{flex:none;min-height:32px;padding:0 10px;border:1px solid var(--line);border-radius:9px;background:var(--pan);color:var(--ink);font:inherit;font-size:13px;cursor:pointer}
 #refp{flex:1;overflow:auto;padding:10px;display:grid;gap:14px;justify-items:center;align-content:start}
 .rpg{position:relative;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.18)}.rpg canvas{display:block}
-.rf{position:absolute;display:flex;align-items:center;padding:0 .12em;color:#0a0a0a;font-family:Helvetica,Arial,"PingFang SC","Noto Sans SC",sans-serif;line-height:1;white-space:pre;overflow:hidden;pointer-events:none}.rf span{text-align:center}
+.rf{position:absolute;display:flex;align-items:center;padding:0 .12em;color:var(--txt,#0a0a0a);font-family:Helvetica,Arial,"PingFang SC","Noto Sans SC",sans-serif;line-height:1;white-space:pre;overflow:hidden;pointer-events:none}.rf span{text-align:center}
 body.home #view{touch-action:manipulation} /* nothing open: let the browser pinch-zoom (and zoom back out) */
 body.picking #pages{cursor:crosshair}body.drawing #view,body.drawing .pg,body.drawing .f{touch-action:none}
 #bar #drawb[aria-pressed=true]{background:var(--bg);color:var(--ink)}body.picking #view,body.picking .pg,body.picking .f{touch-action:none}
@@ -194,7 +194,7 @@ body.picking #pages{cursor:crosshair}body.drawing #view,body.drawing .pg,body.dr
 #bar #wln[aria-pressed=true]{background:var(--bg);color:var(--ink)}body.m-fill .f.w{pointer-events:none} /* white-out sits under every other box and never catches a tap while filling */
 .f.t{background:var(--fld);border-bottom:1.5px solid var(--fldb)}
 .f.t.has{background:transparent;border-bottom-color:transparent}
-.f .tx{display:flex;align-items:center;width:100%;height:100%;padding:0 .12em;color:#0a0a0a;font-family:Helvetica,Arial,"PingFang SC","Noto Sans SC",sans-serif;line-height:1;white-space:pre;overflow:hidden;cursor:text}
+.f .tx{display:flex;align-items:center;width:100%;height:100%;padding:0 .12em;color:var(--txt,#0a0a0a);font-family:Helvetica,Arial,"PingFang SC","Noto Sans SC",sans-serif;line-height:1;white-space:pre;overflow:hidden;cursor:text}
 .f.t.comb{border-bottom:0;background:rgba(200,55,30,.05)}
 .f.comb .tx{font-family:"Courier New",Courier,monospace;text-transform:uppercase}
 .f.t.act{outline:2.5px solid var(--acc);outline-offset:1px;background:rgba(200,55,30,.2);z-index:2}
@@ -208,7 +208,8 @@ body.picking #pages{cursor:crosshair}body.drawing #view,body.drawing .pg,body.dr
 #ed .ok{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .f.c{border:1.5px dashed var(--fldb);background:var(--fld);border-radius:2px;cursor:pointer}
 .f.c.has{border-color:transparent;background:transparent}
-.f.c svg{display:block;width:100%;height:100%;pointer-events:none}
+.f.c svg{display:block;width:100%;height:100%;pointer-events:none;color:var(--txt,#0a0a0a)}
+.inkw{flex:none;display:inline-grid;place-items:center;width:40px;height:44px}.inkw input{width:30px;height:30px;padding:0;border:1px solid var(--line);border-radius:8px;background:none;cursor:pointer}
 body.m-adj .f{touch-action:none;cursor:move;border:1.5px dashed var(--fldb)}
 body.m-adj .f .tx{cursor:move}
 .f.sel{outline:2px solid var(--acc);outline-offset:1px}
@@ -258,6 +259,9 @@ body.m-adj #pages .pg{cursor:crosshair}body.m-adj .f{cursor:move}
   <span class="addg"><button id="unl" hidden title="锁住的格子点不到，按这里全部解锁"></button></span>
   <span class="cgrp"><button id="cm" aria-label="减少格数">−</button></span><span class="fs cgrp" id="cv">10 格</span><span class="cgrp"><button id="cp" aria-label="增加格数">+</button></span>
   <span class="sep cgrp"></span>
+  <span class="tgrp"><button id="tcomb" title="一字一格：把这个文字格变成方框格，格数自动数"></button></span>
+  <span class="lgrp"><button id="lsm" aria-label="字距变小">字距−</button></span><span class="fs lgrp" id="lsv">0</span><span class="lgrp"><button id="lsp" aria-label="字距变大">字距+</button></span>
+  <span class="sep lgrp"></span>
   <span class="tgrp"><button id="fsm" aria-label="缩小字号">A−</button></span>
   <span class="fs tgrp" id="fsv">12</span>
   <span class="tgrp"><button id="fsp" aria-label="放大字号">A+</button></span>
@@ -571,9 +575,9 @@ async function openDoc(file,pre){
 
 /* ---------- fields on screen ---------- */
 const fsOf=f=>f.fs||(f.comb?Math.max(5,Math.min(13,Math.round(Math.min(f.h*.62,f.w/f.comb*.8/.6)*2)/2)):Math.max(6,Math.min(14,Math.round(f.h*.68*2)/2)));
-const tick={v:'<polyline points="2,5.5 4.2,7.8 8.2,2.2" fill="none" stroke="#0a0a0a" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"/>',
-  x:'<path d="M2.2 2.2L7.8 7.8M7.8 2.2L2.2 7.8" stroke="#0a0a0a" stroke-width="1.15" stroke-linecap="round"/>',
-  o:'<circle cx="5" cy="5" r="2.8" fill="#0a0a0a"/>','':''};
+const tick={v:'<polyline points="2,5.5 4.2,7.8 8.2,2.2" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"/>',
+  x:'<path d="M2.2 2.2L7.8 7.8M7.8 2.2L2.2 7.8" stroke="currentColor" stroke-width="1.15" stroke-linecap="round"/>',
+  o:'<circle cx="5" cy="5" r="2.8" fill="currentColor"/>','':''};
 function paint(f){
   if(f.t==='s'||f.t==='w')return;
   if(f.t==='c'){f.el.firstChild.innerHTML=tick[f.s];f.el.classList.toggle('has',!!f.s)}
@@ -635,7 +639,8 @@ function place(f){
   if(f.t==='w')wSched(f);
   if(f===sel)barPos();
   if(f.t==='t'){const k=pg.el.clientWidth/W,fs=fsOf(f)*k,st=f.el.firstChild.style;st.fontSize=fs+'px';
-    if(f.comb){const cw=f.w/f.comb*k,gap=cw-.6*fs;st.letterSpacing=gap+'px';st.paddingLeft=Math.max(0,gap/2)+'px';st.paddingRight='0'}}
+    if(f.comb){const cw=f.w/f.comb*k,gap=cw-.6*fs;st.letterSpacing=gap+'px';st.paddingLeft=Math.max(0,gap/2)+'px';st.paddingRight='0'}
+    else{st.letterSpacing=f.ls?f.ls*k+'px':'';st.paddingLeft=st.paddingRight=''}}
 }
 function renderPage(pg){pg.lay.textContent='';for(const f of fields)if(f.p===pg.i)mount(f,pg)}
 new ResizeObserver(()=>{for(const f of fields)if(f.el&&f.t==='t')place(f)}).observe($('#pages'));
@@ -682,7 +687,7 @@ function syncUi(){document.body.classList.toggle('home',!srcBytes);
   $('#undo').disabled=!undo.length;$('#redo').disabled=!redo.length;$('#exp').disabled=!srcBytes;$('#sig').disabled=!srcBytes;
   $('#bar').hidden=mode!=='adj'||!srcBytes;barPos();document.querySelectorAll('.seg button').forEach(b=>b.disabled=!srcBytes);
   const show=(c,on)=>document.querySelectorAll(c).forEach(e=>e.style.display=on?'':'none');
-  show('.addg',!sel);{const nl=fields.filter(f=>f.lock).length,u=$('#unl');u.hidden=!nl;u.textContent='🔒 '+nl+' · 全部解锁'}show('.selg',!!sel);show('.tgrp',sel&&sel.t==='t');show('.cgrp',sel&&!!sel.comb);show('.wgrp',sel&&sel.t==='w');show('.wigrp',sel&&sel.t==='w'&&!!(sel.ink||sel.lines));if(sel&&sel.t==='w'){$('#wt').style.display=sel.ink?'':'none';$('#wkp').style.display=sel.ink?'':'none';$('#wln').setAttribute('aria-pressed',!!sel.lines)}if(sel&&sel.t==='w'){$('#wc').value=sel.col||'#ffffff';$('#wt').value=sel.tol||60;$('#wik').innerHTML=sel.ink?`只清<i style="background:${sel.ink}"></i>`:'只清某色';$('#wkp').innerHTML=sel.keep?`保留<i style="background:${sel.keep}"></i>`:'保留某色'}
+  show('.addg',!sel);{const nl=fields.filter(f=>f.lock).length,u=$('#unl');u.hidden=!nl;u.textContent='🔒 '+nl+' · 全部解锁'}show('.selg',!!sel);show('.tgrp',sel&&sel.t==='t');show('.cgrp',sel&&!!sel.comb);show('.lgrp',sel&&sel.t==='t'&&!sel.comb);if(sel&&sel.t==='t'){$('#tcomb').textContent=sel.comb?'取消方框格':'▦ 方框格';$('#lsv').textContent=(sel.ls||0)+' pt'}show('.wgrp',sel&&sel.t==='w');show('.wigrp',sel&&sel.t==='w'&&!!(sel.ink||sel.lines));if(sel&&sel.t==='w'){$('#wt').style.display=sel.ink?'':'none';$('#wkp').style.display=sel.ink?'':'none';$('#wln').setAttribute('aria-pressed',!!sel.lines)}if(sel&&sel.t==='w'){$('#wc').value=sel.col||'#ffffff';$('#wt').value=sel.tol||60;$('#wik').innerHTML=sel.ink?`只清<i style="background:${sel.ink}"></i>`:'只清某色';$('#wkp').innerHTML=sel.keep?`保留<i style="background:${sel.keep}"></i>`:'保留某色'}
   if(sel){$('#fsv').textContent=fsOf(sel)+' pt';if(sel.comb)$('#cv').textContent=sel.comb+' 格';
     $('#lock').textContent=sel.lock?'解锁':'锁定';$('#del').disabled=!!sel.lock}
 }
@@ -730,6 +735,11 @@ function bgAt(pg,f){ // most common colour along the box edge, so text inside it
   const cs=seen[best],avg=[0,1,2].map(j=>Math.round(cs.reduce((a,c)=>a+c[j],0)/cs.length));return hex(...avg);
 }
 const rgbOf=h=>(h||'#ffffff').match(/\w\w/g).map(x=>parseInt(x,16));
+let inkHex='#0a0a0a';try{inkHex=localStorage.getItem('fill-ink')||inkHex}catch(_){}
+function setInk(h){inkHex=h;document.documentElement.style.setProperty('--txt',h);$('#inkc').value=h;try{localStorage.setItem('fill-ink',h)}catch(_){}}
+setInk(inkHex);
+$('#inkc').addEventListener('input',e=>document.documentElement.style.setProperty('--txt',e.target.value));
+$('#inkc').addEventListener('change',e=>{setInk(e.target.value);say('字的颜色换成 '+e.target.value+'（所有格子、导出的 PDF 都用这个颜色）。');edi.focus()});
 /* "only clear one colour": inside the box, pixels on the way from the paper colour to the ink colour get painted over; lines in other colours stay */
 function wMask(f){
   const pg=pages[f.p],c=pg.el.querySelector('canvas');
@@ -978,6 +988,12 @@ $('#drawb').onclick=()=>{setDraw(!drawMode);if(drawMode)say('用一根手指拖�
 document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{addType=b.dataset.a;document.querySelectorAll('[data-a]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
 const combBy=d=>{if(!sel||!sel.comb)return;pushUndo();sel.comb=Math.max(1,Math.min(80,sel.comb+d));place(sel);syncUi()};
 $('#cm').onclick=()=>combBy(-1);$('#cp').onclick=()=>combBy(1);
+$('#tcomb').onclick=()=>{if(!sel||sel.t!=='t')return;pushUndo();
+  if(sel.comb){delete sel.comb;say('已改回普通文字格。')}
+  else{const n=combCells(pages[sel.p],sel)||Math.max(2,Math.round(sel.w/Math.max(8,sel.h*.9)));sel.comb=n;delete sel.ls;say(`已变成 ${n} 格的方框格，一个字一格。不对的话用 − / + 调整。`)}
+  sel.el.classList.toggle('comb',!!sel.comb);place(sel);paint(sel);syncUi()};
+const lsBy=d=>{if(!sel||sel.t!=='t'||sel.comb)return;pushUndo();sel.ls=Math.max(-1,Math.min(30,Math.round(((sel.ls||0)+d)*2)/2));if(!sel.ls)delete sel.ls;place(sel);syncUi()};
+$('#lsm').onclick=()=>lsBy(-.5);$('#lsp').onclick=()=>lsBy(.5);
 addEventListener('keydown',e=>{
   if(mode!=='adj'||!sel||/INPUT/.test(document.activeElement.tagName))return;
   if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();$('#del').onclick()}
@@ -990,7 +1006,7 @@ async function build(flat,meta,base){
   const{PDFDocument,StandardFonts,rgb,degrees,LineCapStyle}=PDFLib;
   const doc=await PDFDocument.load(srcBytes,{ignoreEncryption:true}),font=await doc.embedFont(StandardFonts.Helvetica);
   let form=null;try{form=doc.getForm()}catch(_){}
-  const dps=doc.getPages(),ink=rgb(.04,.04,.04),emb={};
+  const dps=doc.getPages(),ic=rgbOf(inkHex),ink=rgb(ic[0]/255,ic[1]/255,ic[2]/255),emb={};
   for(const f of [...fields].sort((a,b)=>(b.t==='w')-(a.t==='w'))){ // white-outs first, so text lands on top of them
     const vp=pages[f.p].vp1,dp=dps[f.p],rot=(dp.getRotation().angle||0)%360;
     const P=(x,y)=>{const[X,Y]=vp.convertToPdfPoint(x,y);return{x:X,y:Y}};
@@ -1014,19 +1030,27 @@ async function build(flat,meta,base){
           if(e){const o=P(xc-font.widthOfTextAtSize(ch,fs)/2,f.y+f.h/2+fs*.36);dp.drawText(ch,{x:o.x,y:o.y,size:fs,font,color:ink,rotate:degrees(rot)})}
           else{const sc=4,c=document.createElement('canvas'),cx=c.getContext('2d'),fam='-apple-system,"PingFang SC","Noto Sans SC",sans-serif';
             cx.font=`${fs*sc}px ${fam}`;c.width=Math.ceil(cx.measureText(ch).width+2);c.height=Math.ceil(fs*1.3*sc);
-            cx.font=`${fs*sc}px ${fam}`;cx.fillStyle='#0a0a0a';cx.textBaseline='middle';cx.fillText(ch,1,c.height/2);
+            cx.font=`${fs*sc}px ${fam}`;cx.fillStyle=inkHex;cx.textBaseline='middle';cx.fillText(ch,1,c.height/2);
             const img=await doc.embedPng(c.toDataURL('image/png')),w=c.width/sc,h=c.height/sc,o=P(xc-w/2,f.y+f.h/2+h/2);
             dp.drawImage(img,{x:o.x,y:o.y,width:w,height:h,rotate:degrees(rot)})}}
         continue;
       }
+      const ls=f.ls||0,n=[...f.v].length;
       if(enc){
-        if(!f.fs)while(fs>5&&font.widthOfTextAtSize(f.v,fs)>f.w-2)fs-=.5;
-        const o=P(f.x+fs*.12,f.y+f.h/2+fs*.36);dp.drawText(f.v,{x:o.x,y:o.y,size:fs,font,color:ink,rotate:degrees(rot)});
+        if(!f.fs)while(fs>5&&font.widthOfTextAtSize(f.v,fs)+ls*(n-1)>f.w-2)fs-=.5;
+        if(!ls){const o=P(f.x+fs*.12,f.y+f.h/2+fs*.36);dp.drawText(f.v,{x:o.x,y:o.y,size:fs,font,color:ink,rotate:degrees(rot)})}
+        else{let x=f.x+fs*.12;for(const ch of f.v){const o=P(x,f.y+f.h/2+fs*.36);dp.drawText(ch,{x:o.x,y:o.y,size:fs,font,color:ink,rotate:degrees(rot)});x+=font.widthOfTextAtSize(ch,fs)+ls}}
+      }else if(ls){ // spaced CJK text: one character at a time, as pictures
+        const sc=4,fam='-apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",Helvetica,sans-serif';let x=f.x+fs*.12;
+        for(const ch of f.v){const c=document.createElement('canvas'),cx=c.getContext('2d');cx.font=`${fs*sc}px ${fam}`;const tw=cx.measureText(ch).width;
+          if(ch.trim()){c.width=Math.ceil(tw+2);c.height=Math.ceil(fs*1.3*sc);cx.font=`${fs*sc}px ${fam}`;cx.fillStyle=inkHex;cx.textBaseline='middle';cx.fillText(ch,1,c.height/2);
+            const img=await doc.embedPng(c.toDataURL('image/png')),w=c.width/sc,h=c.height/sc,o=P(x-.25,f.y+f.h/2+h/2);dp.drawImage(img,{x:o.x,y:o.y,width:w,height:h,rotate:degrees(rot)})}
+          x+=tw/sc+ls}
       }else{
         const sc=4,c=document.createElement('canvas'),cx=c.getContext('2d'),fam='-apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",Helvetica,sans-serif';
         cx.font=`${fs*sc}px ${fam}`;let tw=cx.measureText(f.v).width;
         if(!f.fs&&tw>(f.w-2)*sc){fs=Math.max(5,fs*(f.w-2)*sc/tw);cx.font=`${fs*sc}px ${fam}`;tw=cx.measureText(f.v).width}
-        c.width=Math.ceil(tw+4);c.height=Math.ceil(fs*1.3*sc);cx.font=`${fs*sc}px ${fam}`;cx.fillStyle='#0a0a0a';cx.textBaseline='middle';cx.fillText(f.v,2,c.height/2);
+        c.width=Math.ceil(tw+4);c.height=Math.ceil(fs*1.3*sc);cx.font=`${fs*sc}px ${fam}`;cx.fillStyle=inkHex;cx.textBaseline='middle';cx.fillText(f.v,2,c.height/2);
         const img=await doc.embedPng(c.toDataURL('image/png')),w=c.width/sc,h=c.height/sc,o=P(f.x+fs*.12-.5,f.y+f.h/2+h/2);
         dp.drawImage(img,{x:o.x,y:o.y,width:w,height:h,rotate:degrees(rot)});
       }
