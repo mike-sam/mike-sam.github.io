@@ -186,6 +186,8 @@ body.m-adj .f.sel .rz{display:block}
 #bar .grip{align-self:stretch;display:grid;place-items:center;width:22px;margin-right:2px;font-size:18px;opacity:.55;cursor:grab;touch-action:none;user-select:none}
 #bar .grip:active{cursor:grabbing}
 .f.w{image-rendering:pixelated}
+.band{position:absolute;z-index:4;border:1.5px dashed var(--acc);background:color-mix(in srgb,var(--acc) 12%,transparent);pointer-events:none}
+body.m-adj #pages .pg{cursor:crosshair}body.m-adj .f{cursor:move}
 #bar{max-width:calc(100vw - 16px);flex-wrap:wrap;justify-content:center}
 #bar .lbl{font-size:14px;padding:0 8px;opacity:.8;white-space:nowrap}
 .seg2{display:flex;background:rgba(127,127,127,.25);border-radius:10px;padding:2px}
@@ -202,7 +204,7 @@ body.m-adj .f.sel .rz{display:block}
 <div id="loupe" hidden aria-hidden="true"><canvas width="132" height="132"></canvas><span></span></div>
 <div id="bar" hidden>
   <span class="grip" id="bgrip" title="拖动工具条；双击回到自动位置" aria-hidden="true">⠿</span>
-  <span class="addg lbl">点空白处新增</span>
+  <span class="addg lbl">点空白处新增，或拖出范围</span>
   <span class="addg seg2"><button data-a="t" aria-pressed="true">文字</button><button data-a="comb" aria-pressed="false">方框格</button><button data-a="c" aria-pressed="false">勾选</button><button data-a="w" aria-pressed="false" title="白色方块，盖住 PDF 上原有的字">遮白</button></span>
   <span class="cgrp"><button id="cm" aria-label="减少格数">−</button></span><span class="fs cgrp" id="cv">10 格</span><span class="cgrp"><button id="cp" aria-label="增加格数">+</button></span>
   <span class="sep cgrp"></span>
@@ -215,6 +217,7 @@ body.m-adj .f.sel .rz{display:block}
   <span class="sep wgrp"></span>
   <span class="wgrp"><button id="wik" title="吸取旧字的颜色，方框里只清掉这个颜色，线条保留">只清某色</button></span>
   <span class="wigrp"><input type="range" id="wt" min="15" max="160" aria-label="颜色范围" title="颜色范围：越大清得越多"></span>
+  <span class="wigrp"><button id="wkp" title="吸取要保留的颜色（例如格线），它永远不会被盖掉">保留某色</button></span>
   <span class="wigrp"><button id="wix" title="改回整块盖住">整块</button></span>
   <span class="sep wgrp"></span>
   <button id="lock" class="selg">锁定</button>
@@ -627,7 +630,7 @@ function syncUi(){
   $('#undo').disabled=!undo.length;$('#redo').disabled=!redo.length;$('#exp').disabled=!srcBytes;$('#sig').disabled=!srcBytes;
   $('#bar').hidden=mode!=='adj'||!srcBytes;barPos();document.querySelectorAll('.seg button').forEach(b=>b.disabled=!srcBytes);
   const show=(c,on)=>document.querySelectorAll(c).forEach(e=>e.style.display=on?'':'none');
-  show('.addg',!sel);show('.selg',!!sel);show('.tgrp',sel&&sel.t==='t');show('.cgrp',sel&&!!sel.comb);show('.wgrp',sel&&sel.t==='w');show('.wigrp',sel&&sel.t==='w'&&!!sel.ink);if(sel&&sel.t==='w'){$('#wc').value=sel.col||'#ffffff';$('#wt').value=sel.tol||60;$('#wik').innerHTML=sel.ink?`只清<i style="background:${sel.ink}"></i>`:'只清某色'}
+  show('.addg',!sel);show('.selg',!!sel);show('.tgrp',sel&&sel.t==='t');show('.cgrp',sel&&!!sel.comb);show('.wgrp',sel&&sel.t==='w');show('.wigrp',sel&&sel.t==='w'&&!!sel.ink);if(sel&&sel.t==='w'){$('#wc').value=sel.col||'#ffffff';$('#wt').value=sel.tol||60;$('#wik').innerHTML=sel.ink?`只清<i style="background:${sel.ink}"></i>`:'只清某色';$('#wkp').innerHTML=sel.keep?`保留<i style="background:${sel.keep}"></i>`:'保留某色'}
   if(sel){$('#fsv').textContent=fsOf(sel)+' pt';if(sel.comb)$('#cv').textContent=sel.comb+' 格';
     $('#lock').textContent=sel.lock?'解锁':'锁定';$('#del').disabled=!!sel.lock}
 }
@@ -664,7 +667,7 @@ $('#pages').addEventListener('click',e=>{
 const ptrs=new Set();
 addEventListener('pointerdown',e=>{ptrs.add(e.pointerId);if(ptrs.size>1)cancelDrag()},true);
 addEventListener('pointerup',e=>ptrs.delete(e.pointerId),true);addEventListener('pointercancel',e=>ptrs.delete(e.pointerId),true);
-function cancelDrag(){if(!drag)return;if(drag.still){drag=null;return}Object.assign(drag.f,drag.o);place(drag.f);drag=null;syncUi()}
+function cancelDrag(){if(!drag)return;if(drag.band){drag.band.remove();drag=null;return}if(drag.still){drag=null;return}Object.assign(drag.f,drag.o);place(drag.f);drag=null;syncUi()}
 /* white-out colour: the paper colour round the box, a colour from the picker, or one sampled from the page */
 const hex=(r,g,b)=>'#'+[r,g,b].map(v=>v.toString(16).padStart(2,'0')).join('');
 function pxAt(pg,x,y){const c=pg.el.querySelector('canvas'),X=Math.max(0,Math.min(c.width-1,T(x))),Y=Math.max(0,Math.min(c.height-1,T(y)));const d=c.getContext('2d').getImageData(X,Y,1,1).data;return[d[0],d[1],d[2]]}
@@ -681,11 +684,17 @@ function wMask(f){
   const x0=Math.max(0,T(f.x)),y0=Math.max(0,T(f.y)),x1=Math.min(c.width,T(f.x+f.w)),y1=Math.min(c.height,T(f.y+f.h)),w=x1-x0,h=y1-y0;
   if(w<1||h<1)return null;
   const d=c.getContext('2d').getImageData(x0,y0,w,h).data,bg=rgbOf(f.col),ink=rgbOf(f.ink),v=ink.map((k,j)=>k-bg[j]),vv=v.reduce((a,b)=>a+b*b,0)||1,tol=f.tol||60;
-  const m=new Uint8Array(w*h);
-  for(let i=0,j=0;i<m.length;i++,j+=4){const q0=d[j]-bg[0],q1=d[j+1]-bg[1],q2=d[j+2]-bg[2],t=(q0*v[0]+q1*v[1]+q2*v[2])/vv;
+  const m=new Uint8Array(w*h),keep=new Uint8Array(w*h),chroma=c=>Math.max(...c)-Math.min(...c),lu=c=>(c[0]*299+c[1]*587+c[2]*114)/1000;
+  // kept: the chosen "keep" colour, or by default grey/black lines when the ink itself is coloured
+  const kp=f.keep&&rgbOf(f.keep),kv=kp&&kp.map((k,j)=>k-bg[j]),kvv=kv&&(kv.reduce((a,b)=>a+b*b,0)||1),autoKeep=!kp&&chroma(ink)>40,bgL=lu(bg);
+  for(let i=0,j=0;i<m.length;i++,j+=4){const q0=d[j]-bg[0],q1=d[j+1]-bg[1],q2=d[j+2]-bg[2];
+    if(kp){const u=(q0*kv[0]+q1*kv[1]+q2*kv[2])/kvv;if(u>.15){const e0=q0-u*kv[0],e1=q1-u*kv[1],e2=q2-u*kv[2];if(e0*e0+e1*e1+e2*e2<tol*tol)keep[i]=1}}
+    else if(autoKeep){const c=[d[j],d[j+1],d[j+2]];if(chroma(c)<28&&bgL-lu(c)>22)keep[i]=1}
+    if(keep[i])continue;
+    const t=(q0*v[0]+q1*v[1]+q2*v[2])/vv;
     if(t<.08||t>3)continue;const e0=q0-t*v[0],e1=q1-t*v[1],e2=q2-t*v[2];if(e0*e0+e1*e1+e2*e2<tol*tol)m[i]=1}
   const o=document.createElement('canvas');o.width=w;o.height=h;const ox=o.getContext('2d'),im=ox.createImageData(w,h),col=rgbOf(f.col);
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){let hit=0; // grow by a pixel so soft edges go too
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){if(keep[y*w+x])continue;let hit=0; // grow by a pixel so soft edges go too
     for(let dy=-2;dy<=2&&!hit;dy++)for(let dx=-2;dx<=2;dx++){const X=x+dx,Y=y+dy;if(X>=0&&Y>=0&&X<w&&Y<h&&m[Y*w+X]){hit=1;break}}
     if(hit){const k=(y*w+x)*4;im.data[k]=col[0];im.data[k+1]=col[1];im.data[k+2]=col[2];im.data[k+3]=255}}
   ox.putImageData(im,0,0);
@@ -702,17 +711,18 @@ $('#wc').addEventListener('input',e=>{if(sel&&sel.t==='w'&&!sel.ink)sel.el.style
 $('#wc').addEventListener('change',e=>setWc(e.target.value));
 $('#wt').addEventListener('input',e=>{if(sel&&sel.t==='w'){sel.tol=+e.target.value;wSched(sel)}});
 $('#wt').addEventListener('pointerdown',()=>{if(sel)pushUndo()});
-$('#wix').onclick=()=>{setW('ink',undefined);say('已改回整块盖住。')};
+$('#wix').onclick=()=>{if(!sel||sel.t!=='w')return;pushUndo();delete sel.ink;delete sel.keep;wPaint(sel);syncUi();say('已改回整块盖住。')};
 /* eyedropper with a magnifier: hover (mouse) or press and slide (finger), let go to take the colour */
 let picking=null,pickDown=false,eatClick=false;const loupe=$('#loupe');
 function startPick(kind){
   if(picking===kind){stopPick();say('已取消吸色。');return}
   picking=kind;document.body.classList.add('picking');
-  say(kind==='bg'?'点页面上要用来盖的颜色（通常是纸的颜色）。':'点旧字的颜色。手指按住可以拖动，对准了再放开。',true);
+  say(kind==='bg'?'点页面上要用来盖的颜色（通常是纸的颜色）。':kind==='keep'?'点要保留的颜色，例如格线。':'点旧字的颜色。手指按住可以拖动，对准了再放开。',true);
 }
 function stopPick(){picking=null;pickDown=false;document.body.classList.remove('picking');loupe.hidden=true}
 $('#wpk').onclick=()=>startPick('bg');
 $('#wik').onclick=()=>startPick('ink');
+$('#wkp').onclick=()=>startPick('keep');
 const pgAt=(x,y)=>pages.find(pg=>{const r=pg.el.getBoundingClientRect();return x>=r.left&&x<r.right&&y>=r.top&&y<r.bottom});
 function showLoupe(e,pg){
   const p=ptOf(e,pg),c=pg.el.querySelector('canvas'),R=6,cx=T(p.x),cy=T(p.y),n=R*2+1,z=132/n;
@@ -734,6 +744,7 @@ addEventListener('pointerup',e=>{if(!picking||!pickDown)return;e.stopPropagation
   const pg=pgAt(e.clientX,e.clientY),kind=picking;stopPick();if(!pg)return;
   const col=hex(...pxAt(pg,ptOf(e,pg).x,ptOf(e,pg).y));
   if(kind==='bg'){setWc(col);say('盖上去的颜色换成 '+col+'。')}
+  else if(kind==='keep'){if(sel&&sel.t==='w'){pushUndo();sel.keep=col;wPaint(sel);syncUi()}say(col+' 这类颜色会保留，不会被盖掉。')}
   else{if(sel&&sel.t==='w'){pushUndo();sel.ink=col;sel.tol=sel.tol||60;wPaint(sel);syncUi()}say('方框里只清掉 '+col+' 这类颜色，线条保留。清不干净就把「颜色范围」拉大。')}},true);
 addEventListener('pointercancel',()=>{if(pickDown){pickDown=false;loupe.hidden=true}},true);
 addEventListener('keydown',e=>{if(e.key==='Escape'&&picking)stopPick()});
@@ -746,7 +757,10 @@ $('#pages').addEventListener('pointerdown',e=>{
   const pg=pgOf(e.target);if(!pg)return;const p=ptOf(e,pg);
   const onRz=e.target.classList.contains('rz')&&sel&&e.target.parentElement===sel.el&&!sel.lock;
   const hits=onRz?[sel]:hitsAt(pg,p);
-  if(!hits.length){hadSel=!!sel;select(null);return}
+  if(!hits.length){hadSel=!!sel;select(null);
+    if(e.pointerType==='mouse'||e.pointerType==='pen'){const b=document.createElement('div');b.className='band';pg.lay.append(b);
+      drag={band:b,pg,p0:p,sx:e.clientX,sy:e.clientY,moved:false}}
+    return}
   hadSel=false;e.preventDefault();
   const free=hits.filter(f=>!f.lock),f=onRz?sel:(sel&&free.includes(sel)?sel:free[0]);
   if(!f){select(sel&&hits.includes(sel)?sel:hits[0]);drag={hits,pk:{x:e.clientX,y:e.clientY},still:true};return}
@@ -756,6 +770,10 @@ $('#pages').addEventListener('pointerdown',e=>{
 });
 addEventListener('pointermove',e=>{
   if(!drag||drag.still)return;if(ptrs.size>1){cancelDrag();return}
+  if(drag.band){if(!drag.moved&&Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<6)return;drag.moved=true;
+    const{pg,p0}=drag,p=ptOf(e,pg),W=pg.vp1.width,H=pg.vp1.height,x=Math.max(0,Math.min(p0.x,p.x)),y=Math.max(0,Math.min(p0.y,p.y)),
+      w=Math.min(W,Math.max(p0.x,p.x))-x,h=Math.min(H,Math.max(p0.y,p.y))-y;drag.r={x,y,w,h};
+    const st=drag.band.style;st.left=x/W*100+'%';st.top=y/H*100+'%';st.width=w/W*100+'%';st.height=h/H*100+'%';return}
   const{f,pg,o,k}=drag;
   if(!drag.moved){if(Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<8)return;drag.moved=true;drag.sx=e.clientX;drag.sy=e.clientY}
   const dx=(e.clientX-drag.sx)/k,dy=(e.clientY-drag.sy)/k;
@@ -766,9 +784,28 @@ addEventListener('pointermove',e=>{
   place(f);if(f===sel)syncUi();
 });
 const endDrag=()=>{if(!drag)return;
+  if(drag.band){const{band,pg,r}=drag;band.remove();drag=null;if(r&&r.w>3&&r.h>3){hadSel=true;newBox(pg,r)}return}
   if(drag.moved)pushUndo(drag.before);
   else if(drag.hits&&drag.hits.length>1)openPick(drag.hits,drag.pk); // a tap on overlapping boxes: let the user choose
   drag=null};
+/* a box dragged out in edit mode, of the kind picked in the bar; a box row gets its cells counted from the lines inside */
+function combCells(pg,r){
+  const W=pg.W,b=pg.bin,X0=T(r.x),X1=T(r.x+r.w),Y0=T(r.y+r.h*.2),Y1=T(r.y+r.h*.8),hh=Y1-Y0;if(!b||hh<2)return 0;
+  const xs=[];for(let x=X0;x<=X1;x++){let n=0;for(let y=Y0;y<Y1;y++)n+=b[y*W+x];if(n>=hh*.7)xs.push(x)}
+  const lines=[];for(const x of xs){if(!lines.length||x-lines[lines.length-1].b>1)lines.push({a:x,b:x});else lines[lines.length-1].b=x}
+  if(!lines.length)return 0;
+  const edge=T(2.5),l=lines[0].a-X0<=edge,rr=X1-lines[lines.length-1].b<=edge;
+  return lines.length-1+(l?0:1)+(rr?0:1);
+}
+function newBox(pg,r){
+  pushUndo();let f;
+  if(addType==='c')f={t:'c',s:'',...r};
+  else if(addType==='w'){f={t:'w',...r};f.col=bgAt(pg,f)}
+  else if(addType==='comb'){const n=combCells(pg,r)||Math.max(2,Math.round(r.w/Math.max(8,r.h*.9)));f={t:'t',v:'',...r,comb:Math.max(1,n)}}
+  else f={t:'t',v:'',...r};
+  f.id=nid++;f.p=pg.i;fields.push(f);mount(f,pg);select(f);
+  if(f.comb)say(`认出 ${f.comb} 格。不对的话用底部的 − / + 调整。`);
+}
 /* chooser for overlapping boxes: numbered on the page and in a small menu */
 const kindOf=f=>f.t==='w'?'遮白':f.t==='s'?'签名':f.t==='c'?'勾选':f.comb?f.comb+' 格方框':'文字';
 function closePick(){$('#pick').hidden=true;document.querySelectorAll('.f .nb').forEach(b=>b.remove());document.querySelectorAll('.f.hl').forEach(e=>e.classList.remove('hl'))}
