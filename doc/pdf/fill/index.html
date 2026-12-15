@@ -155,6 +155,8 @@ body.m-adj .lay{cursor:crosshair}
 .f{position:absolute;z-index:1}
 .f.w{z-index:0;background:#fff}
 .wsw{display:inline-grid;place-items:center;width:40px;height:36px}.wsw input{width:30px;height:30px;padding:0;border:1px solid var(--line);border-radius:8px;background:none;cursor:pointer}
+header,#bar,#pages,#pick,#fa{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+header input,#bar input{-webkit-user-select:text;user-select:text}
 body.picking #pages{cursor:crosshair}body.picking #view,body.picking .pg,body.picking .f{touch-action:none}
 #loupe{position:fixed;z-index:60;pointer-events:none;display:grid;justify-items:center;gap:4px}#loupe[hidden]{display:none}
 #loupe canvas{width:132px;height:132px;border-radius:50%;border:3px solid #fff;box-shadow:0 4px 18px rgba(0,0,0,.45);background:#fff;image-rendering:pixelated}
@@ -579,7 +581,7 @@ function edit(f){
     if(r.left<vr.left+8||r.right>vr.right-8)dx=r.left-vr.left-24;
     if(dx||dy)V.scrollBy({left:dx,top:dy,behavior:'smooth'})});
 }
-function step(d){if(!cur)return;const o=order(),i=o.indexOf(cur),n=o[i+d];if(n)edit(n);else edit(null)}
+function step(d,stay){if(!cur)return;const o=order(),i=o.indexOf(cur),n=o[i+d];if(n)edit(n);else if(stay)say(d>0?'已经是最后一格了。':'已经是第一格了。');else edit(null)}
 edi.addEventListener('input',()=>{if(!cur)return;
   if(!cur.comb){cur.v=edi.value;paint(cur);return}
   let ch=[...edi.value];
@@ -590,7 +592,7 @@ edi.addEventListener('input',()=>{if(!cur)return;
   const tgt=[...last.v].length>=last.comb?nextComb(last):last;
   if(tgt&&tgt!==cur)edit(tgt);else edi.value=cur.v;
 });
-edi.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key==='Tab'){e.preventDefault();step(e.shiftKey?-1:1)}if(e.key==='Escape')edit(null)}); // Tab / Enter: next box, with Shift: previous
+edi.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key==='Tab'){e.preventDefault();step(e.shiftKey?-1:1,e.key==='Tab')}if(e.key==='Escape')edit(null)}); // Tab / Enter: next box, with Shift: previous
 for(const[id,fn]of[['edp',()=>step(-1)],['edn',()=>step(1)],['edd',()=>edit(null)]]){const b=$('#'+id);
   b.addEventListener('pointerdown',e=>e.preventDefault());b.addEventListener('click',fn)}
 function place(f){
@@ -747,7 +749,7 @@ function showLoupe(e,pg){
   x.strokeStyle='rgba(120,160,220,.35)';x.lineWidth=1;for(let i=1;i<n;i++){x.beginPath();x.moveTo(i*z,0);x.lineTo(i*z,132);x.moveTo(0,i*z);x.lineTo(132,i*z);x.stroke()}
   x.strokeStyle='#000';x.lineWidth=2;x.strokeRect(R*z,R*z,z,z);x.strokeStyle='#fff';x.lineWidth=1;x.strokeRect(R*z-2,R*z-2,z+4,z+4);
   const px=pxAt(pg,p.x,p.y);loupe.lastChild.textContent=hex(...px);
-  const touch=e.pointerType!=='mouse',lx=touch?e.clientX-66:e.clientX+18,ly=touch?e.clientY-170:e.clientY+18;
+  const touch=e.pointerType!=='mouse',up=e.clientY-176>=4;let lx=touch?(up?e.clientX-66:e.clientX+(e.clientX<innerWidth/2?44:-182)):e.clientX+18,ly=touch?(up?e.clientY-176:e.clientY-66):e.clientY+18;
   loupe.style.left=Math.max(4,Math.min(innerWidth-140,lx))+'px';loupe.style.top=Math.max(4,Math.min(innerHeight-160,ly))+'px';loupe.hidden=false;
   return px;
 }
@@ -763,6 +765,9 @@ addEventListener('pointerup',e=>{if(!picking||!pickDown)return;e.stopPropagation
   else if(kind==='keep'){if(sel&&sel.t==='w'){pushUndo();sel.keep=col;wPaint(sel);syncUi()}say(col+' 这类颜色会保留，不会被盖掉。')}
   else{if(sel&&sel.t==='w'){pushUndo();sel.ink=col;sel.tol=sel.tol||60;wPaint(sel);syncUi()}say('方框里只清掉 '+col+' 这类颜色，线条保留。清不干净就把「颜色范围」拉大。')}},true);
 addEventListener('pointercancel',()=>{if(pickDown){pickDown=false;loupe.hidden=true}},true);
+// iOS turns a held finger into text selection or a magnifier of its own and cancels the pointer; stop that while picking
+for(const t of['touchstart','touchmove'])addEventListener(t,e=>{if(picking&&pgAt(e.touches[0].clientX,e.touches[0].clientY))e.preventDefault()},{capture:true,passive:false});
+addEventListener('contextmenu',e=>{if(picking)e.preventDefault()},true);
 addEventListener('keydown',e=>{if(e.key==='Escape'&&picking)stopPick()});
 addEventListener('click',e=>{if(eatClick){eatClick=false;if(pgOf(e.target)){e.preventDefault();e.stopPropagation()}}},true);
 /* every field under a point on a page, topmost first (later in the list is drawn on top) */
