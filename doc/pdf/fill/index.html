@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<meta name="description" content="打开 PDF 或表格照片，点一下就能填写、打勾、签名，存成 PDF。文件只在你的设备上处理。">
+<meta name="description" content="打开 PDF 表格，点一下就能填写、打勾、签名，存成 PDF。文件只在你的设备上处理。">
 <meta name="remember" content="off"><!-- has its own autosave (IndexedDB) -->
 <title>PDF Fill &amp; Sign</title>
 <meta name="claude:search" content="A free PDF form filler that runs in the browser on phone, tablet or computer. Open a PDF or a photo of a paper form; it finds blank lines, table cells and checkboxes, and you tap to type or tick. Fields can be dragged, resized and given a different font size, then the filled form is saved as a PDF. Similar to Adobe Fill and Sign or Smallpdf form filling.">
@@ -63,8 +63,8 @@ h1{flex:none;font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;whi
 <header>
   <div class="tb">
     <h1>PDF Fill &amp; Sign</h1>
-    <label class="ib pri" for="file" title="打开 PDF / 照片" aria-label="打开 PDF 或照片"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A2 2 0 0 1 5 5.5h4l2 2h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></label>
-    <input id="file" type="file" accept="application/pdf,.pdf,image/*">
+    <label class="ib pri" for="file" title="打开 PDF" aria-label="打开 PDF"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A2 2 0 0 1 5 5.5h4l2 2h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></label>
+    <input id="file" type="file" accept="application/pdf,.pdf"><!-- PDF only for now; photos of paper forms (imgToPdf) are switched off -->
     <div class="seg" role="group" aria-label="模式">
       <button data-m="fill" aria-pressed="true" title="填写 Fill" aria-label="填写 Fill"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg><span class="tl">填写<small>Fill</small></span></button>
       <button data-m="adj" aria-pressed="false" title="编辑 Edit（新增、移动、调整格子）" aria-label="编辑 Edit"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></svg><span class="tl">编辑<small>Edit</small></span></button>
@@ -103,7 +103,7 @@ h1{flex:none;font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;whi
   </div>
   <div id="info" hidden>
     <dl>
-      <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A2 2 0 0 1 5 5.5h4l2 2h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></dt><dd>打开 PDF，或一张纸质表格的照片。文件只在你的设备上处理，不会上传。</dd>
+      <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A2 2 0 0 1 5 5.5h4l2 2h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></dt><dd>打开 PDF 表格。文件只在你的设备上处理，不会上传。</dd>
       <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></dt><dd><b>填写</b>：点浅红色的格子，或点任何空白处新增，在顶部输入栏打字（可长按粘贴），按 Tab 或 Enter 跳到下一格，Shift+Tab 回上一格。方框格满了会自动跳到下一行。点勾选框依次切换 ✓ ✗ ● 空白。</dd>
       <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></svg></dt><dd><b>编辑</b>：点空白处新增文字、方框格、勾选或<b>遮白</b>（盖住 PDF 上原有的字，再在上面填新的；可只清某个颜色，或用「只清字」清掉和格线同色的旧字、保留格线）。用鼠标拖出一个范围，就按那个范围新增，方框格会自动数格数；按住格子拖动，拖右下角圆点改大小；底部工具条可改字号、格数、复制、删除。</dd>
       <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 13L4 8l5-5"/><path d="M4 8h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></dt><dd>撤销 / 重做，任何修改都能退回。</dd>
@@ -136,7 +136,7 @@ h1{flex:none;font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;whi
   <div class="drop">
     <h2>打开表格，点一下就能填</h2>
     <ol>
-      <li>打开 PDF，或者拍一张纸质表格的照片。</li>
+      <li>打开 PDF 表格。</li>
       <li>空白的横线、表格格子和勾选框会被自动标出来（浅红色）。</li>
       <li><b>填写</b>：点格子打字，点空白处直接新增文字；点勾选框会依次切换 ✓ → ✗ → ● → 空白。</li>
       <li><b>编辑</b>：点空白处新增（文字、方框格、勾选，或用「遮白」盖住原有的字）；点住格子拖动，拖右下角圆点改大小；底部可改字号、格数、复制或删除。</li>
@@ -1473,9 +1473,11 @@ $('#refsw').onclick=()=>{if(refId)switchTab(refId)};
 renderRecent();
 
 /* ---------- inputs ---------- */
-const pick=e=>{const f=e.target.files&&e.target.files[0];if(f){open(f);e.target.value=''}};$('#file').addEventListener('change',pick);$('#file').addEventListener('input',pick);
+const isPdf=f=>f.type==='application/pdf'||/\.pdf$/i.test(f.name||'');
+const openPdf=f=>{if(isPdf(f))open(f);else say('目前只支持 PDF 文件。（照片只用在签名）')};
+const pick=e=>{const f=e.target.files&&e.target.files[0];if(f){openPdf(f);e.target.value=''}};$('#file').addEventListener('change',pick);$('#file').addEventListener('input',pick);
 addEventListener('dragover',e=>e.preventDefault());
-addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)open(f)});
+addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)openPdf(f)});
 $('#demo').onclick=async()=>{
   const miss=await libs();if(miss.length){say('组件加载失败（'+miss.join('、')+'），请检查网络后重新整理页面。');return}
   const{PDFDocument,StandardFonts,rgb}=PDFLib,doc=await PDFDocument.create(),p=doc.addPage([595,842]);
