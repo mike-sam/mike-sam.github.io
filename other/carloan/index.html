@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>车贷计算：Flat ⇄ EIR · 78 法则</title>
+<title>EIR / Flat Rate：车贷、个人贷款、余额转账分期</title>
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#151412,#ece8e2);--mut:light-dark(#625d56,#a8a198);--pan:light-dark(#fff,#24211e);--line:light-dark(#cdc7be,#3b3631);--acc:#c8371e;--good:light-dark(#2f7a3a,#6cc07a)}
 *{box-sizing:border-box;min-width:0}
@@ -11,6 +11,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system
 main{max-width:720px;margin:0 auto;padding:14px 12px 40px}
 h1{font-size:22px;margin:4px 0 2px}
 .sub{color:var(--mut);font-size:14px;margin:0 0 12px}
+.ex{font-size:14px;line-height:1.6}.ex ul{margin:4px 0 8px;padding-left:1.3em}.ex .note{margin:8px 0 0;color:var(--mut);font-size:13px}
 .tabs{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--pan);margin-bottom:12px}
 .tabs button{flex:1;border:0;background:none;font:inherit;color:inherit;padding:10px 6px;cursor:pointer}
 .tabs button+button{border-left:1px solid var(--line)}
@@ -53,8 +54,19 @@ h2{font-size:17px;margin:0 0 10px}
 </head>
 <body>
 <main>
-<h1>车贷计算</h1>
-<p class="sub">马来西亚租购（Hire Purchase）：flat rate 与实际利率 EIR 互转，以及提早还清时 78 法则和递减本金的差别。</p>
+<h1>EIR / Flat Rate</h1>
+<p class="sub">把银行报的 flat rate 换成真正的年利率 EIR（反过来也行），再看提早还清时，78 法则和递减本金各要还多少。</p>
+<div class="card ex">
+  <b>适用</b>：报 flat rate、每月还固定金额的分期贷款，例如
+  <ul>
+    <li>车贷（租购 Hire Purchase）</li>
+    <li>个人贷款（Personal Loan）</li>
+    <li>信用卡余额转账分期（Balance Transfer Instalment Plan）</li>
+    <li>信用卡分期付款（EPP / Flexi Payment）</li>
+  </ul>
+  <b>不适用</b>：房贷（本来就按递减本金计算，报的已是实际利率）；一次性还清的余额转账（例如「0% 6 个月 + 手续费」），因为不是按月分期，要另外算。
+  <p class="note">手续费、印花税、保险不在计算内。若有一次性手续费，真实成本会比这里算出的 EIR 更高。「提早还清对比」里的 78 法则和 2026 新法，只针对租购车贷。</p>
+</div>
 
 <div class="tabs" role="tablist">
   <button role="tab" aria-selected="true" data-t="conv">Flat ⇄ EIR 换算</button>
