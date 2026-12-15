@@ -679,13 +679,15 @@ edi.addEventListener('input',()=>{if(!cur)return;
 });
 edi.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key==='Tab'){e.preventDefault();step(e.shiftKey?-1:1,e.key==='Tab')}if(e.key==='Escape')edit(null)});
 /* ↑ / ↓ (hardware keyboard): the box above / below, at the same spot across the page */
+let vx=null; // the column kept across ↑ ↓ presses, like a text editor
 function vstep(d){
-  if(!cur)return false;const i=[...edi.value.slice(0,edi.selectionStart||0)].length,x=cur.x+caretX(cur,i),cy=cur.y+cur.h/2;
+  if(!cur)return false;const i=[...edi.value.slice(0,edi.selectionStart||0)].length,x=vx??cur.x+caretX(cur,i),cy=cur.y+cur.h/2;
   let best=null,bd=Infinity;
   for(const g of fields){if(g===cur||g.t!=='t'||g.p!==cur.p||g.x>x+2||g.x+g.w<x-2)continue;const gy=g.y+g.h/2,dy=(gy-cy)*d;if(dy<=2)continue;if(dy<bd){bd=dy;best=g}}
-  if(!best)return false;const n=[...best.v].length;edit(best);setCaret(Math.min(n,caretAt(best,{x,y:0})));return true;
+  if(!best)return false;const n=[...best.v].length;edit(best);setCaret(Math.min(n,caretAt(best,{x,y:0})));vx=x;return true;
 }
-edi.addEventListener('keydown',e=>{if((e.key==='ArrowUp'||e.key==='ArrowDown')&&!e.shiftKey&&!e.altKey&&!e.metaKey&&!e.ctrlKey){if(vstep(e.key==='ArrowUp'?-1:1))e.preventDefault()}}); // Tab / Enter: next box, with Shift: previous
+edi.addEventListener('keydown',e=>{if((e.key==='ArrowUp'||e.key==='ArrowDown')&&!e.shiftKey&&!e.altKey&&!e.metaKey&&!e.ctrlKey){if(vstep(e.key==='ArrowUp'?-1:1))e.preventDefault()}else vx=null});
+edi.addEventListener('pointerdown',()=>{vx=null}); // Tab / Enter: next box, with Shift: previous
 for(const[id,fn]of[['edp',()=>step(-1)],['edn',()=>step(1)],['edd',()=>edit(null)]]){const b=$('#'+id);
   b.addEventListener('pointerdown',e=>e.preventDefault());b.addEventListener('click',fn)}
 function place(f){
