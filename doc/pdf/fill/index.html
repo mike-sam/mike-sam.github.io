@@ -58,6 +58,7 @@ h1{flex:none;font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;whi
 #file{position:absolute;opacity:0;width:1px;height:1px}
 #toast{position:fixed;z-index:40;left:50%;transform:translateX(-50%);bottom:calc(max(16px,env(safe-area-inset-bottom)) + 70px);max-width:calc(100vw - 24px);padding:10px 16px;border-radius:12px;background:var(--ink);color:var(--bg);font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.3);pointer-events:auto;cursor:pointer;transition:opacity .25s}
 #toast:empty,#toast.off{opacity:0;pointer-events:none}
+#toast.act{background:var(--acc);color:#fff;font-weight:600;font-size:16px;padding:14px 20px;box-shadow:0 8px 28px rgba(200,55,30,.45)}
 @media(max-width:640px){h1,.zv,#zo,#zi,.seg svg{display:none}.ib{width:36px;height:38px}.seg button{height:36px;padding:0 7px}.tb{gap:3px}header{padding:7px 6px}}
 </style>
 <header>
@@ -387,7 +388,7 @@ const S=2; // canvas pixels per PDF point
 let srcBytes=null,fname='form',pages=[],fields=[],mode='fill',sel=null,undo=[],nid=1,drag=null,dl=null;
 const imgs={}; // signature images by key: fields hold the key, so undo snapshots stay small
 let toastT=0;
-const say=(t,keep)=>{const el=$('#toast');el.textContent=t;toastAct=null;el.classList.remove('off');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.add('off'),keep?15000:4500)};
+const say=(t,keep)=>{const el=$('#toast');el.textContent=t;toastAct=null;el.classList.remove('act');el.classList.remove('off');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.add('off'),keep?15000:4500)};
 /* iOS slides the whole page up under the keyboard, taking the header with it. Instead the page is made as tall as the
    space above the keyboard and moved down by however far iOS scrolled, so the header stays at the top; the box being
    typed in is then scrolled into view inside the form. */
@@ -396,7 +397,8 @@ if(window.visualViewport){const vv=visualViewport;let kbT=0;
     if(kb){b.height=vv.height+'px';b.transform=vv.offsetTop?`translateY(${vv.offsetTop}px)`:''}else{b.height='';b.transform=''}
     clearTimeout(kbT);kbT=setTimeout(()=>{if(cur)reveal(cur)},120)};
   vv.addEventListener('resize',fit);vv.addEventListener('scroll',fit)}
-let toastAct=null;const hush=()=>{clearTimeout(toastT);toastAct=null;$('#toast').classList.add('off')};
+let toastAct=null;const hush=()=>{clearTimeout(toastT);toastAct=null;$('#toast').classList.add('off');$('#toast').classList.remove('act')};
+const ask=(t,fn)=>{say(t,true);toastAct=fn;$('#toast').classList.add('act')}; // a hint that does something when tapped: shown as a button
 $('#toast').addEventListener('click',()=>{const a=toastAct;hush();if(a)a()}); // tap a hint to close it, or to do what it offers
 const T=v=>Math.round(v*S);
 try{window.claude&&window.claude.use&&window.claude.use('downloads').then(n=>{dl=n}).catch(()=>{})}catch(e){}
@@ -1268,11 +1270,12 @@ async function save(share){
     if(PHONE){ // a phone: Safari shows a downloaded PDF in place of this page, so hand the files over instead, on a tap of
       // their own (the share sheet and new tabs both need one)
       const files=outs.map(o=>new File([o.blob],o.name,{type:o.blob.type||'application/pdf'}));let canShare=false;try{canShare=!!(navigator.canShare&&navigator.canShare({files}))}catch(_){}
-      if(canShare){say(`${/\.zip$/.test(files[0].name)?'zip':'PDF'} 准备好了：点这里储存或分享`+(files.length>1?`（${files.length} 份）`:''),true);
-        toastAct=async()=>{try{await navigator.share({files});say('完成：'+list)}catch(e){if(!(e&&e.name==='AbortError'))say('分享失败，请再试一次。')}}}
+      if(canShare){const go=async()=>{try{await navigator.share({files});say('完成：'+list);return true}catch(e){if(e&&e.name==='AbortError'){say('已取消。');return true}return false}};
+        if(!await go()){ // the tap that started this has expired: ask for one more
+          ask(`📤 点这里储存 / 分享${/\.zip$/.test(files[0].name)?' zip':' PDF'}`+(files.length>1?`（${files.length} 份）`:''),async()=>{if(!await go())say('分享失败，请再试一次。')})}}
       else{const open1=k=>{const u=URL.createObjectURL(outs[k].blob);window.open(u,'_blank');setTimeout(()=>URL.revokeObjectURL(u),60000);
-          if(k+1<outs.length){say('已在新分页打开「'+outs[k].name+'」。点这里打开下一份「'+outs[k+1].name+'」',true);toastAct=()=>open1(k+1)}else say('已在新分页打开。在那里按分享 → 储存到文件。')};
-        say('准备好了：点这里在新分页打开「'+outs[0].name+'」',true);toastAct=()=>open1(0)}
+          if(k+1<outs.length){ask('📄 点这里打开下一份「'+outs[k+1].name+'」',()=>open1(k+1))}else say('已在新分页打开。在那里按分享 → 储存到文件。')};
+        ask('📄 点这里在新分页打开「'+outs[0].name+'」',()=>open1(0))}
     }else{
       for(let i=0;i<outs.length;i++){if(i)await new Promise(r=>setTimeout(r,600));download(outs[i].blob,outs[i].name)}
       say('已下载：'+list+(outs.length>1?'。浏览器若问「是否允许下载多个文件」，请选允许。':''));
