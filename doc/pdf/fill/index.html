@@ -58,6 +58,7 @@ h1{flex:none;font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;whi
 #file{position:absolute;opacity:0;width:1px;height:1px}
 #toast{position:fixed;z-index:40;left:50%;transform:translateX(-50%);bottom:calc(max(16px,env(safe-area-inset-bottom)) + 70px);max-width:calc(100vw - 24px);padding:10px 16px;border-radius:12px;background:var(--ink);color:var(--bg);font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.3);pointer-events:auto;cursor:pointer;transition:opacity .25s}
 #toast:empty,#toast.off{opacity:0;pointer-events:none}
+#sv-go.wait{opacity:.75}#sv-go.wait::after{content:' …'}
 #toast.act{background:var(--acc);color:#fff;font-weight:600;font-size:16px;padding:14px 20px;box-shadow:0 8px 28px rgba(200,55,30,.45)}
 @media(max-width:640px){h1,.zv,#zo,#zi,.seg svg{display:none}.ib{width:36px;height:38px}.seg button{height:36px;padding:0 7px}.tb{gap:3px}header{padding:7px 6px}}
 </style>
@@ -1196,7 +1197,7 @@ async function build(flat,meta,base){
   }
   try{return await doc.save()}catch(_){return await doc.save({updateFieldAppearances:false})}
 }
-$('#exp').onclick=()=>{edit(null);const sm=$('#sm');sm.hidden=!sm.hidden;
+$('#exp').onclick=()=>{edit(null);const sm=$('#sm');sm.hidden=!sm.hidden;setTimeout(prebuild,50);
   if(!sm.hidden){if($('#o-name').dataset.auto||!$('#o-name').value)$('#o-name').value=baseName(),$('#o-name').dataset.auto='1';names()}};
 $('#sv-go').onclick=()=>save(false);
 $('#sv-share').onclick=()=>save(true);
@@ -1251,16 +1252,37 @@ function download(blob,name){
   a.href=u;a.download=name;a.rel='noopener';document.body.append(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(u),60000);
 }
+async function makeOuts(base,keep,send,zip){ // own copy: fields stay live and the blank form rides along; copy for others: flattened
+  const outs=[];
+  if(keep)outs.push({name:base+'_filled.pdf',blob:new Blob([await build(false,true,base)],{type:'application/pdf'})});
+  if(send)outs.push({name:base+'.pdf',blob:new Blob([await build(true,false)],{type:'application/pdf'})});
+  if(outs.length>1&&zip){const z=await zipOf(outs);return[{name:base+'.zip',blob:z}]} // one zip holding both
+  return outs;
+}
+/* phones: the files are made while the save panel is open, so the tap on 储存 / 分享 can open the share sheet at once
+   (iOS only opens it straight from a tap; making the PDFs after the tap takes too long) */
+const prep={key:'',outs:null,busy:0};
+const prepKey=()=>[snap(),$('#o-keep').checked,$('#o-send').checked,$('#o-zip').checked,names(),inkHex].join('|');
+async function prebuild(){
+  if(!PHONE||$('#sm').hidden||!srcBytes)return;const k=prepKey();if(prep.key===k&&(prep.outs||prep.busy))return;
+  const my=++prep.busy;prep.key=k;prep.outs=null;$('#sv-go').classList.add('wait');
+  try{const outs=await makeOuts(names(),$('#o-keep').checked,$('#o-send').checked,$('#o-zip').checked);if(prep.busy===my&&prep.key===k)prep.outs=outs}catch(_){}
+  if(prep.busy===my)$('#sv-go').classList.remove('wait');
+}
+let prepT=0;const reprep=()=>{clearTimeout(prepT);prepT=setTimeout(prebuild,350)};
+for(const id of['#o-keep','#o-send','#o-zip'])$(id).addEventListener('change',reprep);$('#o-name').addEventListener('input',reprep);
 async function save(share){
   const keep=$('#o-keep').checked,send=$('#o-send').checked;
   if(!keep&&!send){say('请至少勾选一份。');return}
+  if(PHONE&&prep.outs&&prep.key===prepKey()){ // ready: straight to the share sheet, inside this tap
+    const outs=prep.outs,list=outs.map(o=>o.name).join('、'),files=outs.map(o=>new File([o.blob],o.name,{type:o.blob.type||'application/pdf'}));let ok=false;
+    try{ok=!!(navigator.canShare&&navigator.canShare({files}))}catch(_){}
+    if(ok){$('#sm').hidden=true;navigator.share({files}).then(()=>{exported=snap();say('完成：'+list)},e=>{if(e&&e.name==='AbortError')say('已取消。');else say('分享失败，请再试一次。')});return}
+  }
   const base=names();$('#sm').hidden=true;
   const btn=$('#exp');btn.disabled=true;say('正在生成 PDF…',true);
   try{
-    const outs=[]; // own copy: fields stay live and the blank form rides along; copy for others: flattened, nothing to re-edit
-    if(keep)outs.push({name:base+'_filled.pdf',blob:new Blob([await build(false,true,base)],{type:'application/pdf'})});
-    if(send)outs.push({name:base+'.pdf',blob:new Blob([await build(true,false)],{type:'application/pdf'})});
-    if(outs.length>1&&$('#o-zip').checked){const z=await zipOf(outs);outs.length=0;outs.push({name:base+'.zip',blob:z})} // one zip holding both
+    const outs=await makeOuts(base,keep,send,$('#o-zip').checked);
     const list=outs.map(o=>o.name).join('、');
     if(dl&&!share){try{for(const o of outs)await dl.save({filename:o.name,data:o.blob});exported=snap();say('已保存：'+list);return}
       catch(e){const c=e&&e.code;if(c==='declined'){say('已取消保存。');return}if(c==='rate_limited'){say('请稍等几秒再保存。');return}}}
