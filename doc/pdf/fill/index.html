@@ -549,6 +549,15 @@ async function imgToPdf(file){
   return doc.save();
 }
 let foreign=[]; // annotations other apps added (typed text, ink, stamps…)
+/* pdf.js paints pages on animation frames, which stop while the page is in the background (another app, a hidden tab):
+   if a page isn't done in 2.5 s, paint it again without them (pdf.js's "print" mode), so opening never hangs */
+async function drawPage(p,opt){
+  const t=p.render(opt);let late=false;
+  const ok=await Promise.race([t.promise.then(()=>true,()=>false),new Promise(r=>setTimeout(()=>{late=true;r(false)},2500))]);
+  if(ok)return;if(late)try{t.cancel()}catch(_){}
+  const c=opt.canvasContext;c.save();c.setTransform(1,0,0,1,0,0);c.fillStyle='#fff';c.fillRect(0,0,c.canvas.width,c.canvas.height);c.restore();
+  await p.render({...opt,intent:'print'}).promise;
+}
 async function openDoc(file,pre){
   const miss=await libs();
   if(miss.length){say('组件加载失败（'+miss.join('、')+'），请检查网络后重新整理页面。');return}
@@ -568,7 +577,7 @@ async function openDoc(file,pre){
       const p=await doc.getPage(i),vp1=p.getViewport({scale:1}),vp=p.getViewport({scale:S});
       const cv=document.createElement('canvas');cv.width=Math.floor(vp.width);cv.height=Math.floor(vp.height);
       const ctx=cv.getContext('2d',{willReadFrequently:true});ctx.fillStyle='#fff';ctx.fillRect(0,0,cv.width,cv.height);
-      await p.render({canvasContext:ctx,viewport:vp,annotationMode:pdfjsLib.AnnotationMode.ENABLE}).promise;
+      await drawPage(p,{canvasContext:ctx,viewport:vp,annotationMode:pdfjsLib.AnnotationMode.ENABLE});
       const el=document.createElement('div');el.className='pg';const lay=document.createElement('div');lay.className='lay';
       el.append(cv,lay);$('#pages').append(el);
       const pg={i:i-1,vp1,el,lay,W:cv.width,H:cv.height,txt:[]};pages.push(pg);
@@ -1655,7 +1664,7 @@ async function showRef(id){
     if(refId!==id)break;
     const pg=await doc.getPage(i),v1=pg.getViewport({scale:1}),k=W/v1.width,vp=pg.getViewport({scale:k*dpr});
     const wrap=document.createElement('div');wrap.className='rpg';const cv=document.createElement('canvas');cv.width=Math.floor(vp.width);cv.height=Math.floor(vp.height);cv.style.width=W+'px';
-    wrap.append(cv);box.append(wrap);await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
+    wrap.append(cv);box.append(wrap);await drawPage(pg,{canvasContext:cv.getContext('2d'),viewport:vp});
     for(const f of fl){if(f.p!==i-1)continue;const d=document.createElement('div');d.className='rf';
       Object.assign(d.style,{left:f.x*k+'px',top:f.y*k+'px',width:f.w*k+'px',height:f.h*k+'px'});
       if(f.t==='t'&&f.v){d.style.fontSize=fsOf(f)*k+'px';
