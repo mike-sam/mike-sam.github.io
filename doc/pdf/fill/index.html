@@ -386,7 +386,7 @@ const S=2; // canvas pixels per PDF point
 let srcBytes=null,fname='form',pages=[],fields=[],mode='fill',sel=null,undo=[],nid=1,drag=null,dl=null;
 const imgs={}; // signature images by key: fields hold the key, so undo snapshots stay small
 let toastT=0;
-const say=(t,keep)=>{const el=$('#toast');el.textContent=t;el.classList.remove('off');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.add('off'),keep?15000:4500)};
+const say=(t,keep)=>{const el=$('#toast');el.textContent=t;toastAct=null;el.classList.remove('off');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.add('off'),keep?15000:4500)};
 /* iOS slides the whole page up under the keyboard, taking the header with it. Instead the page is made as tall as the
    space above the keyboard and moved down by however far iOS scrolled, so the header stays at the top; the box being
    typed in is then scrolled into view inside the form. */
@@ -395,8 +395,8 @@ if(window.visualViewport){const vv=visualViewport;let kbT=0;
     if(kb){b.height=vv.height+'px';b.transform=vv.offsetTop?`translateY(${vv.offsetTop}px)`:''}else{b.height='';b.transform=''}
     clearTimeout(kbT);kbT=setTimeout(()=>{if(cur)reveal(cur)},120)};
   vv.addEventListener('resize',fit);vv.addEventListener('scroll',fit)}
-const hush=()=>{clearTimeout(toastT);$('#toast').classList.add('off')};
-$('#toast').addEventListener('click',hush); // tap a hint to close it
+let toastAct=null;const hush=()=>{clearTimeout(toastT);toastAct=null;$('#toast').classList.add('off')};
+$('#toast').addEventListener('click',()=>{const a=toastAct;hush();if(a)a()}); // tap a hint to close it, or to do what it offers
 const T=v=>Math.round(v*S);
 try{window.claude&&window.claude.use&&window.claude.use('downloads').then(n=>{dl=n}).catch(()=>{})}catch(e){}
 // Fonts and CJK character maps pdf.js needs to draw PDFs that don't embed their fonts; without them text can come out garbled.
@@ -1241,8 +1241,14 @@ async function save(share){
       catch(e){const c=e&&e.code;if(c==='declined'){say('已取消保存。');return}if(c==='rate_limited'){say('请稍等几秒再保存。');return}}}
     if(share){const files=outs.map(o=>new File([o.blob],o.name,{type:'application/pdf'}));
       try{if(navigator.canShare&&!navigator.canShare({files}))throw 0;await navigator.share({files});exported=snap();say('已分享：'+list);return}catch(e){if(e&&e.name==='AbortError'){say('已取消。');return}}}
-    for(let i=0;i<outs.length;i++){if(i)await new Promise(r=>setTimeout(r,600));download(outs[i].blob,outs[i].name)}
-    exported=snap();say('已下载：'+list+(outs.length>1?'。浏览器若问「是否允许下载多个文件」，请选允许。':''));
+    exported=snap();
+    if(outs.length>1&&matchMedia('(pointer:coarse)').matches){ // phones allow one download per tap: the second waits for a tap of its own
+      download(outs[0].blob,outs[0].name);const nx=outs[1];
+      say('已下载「'+outs[0].name+'」。还有一份：点这里下载「'+nx.name+'」',true);toastAct=()=>{download(nx.blob,nx.name);say('已下载「'+nx.name+'」。')};
+    }else{
+      for(let i=0;i<outs.length;i++){if(i)await new Promise(r=>setTimeout(r,600));download(outs[i].blob,outs[i].name)}
+      say('已下载：'+list+(outs.length>1?'。浏览器若问「是否允许下载多个文件」，请选允许。':''));
+    }
   }catch(e){console.error(e);say('生成失败：'+(e&&e.message||e))}
   finally{btn.disabled=!srcBytes}
 };
