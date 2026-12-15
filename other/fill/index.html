@@ -858,16 +858,27 @@ document.querySelectorAll('[data-ink]').forEach(b=>b.onclick=()=>{sg.ink=b.datas
 function setErase(on){sg.erase=on;$('#sg-erase').setAttribute('aria-pressed',on);pc.classList.toggle('er',on)}
 $('#sg-erase').onclick=()=>setErase(!sg.erase);
 $('#sg-uner').onclick=()=>{if(sg.mask)sg.mask.fill(0);reproc()};
-let erasing=false;
-function eraseAt(e){
-  const r=pc.getBoundingClientRect(),w=sg.wk.w,h=sg.wk.h,k=w/r.width,cx=(e.clientX-r.left)*k,cy=(e.clientY-r.top)*k,rad=rv('sg-bs')/2*k;
+let erasing=false,erLast=null;
+function stamp(cx,cy,rad){
+  const w=sg.wk.w,h=sg.wk.h;
   for(let y=Math.max(0,Math.floor(cy-rad));y<=Math.min(h-1,Math.ceil(cy+rad));y++)
     for(let x=Math.max(0,Math.floor(cx-rad));x<=Math.min(w-1,Math.ceil(cx+rad));x++)if((x-cx)**2+(y-cy)**2<=rad*rad)sg.mask[y*w+x]=1;
+}
+// Erase along the path, not just at each reported point: a fast finger reports points far apart.
+function eraseAt(e){
+  const r=pc.getBoundingClientRect(),k=sg.wk.w/r.width,rad=rv('sg-bs')/2*k;
+  const evs=e.getCoalescedEvents?e.getCoalescedEvents():[];
+  for(const ev of evs.length?evs:[e]){
+    const p={x:(ev.clientX-r.left)*k,y:(ev.clientY-r.top)*k},a=erLast||p;
+    const n=Math.max(1,Math.ceil(Math.hypot(p.x-a.x,p.y-a.y)/Math.max(1,rad*.4)));
+    for(let i=1;i<=n;i++)stamp(a.x+(p.x-a.x)*i/n,a.y+(p.y-a.y)*i/n,rad);
+    erLast=p;
+  }
   reproc();
 }
-pc.addEventListener('pointerdown',e=>{if(!sg.erase||!sg.wk)return;e.preventDefault();erasing=true;try{pc.setPointerCapture(e.pointerId)}catch(_){}eraseAt(e)});
+pc.addEventListener('pointerdown',e=>{if(!sg.erase||!sg.wk)return;e.preventDefault();erasing=true;erLast=null;try{pc.setPointerCapture(e.pointerId)}catch(_){}eraseAt(e)});
 pc.addEventListener('pointermove',e=>{if(erasing)eraseAt(e)});
-const endEr=()=>{erasing=false};pc.addEventListener('pointerup',endEr);pc.addEventListener('pointercancel',endEr);
+const endEr=()=>{erasing=false;erLast=null};pc.addEventListener('pointerup',endEr);pc.addEventListener('pointercancel',endEr);
 
 function finishSig(){
   proc();const{w,h}=sg.wk,A=sg.A;let x0=w,y0=h,x1=-1,y1=-1;
