@@ -99,9 +99,12 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
   </div>
   <div class="opts" style="margin-top:10px">
     <label>水印文字（不填就没有）<input type="text" id="wm" placeholder="例如：只供申请贷款用" autocomplete="off"></label>
-    <label class="wmx" hidden>深浅<select id="wmA"><option value=".15">淡</option><option value=".28" selected>中</option><option value=".45">深</option></select></label>
-    <label class="wmx" hidden>方向<select id="wmAng"><option value="35">斜的</option><option value="0">横的</option></select></label>
+    <label class="wmx" hidden>样式<select id="wmS"><option value="diag">中间斜字</option><option value="tile">重复铺满</option><option value="corner">角落斜条</option><option value="horiz">中间横字</option></select></label>
+    <label class="wmx" hidden>大小<select id="wmZ"><option value=".7">小</option><option value="1" selected>中</option><option value="1.4">大</option><option value="1.8">特大</option></select></label>
+    <label class="wmx" hidden>深浅<select id="wmA"><option value=".18">淡</option><option value=".32" selected>中</option><option value=".55">深</option><option value=".9">实色</option></select></label>
+    <label class="wmx" hidden>颜色<select id="wmC"><option value="60,60,60">灰黑</option><option value="200,40,30">红</option><option value="30,70,170">蓝</option></select></label>
   </div>
+  <div class="wmpv" id="pvBox" style="margin-top:12px;display:flex;gap:12px;align-items:center"><canvas id="pv1" style="width:120px;height:auto;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35);cursor:zoom-in"></canvas><span class="note" style="margin:0">第 1 页的样子（页码、水印）<br>点一下放大</span></div>
   <div class="sizes">
     <div class="kv" id="k-orig"><span>原质量</span><b id="s-orig">…</b></div>
     <div class="kv" id="k-cmp" hidden><span>压缩后（估计）</span><b id="s-cmp">…</b></div>
@@ -122,6 +125,7 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
 </div>
 </div>
 </main>
+<script src="/doc/lib/wm.js?v=1"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -305,22 +309,28 @@ function overlays(n,total,W,H){   // what to draw on a page seen upright as W×H
     const im=textImg(t,10,.9,0),pos=$('pnPos').value;
     L.push({im,vx:pos==='bc'?W/2-im.w/2:W-im.w-22,vy:pos==='tr'?H-im.h-16:14});
   }
-  const wm=$('wm').value.trim();
-  if(wm){const ang=+$('wmAng').value,len=Math.max(1,[...wm].length),pt=Math.min(72,(ang?Math.hypot(W,H)*.75:W*.8)/len);const im=textImg(wm,pt,+$('wmA').value,ang);L.push({im,vx:W/2-im.w/2,vy:H/2-im.h/2})}
   return L;
 }
+const wmOpts=()=>({text:$('wm').value,style:$('wmS').value,alpha:+$('wmA').value,color:$('wmC').value,size:+$('wmZ').value});
 async function stampPdfPage(o,pg,n,total,cache){
   const rot=((pg.getRotation().angle%360)+360)%360,{width:w,height:h}=pg.getSize(),[W,H]=rot%180?[h,w]:[w,h];
+  const map=(vx,vy)=>rot===90?[w-vy,vx]:rot===180?[w-vx,h-vy]:rot===270?[vy,h-vx]:[vx,vy];
+  if($('wm').value.trim()){   // the watermark is one transparent image the size of the page
+    const key='wm'+Math.round(W)+'x'+Math.round(H);let e=cache.get(key);
+    if(!e){const c=cv(W*2,H*2);WM.draw(c.getContext('2d'),{x:0,y:0,w:c.width,h:c.height},wmOpts());e=await o.embedPng(new Uint8Array(await (await blobOf(c,'image/png')).arrayBuffer()));cache.set(key,e)}
+    const[x,y]=map(0,0);pg.drawImage(e,{x,y,width:W,height:H,rotate:PDFLib.degrees(rot)});
+  }
   for(const{im,vx,vy}of overlays(n,total,W,H)){
     const key=im.c.toDataURL();let e=cache.get(key);
     if(!e){e=await o.embedPng(new Uint8Array(await (await blobOf(im.c,'image/png')).arrayBuffer()));cache.set(key,e)}
     // a point seen at (vx,vy) on the turned page sits here on the unturned page
-    const [x,y]=rot===90?[w-vy,vx]:rot===180?[w-vx,h-vy]:rot===270?[vy,h-vx]:[vx,vy];
+    const [x,y]=map(vx,vy);
     pg.drawImage(e,{x,y,width:im.w,height:im.h,rotate:PDFLib.degrees(rot)});
   }
 }
 function stampCanvas(c,n,total,W,H){
   const x=c.getContext('2d'),s=c.width/W;
+  WM.draw(x,{x:0,y:0,w:c.width,h:c.height},wmOpts());
   for(const{im,vx,vy}of overlays(n,total,W,H))x.drawImage(im.c,vx*s,(H-vy-im.h)*s,im.w*s,im.h*s);
 }
 
@@ -346,10 +356,7 @@ async function buildCompressed(sel,L,onp,num0=0,total=sel.length){
   const o=await PDFLib.PDFDocument.create();
   for(let k=0;k<sel.length;k++){
     const p=sel[k],f=fileOf(p),c=await renderPage(p,L.d);
-    let w,h;
-    if(f.kind==='blank')[w,h]=p.rot%180?[842,595]:[595,842];
-    else if(f.kind==='pdf'){const page=await f.doc.getPage(p.idx+1),v=page.getViewport({scale:1,rotation:(page.rotate+p.rot)%360});w=v.width;h=v.height}
-    else{const pt=imgPt(f);[w,h]=p.rot%180?[pt.h,pt.w]:[pt.w,pt.h]}
+    const[w,h]=await pageSize(p);
     stampCanvas(c,num0+k,total,w,h);
     const img=await o.embedJpg(new Uint8Array(await (await blobOf(c,'image/jpeg',L.q)).arrayBuffer()));
     o.addPage([w,h]).drawImage(img,{x:0,y:0,width:w,height:h});c.width=c.height=0;
@@ -357,6 +364,17 @@ async function buildCompressed(sel,L,onp,num0=0,total=sel.length){
   }
   return o.save({useObjectStreams:true});
 }
+
+async function pageSize(p){   // the page as seen upright, in points
+  const f=fileOf(p);
+  if(f.kind==='blank')return p.rot%180?[842,595]:[595,842];
+  if(f.kind==='pdf'){const page=await f.doc.getPage(p.idx+1),v=page.getViewport({scale:1,rotation:(page.rotate+p.rot)%360});return[v.width,v.height]}
+  const pt=imgPt(f);return p.rot%180?[pt.h,pt.w]:[pt.w,pt.h];
+}
+async function pageLook(p,dpi,total){const c=await renderPage(p,dpi),[w,h]=await pageSize(p);stampCanvas(c,0,total,w,h);return c}
+let pvT=0;
+function previewSoon(){clearTimeout(pvT);pvT=setTimeout(async()=>{const sel=pages.filter(q=>q.sel);$('pvBox').hidden=!sel.length;if(!sel.length)return;const c=await pageLook(sel[0],60,sel.length),d=$('pv1');d.width=c.width;d.height=c.height;d.getContext('2d').drawImage(c,0,0)},250)}
+$('pv1').onclick=async()=>{const sel=pages.filter(q=>q.sel);if(!sel.length)return;const c=await pageLook(sel[0],110,sel.length),bk=document.createElement('div');bk.className='pv';bk.innerHTML='<button class="x" type="button" aria-label="关闭">✕</button>';bk.prepend(c);document.body.append(bk);bk.onclick=e=>{if(e.target===bk||e.target.closest('.x'))bk.remove()}};
 
 /* ---------- zip, stored (no compression; PDFs inside are already compressed) ---------- */
 const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
@@ -378,7 +396,7 @@ function zipOf(entries){
 /* ---------- size preview ---------- */
 let estT=0,estGen=0;
 
-function schedule(){clearTimeout(estT);$('s-orig').textContent='计算中…';$('s-cmp').textContent='计算中…';estT=setTimeout(estimate,500)}
+function schedule(){previewSoon();clearTimeout(estT);$('s-orig').textContent='计算中…';$('s-cmp').textContent='计算中…';estT=setTimeout(estimate,500)}
 async function estimate(){
   const g=++estGen,sel=pages.filter(p=>p.sel);
   $('l-lv').hidden=$('l-both').hidden=$('k-cmp').hidden=!$('cmp').checked;
@@ -439,7 +457,7 @@ $('all').onclick=()=>{pages.forEach(p=>p.sel=true);render()};
 $('none').onclick=()=>{pages.forEach(p=>p.sel=false);render()};
 $('inv').onclick=()=>{pages.forEach(p=>p.sel=!p.sel);render()};
 $('blank').onclick=()=>{pages.push({key:++seq,blank:true,fid:null,idx:0,rot:0,sel:true});render();setTimeout(()=>$('grid').lastElementChild.scrollIntoView({behavior:'smooth',block:'center'}),50)};
-for(const id of['cmp','lv','both','mode','pn','pnPos','pnFmt','wmA','wmAng'])$(id).addEventListener('change',()=>{syncOpts();resetOut();schedule()});
+for(const id of['cmp','lv','both','mode','pn','pnPos','pnFmt','wmA','wmS','wmZ','wmC'])$(id).addEventListener('change',()=>{syncOpts();resetOut();schedule()});
 for(const id of['pnStart','wm'])$(id).addEventListener('input',()=>{syncOpts();resetOut();schedule()});
 function syncOpts(){for(const e of document.querySelectorAll('.pnx'))e.hidden=!$('pn').checked;for(const e of document.querySelectorAll('.wmx'))e.hidden=!$('wm').value.trim()}
 const drop=$('drop');

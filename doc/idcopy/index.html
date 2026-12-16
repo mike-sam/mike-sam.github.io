@@ -67,7 +67,9 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
   <div class="opts">
     <label>水印文字（不填就没有）<input type="text" id="wm" placeholder="例如：只供申请 XX 银行贷款用" autocomplete="off"></label>
     <label>盖在<select id="wmWhere"><option value="card">每张证件上</option><option value="page">整页</option></select></label>
-    <label>深浅<select id="wmA"><option value=".22">淡</option><option value=".38" selected>中</option><option value=".55">深</option></select></label>
+    <label>样式<select id="wmS"><option value="diag">中间斜字</option><option value="tile">重复铺满</option><option value="corner" selected>角落斜条</option><option value="horiz">中间横字</option></select></label>
+    <label>大小<select id="wmZ"><option value=".7">小</option><option value="1" selected>中</option><option value="1.4">大</option><option value="1.8">特大</option></select></label>
+    <label>深浅<select id="wmA"><option value=".22">淡</option><option value=".38">中</option><option value=".6">深</option><option value=".9" selected>实色</option></select></label>
     <label>颜色<select id="wmC"><option value="60,60,60">灰黑</option><option value="200,40,30">红</option><option value="30,70,170">蓝</option></select></label>
   </div>
   <p class="note">交证件副本给别人时写上用途和日期，别人就很难拿去做别的事。</p>
@@ -90,6 +92,7 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
   <p class="note">打印时请选「实际大小 / 100%」，不要选「缩放至符合页面」，印出来才是真的 8.56 × 5.4 cm。</p>
 </div>
 </main>
+<script src="/doc/lib/wm.js?v=1"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -271,6 +274,7 @@ function wmImg(text,ptPx,angle){
   const c=cv_(W,H),x=c.getContext('2d');x.translate(c.width/2,c.height/2);x.rotate(-a);x.font=font;x.textAlign='center';x.textBaseline='middle';
   x.fillStyle=`rgba(${$('wmC').value},${$('wmA').value})`;x.fillText(text,0,0);return c;
 }
+const wmOpts=()=>({text:$('wm').value,style:$('wmS').value,alpha:+$('wmA').value,color:$('wmC').value,size:+$('wmZ').value});
 function grayOf(c){if(!$('gray').checked)return c;const o=cv_(c.width,c.height),x=o.getContext('2d');x.filter='grayscale(1)';x.drawImage(c,0,0);return o}
 // paint the whole page onto a canvas at pxPerMm
 function paint(ctx,k){
@@ -281,13 +285,9 @@ function paint(ctx,k){
     if(s.out)ctx.drawImage(grayOf(s.out),x*k,y*k,w*k,h*k);
     else{ctx.fillStyle='#eee';ctx.fillRect(x*k,y*k,w*k,h*k);ctx.fillStyle='#999';ctx.font=`${4*k}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(s.label||'',(x+w/2)*k,(y+h/2)*k)}
     if($('lines').checked){ctx.strokeStyle='#bbb';ctx.lineWidth=Math.max(1,.2*k);ctx.strokeRect(x*k,y*k,w*k,h*k)}
-    if(wm&&$('wmWhere').value==='card'){const len=Math.max(1,[...wm].length),ang=Math.atan2(h,w)*180/Math.PI,pt=Math.min(h*.35,Math.hypot(w,h)*.82/len)*k,img=wmImg(wm,pt,ang),sc=Math.min(1,w*k/img.width,h*k/img.height)*.98;
-      ctx.drawImage(img,(x+w/2)*k-img.width*sc/2,(y+h/2)*k-img.height*sc/2,img.width*sc,img.height*sc)}
+    if(wm&&$('wmWhere').value==='card')WM.draw(ctx,{x:x*k,y:y*k,w:w*k,h:h*k},wmOpts());
   }
-  if(wm&&$('wmWhere').value==='page'){
-    const len=Math.max(1,[...wm].length),pt=Math.min(26,190/len)*k,ang=Math.atan2(297,210)*180/Math.PI,img=wmImg(wm,pt,ang);
-    for(const cy of[297*.25,297*.5,297*.75])ctx.drawImage(img,105*k-img.width/2,cy*k-img.height/2);
-  }
+  if(wm&&$('wmWhere').value==='page')WM.draw(ctx,{x:0,y:0,w:210*k,h:297*k},wmOpts());
 }
 function drawA4(){const c=$('a4');paint(c.getContext('2d'),c.width/210)}
 $('a4').onclick=()=>{const k=Math.min(6,Math.max(3,innerWidth*2/210)),c=cv_(210*k,297*k);paint(c.getContext('2d'),k);const bk=document.createElement('div');bk.className='pv';bk.append(c);bk.onclick=()=>bk.remove();document.body.append(bk)};
@@ -312,7 +312,7 @@ $('save').onclick=async()=>{
 for(const b of document.querySelectorAll('[data-add]'))b.onclick=()=>{const t=b.dataset.add;if(t==='pair'){const n=slots.filter(s=>s.type==='id').length/2+1|0;addSlot('id',`证件 ${n} 正面`);addSlot('id',`证件 ${n} 反面`)}else addSlot(t,SIZES[t].name.split('（')[0]);renderSlots();drawA4()};
 document.addEventListener('paste',e=>{const it=[...(e.clipboardData&&e.clipboardData.items||[])].find(x=>x.kind==='file');if(!it)return;const f=it.getAsFile(),s=slots.find(q=>!q.src);if(f&&s){e.preventDefault();load(s,f)}});
 for(const id of['margin','gap','wm'])$(id).addEventListener('input',drawA4);
-for(const id of['lines','gray','wmWhere','wmA','wmC'])$(id).addEventListener('change',drawA4);
+for(const id of['lines','gray','wmWhere','wmA','wmC','wmS','wmZ'])$(id).addEventListener('change',drawA4);
 renderSlots();drawA4();
 </script>
 </body>

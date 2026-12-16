@@ -1,0 +1,35 @@
+/* Watermarks for the /doc tools, drawn onto a canvas so any language works.
+   WM.draw(ctx, box {x,y,w,h} in canvas px, opts {text, style, alpha, color:'r,g,b', size})
+   styles: diag (one line across the middle), tile (repeated over the whole box),
+           corner (a band with two lines across the top-left corner), horiz (one line, straight). */
+(function () {
+  const FONT = '-apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif';
+  const fit = (ctx, t, weight, maxW, maxFs) => { ctx.font = `${weight} 100px ${FONT}`; return Math.min(maxFs, maxW / Math.max(1, ctx.measureText(t).width) * 100) };
+  function draw(ctx, b, o) {
+    const t = (o.text || '').trim(); if (!t || b.w <= 0 || b.h <= 0) return;
+    const S = o.size || 1, m = Math.min(b.w, b.h), col = `rgba(${o.color || '60,60,60'},${o.alpha == null ? .35 : o.alpha})`;
+    ctx.save(); ctx.fillStyle = ctx.strokeStyle = col; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const style = o.style || 'diag';
+    if (style === 'tile') {
+      ctx.beginPath(); ctx.rect(b.x, b.y, b.w, b.h); ctx.clip();
+      const fs = Math.max(6, m * .045 * S); ctx.font = `600 ${fs}px ${FONT}`;
+      const tw = ctx.measureText(t).width + fs * 2.2, lh = fs * 3.4, R = Math.hypot(b.w, b.h) / 2;
+      ctx.translate(b.x + b.w / 2, b.y + b.h / 2); ctx.rotate(-30 * Math.PI / 180);
+      let row = 0;
+      for (let y = -R - lh; y <= R + lh; y += lh, row++) { const off = (row % 2) * tw / 2; for (let x = -R - tw + off; x <= R + tw; x += tw) ctx.fillText(t, x, y) }
+    } else if (style === 'corner') {
+      // a band across the top-left corner, reading bottom-left to top-right, lines above and below the text
+      const d = m * .34 * S, band = m * .085 * S, L = d * Math.SQRT2 * 1.25;
+      ctx.translate(b.x + d / 2, b.y + d / 2); ctx.rotate(-Math.PI / 4);
+      ctx.lineWidth = Math.max(1, band * .07);
+      for (const y of [-band / 2, band / 2]) { ctx.beginPath(); ctx.moveTo(-L / 2, y); ctx.lineTo(L / 2, y); ctx.stroke() }
+      const fs = fit(ctx, t, 700, L * .82, band * .62); ctx.font = `700 ${fs}px ${FONT}`; ctx.fillText(t, 0, 0);
+    } else {
+      const ang = style === 'horiz' ? 0 : Math.atan2(b.h, b.w), len = style === 'horiz' ? b.w * .85 : Math.hypot(b.w, b.h) * .78;
+      const fs = fit(ctx, t, 600, len, m * .22) * S; ctx.font = `600 ${fs}px ${FONT}`;
+      ctx.translate(b.x + b.w / 2, b.y + b.h / 2); ctx.rotate(-ang); ctx.fillText(t, 0, 0);
+    }
+    ctx.restore();
+  }
+  window.WM = { draw, styles: [['diag', '中间斜字'], ['tile', '重复铺满'], ['corner', '角落斜条'], ['horiz', '中间横字']] };
+})();
