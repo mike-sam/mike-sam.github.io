@@ -95,7 +95,7 @@
   <p class="note" id="c-55" style="margin-top:12px"></p>
   <h3>户口怎么长大</h3>
   <div id="c-chart"></div>
-  <p class="note">点或滑过图看那一岁的数字。55 岁时 SA 关闭，钱转进 RA。</p>
+  <p class="note">点或滑过图看那一岁的数字。55 岁时 SA 关闭，钱转进 RA。假设 OA 没有拿去买房，用了的话 OA 会少很多。MA 的上限每年约加 4%，全额退休存款约加 3.5%。</p>
 </div>
 </div>
 
@@ -177,16 +177,17 @@ function cpfCalc(){
     const mOA=OA+aOA/2,mS=(a>=55?RA:SA)+aS/2,mMA=MA+aMA/2,base=Math.min(20000,mOA)+mS+mMA;
     let extra=Math.min(60000,base)*.01;if(a>=55)extra+=Math.min(30000,base)*.01;
     OA+=aOA+mOA*.025;
-    const ma=MA+aMA+mMA*.04,over=Math.max(0,ma-CPF.bhs);MA=ma-over;
+    const bhs=CPF.bhs*Math.pow(1.04,Math.max(0,yr0+(a-age)-2026)),ma=MA+aMA+mMA*.04,over=Math.max(0,ma-bhs);MA=ma-over;
     if(a>=55)RA+=aS+mS*.04+extra+over;else SA+=aS+mS*.04+extra+over;
     wage*=1+g;
+    if(a+1===55&&age<55&&to===55){const frs=CPF.frs2026*Math.pow(1.035,Math.max(0,yr0+(55-age)-2026)),pool=SA+OA;r55={RA:Math.min(frs,pool),frs,left:Math.max(0,pool-frs)}}
     xs.push(a+1);sOA.push(OA);sSA.push(a+1>55?NaN:SA);sMA.push(MA);sRA.push(a+1>55?RA:NaN);
   }
   const tot=OA+SA+MA+RA,rm=v=>fx?`（约 RM ${money(v*fx)}）`:'';
   $('c-big').innerHTML=`${to} 岁时 CPF 大约有 <b>S$ ${money(tot)}</b> <small style="font-size:13px;color:var(--mut)">${rm(tot)}</small>`;
   const rows=[['OA 普通户口',OA,'var(--c-p)']];if(to<=55)rows.push(['SA 特别户口',SA,'var(--c-i)']);else rows.push(['RA 退休户口',RA,'var(--c-i)']);rows.push(['MA 保健储蓄',MA,'var(--c-n)']);
   $('c-acc').innerHTML=rows.map(([k,v,c])=>`<div class="kv"><span><i class="sw" style="background:${c}"></i>${k}</span><b>${money(v)}</b></div>`).join('');
-  $('c-55').innerHTML=r55?`55 岁时：SA 和 OA 拨进 RA 共 S$${money(r55.RA)}（那年的全额退休存款约 S$${money(r55.frs)}${r55.RA<r55.frs-1?'，还没存满':''}）；剩下 S$${money(r55.left)} 可以领出来（至少可以领 S$5,000）。65 岁起 CPF LIFE 大约每月 S$${money(CPF.life2026*r55.RA/r55.frs)}，照今天的估算比例，实际看领取时的计划。`
+  $('c-55').innerHTML=r55?`55 岁时：SA 和 OA 拨进 RA 共 S$${money(r55.RA)}（那年的全额退休存款约 S$${money(r55.frs)}${r55.RA<r55.frs-1?'，还没存满':''}）；剩下 S$${money(r55.left)} 可以领出来（至少可以领 S$5,000）。65 岁起 CPF LIFE 大约每月 S$${money(CPF.life2026*r55.RA/r55.frs)}（以今天的钱算），实际看领取时的计划。`
     :(to<55?'把“算到几岁”调到 55 以上，会显示 55 岁时多少进 RA、多少可以领。':'');
   const S=[{name:'OA',color:'var(--c-p)',values:sOA},{name:'SA',color:'var(--c-i)',values:sSA},{name:'MA',color:'var(--c-n)',values:sMA}];
   if(sRA.some(Number.isFinite))S.push({name:'RA',color:'var(--c-i)',dash:true,values:sRA});
