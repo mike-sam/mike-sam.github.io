@@ -362,7 +362,7 @@ async function loadVid(f){
 }
 const clock=s=>{s=Math.round(s);const m=Math.floor(s/60);return m+':'+String(s%60).padStart(2,'0')};
 function vidPlan(i,force){
-  const P=VID_LV[i],r=cropPx(),s=Math.min(1,P.S/Math.min(r.w,r.h));
+  const P=VID_LV[i],r=cropPx(),s=Math.min(1,P.S/Math.min(r.w,r.h))*(force?force.k:1);
   const w=even(r.w*s),h=even(r.h*s);
   const area=(r.w*r.h)/(K.W*K.H);
   const ab=K.mute||!K.hasAudio?0:i===3?64e3:K.ab;
@@ -370,7 +370,7 @@ function vidPlan(i,force){
   const sz=b=>Math.round(((b+ab)*len/8*1.02+3e4)*fx);
   let br=Math.round(Math.max(1.5e5,Math.min(K.vb*P.f*Math.max(area,.15),P.cap)));
   const nat=sz(br);let fit=false;
-  if(force)br=force;
+  if(force)br=force.br;
   else if(lim&&nat>lim){const cap=Math.round(((lim*.92/fx-3e4)/1.02*8/len)-ab);if(cap<br){br=Math.max(8e4,cap);fit=true}}
   return{w,h,br,ab,len,fit,nat,crop:crop?{left:r.x,top:r.y,width:r.w,height:r.h}:undefined,size:sz(br)};
 }
@@ -599,10 +599,13 @@ $('go').onclick=async()=>{
       for(let t=0;t<4;t++){
         const pl=vidPlan(i,force),raw=pl.size/(K.vfix||1);
         blob=await convertVid(i,(x,s)=>prog(x,(t?`比上限大，降低码率第 ${t+1} 次重压 · `:'')+s),force);
-        K.vfix=blob.size/raw;  // this phone's encoder overshoots / undershoots by this much
+        if(!force)K.vfix=Math.min(2,Math.max(.7,blob.size/raw));  // this encoder's over/undershoot, for the next estimates
         if(!lim||blob.size<=lim)break;
-        const ab=pl.ab*pl.len/8,next=Math.round(pl.br*Math.max(.3,(lim*.92-ab)/Math.max(1,blob.size-ab)));
-        if(next<6e4)break;force=next;
+        // over: lower the bitrate and the picture size together (encoders have a floor per pixel)
+        const ab=pl.ab*pl.len/8,r=Math.max(.2,(lim*.9-ab)/Math.max(1,blob.size-ab));
+        const k=(force?force.k:1)*Math.pow(r,.4);
+        if(Math.min(pl.w,pl.h)*Math.pow(r,.4)<120)break;
+        force={br:Math.max(5e4,Math.round(pl.br*r)),k};
       }
       ext='mp4';
     }
