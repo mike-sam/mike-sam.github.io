@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>房贷计算机：OPR 变动、提早还款、买房要准备多少钱</title>
+<meta name="nav-title" content="房贷">
+<link rel="stylesheet" href="/other/lib/base.css?v=1">
+<style>
+.ev{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end;margin-bottom:8px}
+.ev .x{width:40px;height:42px;border:0;border-radius:10px;background:none;color:var(--mut);font-size:16px;cursor:pointer}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.cost td:first-child{white-space:normal}
+#warn{margin-top:10px}
+.w{font-size:14px;padding:9px 12px;border-radius:10px;background:color-mix(in srgb,var(--bad) 12%,var(--pan));border:1px solid color-mix(in srgb,var(--bad) 40%,transparent);margin:8px 0 0}
+.dsr{height:12px;border-radius:6px;background:var(--bg);overflow:hidden;margin-top:8px;position:relative}
+.dsr i{display:block;height:100%;background:var(--c-p)}
+.dsr i.hi{background:var(--c-i)}
+.dsr::after{content:"";position:absolute;left:60%;top:0;bottom:0;border-left:2px dashed var(--mut)}
+</style>
+</head>
+<body>
+<main>
+<h1>房贷计算机</h1>
+<p class="sub">月供、OPR 调整后会多付多少、提早还款能省多少，还有买房要先准备多少现金。</p>
+
+<div class="card">
+  <h2>房子和贷款</h2>
+  <div class="grid">
+    <label>房价 RM<input type="number" id="price" value="500000" min="0" inputmode="decimal"></label>
+    <label>贷款成数 %<input type="number" id="margin" value="90" min="0" max="100" inputmode="decimal"></label>
+    <label>贷款额 RM<input type="number" id="loan" inputmode="decimal" placeholder="自动"></label>
+    <label>年期（年）<input type="number" id="years" value="35" min="1" max="40" inputmode="numeric"></label>
+    <label>SBR %<input type="number" id="sbr" value="2.75" step="0.05" inputmode="decimal"></label>
+    <label>银行利差 %<input type="number" id="spread" value="1.60" step="0.05" inputmode="decimal"></label>
+    <label>第一期月份<input type="month" id="start"></label>
+    <label>你现在几岁（可不填）<input type="number" id="age" min="18" max="80" inputmode="numeric"></label>
+  </div>
+  <p class="note">房贷利率 = SBR + 银行利差。SBR 跟着 OPR 走：OPR 调高 0.25%，SBR 也调高 0.25%。目前 OPR 和 SBR 都是 2.75%（2026 年 11 月 5 日维持不变）；利差每家银行、每个人不同，常见 1.55%–1.95%，以银行给你的为准。</p>
+</div>
+
+<div class="card">
+  <h2>月供</h2>
+  <div class="out">
+    <div class="kv hi"><span>每月供</span><b id="o-pay"></b></div>
+    <div class="kv"><span>实际利率</span><b id="o-rate"></b></div>
+    <div class="kv"><span>总共要付的利息</span><b id="o-int"></b></div>
+    <div class="kv"><span>还清</span><b id="o-end"></b></div>
+  </div>
+  <div class="split" id="o-split" aria-hidden="true"><i style="background:var(--c-p)"></i><i style="background:var(--c-i)"></i></div>
+  <p class="note" id="o-note"></p>
+  <div id="warn"></div>
+</div>
+
+<div class="card">
+  <h2>OPR 变动</h2>
+  <div class="seg" id="mode" role="group" aria-label="利率变了之后">
+    <button type="button" data-m="pay" aria-pressed="true">月供跟着调整</button>
+    <button type="button" data-m="ext" aria-pressed="false">月供不变、年期拉长</button>
+  </div>
+  <input type="hidden" id="adjMode" value="pay">
+  <div id="evs"></div>
+  <div class="chips">
+    <button class="btn" type="button" id="ev-add">＋ 加一次变动</button>
+    <button class="btn" type="button" data-q="0.25">试试：明年 3 月起 +0.25%</button>
+    <button class="btn" type="button" data-q="0.5">+0.5%</button>
+    <button class="btn" type="button" data-q="-0.25">−0.25%</button>
+  </div>
+  <p class="note" id="ev-note">大部分银行在利率改变后会调整月供，让年期不变；有些会先保持月供，把年期拉长。分析师普遍预计 2027 年第一季可能加息 0.25%（不一定会发生）。</p>
+</div>
+
+<div class="card">
+  <h2>提早还款</h2>
+  <div class="grid">
+    <label>每月多还 RM<input type="number" id="extra" value="0" min="0" inputmode="decimal"></label>
+  </div>
+  <h3>一次过放进去</h3>
+  <div id="lumps"></div>
+  <div class="chips"><button class="btn" type="button" id="lp-add">＋ 加一笔</button></div>
+  <p class="note">Flexi / semi-flexi 户口：多放的钱直接减本金，月供不变，年期缩短。有锁定期（lock-in）的贷款，锁定期内全额还清会被罚款，部分还款通常可以，先问银行。</p>
+</div>
+
+<div class="card">
+  <h2>欠款怎么减少</h2>
+  <div id="chart-bal"></div>
+  <h3>每年付的钱：本金和利息</h3>
+  <div class="lg"><span><i style="background:var(--c-p)"></i>本金（含多还的）</span><span><i style="background:var(--c-i)"></i>利息</span></div>
+  <div id="chart-yr"></div>
+  <p class="note">点或滑过图看那一年的数字。前几年大部分付的是利息。</p>
+  <details style="margin-top:10px"><summary>逐年表格</summary>
+    <div class="tw"><table><thead><tr><th>年</th><th>利率</th><th>月供</th><th>付本金</th><th>付利息</th><th>多还</th><th>年底欠款</th></tr></thead><tbody id="tb"></tbody></table></div>
+  </details>
+</div>
+
+<div class="card">
+  <h2>买房要先准备多少现金</h2>
+  <div class="grid">
+    <label class="chk" style="align-self:end"><input type="checkbox" id="first">首购屋，RM500,000 以下（印花税全免）</label>
+    <label>律师费折扣 %<input type="number" id="lawdisc" value="0" min="0" max="100" inputmode="decimal"></label>
+    <label>其他费用 RM（估价、MRTA、装修…）<input type="number" id="other" value="0" min="0" inputmode="decimal"></label>
+  </div>
+  <div class="tw" style="max-height:none"><table class="cost"><tbody id="costs"></tbody></table></div>
+  <p class="note">产业转让（MOT）印花税：首 RM100,000 1%、RM100,001–500,000 2%、RM500,001–1,000,000 3%、以上 4%（非公民另计）。贷款合约印花税 0.5%。律师费按 2023 年律师收费令估算：首 RM500,000 1.25%、之后 1%，最少 RM500，另加 8% 服务税；买新屋常有发展商负担或折扣。首购屋豁免适用到 2027 年 12 月 31 日签的 SPA。</p>
+</div>
+
+<div class="card">
+  <h2>银行肯不肯借（DSR）</h2>
+  <div class="grid">
+    <label>每月净收入 RM（扣 EPF、SOCSO、税之后）<input type="number" id="net" min="0" inputmode="decimal" placeholder="例如 7000"></label>
+    <label>其他每月供款 RM（车贷、信用卡、PTPTN…）<input type="number" id="commit" value="0" min="0" inputmode="decimal"></label>
+  </div>
+  <div class="big" id="dsr-t" style="margin-top:10px"></div>
+  <div class="dsr" aria-hidden="true"><i id="dsr-b"></i></div>
+  <p class="note">DSR = 所有每月供款 ÷ 每月净收入。多数银行希望在 60%–70% 以下，收入越高可以越宽；每家银行算法不同，这里只是粗估。</p>
+</div>
+
+<p class="src">数字查于 2026 年 12 月 16 日：OPR 2.75%（Bank Negara，2026-11-05）；SBR 与 OPR 挂钩；印花税、律师收费令 2023 为估算，以律师和 LHDN 为准。</p>
+</main>
+<script src="/other/lib/linechart.js?v=1"></script>
+<script src="/other/lib/stackchart.js?v=4"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const money=v=>(v<0?'-':'')+Math.round(Math.abs(v)).toLocaleString('en-US');
+const m2=v=>v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const num=(id,d)=>{const v=parseFloat($(id).value);return isFinite(v)?v:d};
+const XK='mortgage:x';
+let X={evs:[],lumps:[]};try{const o=JSON.parse(localStorage[XK]);if(o)X={evs:o.evs||[],lumps:o.lumps||[]}}catch(_){}
+const saveX=()=>{try{localStorage[XK]=JSON.stringify(X)}catch(_){}};
+const ym=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+const nextMonth=()=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()+1);return ym(d)};
+if(!$('start').value)$('start').value=nextMonth();
+const mIndex=s=>{const a=/^(\d{4})-(\d{1,2})/.exec(s||''),b=/^(\d{4})-(\d{1,2})/.exec($('start').value||nextMonth());if(!a||!b)return null;return(+a[1]-+b[1])*12+(+a[2]-+b[2])};
+const monthName=k=>{const b=/^(\d{4})-(\d{1,2})/.exec($('start').value||nextMonth());const d=new Date(+b[1],+b[2]-1+k,1);return`${d.getFullYear()} 年 ${d.getMonth()+1} 月`};
+const pmt=(L,r,n)=>n<=0?L:r?L*r/(1-Math.pow(1+r,-n)):L/n;
+
+/* ---------- the loan, month by month ---------- */
+function sim(o){
+  const n0=o.years*12;let bal=o.L,m=0,rate=o.base,pay=pmt(bal,rate/12,n0),totI=0,never=false,maxPay=pay;
+  const rows=[],evs=(o.evs||[]).map(e=>({at:mIndex(e.at),d:+e.d||0})).filter(e=>e.at!=null),lump={};
+  for(const l of o.lumps||[]){const k=mIndex(l.at);if(k!=null&&k>=0)lump[k]=(lump[k]||0)+(+l.amt||0)}
+  while(bal>0.005&&m<12*70){
+    const r=o.base+evs.filter(e=>e.at<=m).reduce((s,e)=>s+e.d,0);
+    if(Math.abs(r-rate)>1e-12){
+      rate=Math.max(0,r);
+      if(o.mode==='pay')pay=pmt(bal,rate/12,Math.max(1,n0-m));
+      else if(pay<=bal*rate/12*1.0005){never=true;pay=pmt(bal,rate/12,Math.max(1,n0-m))}
+      maxPay=Math.max(maxPay,pay);
+    }
+    const int=bal*rate/12;let prin=Math.min(bal,pay-int);if(prin<0)prin=0;
+    bal-=prin;totI+=int;
+    const extra=Math.min(bal,(o.extra||0)+(lump[m]||0));bal-=extra;
+    rows.push({m,rate,pay:prin+int,int,prin,extra,bal});m++;
+  }
+  return{rows,totI,months:m,firstPay:rows[0]?rows[0].pay:0,maxPay,never};
+}
+function yearly(rows){
+  const y=[];for(const r of rows){const k=Math.floor(r.m/12);const o=y[k]||(y[k]={k,int:0,prin:0,extra:0,bal:0,rate:r.rate,pay:r.pay});o.int+=r.int;o.prin+=r.prin;o.extra+=r.extra;o.bal=r.bal}
+  return y;
+}
+
+/* ---------- up-front costs ---------- */
+function motDuty(v){let t=0;const tiers=[[100000,.01],[500000,.02],[1000000,.03],[Infinity,.04]];let lo=0;for(const[hi,r]of tiers){if(v>lo)t+=(Math.min(v,hi)-lo)*r;lo=hi}return t}
+function legalFee(v){const f=Math.min(v,500000)*.0125+Math.max(0,v-500000)*.01;return Math.max(500,f)}
+
+function calc(){
+  const price=Math.max(0,num('price',0)),margin=num('margin',90);
+  const loanAuto=Math.round(price*margin/100);
+  $('loan').placeholder=money(loanAuto);
+  const L=Math.max(0,$('loan').value?num('loan',loanAuto):loanAuto);
+  const years=Math.min(40,Math.max(1,Math.round(num('years',35))));
+  const base=(num('sbr',2.75)+num('spread',1.6))/100;
+  const mode=$('adjMode').value;
+  const A=sim({L,years,base,mode});
+  const B=sim({L,years,base,mode,evs:X.evs});
+  const C=sim({L,years,base,mode,evs:X.evs,extra:num('extra',0),lumps:X.lumps});
+  const hasEv=X.evs.some(e=>+e.d&&mIndex(e.at)!=null),hasPre=num('extra',0)>0||X.lumps.some(l=>+l.amt>0);
+  const R=C;
+  $('o-pay').textContent=money(A.firstPay);
+  $('o-rate').textContent=(base*100).toFixed(2)+'%';
+  $('o-int').textContent=money(R.totI);
+  $('o-end').textContent=monthName(R.months-1).replace(' 年 ','/').replace(' 月','');
+  const s=$('o-split').children,pp=L/(L+R.totI)*100||0;s[0].style.flex=pp;s[1].style.flex=100-pp;
+  let note=`借 ${money(L)}，总共要还 ${money(L+R.totI)}，其中利息 ${money(R.totI)}（是本金的 ${(R.totI/L*100||0).toFixed(0)}%）。`;
+  if(hasEv)note+=` 利率变动后，${mode==='pay'?`月供最高 ${money(B.maxPay)}（多 ${money(B.maxPay-A.firstPay)}）`:`年期变成 ${(B.months/12).toFixed(1)} 年`}，总利息比原本${B.totI>=A.totI?'多':'少'} ${money(Math.abs(B.totI-A.totI))}。`;
+  if(hasPre)note+=` 提早还款省下利息 ${money(B.totI-C.totI)}，早 ${((B.months-C.months)/12).toFixed(1)} 年还清。`;
+  $('o-note').textContent=note;
+  // warnings
+  const w=[];const age=num('age',0);
+  if(age&&age+R.months/12>70)w.push(`还清时你 ${Math.ceil(age+R.months/12)} 岁；多数银行要求在 70 岁前还清，年期可能批不到 ${years} 年。`);
+  if(B.never||C.never)w.push('利率升到这个程度，原本的月供已经不够付利息，年期没办法再拉长；这里改成调整月供计算。');
+  $('warn').innerHTML=w.map(t=>`<p class="w">${t}</p>`).join('');
+  // charts
+  const ny=Math.ceil(Math.max(A.months,B.months,C.months)/12);
+  const balAt=(S,k)=>{const r=S.rows[Math.min(S.rows.length,k*12)-1];return k===0?L:r&&k*12<=S.rows.length?r.bal:0};
+  const xs=[...Array(ny+1).keys()];
+  const series=[{name:'原本',color:'var(--mut)',dash:true,values:xs.map(k=>balAt(A,k))}];
+  if(hasEv)series.push({name:'利率变动后',color:'var(--c-i)',values:xs.map(k=>balAt(B,k))});
+  if(hasPre)series.push({name:'加上提早还款',color:'var(--c-p)',values:xs.map(k=>balAt(C,k))});
+  LineChart.draw($('chart-bal'),{xs,series,label:'每年年底的欠款',fmtX:k=>k?`第${k}年`:'开始',
+    tip:k=>`<b>${k?'第 '+k+' 年底':'开始'}</b>`+series.map(s=>`<br><span style="color:${s.color}">●</span> ${s.name} ${money(s.values[k])}`).join('')});
+  const Y=yearly(R.rows);
+  StackChart.draw($('chart-yr'),Y.map(o=>({x:o.k+1,p:o.prin+o.extra,i:o.int,o})),{label:'每年付的本金和利息',
+    tip:r=>`<b>第 ${r.x} 年</b>（利率 ${(r.o.rate*100).toFixed(2)}%）<br><span style="color:var(--c-p)">■</span> 本金 ${money(r.o.prin)}${r.o.extra?' + 多还 '+money(r.o.extra):''}<br><span style="color:var(--c-i)">■</span> 利息 ${money(r.o.int)}<br>年底欠 <b>${money(r.o.bal)}</b>`});
+  $('tb').innerHTML=Y.map(o=>`<tr><td>${o.k+1}</td><td>${(o.rate*100).toFixed(2)}%</td><td>${m2(o.pay)}</td><td>${m2(o.prin)}</td><td>${m2(o.int)}</td><td>${o.extra?m2(o.extra):'–'}</td><td>${m2(o.bal)}</td></tr>`).join('');
+  // costs
+  const first=$('first').checked&&price<=500000,disc=Math.min(100,Math.max(0,num('lawdisc',0)))/100;
+  const mot=first?0:motDuty(price),ld=first?0:L*.005,lf1=legalFee(price)*(1-disc)*1.08,lf2=L?legalFee(L)*(1-disc)*1.08:0,oth=num('other',0),down=price-L;
+  const items=[['首期',down],['买卖合约（SPA）律师费（含 8% 服务税）',lf1],['产业转让（MOT）印花税'+(first?'（首购屋豁免）':''),mot],['贷款合约律师费（含 8% 服务税）',lf2],['贷款合约印花税'+(first?'（首购屋豁免）':''),ld],['其他',oth]];
+  $('costs').innerHTML=items.map(([k,v])=>`<tr><td>${k}</td><td>${money(v)}</td></tr>`).join('')+`<tr class="tot"><td>大约要准备</td><td>${money(items.reduce((s,i)=>s+i[1],0))}</td></tr>`;
+  // DSR
+  const net=num('net',0),com=num('commit',0);
+  if(net>0){const d=(R.firstPay+com)/net*100;$('dsr-t').innerHTML=`DSR <b>${d.toFixed(0)}%</b>　${d<=60?'<span class="pos">多数银行可以接受</span>':d<=70?'偏高，看银行和收入':'<span class="neg">太高，可能批不到这个数目</span>'}`;$('dsr-b').style.width=Math.min(100,d)+'%';$('dsr-b').className=d>60?'hi':''}
+  else{$('dsr-t').textContent='填每月净收入就会算。';$('dsr-b').style.width='0'}
+}
+
+/* ---------- OPR changes and lump sums (kept in localStorage, not by nav.js) ---------- */
+function renderLists(){
+  $('evs').innerHTML=X.evs.map((e,i)=>`<div class="ev"><label>从这个月起<input type="month" data-l="evs" data-i="${i}" data-k="at" value="${e.at||''}" data-noremember></label><label>OPR 变动 %<input type="number" step="0.25" inputmode="decimal" data-l="evs" data-i="${i}" data-k="d" value="${e.d}" data-noremember></label><button type="button" class="x" data-del="evs" data-i="${i}" aria-label="删除">✕</button></div>`).join('');
+  $('lumps').innerHTML=X.lumps.map((e,i)=>`<div class="ev"><label>月份<input type="month" data-l="lumps" data-i="${i}" data-k="at" value="${e.at||''}" data-noremember></label><label>金额 RM<input type="number" inputmode="decimal" data-l="lumps" data-i="${i}" data-k="amt" value="${e.amt||''}" data-noremember></label><button type="button" class="x" data-del="lumps" data-i="${i}" aria-label="删除">✕</button></div>`).join('');
+}
+document.addEventListener('input',ev=>{const t=ev.target;if(t.dataset.l){X[t.dataset.l][+t.dataset.i][t.dataset.k]=t.value;saveX();calc()}});
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-del]');if(b){X[b.dataset.del].splice(+b.dataset.i,1);saveX();renderLists();calc()}});
+const inYear=(k,mo)=>{const d=new Date();return`${d.getFullYear()+k}-${String(mo).padStart(2,'0')}`};
+$('ev-add').onclick=()=>{X.evs.push({at:inYear(1,1),d:'0.25'});saveX();renderLists();calc()};
+for(const b of document.querySelectorAll('[data-q]'))b.onclick=()=>{X.evs.push({at:inYear(1,3),d:b.dataset.q});saveX();renderLists();calc()};
+$('lp-add').onclick=()=>{X.lumps.push({at:inYear(1,1),amt:'10000'});saveX();renderLists();calc()};
+$('mode').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;$('adjMode').value=b.dataset.m;syncMode();calc()});
+function syncMode(){for(const b of $('mode').children)b.setAttribute('aria-pressed',b.dataset.m===$('adjMode').value)}
+for(const e of document.querySelectorAll('main input:not([data-l]),main select'))e.addEventListener('input',calc);
+addEventListener('remember-reset',()=>{X={evs:[],lumps:[]};saveX();setTimeout(()=>{if(!$('start').value)$('start').value=nextMonth();renderLists();syncMode();calc()},0)});
+let rw=0;addEventListener('resize',()=>{const w=$('chart-bal').clientWidth;if(w!==rw){rw=w;calc()}});
+addEventListener('load',()=>{syncMode();calc()});
+renderLists();syncMode();calc();
+</script>
+</body>
+</html>
