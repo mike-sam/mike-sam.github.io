@@ -25,7 +25,8 @@
     <label>放几年<input type="number" id="years" value="20" min="1" max="60" inputmode="numeric"></label>
     <label>每年物价上涨 %<input type="number" id="infl" value="2.5" step="0.5" inputmode="decimal"></label>
   </div>
-  <label class="chk" style="margin-top:10px"><input type="checkbox" id="real">换成今天的钱（扣掉物价上涨）</label>
+  <label class="chk" style="margin-top:10px"><input type="checkbox" id="real">按今天的购买力看（扣掉物价上涨）</label>
+  <p class="note" id="real-n"></p>
 </div>
 
 <div class="card">
@@ -71,6 +72,8 @@ function calc(){
   const best=S.slice().sort((a,b)=>b.values[years]-a.values[years])[0];
   $('o-note').textContent=`${years} 年一共存入 ${money(put(years))}。`+(real?` 扣掉每年 ${(inf*100).toFixed(1)}% 的物价上涨后，回酬低于物价上涨的方式其实是在变少。`:` ${best.name}最多，比放着多 ${money(best.values[years]-cash)}。`);
 }
+function realNote(){const y=Math.max(1,Math.round(num('years',20))),i=num('infl',0);$('real-n').textContent=`东西每年涨价 ${i}%，${y} 年后的 RM100 只买得到今天 RM${(100/Math.pow(1+i/100,y)).toFixed(0)} 的东西。勾选后，所有金额都换算成今天的购买力：回酬比物价上涨低的方式，数字虽然变大，其实是在缩水。`}
+document.addEventListener('input',realNote);realNote();
 for(const e of document.querySelectorAll('main input'))e.addEventListener('input',calc);
 let rw=0;addEventListener('resize',()=>{const w=$('chart').clientWidth;if(w!==rw){rw=w;calc()}});
 addEventListener('remember-reset',()=>setTimeout(calc,0));addEventListener('load',calc);calc();
