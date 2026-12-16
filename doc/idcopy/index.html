@@ -87,11 +87,15 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
     <label>间距 mm<input type="number" id="gap" value="10" min="0" max="60" inputmode="decimal"></label>
     <label class="chk"><input type="checkbox" id="lines">显示裁切线（细灰框，沿线剪下）</label>
     <label class="chk"><input type="checkbox" id="gray">黑白</label>
+    <label class="chk"><input type="checkbox" id="ruler">印 10 cm 测量线（量一下打印机有没有缩放）</label>
+    <label class="chk"><input type="checkbox" id="compOn">打印补偿（打印机会缩小时用）</label>
+    <label id="l-comp" hidden>放大 <span id="compv">103%</span><input type="range" id="compPct" min="90" max="110" step="0.5" value="103" style="accent-color:var(--acc);min-height:32px"></label>
   </div>
   <div class="opts" style="margin-top:10px">
     <label>PDF 文件名<input type="text" id="name" autocomplete="off" autocorrect="off" spellcheck="false"></label>
   </div>
   <div class="row" style="margin-top:12px"><button class="btn pri" type="button" id="save">⬇ 存成 A4 PDF</button><span class="note" id="msg" style="margin:0"></span></div>
+  <p class="note" id="comp-n" hidden></p>
   <p class="note">打印时请选「实际大小 / 100%」，不要选「缩放至符合页面」，印出来才是真的 8.56 × 5.4 cm。</p>
 </div>
 </main>
@@ -313,7 +317,14 @@ function inkFor(c,fx,fy,fw,fh){
 }
 function grayOf(c){if(!$('gray').checked)return c;const o=cv_(c.width,c.height),x=o.getContext('2d');x.filter='grayscale(1)';x.drawImage(c,0,0);return o}
 // paint the whole page onto a canvas at pxPerMm
+// the whole page, enlarged or shrunk around its centre when 打印补偿 is on (the ruler too, so it still measures true)
 function paint(ctx,k){
+  if(!$('compOn').checked)return paintRaw(ctx,k);
+  const f=(+$('compPct').value||100)/100,t=cv_(ctx.canvas.width,ctx.canvas.height);paintRaw(t.getContext('2d'),k);
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height);
+  ctx.drawImage(t,(1-f)/2*t.width,(1-f)/2*t.height,t.width*f,t.height*f);
+}
+function paintRaw(ctx,k){
   ctx.fillStyle='#fff';ctx.fillRect(0,0,210*k,297*k);
   const L=layout(),wm=$('wm').value.trim(),o0=wmOpts(),auto=wm&&o0.color==='auto';
   const layer=auto?cv_(ctx.canvas.width,ctx.canvas.height):null,wmCtx=auto?layer.getContext('2d'):ctx,wmO=auto?{...o0,color:'0,0,0'}:o0;
@@ -326,6 +337,12 @@ function paint(ctx,k){
   }
   if(wm&&$('wmWhere').value==='page')WM.draw(wmCtx,{x:0,y:0,w:210*k,h:297*k},wmO);
   if(layer)WM.adapt(ctx,layer);
+  if($('ruler').checked){   // 10 cm with centimetre ticks, centred near the bottom
+    const y=(297-16)*k,x0=55*k,x1=155*k;ctx.strokeStyle='#000';ctx.fillStyle='#000';ctx.lineWidth=Math.max(1,.25*k);
+    ctx.beginPath();ctx.moveTo(x0,y);ctx.lineTo(x1,y);for(let i=0;i<=20;i++){const x=x0+i*5*k,h=(i%2?1.2:2.5)*k;ctx.moveTo(x,y);ctx.lineTo(x,y-h)}ctx.stroke();
+    ctx.font=`${2.6*k}px -apple-system,"PingFang SC","Noto Sans SC",sans-serif`;ctx.textAlign='center';ctx.textBaseline='top';
+    ctx.fillText('这条线印出来应该刚好 10 cm（短一点 = 打印机缩小了）',105*k,y+1.2*k);
+  }
 }
 function drawA4(){const c=$('a4');paint(c.getContext('2d'),c.width/210);saveSoon()}
 let bd=null,suppressZoom=false;
@@ -372,7 +389,7 @@ for(const id of['lines','gray','wmWhere','wmC','wmS','wmZ'])$(id).addEventListen
 /* ---------- kept across reloads, on this device only (IndexedDB "doc-idcopy") ---------- */
 const IDB=()=>new Promise((ok,no)=>{const r=indexedDB.open('doc-idcopy',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 async function kv(mode,fn){const d=await IDB();return new Promise((ok,no)=>{const t=d.transaction('kv',mode),q=fn(t.objectStore('kv'));t.oncomplete=()=>{d.close();ok(q&&q.result)};t.onerror=()=>no(t.error)})}
-const OPT_IDS=['wmOx','wmOy','wmR','wm','wmWhere','wmS','wmZ','wmA','wmC','wmK','margin','gap','lines','gray'];
+const OPT_IDS=['ruler','compOn','compPct','wmOx','wmOy','wmR','wm','wmWhere','wmS','wmZ','wmA','wmC','wmK','margin','gap','lines','gray'];
 let ready=false,saveT=0;
 function saveSoon(){if(!ready)return;clearTimeout(saveT);saveT=setTimeout(saveNow,700)}
 async function saveNow(){
@@ -397,7 +414,7 @@ $('reset').onclick=async()=>{if(!confirm('清掉全部照片和设置，从头�
 restore().then(()=>{
   renderSlots();for(const s of slots)if(s.src){drawEditor(s);warp(s)}
   $('wmAv').textContent=$('wmA').value+'%';$('wmZv').textContent=$('wmZ').value+'%';$('wmRv').textContent=$('wmR').value+'°';syncCorner();
-  WM.resync();ready=true;drawA4();
+  WM.resync();syncComp();ready=true;drawA4();
 });
 $('wmA').addEventListener('input',()=>{$('wmAv').textContent=$('wmA').value+'%';drawA4()});
 $('wmZ').addEventListener('input',()=>{$('wmZv').textContent=$('wmZ').value+'%';drawA4()});
@@ -407,7 +424,12 @@ const ANG_DEF={diag:35,tile:30,corner:45};let lastStyle=$('wmS').value;
 $('wmS').addEventListener('change',()=>{const st=$('wmS').value;if(st!==lastStyle&&ANG_DEF[st]!=null){$('wmR').value=ANG_DEF[st];$('wmRv').textContent=$('wmR').value+'°'}lastStyle=st;drawA4()});
 function syncCorner(){$('l-pos').hidden=$('wmS').value!=='corner';showPos();$('l-ang').hidden=!/^(diag|tile|corner)$/.test($('wmS').value);$('l-corner').hidden=$('wmS').value!=='corner'}
 $('wmS').addEventListener('change',syncCorner);$('wm').addEventListener('input',syncCorner);syncCorner();
-WM.resets(['wmWhere','wmS','wmZ','wmR','wmA','wmC','wmK','margin','gap'],{wmR:()=>ANG_DEF[$('wmS').value]??35});
+WM.resets(['compPct','wmWhere','wmS','wmZ','wmR','wmA','wmC','wmK','margin','gap'],{wmR:()=>ANG_DEF[$('wmS').value]??35});
+function syncComp(){const on=$('compOn').checked,f=+$('compPct').value;$('l-comp').hidden=!on;$('compv').textContent=f+'%';
+  $('comp-n').hidden=!on;$('comp-n').textContent=`整页放大 ${f}%：例如证件印出来只有 83 mm，就设 85.6 ÷ 83 ≈ 103%。量测量线最准：印出来 9.7 cm 就设 100 ÷ 9.7 ≈ 103%。`}
+for(const id of['ruler','compOn'])$(id).addEventListener('change',()=>{syncComp();drawA4()});
+$('compPct').addEventListener('input',()=>{syncComp();drawA4()});
+syncComp();
 </script>
 </body>
 </html>
