@@ -170,7 +170,7 @@ const KIND={
 };
 function addItem(t){
   const at=nextMonth(),it={t};
-  if(t==='rate'){it.at=at;it.d='0.25'}
+  if(t==='rate'){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()+3);it.at=ym(d);it.d='0.25'}  // a few months out, not on top of a new loan's first payment
   if(t==='extra'){it.amt='500';it.every='1';it.from=at;it.to=''}
   if(t==='once'){it.amt='10000';it.at=at}
   if(t==='pay'){it.amt='3500';it.from=at;it.to=''}
