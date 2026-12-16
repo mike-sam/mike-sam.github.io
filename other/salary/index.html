@@ -3,37 +3,79 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>薪水到手：扣 EPF、SOCSO、EIS、PCB 后实拿多少</title>
+<title>薪水到手：马来西亚 EPF / PCB、新加坡 CPF，实拿多少</title>
 <meta name="nav-title" content="薪水到手">
 <link rel="stylesheet" href="/other/lib/base.css?v=2">
 <style>
 .pay td:first-child{white-space:normal}
 .pay td.m{color:var(--mut)}
 .split i{transition:flex .2s}
+[hidden]{display:none!important}
+.cmp{display:grid;grid-template-columns:1fr auto auto;gap:4px 14px;font-size:14px;font-variant-numeric:tabular-nums}
+.cmp .h{color:var(--mut);font-size:12px}.cmp .r{text-align:right}
+.w{font-size:14px;padding:9px 12px;border-radius:10px;background:color-mix(in srgb,var(--bad) 12%,var(--pan));border:1px solid color-mix(in srgb,var(--bad) 40%,transparent);margin:10px 0 0}
 </style>
 </head>
 <body>
 <main>
 <h1>薪水到手</h1>
-<p class="sub">月薪扣掉 EPF、SOCSO、EIS 和每月扣税（PCB）后实拿多少，老板那边总共要付多少。</p>
+<p class="sub">在马来西亚或新加坡上班：扣掉公积金、社险和税之后实拿多少，老板总共付多少。</p>
 
 <div class="card">
   <div class="grid">
-    <label>月薪 RM（底薪 + 固定津贴）<input type="number" id="wage" value="5000" min="0" inputmode="decimal"></label>
+    <label>在哪里工作<select id="country"><option value="my">马来西亚</option><option value="sg">新加坡</option></select></label>
+    <label id="l-myst">身份<select id="mySt"><option value="local">马来西亚公民 / PR</option><option value="foreign">外籍员工</option></select></label>
+    <label id="l-sgst" hidden>身份<select id="sgSt"><option value="sc">新加坡公民</option><option value="pr">新加坡 PR</option><option value="ep">Employment Pass</option><option value="sp">S Pass</option><option value="wp">Work Permit</option></select></label>
     <label>年龄<input type="number" id="age" value="30" min="15" max="80" inputmode="numeric"></label>
-    <label>EPF 员工供款<select id="eeRate"><option value="0.11">11%（标准）</option><option value="0.12">12%</option><option value="0.13">13%</option><option value="0.15">15%</option><option value="0.2">20%</option></select></label>
-    <label>每年花红（几个月）<input type="number" id="bonus" value="0" min="0" step="0.5" inputmode="decimal"></label>
-    <label class="chk" style="align-self:end;padding-bottom:10px"><input type="checkbox" id="spouse">配偶没有收入</label>
-    <label>18 岁以下孩子<input type="number" id="kids" value="0" min="0" max="12" inputmode="numeric"></label>
+    <label id="l-prsince" hidden>成为 PR 的年月<input type="month" id="prSince"></label>
+    <label id="l-prmode" hidden>PR 头两年的 CPF<select id="prMode"><option value="gg">默认（雇主、员工都按递增费率）</option><option value="fg">雇主全额、员工递增</option><option value="ff">双方全额（已申请）</option></select></label>
+    <label class="chk" id="l-res" hidden style="align-self:end;padding-bottom:10px"><input type="checkbox" id="resident" checked>今年在这里工作满 183 天</label>
+  </div>
+  <p class="note" id="st-note"></p>
+</div>
+
+<div class="card">
+  <h2>每月收入</h2>
+  <div class="grid">
+    <label>底薪<input type="number" id="wage" value="5000" min="0" inputmode="decimal"></label>
+    <label>固定津贴<input type="number" id="allow" value="0" min="0" inputmode="decimal"></label>
+    <label>佣金 / 奖励（每月平均）<input type="number" id="comm" value="0" min="0" inputmode="decimal"></label>
+    <label>加班费（每月平均）<input type="number" id="ot" value="0" min="0" inputmode="decimal"></label>
+    <label>每年花红（几个月底薪）<input type="number" id="bonus" value="0" min="0" step="0.5" inputmode="decimal"></label>
+    <label id="l-ee">EPF 员工供款<select id="eeRate"><option value="0.11">11%（标准）</option><option value="0.12">12%</option><option value="0.13">13%</option><option value="0.15">15%</option><option value="0.2">20%</option></select></label>
+  </div>
+  <div id="my-only">
+    <label class="chk" style="margin-top:12px"><input type="checkbox" id="under">公司只申报一部分（EPF / SOCSO / LHDN 上的薪水比实际少）</label>
+    <div class="grid" id="under-box" hidden style="margin-top:10px">
+      <label>公司申报的月薪<input type="number" id="declared" min="0" inputmode="decimal" placeholder="例如 2000"></label>
+    </div>
+    <div class="grid" style="margin-top:10px">
+      <label class="chk"><input type="checkbox" id="spouse">配偶没有收入</label>
+      <label>18 岁以下孩子<input type="number" id="kids" value="0" min="0" max="12" inputmode="numeric"></label>
+    </div>
+  </div>
+  <div id="sg-only" hidden class="grid" style="margin-top:10px">
+    <label>自助会捐款<select id="shg"><option value="">不用 / 不算</option><option value="cdac">CDAC（华人）</option><option value="mbmf">MBMF（回教徒）</option><option value="sinda">SINDA（印度人）</option><option value="ecf">ECF（欧亚裔）</option></select></label>
+    <label id="l-levy" hidden>老板的外劳税（levy）S$ / 月<input type="number" id="levy" value="0" min="0" inputmode="decimal"></label>
+    <label>其他税务减免 S$ / 年<input type="number" id="sgRelief" value="0" min="0" inputmode="decimal"></label>
+    <label>1 新币 = 几令吉<input type="number" id="fx" value="3.30" step="0.01" inputmode="decimal"></label>
   </div>
 </div>
 
 <div class="card">
   <div class="big">每月实拿 <b id="o-net"></b></div>
+  <div class="note" id="o-fx" style="margin-top:0"></div>
   <div class="split" id="sp" aria-hidden="true"></div>
-  <div class="lg" style="margin-top:8px"><span><i style="background:var(--c-p)"></i>实拿</span><span><i style="background:var(--c-n)"></i>EPF</span><span><i style="background:var(--mut)"></i>SOCSO + EIS</span><span><i style="background:var(--c-i)"></i>PCB</span></div>
+  <div class="lg" style="margin-top:8px" id="lg"></div>
   <div class="tw" style="max-height:none"><table class="pay"><tbody id="tb"></tbody></table></div>
   <p class="note" id="o-note"></p>
+  <div id="warn"></div>
+</div>
+
+<div class="card" id="cmp-card" hidden>
+  <h2>少报 vs 照实申报</h2>
+  <div class="cmp" id="cmp"></div>
+  <p class="note" id="cmp-note"></p>
 </div>
 
 <div class="card">
@@ -41,10 +83,10 @@
   <div class="out">
     <div class="kv"><span>年收入（含花红）</span><b id="y-gross"></b></div>
     <div class="kv"><span>一年实拿</span><b id="y-net"></b></div>
-    <div class="kv"><span>存进 EPF（你 + 老板）</span><b id="y-epf"></b></div>
-    <div class="kv"><span>一年扣的税（估计）</span><b id="y-tax"></b></div>
+    <div class="kv"><span id="l-y-fund">存进公积金（你 + 老板）</span><b id="y-epf"></b></div>
+    <div class="kv"><span>一年的税（估计）</span><b id="y-tax"></b></div>
   </div>
-  <p class="note">税额是按这个月薪做一整年估算的，只计了个人、EPF、SOCSO、配偶和孩子的减免；其他减免（保险、医药、生活方式等）请用<a href="/other/tax/">个人所得税</a>页面算，通常会退回一些。</p>
+  <p class="note" id="y-note"></p>
 </div>
 
 <p class="src" id="src"></p>
@@ -56,34 +98,150 @@ const $=id=>document.getElementById(id);
 const m2=v=>v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const money=v=>Math.round(v).toLocaleString('en-US');
 const num=(id,d)=>{const v=parseFloat($(id).value);return isFinite(v)?v:d};
-function calc(){
-  const w=Math.max(0,num('wage',0)),age=num('age',30),eeRate=age>=60?0:+$('eeRate').value;
-  const epf=MY.epf(w,age,{eeRate}),so=MY.socso(w,age),ei=MY.eis(w,age);
-  const bonusM=Math.max(0,num('bonus',0)),bonus=w*bonusM;
-  const o={epfMonthly:epf.ee,socsoMonthly:so.ee+ei.ee,spouse:$('spouse').checked,kids:Math.max(0,Math.round(num('kids',0)))};
-  const base=MY.pcbEstimate(w,o),withB=MY.pcbEstimate(w,{...o,bonus,epfBonus:Math.ceil(bonus*epf.eeRate)});
-  const pcb=Math.round(base.monthly*20)/20,bonusTax=Math.max(0,withB.yearTax-base.yearTax);
-  const net=w-epf.ee-so.ee-ei.ee-pcb;
-  $('o-net').textContent='RM '+m2(net);
-  const parts=[[net,'var(--c-p)'],[epf.ee,'var(--c-n)'],[so.ee+ei.ee,'var(--mut)'],[pcb,'var(--c-i)']];
-  $('sp').innerHTML=parts.filter(p=>p[0]>0).map(p=>`<i style="background:${p[1]};flex:${p[0]}"></i>`).join('');
-  $('tb').innerHTML=[
-    ['月薪',w,''],
-    [`EPF（${Math.round(epf.eeRate*100)}%）`,-epf.ee,''],
-    ['SOCSO',-so.ee,''],['EIS',-ei.ee,''],
-    ['PCB 每月扣税（估计）',-pcb,''],
-  ].map(([k,v])=>`<tr><td><span class="sw" style="background:${k.startsWith('EPF')?'var(--c-n)':k.startsWith('PCB')?'var(--c-i)':k==='月薪'?'transparent':'var(--mut)'}"></span>${k}</td><td>${v<0?'− ':''}${m2(Math.abs(v))}</td></tr>`).join('')
-  +`<tr class="tot"><td>实拿</td><td>${m2(net)}</td></tr>`
-  +`<tr><td class="m" colspan="2" style="text-align:left;padding-top:14px">老板另外付</td></tr>`
-  +`<tr><td>EPF（${Math.round(epf.erRate*100)}%）</td><td>${m2(epf.er)}</td></tr><tr><td>SOCSO</td><td>${m2(so.er)}</td></tr><tr><td>EIS</td><td>${m2(ei.er)}</td></tr>`
-  +`<tr class="tot"><td>老板每月总成本</td><td>${m2(w+epf.er+so.er+ei.er)}</td></tr>`;
-  $('o-note').textContent=`每 RM100 月薪，你拿到 RM${(net/w*100||0).toFixed(0)}。`+(age>=60?' 60 岁以上：员工不必缴 EPF、EIS，SOCSO 只有老板缴（工伤保障）。':'')+(w>6000?' SOCSO 和 EIS 只算到 RM6,000，超过的部分不扣。':'')+(bonus?` 花红 ${money(bonus)} 那个月另扣 EPF ${money(Math.ceil(bonus*epf.eeRate))}、税大约 ${money(bonusTax)}。`:'');
-  const yG=w*12+bonus,yEpf=(epf.ee+epf.er)*12+Math.ceil(bonus*epf.eeRate)+Math.ceil(bonus*epf.erRate),yTax=withB.yearTax;
-  $('y-gross').textContent=money(yG);$('y-net').textContent=money(yG-(epf.ee*12+Math.ceil(bonus*epf.eeRate))-(so.ee+ei.ee)*12-yTax);
-  $('y-epf').textContent=money(yEpf);$('y-tax').textContent=money(yTax);
+
+/* ================= Singapore ================= */
+const SG={asOf:'2026-12-16',owCeil:8000,awCeilYear:102000};
+// full rates from 1 Jan 2026 by age: [max age, employer, employee, employee phase-in factor for wages S$500–750]
+SG.full=[[55,.17,.20,.6],[60,.16,.18,.54],[65,.125,.125,.375],[70,.09,.075,.225],[Infinity,.075,.05,.15]];
+// SPR graduated (G/G) rates, 1st and 2nd year: [max age, employer, employee]
+SG.grad={1:[[60,.04,.05],[Infinity,.035,.05]],2:[[55,.09,.15],[60,.06,.125],[65,.035,.075],[Infinity,.035,.05]]};
+const band=(t,age)=>t.find(r=>age<=r[0]);
+function sgRates(age,prYear,mode){
+  const f=band(SG.full,age);let er=f[1],ee=f[2];
+  if(prYear&&prYear<3&&mode!=='ff'){const g=band(SG.grad[prYear],age);ee=g[2];er=mode==='fg'?f[1]:g[1]}
+  return{er,ee,phase:f[3]};
 }
-$('src').textContent=`费率查于 ${MY.asOf}：EPF 员工 11%、老板 13%（月薪 RM5,000 以下）/ 12%；SOCSO 员工 0.5%、老板 1.75%，EIS 各 0.2%，都只算到 RM6,000（2024 年 10 月起）；所得税用 ${MY.ya} 税率。PCB 是估算，实际以 LHDN 的计算和公司薪资系统为准。`;
+function sgCpf(ow,age,prYear,mode){
+  const R=sgRates(age,prYear,mode),w=Math.min(ow,SG.owCeil);
+  if(w<=50)return{er:0,ee:0,R};
+  const er=Math.round(w*R.er);
+  // employee share is phased in between S$500 and S$750 (scaled down the same way for PR graduated rates)
+  let ee=0;if(w>750)ee=Math.floor(w*R.ee);else if(w>500)ee=Math.floor(R.phase*(w-500)*R.ee/band(SG.full,age)[2]);
+  return{er,ee,R};
+}
+// resident income tax (YA 2024 onwards)
+SG.brackets=[[20000,0],[30000,.02],[40000,.035],[80000,.07],[120000,.115],[160000,.15],[200000,.18],[240000,.19],[280000,.195],[320000,.20],[500000,.22],[1000000,.23],[Infinity,.24]];
+SG.tax=ci=>{let t=0,lo=0;for(const[hi,r]of SG.brackets){if(ci>lo)t+=(Math.min(ci,hi)-lo)*r;lo=hi}return t};
+// self-help group contributions (monthly, by total wages)
+SG.shg={cdac:[[2000,.5],[3500,1],[5000,1.5],[7500,2],[Infinity,3]],mbmf:[[1000,3],[2000,4.5],[3000,6.5],[4000,15],[6000,19.5],[8000,22],[10000,24],[Infinity,26]],sinda:[[1000,1],[1500,3],[2500,5],[4500,7],[7500,9],[10000,12],[15000,18],[Infinity,30]],ecf:[[1000,2],[1500,4],[2500,6],[4000,9],[7000,12],[10000,16],[Infinity,20]]};
+const sdl=w=>Math.min(11.25,Math.max(2,w*.0025));
+
+function prYearNow(){const s=$('prSince').value;const a=/^(\d{4})-(\d{1,2})/.exec(s||'');if(!a)return 3;const d=new Date(),mo=(d.getFullYear()-+a[1])*12+(d.getMonth()+1-+a[2]);return mo<12?1:mo<24?2:3}
+
+/* ================= views ================= */
+function syncUi(){
+  const sg=$('country').value==='sg',st=$('sgSt').value,mySt=$('mySt').value;
+  $('l-myst').hidden=sg;$('l-sgst').hidden=!sg;$('my-only').hidden=sg;$('sg-only').hidden=!sg;$('l-ee').hidden=sg;
+  $('l-prsince').hidden=$('l-prmode').hidden=!(sg&&st==='pr');
+  const pass=sg&&/^(ep|sp|wp)$/.test(st);$('l-res').hidden=!(pass||(!sg&&mySt==='foreign'));$('l-levy').hidden=!(sg&&/^(sp|wp)$/.test(st));
+  $('under-box').hidden=!$('under').checked;
+  let n='';
+  if(sg&&st==='pr'){const y=prYearNow();n=`PR 第 ${y>=3?'3 年以后（全额 CPF）':y+' 年（CPF 递增费率）'}。头两年的费率比较低，第 3 年起和公民一样。`}
+  else if(pass)n='工作准证没有 CPF。'+(st==='ep'?'':'老板要另付外劳税（levy），金额看行业和配额。')+' 新加坡没有每月扣税，税是隔年一次缴；这里换算成每月，方便你预留。';
+  else if(sg)n='新加坡没有每月扣税（PCB），税是隔年一次缴；这里换算成每月，方便你预留。';
+  else if(mySt==='foreign')n='外籍员工：2025 年 10 月起 EPF 员工、老板各缴 2%；SOCSO 只有老板缴工伤保险；没有 EIS。在马来西亚一年不满 182 天的非居民，税率是 30%，没有减免。';
+  $('st-note').textContent=n;
+}
+
+function calcMY(){
+  const age=num('age',30),foreign=$('mySt').value==='foreign',resident=foreign?$('resident').checked:true;
+  const basic=Math.max(0,num('wage',0)),allow=Math.max(0,num('allow',0)),comm=Math.max(0,num('comm',0)),ot=Math.max(0,num('ot',0));
+  const gross=basic+allow+comm+ot,bonus=basic*Math.max(0,num('bonus',0));
+  const under=$('under').checked&&$('declared').value!=='';
+  const declared=under?Math.min(gross,Math.max(0,num('declared',0))):gross;
+  function deduct(dec){
+    // EPF is not charged on overtime; SOCSO / EIS and tax are
+    const epfBase=Math.max(0,dec-(under?Math.max(0,dec-(basic+allow+comm)):ot));
+    let epf;
+    if(foreign)epf={ee:Math.ceil(epfBase*.02),er:Math.ceil(epfBase*.02),eeRate:.02,erRate:.02};
+    else epf=MY.epf(epfBase,age,{eeRate:age>=60?0:+$('eeRate').value});
+    const so=foreign?{ee:0,er:Math.ceil(Math.min(dec,6000)*.0125*20)/20}:MY.socso(dec,age),ei=foreign?{ee:0,er:0}:MY.eis(dec,age);
+    let pcb,yearTax;
+    const o={epfMonthly:epf.ee,socsoMonthly:so.ee+ei.ee,spouse:$('spouse').checked,kids:Math.max(0,Math.round(num('kids',0)))};
+    const bon=dec===gross?bonus:bonus*(dec/gross||0);
+    if(resident){const b=MY.pcbEstimate(dec,{...o,bonus:bon,epfBonus:Math.ceil(bon*epf.eeRate)});yearTax=b.yearTax;pcb=Math.round(MY.pcbEstimate(dec,o).monthly*20)/20}
+    else{yearTax=(dec*12+bon)*.30;pcb=dec*.30}
+    return{epf,so,ei,pcb,yearTax,bon};
+  }
+  const D=deduct(declared);
+  const net=gross-D.epf.ee-D.so.ee-D.ei.ee-D.pcb;
+  const rows=[['底薪',basic],allow?['固定津贴',allow]:null,comm?['佣金 / 奖励',comm]:null,ot?['加班费（不用缴 EPF）',ot]:null,
+    [`EPF（${Math.round(D.epf.eeRate*100)}%）`,-D.epf.ee,'var(--c-n)'],['SOCSO',-D.so.ee,'var(--mut)'],['EIS',-D.ei.ee,'var(--mut)'],[resident?'PCB 每月扣税（估计）':'PCB（非居民 30%）',-D.pcb,'var(--c-i)']].filter(Boolean);
+  const emp=[[`EPF（${Math.round(D.epf.erRate*100)}%）`,D.epf.er],[foreign?'SOCSO（工伤 1.25%）':'SOCSO',D.so.er],['EIS',D.ei.er]];
+  const res={cur:'RM',gross,net,rows,emp,parts:[[net,'var(--c-p)','实拿'],[D.epf.ee,'var(--c-n)','EPF'],[D.so.ee+D.ei.ee,'var(--mut)','SOCSO + EIS'],[D.pcb,'var(--c-i)','PCB']],
+    empCost:gross+D.epf.er+D.so.er+D.ei.er,yGross:gross*12+bonus,yFund:(D.epf.ee+D.epf.er)*12+Math.ceil(D.bon*D.epf.eeRate)+Math.ceil(D.bon*D.epf.erRate),yTax:D.yearTax,fundName:'存进 EPF（你 + 老板）',
+    yNet:gross*12+bonus-(D.epf.ee*12+Math.ceil(D.bon*D.epf.eeRate))-(D.so.ee+D.ei.ee)*12-D.yearTax};
+  const notes=[`每 RM100 收入，你拿到 RM${(net/gross*100||0).toFixed(0)}。`];
+  if(age>=60&&!foreign)notes.push('60 岁以上：员工不必缴 EPF、EIS，SOCSO 只有老板缴（工伤保障）。');
+  if(declared>6000||gross>6000)notes.push('SOCSO 和 EIS 只算到 RM6,000。');
+  if(bonus)notes.push(`花红 ${money(bonus)} 那个月另扣 EPF 和税。`);
+  if(under)notes.push(`公司只申报 RM${money(declared)}，扣款都按这个数目算；其余 RM${money(gross-declared)} 没有 EPF、SOCSO 保障。`);
+  res.notes=notes;
+  // under-declared: compare with declaring everything
+  if(under&&declared<gross){
+    const F=deduct(gross),netF=gross-F.epf.ee-F.so.ee-F.ei.ee-F.pcb;
+    const lostEr=(F.epf.er-D.epf.er)*12,lostAll=(F.epf.ee+F.epf.er-D.epf.ee-D.epf.er)*12;
+    let fut=0;for(let y=0;y<20;y++)fut=(fut+lostAll)*1.055;
+    res.cmp={rows:[['每月实拿',net,netF],['你的 EPF（每月）',D.epf.ee,F.epf.ee],['老板的 EPF（每月）',D.epf.er,F.epf.er],['SOCSO + EIS（你，每月）',D.so.ee+D.ei.ee,F.so.ee+F.ei.ee],['PCB（每月）',D.pcb,F.pcb],['一年的税',D.yearTax,F.yearTax]],
+      note:`少报让你每月多拿 RM${m2(net-netF)}，但老板每年少替你存 RM${money(lostEr)} 进 EPF；连你自己那份，一年少存 RM${money(lostAll)}，20 年后（按 5.5% 股息）大约少了 RM${money(fut)}。SOCSO 赔偿和 EIS 失业津贴也按申报的薪水算，出事时拿得少。没申报的收入照法律还是要报税。`};
+  }
+  return res;
+}
+
+function calcSG(){
+  const age=num('age',30),st=$('sgSt').value,pass=/^(ep|sp|wp)$/.test(st),prY=st==='pr'?prYearNow():0,mode=$('prMode').value;
+  const basic=Math.max(0,num('wage',0)),allow=Math.max(0,num('allow',0)),comm=Math.max(0,num('comm',0)),ot=Math.max(0,num('ot',0));
+  const ow=basic+allow+comm+ot,bonus=basic*Math.max(0,num('bonus',0)),resident=pass?$('resident').checked:true;
+  let cpf={er:0,ee:0},awCpf={er:0,ee:0},R=null;
+  if(!pass){
+    cpf=sgCpf(ow,age,prY,mode);R=cpf.R;
+    const awCeil=Math.max(0,SG.awCeilYear-Math.min(ow,SG.owCeil)*12),aw=Math.min(bonus,awCeil);
+    awCpf={er:Math.round(aw*R.er),ee:Math.floor(aw*R.ee)};
+  }
+  const shgT=SG.shg[$('shg').value],shg=!pass&&shgT?shgT.find(r=>ow<=r[0])[1]:0;
+  const yGross=ow*12+bonus,cpfYearEe=cpf.ee*12+awCpf.ee;
+  let tax;
+  if(resident){const relief=Math.min(80000,(age<55?1000:age<60?6000:8000)+cpfYearEe+Math.max(0,num('sgRelief',0)));tax=SG.tax(Math.max(0,yGross-relief))}
+  else tax=Math.max(yGross*.15,SG.tax(yGross));   // non-resident employment income: 15% or resident rates, whichever is higher
+  const taxM=tax/12,net=ow-cpf.ee-shg-taxM;
+  const rows=[['底薪',basic],allow?['固定津贴',allow]:null,comm?['佣金 / 奖励',comm]:null,ot?['加班费',ot]:null,
+    pass?null:[`CPF（${(R.ee*100).toFixed(1).replace(/\.0$/,'')}%${ow>SG.owCeil?'，只算到 S$8,000':''}）`,-cpf.ee,'var(--c-n)'],
+    shg?[`自助会捐款（${$('shg').selectedOptions[0].text.split('（')[0]}）`,-shg,'var(--mut)']:null,
+    [`所得税（${resident?'税务居民':'非居民'}，平均每月预留）`,-taxM,'var(--c-i)']].filter(Boolean);
+  const levy=/^(sp|wp)$/.test(st)?Math.max(0,num('levy',0)):0;
+  const emp=[pass?null:[`CPF（${(R.er*100).toFixed(1).replace(/\.0$/,'')}%）`,cpf.er],['技能发展税 SDL',sdl(ow)],levy?['外劳税 levy',levy]:null].filter(Boolean);
+  const notes=[`每 S$100 收入，你拿到 S$${(net/ow*100||0).toFixed(0)}（税已平均扣掉）。`];
+  if(!pass&&ow>SG.owCeil)notes.push(`CPF 只算到每月 S$8,000（2026 年起），超过的部分不扣。`);
+  if(bonus&&!pass)notes.push(`花红 S$${money(bonus)} 也要缴 CPF：你 S$${money(awCpf.ee)}、老板 S$${money(awCpf.er)}（一年所有薪水的 CPF 上限是 S$102,000）。`);
+  if(prY&&prY<3)notes.push(`PR 第 ${prY} 年：你 ${(R.ee*100).toFixed(1).replace(/\.0$/,'')}%、老板 ${(R.er*100).toFixed(1).replace(/\.0$/,'')}%；第 3 年起变成你 ${(band(SG.full,age)[2]*100)}%、老板 ${(band(SG.full,age)[1]*100)}%，实拿会少一些。`);
+  if(pass&&!resident)notes.push('非居民：薪水按 15% 或居民税率（取较高的）计税，没有减免。');
+  const fx=num('fx',0);
+  return{cur:'S$',gross:ow,net,rows,emp,fx,parts:[[net,'var(--c-p)','实拿'],[cpf.ee,'var(--c-n)','CPF'],[shg,'var(--mut)','自助会'],[taxM,'var(--c-i)','税']],
+    empCost:ow+cpf.er+sdl(ow)+levy,yGross,yFund:(cpf.ee+cpf.er)*12+awCpf.ee+awCpf.er,yTax:tax,fundName:'存进 CPF（你 + 老板）',
+    yNet:yGross-cpfYearEe-shg*12-tax,notes};
+}
+
+function calc(){
+  syncUi();
+  const sg=$('country').value==='sg',r=sg?calcSG():calcMY(),c=r.cur;
+  $('o-net').textContent=`${c} ${m2(r.net)}`;
+  $('o-fx').textContent=sg&&r.fx?`约 RM ${m2(r.net*r.fx)}（1 新币 = ${r.fx} 令吉）`:'';
+  $('sp').innerHTML=r.parts.filter(p=>p[0]>0).map(p=>`<i style="background:${p[1]};flex:${p[0]}"></i>`).join('');
+  $('lg').innerHTML=r.parts.filter(p=>p[0]>0).map(p=>`<span><i style="background:${p[1]}"></i>${p[2]}</span>`).join('');
+  $('tb').innerHTML=r.rows.map(([k,v,col])=>`<tr><td><span class="sw" style="background:${col||'transparent'}"></span>${k}</td><td>${v<0?'− ':''}${m2(Math.abs(v))}</td></tr>`).join('')
+    +`<tr class="tot"><td>实拿</td><td>${m2(r.net)}</td></tr><tr><td class="m" colspan="2" style="text-align:left;padding-top:14px">老板另外付</td></tr>`
+    +r.emp.map(([k,v])=>`<tr><td>${k}</td><td>${m2(v)}</td></tr>`).join('')+`<tr class="tot"><td>老板每月总成本</td><td>${m2(r.empCost)}</td></tr>`;
+  $('o-note').textContent=r.notes.join(' ');
+  $('cmp-card').hidden=!r.cmp;
+  if(r.cmp){$('cmp').innerHTML='<span class="h"></span><span class="h r">现在（少报）</span><span class="h r">照实申报</span>'+r.cmp.rows.map(([k,a,b])=>`<span>${k}</span><span class="r">${m2(a)}</span><span class="r">${m2(b)}</span>`).join('');$('cmp-note').textContent=r.cmp.note}
+  $('warn').innerHTML=!sg&&$('under').checked&&$('declared').value===''?'<p class="w">填“公司申报的月薪”才会比较。</p>':'';
+  $('y-gross').textContent=c+' '+money(r.yGross);$('y-net').textContent=c+' '+money(r.yNet);$('y-epf').textContent=c+' '+money(r.yFund);$('y-tax').textContent=c+' '+money(r.yTax);
+  $('l-y-fund').textContent=r.fundName;
+  $('y-note').innerHTML=sg?'新加坡的税是隔年报、一次缴（或分 12 期 GIRO）。只算了劳动所得减免、CPF 减免和你填的其他减免。':'税额按这个月薪做一整年估算，只计了个人、EPF、SOCSO、配偶和孩子的减免；其他减免（保险、医药、生活方式等）请用<a href="/other/tax/">个人所得税</a>页面算，通常会退回一些。';
+}
+$('src').textContent=`查于 2026-12-16。马来西亚：EPF 员工 11%、老板 13%（RM5,000 以下）/ 12%；外籍员工 2% + 2%（2025 年 10 月起）；SOCSO 0.5% / 1.75%、EIS 各 0.2%，算到 RM6,000；${MY.ya} 税率，PCB 是估算。新加坡：2026 年 CPF 费率（55 岁以下 20% + 17%，55–60 岁 18% + 16%，60–65 岁 12.5% + 12.5%…），每月上限 S$8,000、一年 S$102,000；PR 第 1 年 5% + 4%、第 2 年 15% + 9%（55 岁以下）；居民税率 0%–24%；非居民 15% 或居民税率取较高；自助会捐款按 CPF 公布的级距。以 KWSP、PERKESO、LHDN、CPF、IRAS 为准。`;
 for(const e of document.querySelectorAll('main input,main select'))e.addEventListener('input',calc);
+for(const e of document.querySelectorAll('main select,main input[type=checkbox]'))e.addEventListener('change',calc);
 addEventListener('remember-reset',()=>setTimeout(calc,0));addEventListener('load',calc);calc();
 </script>
 </body>
