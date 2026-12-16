@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>简易复利计算机</title>
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#151412,#ece8e2);--mut:light-dark(#625d56,#a8a198);--pan:light-dark(#fff,#24211e);--line:light-dark(#cdc7be,#3b3631);--acc:#c8371e;--c-p:light-dark(#2f72c4,#4f8fe0);--c-i:light-dark(#d0462a,#e8684c)}
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#151412,#ece8e2);--mut:light-dark(#625d56,#a8a198);--pan:light-dark(#fff,#24211e);--line:light-dark(#cdc7be,#3b3631);--acc:#c8371e;--c-p:light-dark(#2f72c4,#5b7ff0);--c-n:light-dark(#16a3a3,#26b0a8);--c-i:light-dark(#d0462a,#e8684c)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;-webkit-text-size-adjust:100%}
 main{max-width:760px;margin:0 auto;padding:14px 12px 40px}
@@ -19,6 +19,7 @@ input:focus{outline:2px solid var(--acc);outline-offset:1px}
 .out{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 .kv{background:var(--bg);border-radius:10px;padding:10px 12px}
 .kv b{display:block;font-size:21px;font-variant-numeric:tabular-nums}.kv span{font-size:13px;color:var(--mut)}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:0}
 .split{display:flex;height:10px;border-radius:5px;overflow:hidden;margin-top:12px;gap:2px}
 .split i{display:block}
 .lg{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mut);margin:0 0 6px}
@@ -54,8 +55,8 @@ tr.stop td{border-bottom:2px dashed var(--mut)}
 <div class="card">
   <div class="out">
     <div class="kv"><span>最后总额</span><b id="o-total"></b></div>
-    <div class="kv"><span>自己存入的本金</span><b id="o-p"></b></div>
-    <div class="kv"><span>利息（复利赚的）</span><b id="o-i"></b></div>
+    <div class="kv"><span><i class="sw" style="background:var(--c-p)"></i>自己存入的本金</span><b id="o-p"></b></div>
+    <div class="kv"><span><i class="sw" style="background:var(--c-i)"></i>利息（复利赚的）</span><b id="o-i"></b></div>
   </div>
   <div class="split" id="o-split" aria-hidden="true"><i style="background:var(--c-p)"></i><i style="background:var(--c-i)"></i></div>
   <p class="note" id="o-note"></p>
@@ -63,7 +64,7 @@ tr.stop td{border-bottom:2px dashed var(--mut)}
 
 <div class="card">
   <h2>每年的钱是怎么长大的</h2>
-  <div class="lg"><span><i style="background:var(--c-p)"></i>本金</span><span><i style="background:var(--c-i)"></i>利息</span></div>
+  <div class="lg"><span><i style="background:var(--c-p)"></i>之前存的本金</span><span><i style="background:var(--c-n)"></i>当年存入</span><span><i style="background:var(--c-i)"></i>利息</span></div>
   <div id="chart"></div>
   <p class="note">点或滑过柱子看那一年的数字。虚线后面没有再存钱，增加的全是利息。</p>
 </div>
@@ -95,7 +96,7 @@ function calc(){
   let total=0,P=0,I=0;rows=[];
   for(let y=1;y<=T;y++){
     const c=y<=F?A:0,int=total*r;P+=c;I+=int;total+=c+int;
-    rows.push({x:y,y,c,int,p:P,i:I,t:total});
+    rows.push({x:y,y,c,n:c,int,p:P,i:I,t:total});
   }
   stopAt=F;
   $('o-total').textContent=money(total);$('o-p').textContent=money(P);$('o-i').textContent=money(I);
@@ -108,7 +109,7 @@ function calc(){
 }
 function draw(){
   StackChart.draw($('chart'),rows,{marker:stopAt,markerLabel:'停止存入',label:'每年本金和利息',
-    tip:o=>`<b>第 ${o.y} 年</b><br><span style="color:var(--c-p)">■</span> 本金 ${money(o.p)}<br><span style="color:var(--c-i)">■</span> 利息 ${money(o.i)}<br>合计 <b>${money(o.t)}</b>`});
+    tip:o=>`<b>第 ${o.y} 年</b><br><span style="color:var(--c-p)">■</span> 本金 ${money(o.p)}${o.n?`（<span style="color:var(--c-n)">■</span> 当年存入 ${money(o.n)}）`:''}<br><span style="color:var(--c-i)">■</span> 利息 ${money(o.i)}<br>合计 <b>${money(o.t)}</b>`});
 }
 for(const id of['annualContribution','fixedYears','totalYears','interestRate'])$(id).addEventListener('input',calc);
 $('copy').onclick=async()=>{const t=$('shareLinkText');try{await navigator.clipboard.writeText(t.value)}catch(_){t.select();document.execCommand('copy')}$('copy').textContent='已复制';setTimeout(()=>$('copy').textContent='复制分享链接',1500)};

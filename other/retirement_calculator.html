@@ -6,7 +6,7 @@
 <title>退休储蓄计算机：越早开始越轻松</title>
 <meta name="nav-title" content="退休储蓄">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#151412,#ece8e2);--mut:light-dark(#625d56,#a8a198);--pan:light-dark(#fff,#24211e);--line:light-dark(#cdc7be,#3b3631);--acc:#c8371e;--c-p:light-dark(#2f72c4,#4f8fe0);--c-i:light-dark(#d0462a,#e8684c);
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#151412,#ece8e2);--mut:light-dark(#625d56,#a8a198);--pan:light-dark(#fff,#24211e);--line:light-dark(#cdc7be,#3b3631);--acc:#c8371e;--c-p:light-dark(#2f72c4,#5b7ff0);--c-n:light-dark(#16a3a3,#26b0a8);--c-i:light-dark(#d0462a,#e8684c);
   --d1:light-dark(#d8ecdf,#1f3b2b);--d2:light-dark(#dbe8f6,#1e3147);--d3:light-dark(#f8e6c4,#46381c);--d4:light-dark(#f7d5cc,#4a2620);--d5:light-dark(#ecd0e4,#40243a)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;-webkit-text-size-adjust:100%}
@@ -103,7 +103,7 @@ thead th{position:sticky;top:0;background:var(--pan);color:var(--mut);font-weigh
     <button type="button" role="tab" aria-selected="true" data-t="need">算出来的金额</button>
     <button type="button" role="tab" aria-selected="false" data-t="mine">我打算存的金额</button>
   </div>
-  <div class="lg"><span><i style="background:var(--c-p)"></i>本金</span><span><i style="background:var(--c-i)"></i>利息</span><span><i class="tl"></i>目标</span></div>
+  <div class="lg"><span><i style="background:var(--c-p)"></i>之前存的本金</span><span><i style="background:var(--c-n)"></i>当年存入</span><span><i style="background:var(--c-i)"></i>利息</span><span><i class="tl"></i>目标</span></div>
   <div id="chart"></div>
   <p class="note">点或滑过柱子看那一岁的数字。</p>
   <details><summary>逐年表格</summary>
@@ -158,9 +158,9 @@ function calc(){
   draw();
 }
 function draw(){
-  const rows=(plans[tab]||[]).map((o,k)=>({...o,x:S.cur+k+1}));
+  const rows=(plans[tab]||[]).map((o,k)=>({...o,n:o.add,x:S.cur+k+1}));
   StackChart.draw($('chart'),rows,{target:S.T,targetLabel:'目标 '+money(S.T),marker:plans.years,markerLabel:'停止存入',label:'每年本金和利息',
-    tip:o=>`<b>${o.x} 岁</b><br><span style="color:var(--c-p)">■</span> 本金 ${money(o.p)}<br><span style="color:var(--c-i)">■</span> 利息 ${money(o.i)}<br>合计 <b>${money(o.t)}</b>`});
+    tip:o=>`<b>${o.x} 岁</b><br><span style="color:var(--c-p)">■</span> 本金 ${money(o.p)}${o.n?`（<span style="color:var(--c-n)">■</span> 当年存入 ${money(o.n)}）`:''}<br><span style="color:var(--c-i)">■</span> 利息 ${money(o.i)}<br>合计 <b>${money(o.t)}</b>`});
   $('tb').innerHTML=rows.map(o=>`<tr><td>${o.x}</td><td>${o.add?m2(o.add):'–'}</td><td>${m2(o.int)}</td><td>${m2(o.p)}</td><td>${m2(o.t)}</td></tr>`).join('');
 }
 

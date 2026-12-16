@@ -37,14 +37,17 @@
     rows.forEach((r, k) => {
       const cx = pl + slot * k + slot / 2, x = cx - bw / 2;
       const g = el('g', {}, svg);
-      const yp = y(r.p), yt = y(r.p + r.i), base = y(0);
-      const hasI = r.i > 0 && yp - yt > 2.5;
-      if (r.p > 0) {
-        const h = base - yp;
-        if (hasI) el('rect', { x, y: yp, width: bw, height: h, fill: 'var(--c-p)' }, g);
-        else el('path', { d: topRound(x, yp, bw, h, 4), fill: 'var(--c-p)' }, g);
-      }
-      if (hasI) el('path', { d: topRound(x, yt, bw, yp - 2 - yt, 4), fill: 'var(--c-i)' }, g);
+      // segments bottom-up: principal saved before this year, this year's deposit (r.n, optional), interest
+      const segs = [[r.p - (r.n || 0), 'var(--c-p)'], [r.n || 0, 'var(--c-n)'], [r.i, 'var(--c-i)']].filter(q => q[0] > 0);
+      let acc = 0, below = y(0);
+      const vis = segs.map(([v, c]) => { const y0 = y(acc), y1 = y(acc + v); acc += v; return { y0, y1, c } }).filter(q => q.y0 - q.y1 > .5);
+      vis.forEach((q, j) => {
+        const gap = j ? 2 : 0, top = q.y1, h = Math.min(below, q.y0) - gap - top;
+        if (h <= 0) return;
+        if (j === vis.length - 1) el('path', { d: topRound(x, top, bw, h, 4), fill: q.c }, g);
+        else el('rect', { x, y: top, width: bw, height: h, fill: q.c }, g);
+        below = top;
+      });
       bars.push(g);
       if (k % every === 0 || k === n - 1) {
         if (k === n - 1 && k % every && (k % every) < every * .6) {} else {
