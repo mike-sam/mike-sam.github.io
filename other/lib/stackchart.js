@@ -20,16 +20,19 @@
   function draw(box, rows, opt = {}) {
     box.textContent = ''; box.style.position = 'relative';
     if (!rows.length) return;
+    // opt.pct: every bar is 100%, showing the share of each part (principal stays visible when interest dwarfs it)
+    const pct = !!opt.pct;
+    if (pct) rows = rows.map(r => { const t = (r.p + r.i) || 1; return { ...r, p: r.p / t, n: (r.n || 0) / t, i: r.i / t, _o: r } });
     const W = Math.max(280, box.clientWidth || 600), H = W < 520 ? 230 : 280;
     const pl = 46, pr = 10, pt = 14, pb = 26, pw = W - pl - pr, ph = H - pt - pb;
-    const max = Math.max(opt.target || 0, ...rows.map(r => r.p + r.i)) * 1.04;
-    const { step, top } = nice(max);
+    const max = pct ? 1 : Math.max(opt.target || 0, ...rows.map(r => r.p + r.i)) * 1.04;
+    const { step, top } = pct ? { step: .25, top: 1 } : nice(max);
     const y = v => pt + ph - v / top * ph;
     const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img', 'aria-label': opt.label || '每年本金和利息' }, box);
     svg.style.display = 'block'; svg.style.maxWidth = '100%'; svg.style.height = 'auto'; svg.style.overflow = 'visible';
     for (let v = 0; v <= top + 1e-9; v += step) {
       el('line', { x1: pl, x2: W - pr, y1: y(v), y2: y(v), stroke: 'var(--line)', 'stroke-width': 1 }, svg);
-      const t = el('text', { x: pl - 6, y: y(v) + 4, 'text-anchor': 'end', 'font-size': 11, fill: 'var(--mut)' }, svg); t.textContent = v ? cf.format(v) : '0';
+      const t = el('text', { x: pl - 6, y: y(v) + 4, 'text-anchor': 'end', 'font-size': 11, fill: 'var(--mut)' }, svg); t.textContent = pct ? Math.round(v * 100) + '%' : v ? cf.format(v) : '0';
     }
     const n = rows.length, slot = pw / n, bw = Math.max(2, Math.min(28, slot - Math.max(2, slot * .25)));
     const every = Math.max(1, Math.ceil(n / Math.max(4, Math.floor(pw / 46))));
@@ -61,7 +64,7 @@
       el('line', { x1: mx, x2: mx, y1: pt, y2: pt + ph, stroke: 'var(--mut)', 'stroke-width': 1, 'stroke-dasharray': '3 3' }, svg);
       const t = el('text', { x: mx + 4, y: pt + 10, 'font-size': 11, fill: 'var(--mut)' }, svg); t.textContent = opt.markerLabel || '';
     }
-    if (opt.target) {
+    if (opt.target && !pct) {
       const ty = y(opt.target);
       el('line', { x1: pl, x2: W - pr, y1: ty, y2: ty, stroke: 'var(--ink)', 'stroke-width': 1.5, 'stroke-dasharray': '6 4' }, svg);
       const t = el('text', { x: pl + 4, y: ty - 5, 'font-size': 11, 'font-weight': 600, fill: 'var(--ink)' }, svg); t.textContent = opt.targetLabel || '目标';
@@ -77,7 +80,7 @@
       const r = svg.getBoundingClientRect(), sx = (ev.clientX - r.left) * W / r.width;
       const k = Math.max(0, Math.min(n - 1, Math.floor((sx - pl) / slot)));
       if (k !== cur) { if (cur >= 0) bars[cur].style.opacity = ''; bars.forEach((b, j) => b.style.opacity = j === k ? '1' : '.55'); cur = k }
-      tip.innerHTML = opt.tip ? opt.tip(rows[k]) : rows[k].x;
+      tip.innerHTML = opt.tip ? opt.tip(rows[k]._o || rows[k]) : rows[k].x;
       tip.style.display = 'block';
       const bx = (pl + slot * k + slot / 2) * r.width / W, tw = tip.offsetWidth;
       tip.style.left = Math.max(0, Math.min(box.clientWidth - tw, bx - tw / 2)) + 'px';
