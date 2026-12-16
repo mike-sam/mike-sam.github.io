@@ -721,6 +721,7 @@ $('zm').addEventListener('click',ev=>{
   const v=$('cmpv'),cx=(v.scrollLeft+v.clientWidth/2)/cw.offsetWidth,cy=(v.scrollTop+v.clientHeight/2)/cw.offsetHeight;
   cz=+b.dataset.z;for(const x of $('zm').children)x.setAttribute('aria-pressed',x===b);cmpLayout();
   v.scrollLeft=cx*cw.offsetWidth-v.clientWidth/2;v.scrollTop=cy*cw.offsetHeight-v.clientHeight/2;
+  setSplit(cx*100);  // keep the dividing line in view
 });
 let kd=null;
 $('kn').addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();kd=1;$('kn').setPointerCapture(ev.pointerId)});
