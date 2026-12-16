@@ -182,6 +182,7 @@ function donut(parts,centre,fmt){
   const leg=parts.map(p=>`<div><i style="background:${p.color}"></i><span>${p.name}</span><b>${fmt?fmt(p.v,tot):Math.round(p.v/tot*100)+'%'}</b></div>`).join('');
   return `<div class="dnw"><svg viewBox="0 0 140 140" width="140" height="140" role="img" aria-label="${parts.map(p=>p.name+' '+Math.round(p.v/tot*100)+'%').join('，')}">${arcs}${ctr}</svg><div class="dnl">${leg}</div></div>`;
 }
+const cmp=v=>new Intl.NumberFormat('zh-CN',{notation:'compact',maximumFractionDigits:1}).format(v);
 const DC={OA:'var(--c-p)',SA:'var(--c-i)',MA:'var(--c-n)'};
 function fillSheets(){
   document.querySelector('[data-dn=epf]').innerHTML=donut([{name:'Persaraan 退休',v:75,color:'var(--c-i)'},{name:'Sejahtera 生活',v:15,color:'var(--c-p)'},{name:'Fleksibel 灵活',v:10,color:'var(--c-n)'}],['每月供款','100%']);
@@ -218,7 +219,7 @@ function cpfCalc(){
   const tot=OA+SA+MA+RA,rm=v=>fx?`（约 RM ${money(v*fx)}）`:'';
   $('c-big').innerHTML=`${to} 岁时 CPF 大约有 <b>S$ ${money(tot)}</b> <small style="font-size:13px;color:var(--mut)">${rm(tot)}</small>`;
   const rows=[['OA 普通户口',OA,'var(--c-p)']];if(to<=55)rows.push(['SA 特别户口',SA,'var(--c-i)']);else rows.push(['RA 退休户口',RA,'var(--c-i)']);rows.push(['MA 保健储蓄',MA,'var(--c-n)']);
-  $('c-acc').innerHTML=donut(rows.map(([k,v,c])=>({name:k,v,color:c})),[to+' 岁','S$ '+money(tot)],v=>money(v));
+  $('c-acc').innerHTML=donut(rows.map(([k,v,c])=>({name:k,v,color:c})),[to+' 岁','S$ '+cmp(tot)],v=>money(v));
   $('c-55').innerHTML=r55?`55 岁时：SA 和 OA 拨进 RA 共 S$${money(r55.RA)}（那年的全额退休存款约 S$${money(r55.frs)}${r55.RA<r55.frs-1?'，还没存满':''}）；剩下 S$${money(r55.left)} 可以领出来（至少可以领 S$5,000）。65 岁起 CPF LIFE 大约每月 S$${money(CPF.life2026*r55.RA/r55.frs)}（以今天的钱算），实际看领取时的计划。`
     :(to<55?'把“算到几岁”调到 55 以上，会显示 55 岁时多少进 RA、多少可以领。':'');
   const S=[{name:'OA',color:'var(--c-p)',values:sOA},{name:'SA',color:'var(--c-i)',values:sSA},{name:'MA',color:'var(--c-n)',values:sMA}];
@@ -245,7 +246,7 @@ function calc(){
   }
   $('o-big').innerHTML=`${ret} 岁时大约有 <b>RM ${money(bal)}</b>`;
   $('o-p').textContent=money(P);$('o-i').textContent=money(I);$('o-w').textContent=money(rows.length?rows[rows.length-1].w:0);
-  {const cs=['var(--c-i)','var(--c-p)','var(--c-n)'];$('o-acc').innerHTML=donut(MY.epfAccounts.map(([k,s],i)=>({name:k,v:fut*s,color:cs[i]})),['以后的钱','RM '+money(fut)],v=>money(v));}
+  {const cs=['var(--c-i)','var(--c-p)','var(--c-n)'];$('o-acc').innerHTML=donut(MY.epfAccounts.map(([k,s],i)=>({name:k,v:fut*s,color:cs[i]})),['以后的钱','RM '+cmp(fut)],v=>money(v));}
   StackChart.draw($('chart'),rows,{label:'每年 EPF 供款和股息',
     tip:o=>`<b>${o.x} 岁</b><br><span style="color:var(--c-n)">■</span> 当年存入 ${money(o.n)}<br><span style="color:var(--c-p)">■</span> 供款累计 ${money(o.p)}<br><span style="color:var(--c-i)">■</span> 股息累计 ${money(o.i)}<br>合计 <b>${money(o.t)}</b>`});
   // drawdown
