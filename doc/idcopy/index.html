@@ -95,7 +95,7 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
   <p class="note">打印时请选「实际大小 / 100%」，不要选「缩放至符合页面」，印出来才是真的 8.56 × 5.4 cm。</p>
 </div>
 </main>
-<script src="/doc/lib/wm.js?v=3"></script>
+<script src="/doc/lib/wm.js?v=4"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -315,20 +315,17 @@ function grayOf(c){if(!$('gray').checked)return c;const o=cv_(c.width,c.height),
 // paint the whole page onto a canvas at pxPerMm
 function paint(ctx,k){
   ctx.fillStyle='#fff';ctx.fillRect(0,0,210*k,297*k);
-  const L=layout(),wm=$('wm').value.trim();
+  const L=layout(),wm=$('wm').value.trim(),o0=wmOpts(),auto=wm&&o0.color==='auto';
+  const layer=auto?cv_(ctx.canvas.width,ctx.canvas.height):null,wmCtx=auto?layer.getContext('2d'):ctx,wmO=auto?{...o0,color:'0,0,0'}:o0;
   for(const it of L){
     const{x,y,w,h,s}=it;
     if(s.out)ctx.drawImage(grayOf(s.out),x*k,y*k,w*k,h*k);
     else{ctx.fillStyle='#eee';ctx.fillRect(x*k,y*k,w*k,h*k);ctx.fillStyle='#999';ctx.font=`${4*k}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(s.label||'',(x+w/2)*k,(y+h/2)*k)}
     if($('lines').checked){ctx.strokeStyle='#bbb';ctx.lineWidth=Math.max(1,.2*k);ctx.strokeRect(x*k,y*k,w*k,h*k)}
-    if(wm&&$('wmWhere').value==='card'){
-      const o=wmOpts(),box={x:x*k,y:y*k,w:w*k,h:h*k};
-      if(o.color!=='auto')WM.draw(ctx,box,o);
-      else if(o.style==='corner')for(const c of o.corners)WM.draw(ctx,box,{...o,corners:[c],color:inkFor(s.out,c[1]==='l'?0:.6,c[0]==='t'?0:.6,.4,.4)});   // each corner looks at its own patch
-      else WM.draw(ctx,box,{...o,color:inkFor(s.out,.15,.15,.7,.7)});
-    }
+    if(wm&&$('wmWhere').value==='card')WM.draw(wmCtx,{x:x*k,y:y*k,w:w*k,h:h*k},wmO);
   }
-  if(wm&&$('wmWhere').value==='page'){const o=wmOpts();WM.draw(ctx,{x:0,y:0,w:210*k,h:297*k},{...o,color:o.color==='auto'?'60,60,60':o.color})}
+  if(wm&&$('wmWhere').value==='page')WM.draw(wmCtx,{x:0,y:0,w:210*k,h:297*k},wmO);
+  if(layer)WM.adapt(ctx,layer);
 }
 function drawA4(){const c=$('a4');paint(c.getContext('2d'),c.width/210);saveSoon()}
 $('a4').onclick=()=>{const k=Math.min(6,Math.max(3,innerWidth*2/210)),c=cv_(210*k,297*k);paint(c.getContext('2d'),k);const bk=document.createElement('div');bk.className='pv';bk.append(c);bk.onclick=()=>bk.remove();document.body.append(bk)};
@@ -388,8 +385,11 @@ $('wmA').addEventListener('input',()=>{$('wmAv').textContent=$('wmA').value+'%';
 $('wmZ').addEventListener('input',()=>{$('wmZv').textContent=$('wmZ').value+'%';drawA4()});
 $('wmK').addEventListener('change',()=>{drawA4()});
 $('wmR').addEventListener('input',()=>{$('wmRv').textContent=$('wmR').value+'°';drawA4()});
-function syncCorner(){$('l-ang').hidden=!/^(diag|tile)$/.test($('wmS').value);$('l-corner').hidden=$('wmS').value!=='corner'}
+const ANG_DEF={diag:35,tile:30,corner:45};let lastStyle=$('wmS').value;
+$('wmS').addEventListener('change',()=>{const st=$('wmS').value;if(st!==lastStyle&&ANG_DEF[st]!=null){$('wmR').value=ANG_DEF[st];$('wmRv').textContent=$('wmR').value+'°'}lastStyle=st;drawA4()});
+function syncCorner(){$('l-ang').hidden=!/^(diag|tile|corner)$/.test($('wmS').value);$('l-corner').hidden=$('wmS').value!=='corner'}
 $('wmS').addEventListener('change',syncCorner);$('wm').addEventListener('input',syncCorner);syncCorner();
+WM.resets(['wmWhere','wmS','wmZ','wmR','wmA','wmC','wmK','margin','gap'],{wmR:()=>ANG_DEF[$('wmS').value]??35});
 </script>
 </body>
 </html>

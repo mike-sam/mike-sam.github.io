@@ -127,7 +127,7 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
 </div>
 </div>
 </main>
-<script src="/doc/lib/wm.js?v=3"></script>
+<script src="/doc/lib/wm.js?v=4"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -473,7 +473,9 @@ $('wmA').addEventListener('input',()=>{$('wmAv').textContent=$('wmA').value+'%';
 $('wmZ').addEventListener('input',()=>{$('wmZv').textContent=$('wmZ').value+'%';resetOut();schedule()});
 $('wmK').addEventListener('change',()=>{resetOut();schedule()});
 $('wmR').addEventListener('input',()=>{$('wmRv').textContent=$('wmR').value+'°';resetOut();schedule()});
-function syncCorner(){$('l-ang').hidden=!/^(diag|tile)$/.test($('wmS').value)||!$('wm').value.trim();$('l-corner').hidden=$('wmS').value!=='corner'||!$('wm').value.trim()}
+const ANG_DEF={diag:35,tile:30,corner:45};let lastStyle=$('wmS').value;
+$('wmS').addEventListener('change',()=>{const st=$('wmS').value;if(st!==lastStyle&&ANG_DEF[st]!=null){$('wmR').value=ANG_DEF[st];$('wmRv').textContent=$('wmR').value+'°'}lastStyle=st;resetOut();schedule()});
+function syncCorner(){$('l-ang').hidden=!/^(diag|tile|corner)$/.test($('wmS').value)||!$('wm').value.trim();$('l-corner').hidden=$('wmS').value!=='corner'||!$('wm').value.trim()}
 $('wmS').addEventListener('change',syncCorner);$('wm').addEventListener('input',syncCorner);syncCorner();
 
 /* ---------- kept across reloads, on this device only (IndexedDB "doc-merge") ---------- */
@@ -511,6 +513,7 @@ restore().then(()=>{
   $('wmAv').textContent=$('wmA').value+'%';$('wmZv').textContent=$('wmZ').value+'%';$('wmRv').textContent=$('wmR').value+'°';syncOpts();syncCorner();
   ready=true;if(pages.length)render();
 });
+WM.resets(['mode','lv','pnPos','pnFmt','pnStart','wmS','wmZ','wmR','wmA','wmC','wmK'],{wmR:()=>ANG_DEF[$('wmS').value]??35});
 </script>
 </body>
 </html>
