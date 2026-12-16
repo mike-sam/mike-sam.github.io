@@ -9,7 +9,6 @@
 :root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#151412,#ece8e2);--mut:light-dark(#625d56,#a8a198);--pan:light-dark(#fff,#24211e);--line:light-dark(#cdc7be,#3b3631);--acc:#c8371e}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-html,body{overscroll-behavior-y:none}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;-webkit-text-size-adjust:100%}
 main{max-width:900px;margin:0 auto;padding:14px 12px 60px}
 h1{font-size:22px;margin:4px 0 2px}h2{font-size:17px;margin:0 0 10px}
@@ -36,6 +35,8 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
 .ed canvas{display:block;width:100%;height:auto;border-radius:6px}
 .ed svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .ed polygon{fill:rgba(200,55,30,.12);stroke:#fff;stroke-width:2;vector-effect:non-scaling-stroke;filter:drop-shadow(0 0 2px #000)}
+.ed .bar{fill:#fff;stroke:#c8371e;stroke-width:2;vector-effect:non-scaling-stroke;filter:drop-shadow(0 0 2px #000)}
+.loupe{position:fixed;z-index:70;width:132px;height:132px;border-radius:50%;border:3px solid #fff;box-shadow:0 4px 18px rgba(0,0,0,.5);pointer-events:none;background:#000}
 .ed .hit{fill:transparent;stroke:none;filter:none;touch-action:none}
 .ed circle:not(.hit){touch-action:none;fill:#c8371e;stroke:#fff;stroke-width:2;vector-effect:non-scaling-stroke;cursor:grab}
 .pair{display:grid;grid-template-columns:1.4fr 1fr;gap:12px;align-items:start}
@@ -50,7 +51,7 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
 </head>
 <body>
 <main>
-<h1>证件影印 A4</h1>
+<div class="row" style="justify-content:space-between"><h1>证件影印 A4</h1><button class="btn" type="button" id="reset" title="清掉全部照片和设置">↺ 重置</button></div>
 <p class="sub">每一格放一张证件照片：自动找出证件的四个角、拉正、裁切，按实际尺寸排在 A4 上，可以加水印，存成 PDF。照片只在你的设备上处理，不会上传，原本的照片也不会被改动。</p>
 
 <div id="slots"></div>
@@ -82,8 +83,8 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
   <canvas class="a4" id="a4" width="630" height="891" title="点一下放大"></canvas>
   <p class="note" style="text-align:center">点预览可以放大</p>
   <div class="opts" style="margin-top:10px">
-    <label>边距 mm<input type="number" id="margin" value="15" min="0" max="60" inputmode="decimal"></label>
-    <label>间距 mm<input type="number" id="gap" value="12" min="0" max="60" inputmode="decimal"></label>
+    <label>边距 mm<input type="number" id="margin" value="12" min="0" max="60" inputmode="decimal"></label>
+    <label>间距 mm<input type="number" id="gap" value="10" min="0" max="60" inputmode="decimal"></label>
     <label class="chk"><input type="checkbox" id="lines">显示裁切线（细灰框，沿线剪下）</label>
     <label class="chk"><input type="checkbox" id="gray">黑白</label>
   </div>
@@ -147,17 +148,41 @@ function wire(el,s){
   dr.addEventListener('dragover',e=>{e.preventDefault();dr.classList.add('over')});dr.addEventListener('dragleave',()=>dr.classList.remove('over'));
   dr.addEventListener('drop',e=>{e.preventDefault();dr.classList.remove('over');const f=e.dataTransfer.files[0];if(f)load(s,f)});
   el.querySelector('.rot').onclick=()=>{s.rot=(s.rot+90)%360;warp(s);drawA4()};
-  el.querySelector('.re').onclick=()=>{s.src=null;s.out=null;s.quad=null;renderSlots();drawA4()};
-  // dragging the corners
-  const ed=el.querySelector('.ed'),svg=el.querySelector('svg');let k=-1;
-  svg.addEventListener('touchstart',e=>{if(e.target.closest('[data-k]'))e.preventDefault()},{passive:false});
-  svg.addEventListener('pointerdown',e=>{const c=e.target.closest('[data-k]');if(!c)return;k=+c.dataset.k;svg.setPointerCapture(e.pointerId);e.preventDefault()});
-  svg.addEventListener('pointermove',e=>{if(k<0)return;const r=ed.getBoundingClientRect(),W=s.src.width,H=s.src.height;
-    s.quad[k]=[Math.max(0,Math.min(W,(e.clientX-r.left)/r.width*W)),Math.max(0,Math.min(H,(e.clientY-r.top)/r.height*H))];drawEditor(s)});
-  svg.addEventListener('touchmove',e=>{if(k>=0)e.preventDefault()},{passive:false});  // iOS: dragging a corner must not scroll the page
-  const up=()=>{if(k<0)return;k=-1;warp(s);drawA4()};svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
+  el.querySelector('.re').onclick=()=>{s.src=null;s.blob=null;s.out=null;s.quad=null;renderSlots();drawA4()};
+  // dragging: a corner moves freely; an edge bar moves its two corners, top / bottom up-down only, left / right sideways only
+  const ed=el.querySelector('.ed'),svg=el.querySelector('svg');let g=null;
+  const at=e=>{const r=ed.getBoundingClientRect();return[(e.clientX-r.left)/r.width*s.src.width,(e.clientY-r.top)/r.height*s.src.height]};
+  svg.addEventListener('touchstart',e=>{if(e.target.closest('[data-k],[data-e]'))e.preventDefault()},{passive:false});   // no scrolling / pull-to-refresh from a handle
+  svg.addEventListener('touchmove',e=>{if(g)e.preventDefault()},{passive:false});
+  svg.addEventListener('pointerdown',e=>{
+    const h=e.target.closest('[data-k],[data-e]');if(!h)return;e.preventDefault();
+    g={k:h.dataset.k!=null?+h.dataset.k:-1,e:h.dataset.e!=null?+h.dataset.e:-1,p0:at(e),q0:s.quad.map(p=>p.slice())};
+    try{svg.setPointerCapture(e.pointerId)}catch(_){}
+    loupe(s,e,g.k>=0?s.quad[g.k]:at(e));
+  });
+  svg.addEventListener('pointermove',e=>{
+    if(!g)return;const p=at(e),dx=p[0]-g.p0[0],dy=p[1]-g.p0[1],W=s.src.width,H=s.src.height,cl=(v,m)=>Math.max(0,Math.min(m,v));
+    if(g.k>=0)s.quad[g.k]=[cl(g.q0[g.k][0]+dx,W),cl(g.q0[g.k][1]+dy,H)];
+    else{const[a,b]=[[0,1],[1,2],[2,3],[3,0]][g.e],vert=g.e===0||g.e===2;for(const i of[a,b])s.quad[i]=vert?[g.q0[i][0],cl(g.q0[i][1]+dy,H)]:[cl(g.q0[i][0]+dx,W),g.q0[i][1]]}
+    drawEditor(s);
+    const q=s.quad,mid=g.k>=0?q[g.k]:(([a,b])=>[(q[a][0]+q[b][0])/2,(q[a][1]+q[b][1])/2])([[0,1],[1,2],[2,3],[3,0]][g.e]);
+    loupe(s,e,mid);
+  });
+  const up=()=>{if(!g)return;g=null;loupe(null);warp(s);drawA4();saveSoon()};svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
 }
 const elOf=s=>document.querySelector(`#slots [data-id="${s.id}"]`);
+// magnifier above the finger while dragging: 3× around the point being moved, with a cross-hair
+let lp=null;
+function loupe(s,e,pt){
+  if(!s){if(lp)lp.remove();lp=null;return}
+  if(!lp){lp=document.createElement('canvas');lp.className='loupe';lp.width=lp.height=264;document.body.append(lp)}
+  const Z=3,R=lp.width,r=ed=>ed;const ed=elOf(s).querySelector('.ed').getBoundingClientRect(),scr=ed.width/s.src.width,half=R/2/Z/scr*.5;
+  const x=lp.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,R,R);
+  const sz=R/(Z*scr*2);x.drawImage(s.src,pt[0]-sz/2,pt[1]-sz/2,sz,sz,0,0,R,R);
+  x.strokeStyle='#c8371e';x.lineWidth=2;x.beginPath();x.moveTo(R/2,R*.3);x.lineTo(R/2,R*.7);x.moveTo(R*.3,R/2);x.lineTo(R*.7,R/2);x.stroke();
+  const left=Math.min(innerWidth-140,Math.max(8,e.clientX-66)),top=e.clientY-170<8?e.clientY+40:e.clientY-170;
+  lp.style.left=left+'px';lp.style.top=top+'px';
+}
 
 /* ---------- loading a photo / PDF page ---------- */
 async function load(s,f){
@@ -174,14 +199,14 @@ async function load(s,f){
       await new Promise((ok,no)=>{im.onload=ok;im.onerror=()=>no(Error('这个浏览器读不了这张图片（HEIC 请在 iPhone 上用，或先转成 JPG）'));im.src=url});
       const sc=Math.min(1,2400/Math.max(im.naturalWidth,im.naturalHeight));src=cv_(im.naturalWidth*sc,im.naturalHeight*sc);src.getContext('2d').drawImage(im,0,0,src.width,src.height);URL.revokeObjectURL(url);
     }
-    s.src=src;s.rot=0;s.quad=inset(src);renderSlots();drawEditor(s);warp(s);drawA4();
+    s.src=src;s.blob=null;s.rot=0;s.quad=inset(src);renderSlots();drawEditor(s);warp(s);drawA4();
     msg('找证件中（第一次要下载影像工具，约 10 MB）…');
     let quads=[];
     try{await openCv();quads=detect(src)}catch(e){msg('影像工具载入失败，请自己拖四个角。',1);return}
     if(quads.length){
       s.quad=orient(quads[0],s);drawEditor(s);warp(s);
       // a second card in the same photo goes to the next empty slot
-      if(quads[1]){const i=slots.indexOf(s),nx=slots.slice(i+1).find(q=>!q.src);if(nx){nx.src=src;nx.rot=0;nx.quad=orient(quads[1],nx);renderSlots();drawEditor(nx);warp(nx);
+      if(quads[1]){const i=slots.indexOf(s),nx=slots.slice(i+1).find(q=>!q.src);if(nx){nx.src=src;nx.blob=null;nx.rot=0;nx.quad=orient(quads[1],nx);renderSlots();drawEditor(nx);warp(nx);
         // the one higher up / further left is usually the front
         const ca=centroid(s.quad),cb=centroid(nx.quad);if(cb[1]+cb[0]*.3<ca[1]+ca[0]*.3){const t=s.quad;s.quad=nx.quad;nx.quad=t;drawEditor(s);drawEditor(nx);warp(s);warp(nx)}}}
       msg(quads[1]?'找到两张证件，第二张放到下一格了。':'找到了，不准的话拖四个角。');
@@ -261,7 +286,9 @@ function drawEditor(s){
   if(c.width!==s.src.width||c.height!==s.src.height){c.width=s.src.width;c.height=s.src.height;c.getContext('2d').drawImage(s.src,0,0)}
   el.querySelector('.ed').style.maxWidth=`calc(50vh * ${s.src.width/s.src.height})`;
   const svg=el.querySelector('svg'),r=Math.max(s.src.width,s.src.height)*.022;svg.setAttribute('viewBox',`0 0 ${s.src.width} ${s.src.height}`);svg.setAttribute('preserveAspectRatio','none');
-  svg.innerHTML=`<polygon points="${s.quad.map(p=>p.join(',')).join(' ')}"/>`+s.quad.map((p,i)=>`<g data-k="${i}"><circle class="hit" cx="${p[0]}" cy="${p[1]}" r="${r*3}"/><circle cx="${p[0]}" cy="${p[1]}" r="${r}"/></g>`).join('');
+  const q=s.quad,bars=[[0,1],[1,2],[2,3],[3,0]].map(([a,b],e)=>{const mx=(q[a][0]+q[b][0])/2,my=(q[a][1]+q[b][1])/2,ang=Math.atan2(q[b][1]-q[a][1],q[b][0]-q[a][0])*180/Math.PI;
+    return`<g data-e="${e}" transform="translate(${mx},${my}) rotate(${ang})"><rect class="hit" x="${-r*3}" y="${-r*2.2}" width="${r*6}" height="${r*4.4}"/><rect class="bar" x="${-r*1.8}" y="${-r*.45}" width="${r*3.6}" height="${r*.9}" rx="${r*.45}"/></g>`}).join('');
+  svg.innerHTML=`<polygon points="${q.map(p=>p.join(',')).join(' ')}"/>`+bars+q.map((p,i)=>`<g data-k="${i}"><circle class="hit" cx="${p[0]}" cy="${p[1]}" r="${r*2.6}"/><circle cx="${p[0]}" cy="${p[1]}" r="${r}"/></g>`).join('');
 }
 
 /* ---------- A4 layout ---------- */
@@ -292,7 +319,7 @@ function paint(ctx,k){
   }
   if(wm&&$('wmWhere').value==='page')WM.draw(ctx,{x:0,y:0,w:210*k,h:297*k},wmOpts());
 }
-function drawA4(){const c=$('a4');paint(c.getContext('2d'),c.width/210)}
+function drawA4(){const c=$('a4');paint(c.getContext('2d'),c.width/210);saveSoon()}
 $('a4').onclick=()=>{const k=Math.min(6,Math.max(3,innerWidth*2/210)),c=cv_(210*k,297*k);paint(c.getContext('2d'),k);const bk=document.createElement('div');bk.className='pv';bk.append(c);bk.onclick=()=>bk.remove();document.body.append(bk)};
 
 /* ---------- PDF: the page is painted at 300 dpi, so cards, lines and watermark come out exactly as previewed ---------- */
@@ -316,7 +343,36 @@ for(const b of document.querySelectorAll('[data-add]'))b.onclick=()=>{const t=b.
 document.addEventListener('paste',e=>{const it=[...(e.clipboardData&&e.clipboardData.items||[])].find(x=>x.kind==='file');if(!it)return;const f=it.getAsFile(),s=slots.find(q=>!q.src);if(f&&s){e.preventDefault();load(s,f)}});
 for(const id of['margin','gap','wm'])$(id).addEventListener('input',drawA4);
 for(const id of['lines','gray','wmWhere','wmC','wmS','wmZ'])$(id).addEventListener('change',drawA4);
-renderSlots();drawA4();
+/* ---------- kept across reloads, on this device only (IndexedDB "doc-idcopy") ---------- */
+const IDB=()=>new Promise((ok,no)=>{const r=indexedDB.open('doc-idcopy',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+async function kv(mode,fn){const d=await IDB();return new Promise((ok,no)=>{const t=d.transaction('kv',mode),q=fn(t.objectStore('kv'));t.oncomplete=()=>{d.close();ok(q&&q.result)};t.onerror=()=>no(t.error)})}
+const OPT_IDS=['wm','wmWhere','wmS','wmZ','wmA','wmC','wmK','margin','gap','lines','gray'];
+let ready=false,saveT=0;
+function saveSoon(){if(!ready)return;clearTimeout(saveT);saveT=setTimeout(saveNow,700)}
+async function saveNow(){
+  const opts={};for(const id of OPT_IDS){const e=$(id);opts[id]=e.type==='checkbox'?e.checked:e.value}
+  const list=[];
+  for(const s of slots){if(s.src&&!s.blob)s.blob=await blobOf(s.src,'image/jpeg',.92);list.push({type:s.type,label:s.label,w:s.w,h:s.h,rot:s.rot,quad:s.quad,blob:s.src?s.blob:null})}
+  try{await kv('readwrite',st=>st.put({slots:list,opts},'cur'))}catch(_){}
+}
+async function restore(){
+  let st=null;try{st=await kv('readonly',x=>x.get('cur'))}catch(_){}
+  if(!st)return;
+  for(const id in st.opts||{}){const e=$(id);if(!e)continue;if(e.type==='checkbox')e.checked=st.opts[id];else e.value=st.opts[id]}
+  if(st.slots&&st.slots.length){
+    slots=[];
+    for(const o of st.slots){
+      addSlot(o.type,o.label);const s=slots[slots.length-1];s.w=o.w;s.h=o.h;s.rot=o.rot||0;
+      if(o.blob)try{const u=URL.createObjectURL(o.blob),im=new Image();await new Promise((ok,no)=>{im.onload=ok;im.onerror=no;im.src=u});const c=cv_(im.naturalWidth,im.naturalHeight);c.getContext('2d').drawImage(im,0,0);URL.revokeObjectURL(u);s.src=c;s.blob=o.blob;s.quad=o.quad||inset(c)}catch(_){}
+    }
+  }
+}
+$('reset').onclick=async()=>{if(!confirm('清掉全部照片和设置，从头开始？'))return;ready=false;try{await kv('readwrite',st=>st.delete('cur'))}catch(_){}location.reload()};
+restore().then(()=>{
+  renderSlots();for(const s of slots)if(s.src){drawEditor(s);warp(s)}
+  $('wmAv').textContent=$('wmA').value+'%';$('wmZv').textContent=$('wmZ').value+'%';syncCorner();
+  ready=true;drawA4();
+});
 $('wmA').addEventListener('input',()=>{$('wmAv').textContent=$('wmA').value+'%';drawA4()});
 $('wmZ').addEventListener('input',()=>{$('wmZv').textContent=$('wmZ').value+'%';drawA4()});
 $('wmK').addEventListener('change',()=>{drawA4()});
