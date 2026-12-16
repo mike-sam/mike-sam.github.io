@@ -74,9 +74,25 @@ video{display:block;width:100%;max-height:46vh;background:#000;border-radius:8px
 .bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
 #pt{font-size:13px;color:var(--mut)}
 .res .big{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
-.res .pv{margin-top:10px;max-height:50vh;overflow:auto;border-radius:8px;background:var(--bg)}
-.res .pv img,.res .pv video{display:block;max-width:100%;margin:0 auto}
-.res .pv iframe{display:block;width:100%;height:50vh;border:0;background:#fff}
+.cmp{margin-top:10px}
+.cmpw{position:relative}
+.cmpv{display:flex;overflow:auto;max-height:64vh;border-radius:8px;background:#111;-webkit-overflow-scrolling:touch}
+.cw{position:relative;flex:none;margin:auto;--s:50%;user-select:none;-webkit-user-select:none}
+.cw .ly{position:absolute;inset:0;overflow:hidden}
+.cw .ly>*{position:absolute;display:block;max-width:none}
+.cw .af{clip-path:inset(0 0 0 var(--s))}
+.cw .ln{position:absolute;top:0;bottom:0;left:var(--s);width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 3px #000;pointer-events:none}
+.cw .kn{position:absolute;top:50%;left:var(--s);width:44px;height:44px;margin:-22px;border-radius:50%;background:#fff;color:#000;display:grid;place-items:center;box-shadow:0 1px 5px rgba(0,0,0,.6);touch-action:none;cursor:ew-resize;font-size:18px}
+.tag{position:absolute;top:8px;font-size:12px;padding:2px 8px;border-radius:999px;background:rgba(0,0,0,.65);color:#fff;pointer-events:none;z-index:2}
+.tag.l{left:8px}.tag.r{right:8px}
+.cbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.cbar .grow{flex:1 1 120px}
+.cbar input[type=range]{accent-color:var(--acc)}
+.cmp.fs{position:fixed;inset:0;z-index:100;margin:0;background:#000;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.cmp.fs .cmpw{flex:1;min-height:0}
+.cmp.fs .cmpv{max-height:none;height:100%;border-radius:0;background:#000}
+.cmp.fs .cbar{margin:0;padding:8px 10px;color:#fff;--bg:#2a2724;--line:#4a443e}
+body.fsopen{overflow:hidden}
 #msg{font-size:14px;margin:10px 0 0}
 #msg.err{color:var(--bad)}
 </style>
@@ -157,7 +173,17 @@ video{display:block;width:100%;max-height:46vh;background:#000;border-radius:8px
   <div class="big" id="rsz"></div>
   <div class="note" id="rnote" style="margin-top:2px"></div>
   <div class="row"><button class="btn pri" id="save" type="button">下载</button><span class="note" id="rname" style="margin:0"></span></div>
-  <div class="pv" id="pv"></div>
+  <div class="cmp" id="cmp">
+    <div class="cmpw"><div class="cmpv" id="cmpv"><div class="cw" id="cw"><div class="ly" id="lb"></div><div class="ly af" id="la"></div><div class="ln"></div><div class="kn" id="kn" aria-label="拖动比较">⇆</div></div></div>
+      <span class="tag l" id="tgb">原本</span><span class="tag r" id="tga">压缩后</span></div>
+    <div class="cbar">
+      <span id="pnav" class="seg" hidden><button type="button" id="ppv">‹</button><span id="pgl" class="note" style="margin:0"></span><button type="button" id="pnx">›</button></span>
+      <span id="vctl" class="grow" style="display:flex;gap:8px;align-items:center" hidden><button class="btn" type="button" id="vpl">▶</button><input type="range" id="vsk" class="grow" min="0" max="1000" value="0" aria-label="播放位置"><span id="vtm" class="note" style="margin:0"></span></span>
+      <span class="seg" id="zm"><button type="button" data-z="1" aria-pressed="true">适合</button><button type="button" data-z="2">2×</button><button type="button" data-z="4">4×</button></span>
+      <button class="btn" type="button" id="fsb">⛶ 全屏</button>
+    </div>
+    <p class="note" id="cmpn">拖中间的圆点，或点画面任何地方，左边是原本、右边是压缩后。放大后可以滑动看细节。</p>
+  </div>
 </div>
 </div>
 </main>
@@ -238,7 +264,7 @@ function cleanup(){
   if(K){if(K.url)URL.revokeObjectURL(K.url);if(K.doc)K.doc.destroy();if(K.inp)try{K.inp.dispose&&K.inp.dispose()}catch(_){}}
   if(out&&out.url)URL.revokeObjectURL(out.url);
   $('vid').removeAttribute('src');$('vid').load();
-  $('pg').textContent='';$('pv').textContent='';
+  $('pg').textContent='';clearCmp();
 }
 
 /* ---------- images ---------- */
@@ -305,8 +331,8 @@ async function loadPdf(f){
   $('mt').textContent=`${fmt(f.size)} · ${K.n} 页`;
   const c=await renderPage(0,30);c.style.background='#fff';$('thumb').append(c);
 }
-async function renderPage(p,dpi){
-  const page=await K.doc.getPage(p+1);
+async function renderPage(p,dpi,doc=K.doc){
+  const page=await doc.getPage(p+1);
   let vp=page.getViewport({scale:dpi/72});
   const m=Math.sqrt(14e6/(vp.width*vp.height));if(m<1)vp=page.getViewport({scale:dpi/72*m});
   const c=cv(Math.max(1,Math.round(vp.width)),Math.max(1,Math.round(vp.height))),x=c.getContext('2d');
@@ -616,7 +642,7 @@ $('go').onclick=async()=>{
     msg(stopReq||/cancel/i.test(m)||m==='stopped'?'已停止。':'压缩失败：'+m,!stopReq);
   }finally{if(K)K.conv=null;setBusy(false)}
 };
-function resetOut(){if(out&&out.url)URL.revokeObjectURL(out.url);out=null;$('res').hidden=true;$('pv').textContent=''}
+function resetOut(){clearCmp();if(out&&out.url)URL.revokeObjectURL(out.url);out=null;$('res').hidden=true}
 function showOut(blob,name,i){
   out={blob,name,url:URL.createObjectURL(blob)};
   const r=blob.size/K.size;
@@ -625,11 +651,8 @@ function showOut(blob,name,i){
   $('rname').textContent=name;
   const canShare=PHONE&&navigator.canShare&&navigator.canShare({files:[new File([blob],name,{type:blob.type})]});
   $('save').textContent=canShare?'储存 / 分享':'下载';out.share=canShare;
-  const pv=$('pv');pv.textContent='';
-  if(K.kind==='img'){const im=new Image();im.src=out.url;im.alt='压缩后的图片';pv.append(im)}
-  else if(K.kind==='vid'){const v=document.createElement('video');v.src=out.url;v.controls=true;v.playsInline=true;pv.append(v)}
-  else if(!PHONE){const f=document.createElement('iframe');f.src=out.url;f.title='压缩后的 PDF';pv.append(f)}
   $('res').hidden=false;
+  buildCmp();
   $('res').scrollIntoView({behavior:'smooth',block:'nearest'});
 }
 $('save').onclick=async()=>{
@@ -640,6 +663,83 @@ $('save').onclick=async()=>{
   }
   const a=document.createElement('a');a.href=out.url;a.download=out.name;document.body.append(a);a.click();a.remove();
 };
+
+/* ---------- before / after ---------- */
+let cz=1,cAR=1,cmpDoc=null,cmpK=0,cmpGen=0;
+const cw=$('cw');
+function clearCmp(){
+  cmpGen++;for(const v of document.querySelectorAll('#cw video')){v.pause();v.removeAttribute('src');v.load()}
+  $('lb').textContent='';$('la').textContent='';if(cmpDoc){cmpDoc.destroy();cmpDoc=null}
+  if($('cmp').classList.contains('fs'))setFs(false);
+}
+function cmpLayout(){
+  const v=$('cmpv'),fs=$('cmp').classList.contains('fs');
+  const avH=fs?v.clientHeight:Math.min(innerHeight*.64,900),fw=Math.max(80,Math.min(v.clientWidth,avH*cAR)),w=fw*cz;
+  cw.style.width=w+'px';cw.style.height=w/cAR+'px';
+}
+const setSplit=p=>cw.style.setProperty('--s',Math.max(0,Math.min(100,p))+'%');
+function cropStyle(el){const c=crop||{x:0,y:0,w:1,h:1};Object.assign(el.style,{width:100/c.w+'%',height:100/c.h+'%',left:-c.x/c.w*100+'%',top:-c.y/c.h*100+'%'})}
+const fill=el=>Object.assign(el.style,{width:'100%',height:'100%',left:0,top:0});
+async function buildCmp(){
+  clearCmp();const g=cmpGen;cz=1;setSplit(50);
+  for(const b of $('zm').children)b.setAttribute('aria-pressed',b.dataset.z==='1');
+  $('tgb').textContent='原本 · '+fmt(K.size);$('tga').textContent='压缩后 · '+fmt(out.blob.size);
+  $('pnav').hidden=K.kind!=='pdf';$('vctl').hidden=K.kind!=='vid';
+  if(K.kind==='img'){
+    let b;if(K.src instanceof HTMLImageElement){b=new Image();b.src=K.src.src}else{const r=cropPx();b=down(K.src,{x:0,y:0,w:K.W,h:K.H},Math.min(K.W,4096),Math.round(Math.min(K.W,4096)*K.H/K.W),false)}
+    cropStyle(b);$('lb').append(b);
+    const a=new Image();a.src=out.url;fill(a);$('la').append(a);
+    await a.decode().catch(()=>{});if(g!==cmpGen)return;cAR=a.naturalWidth/a.naturalHeight;cmpLayout();
+  }else if(K.kind==='vid'){
+    const B=document.createElement('video'),A=document.createElement('video');
+    B.src=K.url;B.muted=true;B.playsInline=true;B.preload='auto';cropStyle(B);$('lb').append(B);
+    A.src=out.url;A.playsInline=true;A.preload='auto';fill(A);$('la').append(A);
+    B.onerror=()=>{$('tgb').textContent='原本（这里播放不了）'};
+    const off=()=>K.t0,sync=()=>{if(Math.abs(B.currentTime-(A.currentTime+off()))>.12)B.currentTime=A.currentTime+off()};
+    A.onloadedmetadata=()=>{if(g!==cmpGen)return;cAR=A.videoWidth/A.videoHeight||1;cmpLayout();B.currentTime=off();$('vtm').textContent='0:00 / '+clock(A.duration)};
+    A.onplay=()=>{sync();B.play().catch(()=>{});$('vpl').textContent='⏸'};
+    A.onpause=()=>{B.pause();$('vpl').textContent='▶';sync()};
+    A.onseeked=sync;
+    A.ontimeupdate=()=>{if(!A.paused)sync();$('vsk').value=Math.round(A.currentTime/(A.duration||1)*1000);$('vtm').textContent=clock(A.currentTime)+' / '+clock(A.duration||0)};
+    $('vpl').onclick=()=>A.paused?A.play():A.pause();
+    $('vsk').oninput=()=>{A.currentTime=$('vsk').value/1000*(A.duration||0);B.currentTime=A.currentTime+off()};
+  }else{
+    cmpDoc=await pdfjsLib.getDocument({data:new Uint8Array(await out.blob.arrayBuffer())}).promise;if(g!==cmpGen)return;
+    cmpK=0;await cmpPage();
+  }
+}
+async function cmpPage(){
+  const g=cmpGen,idx=selIdx(),n=cmpDoc.numPages;cmpK=Math.max(0,Math.min(n-1,cmpK));
+  $('pgl').textContent=`第 ${cmpK+1} / ${n} 页`;$('ppv').disabled=cmpK===0;$('pnx').disabled=cmpK===n-1;
+  const [b,a]=await Promise.all([renderPage(idx[cmpK]??cmpK,200),renderPage(cmpK,200,cmpDoc)]);
+  if(g!==cmpGen)return;fill(b);fill(a);$('lb').replaceChildren(b);$('la').replaceChildren(a);
+  cAR=a.width/a.height;cmpLayout();
+}
+$('ppv').onclick=()=>{cmpK--;cmpPage()};$('pnx').onclick=()=>{cmpK++;cmpPage()};
+$('zm').addEventListener('click',ev=>{
+  const b=ev.target.closest('button');if(!b)return;
+  const v=$('cmpv'),cx=(v.scrollLeft+v.clientWidth/2)/cw.offsetWidth,cy=(v.scrollTop+v.clientHeight/2)/cw.offsetHeight;
+  cz=+b.dataset.z;for(const x of $('zm').children)x.setAttribute('aria-pressed',x===b);cmpLayout();
+  v.scrollLeft=cx*cw.offsetWidth-v.clientWidth/2;v.scrollTop=cy*cw.offsetHeight-v.clientHeight/2;
+});
+let kd=null;
+$('kn').addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();kd=1;$('kn').setPointerCapture(ev.pointerId)});
+$('kn').addEventListener('pointermove',ev=>{if(!kd)return;const r=cw.getBoundingClientRect();setSplit((ev.clientX-r.left)/r.width*100)});
+$('kn').addEventListener('pointerup',()=>kd=null);$('kn').addEventListener('pointercancel',()=>kd=null);
+let tp=null;
+cw.addEventListener('pointerdown',ev=>{if(ev.target!==$('kn'))tp={x:ev.clientX,y:ev.clientY}});
+cw.addEventListener('pointerup',ev=>{if(!tp)return;if(Math.hypot(ev.clientX-tp.x,ev.clientY-tp.y)<8){const r=cw.getBoundingClientRect();setSplit((ev.clientX-r.left)/r.width*100)}tp=null});
+function setFs(on){
+  $('cmp').classList.toggle('fs',on);document.body.classList.toggle('fsopen',on);$('fsb').textContent=on?'✕ 退出全屏':'⛶ 全屏';
+  const el=$('cmp');
+  if(on&&el.requestFullscreen&&!document.fullscreenElement)el.requestFullscreen().catch(()=>{});
+  if(!on&&document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+  requestAnimationFrame(cmpLayout);setTimeout(cmpLayout,300);
+}
+$('fsb').onclick=()=>setFs(!$('cmp').classList.contains('fs'));
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&$('cmp').classList.contains('fs'))setFs(false);else setTimeout(cmpLayout,100)});
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&$('cmp').classList.contains('fs'))setFs(false)});
+addEventListener('resize',()=>{if(out)cmpLayout()});
 
 /* ---------- input ---------- */
 $('f').addEventListener('change',()=>{const f=$('f').files[0];$('f').value='';openFile(f)});
