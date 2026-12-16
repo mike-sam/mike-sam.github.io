@@ -91,6 +91,10 @@ video{display:block;width:100%;max-height:46vh;background:#000;border-radius:8px
 .cmp.fs{position:fixed;inset:0;z-index:100;margin:0;background:#000;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .cmp.fs .cmpw{flex:1;min-height:0}
 .cmp.fs .cmpv{max-height:none;height:100%;border-radius:0;background:#000}
+.cmp.fs #cmpn{display:none}
+.cmp.fs #vctl{flex:1 1 100%}
+#vtm{white-space:nowrap}
+.cw video{object-fit:fill}
 .cmp.fs .cbar{margin:0;padding:8px 10px;color:#fff;--bg:#2a2724;--line:#4a443e}
 body.fsopen{overflow:hidden}
 #msg{font-size:14px;margin:10px 0 0}
@@ -696,7 +700,8 @@ async function buildCmp(){
     A.src=out.url;A.playsInline=true;A.preload='auto';fill(A);$('la').append(A);
     B.onerror=()=>{$('tgb').textContent='原本（这里播放不了）'};
     const off=()=>K.t0,sync=()=>{if(Math.abs(B.currentTime-(A.currentTime+off()))>.12)B.currentTime=A.currentTime+off()};
-    A.onloadedmetadata=()=>{if(g!==cmpGen)return;cAR=A.videoWidth/A.videoHeight||1;cmpLayout();B.currentTime=off();$('vtm').textContent='0:00 / '+clock(A.duration)};
+    const rc=cropPx();cAR=rc.w/rc.h;cmpLayout();
+    A.onloadedmetadata=()=>{if(g!==cmpGen)return;B.currentTime=off();$('vtm').textContent='0:00 / '+clock(A.duration)};
     A.onplay=()=>{sync();B.play().catch(()=>{});$('vpl').textContent='⏸'};
     A.onpause=()=>{B.pause();$('vpl').textContent='▶';sync()};
     A.onseeked=sync;
@@ -741,6 +746,7 @@ $('fsb').onclick=()=>setFs(!$('cmp').classList.contains('fs'));
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&$('cmp').classList.contains('fs'))setFs(false);else setTimeout(cmpLayout,100)});
 document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&$('cmp').classList.contains('fs'))setFs(false)});
 addEventListener('resize',()=>{if(out)cmpLayout()});
+if(window.ResizeObserver)new ResizeObserver(()=>{if(out)cmpLayout()}).observe($('cmpv'));
 
 /* ---------- input ---------- */
 $('f').addEventListener('change',()=>{const f=$('f').files[0];$('f').value='';openFile(f)});
