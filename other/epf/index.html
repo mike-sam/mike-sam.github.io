@@ -188,10 +188,10 @@ function fillSheets(){
   document.querySelector('[data-dn=epf]').innerHTML=donut([{name:'Persaraan 退休',v:75,color:'var(--c-i)'},{name:'Sejahtera 生活',v:15,color:'var(--c-p)'},{name:'Fleksibel 灵活',v:10,color:'var(--c-n)'}],['每月供款','100%']);
   const a=CPF.alloc[0];
   const band=['35 岁以下','35–45','45–50','50–55','55–60','60–65','65–70','70 以上'];
-  document.querySelector('[data-dn=cpf]').innerHTML=donut([{name:'OA 普通',v:a[2],color:DC.OA},{name:'SA 特别',v:a[3],color:DC.SA},{name:'MA 保健',v:a[4],color:DC.MA}],['35 岁以下','月薪 37%'],(v)=>Math.round(v*1000)/10+'%')
-    +'<table class="dnt"><tr><th>年龄</th><th>共</th><th>OA</th><th>SA / RA</th><th>MA</th></tr>'
+  document.querySelector('[data-dn=cpf]').innerHTML=donut([{name:'OA 普通',v:a[2],color:DC.OA},{name:'SA 特别',v:a[3],color:DC.SA},{name:'MA 保健',v:a[4],color:DC.MA}],['35 岁以下','月薪 37%'],(v,t)=>Math.round(v/t*100)+'%<small style="font-weight:400;color:var(--mut)">（月薪 '+(+(v*100).toFixed(1))+'%）</small>')
+    +'<p class="note" style="margin:4px 0 0">圆环是供款怎么分（加起来 100%）；括号和下表是占月薪多少（加起来就是“共”）。</p><table class="dnt"><tr><th>年龄</th><th>共</th><th>OA</th><th>SA / RA</th><th>MA</th></tr>'
     +CPF.alloc.map((r,i)=>`<tr><td>${band[i]}</td><td>${+(r[1]*100).toFixed(1)}%</td><td>${+(r[2]*100).toFixed(1)}%</td><td>${+(r[3]*100).toFixed(1)}%</td><td>${+(r[4]*100).toFixed(1)}%</td></tr>`).join('')+'</table>'
-    +'<p class="note" style="margin:0">占月薪的百分比（员工 + 老板合计），月薪超过 S$8,000 的部分不用供。</p>';
+    +'<p class="note" style="margin:0">都是占月薪的百分比（员工 + 老板合计），例如 35 岁以下：23% + 6% + 8% = 37%。月薪超过 S$8,000 的部分不用供。</p>';
 }
 /* ---------- CPF (Singapore): citizens / PR from the 3rd year; 2026 rates and allocations, approximate ---------- */
 const CPF={owCeil:8000,bhs:79000,frs2026:220400,life2026:1750,
