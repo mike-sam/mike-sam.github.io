@@ -71,7 +71,7 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
     <label>水印文字（不填就没有）<input type="text" id="wm" placeholder="例如：只供申请 XX 银行贷款用" autocomplete="off"></label>
     <label>盖在<select id="wmWhere"><option value="card">每张证件上</option><option value="page">整页</option></select></label>
     <label>样式<select id="wmS"><option value="diag">中间斜字</option><option value="tile">重复铺满</option><option value="corner" selected>角落斜条</option><option value="horiz">中间横字</option></select></label>
-    <label>大小 <span id="wmZv">100%</span><input type="range" id="wmZ" min="30" max="300" step="10" value="100" style="accent-color:var(--acc);min-height:32px"></label><label id="l-ang" hidden>角度 <span id="wmRv">35°</span><input type="range" id="wmR" min="-90" max="90" step="5" value="35" style="accent-color:var(--acc);min-height:32px"></label><label id="l-corner" hidden>放在哪个角<select id="wmK"><option value="tl">左上</option><option value="br">右下</option><option value="tl,br">左上 + 右下</option><option value="tr">右上</option><option value="bl">左下</option><option value="tr,bl">右上 + 左下</option><option value="tl,tr,bl,br">四个角</option></select></label>
+    <label>大小 <span id="wmZv">100%</span><input type="range" id="wmZ" min="30" max="300" step="10" value="100" style="accent-color:var(--acc);min-height:32px"></label><label id="l-ang" hidden>角度 <span id="wmRv">35°</span><input type="range" id="wmR" min="-90" max="90" step="5" value="35" style="accent-color:var(--acc);min-height:32px"></label><label id="l-pos" hidden>位置（在 A4 预览上按住斜条拖动）<input type="hidden" id="wmOx" value="0"><input type="hidden" id="wmOy" value="0"><span class="note" id="posv" style="margin:0"></span></label><label id="l-corner" hidden>放在哪个角<select id="wmK"><option value="tl">左上</option><option value="br">右下</option><option value="tl,br">左上 + 右下</option><option value="tr">右上</option><option value="bl">左下</option><option value="tr,bl">右上 + 左下</option><option value="tl,tr,bl,br">四个角</option></select></label>
     <label>透明度 <span id="wmAv">90%</span><input type="range" id="wmA" min="5" max="100" step="5" value="90" style="accent-color:var(--acc);min-height:32px"></label>
     <label>颜色<select id="wmC"><option value="auto" selected>自动（深底白字、浅底黑字）</option><option value="60,60,60">灰黑</option><option value="200,40,30">红</option><option value="30,70,170">蓝</option><option value="255,255,255">白</option></select></label>
   </div>
@@ -95,7 +95,7 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
   <p class="note">打印时请选「实际大小 / 100%」，不要选「缩放至符合页面」，印出来才是真的 8.56 × 5.4 cm。</p>
 </div>
 </main>
-<script src="/doc/lib/wm.js?v=5"></script>
+<script src="/doc/lib/wm.js?v=6"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -304,7 +304,7 @@ function wmImg(text,ptPx,angle){
   const c=cv_(W,H),x=c.getContext('2d');x.translate(c.width/2,c.height/2);x.rotate(-a);x.font=font;x.textAlign='center';x.textBaseline='middle';
   x.fillStyle=`rgba(${$('wmC').value},${$('wmA').value})`;x.fillText(text,0,0);return c;
 }
-const wmOpts=()=>({text:$('wm').value,style:$('wmS').value,alpha:+$('wmA').value/100,color:$('wmC').value,size:+$('wmZ').value/100,corners:$('wmK').value.split(','),angle:+$('wmR').value});
+const wmOpts=()=>({text:$('wm').value,style:$('wmS').value,alpha:+$('wmA').value/100,color:$('wmC').value,size:+$('wmZ').value/100,corners:$('wmK').value.split(','),angle:+$('wmR').value,offset:{x:+$('wmOx').value||0,y:+$('wmOy').value||0}});
 // dark patch → white text, light patch → dark text (fx, fy, fw, fh: part of the card, 0–1)
 function inkFor(c,fx,fy,fw,fh){
   if(!c)return'60,60,60';const t=cv_(8,8),x=t.getContext('2d');x.drawImage(c,fx*c.width,fy*c.height,fw*c.width,fh*c.height,0,0,8,8);
@@ -328,7 +328,25 @@ function paint(ctx,k){
   if(layer)WM.adapt(ctx,layer);
 }
 function drawA4(){const c=$('a4');paint(c.getContext('2d'),c.width/210);saveSoon()}
-$('a4').onclick=()=>{const k=Math.min(6,Math.max(3,innerWidth*2/210)),c=cv_(210*k,297*k);paint(c.getContext('2d'),k);const bk=document.createElement('div');bk.className='pv';bk.append(c);bk.onclick=()=>bk.remove();document.body.append(bk)};
+let bd=null,suppressZoom=false;
+function bandAt(e){   // the corner band under the pointer, if any
+  const o=wmOpts();if(!o.text.trim()||o.style!=='corner'||$('wmWhere').value!=='card')return null;
+  const a=$('a4'),r=a.getBoundingClientRect(),k=a.width/210,px=(e.clientX-r.left)*a.width/r.width,py=(e.clientY-r.top)*a.height/r.height;
+  for(const it of layout())for(const c of o.corners){const m=WM.cornerCentre({x:it.x*k,y:it.y*k,w:it.w*k,h:it.h*k},o,c);if(Math.hypot(px-m.x,py-m.y)<m.r)return{...m,scale:a.width/r.width}}
+  return null;
+}
+$('a4').addEventListener('touchstart',e=>{const t=e.touches[0];if(t&&bandAt(t))e.preventDefault()},{passive:false});
+$('a4').addEventListener('pointerdown',e=>{const h=bandAt(e);if(!h)return;e.preventDefault();bd={h,x:e.clientX,y:e.clientY,ox:+$('wmOx').value||0,oy:+$('wmOy').value||0,moved:false};$('a4').setPointerCapture(e.pointerId);$('a4').style.cursor='grabbing'});
+$('a4').addEventListener('pointermove',e=>{
+  if(!bd){$('a4').style.cursor=bandAt(e)?'grab':'zoom-in';return}
+  const dx=(e.clientX-bd.x)*bd.h.scale,dy=(e.clientY-bd.y)*bd.h.scale;if(Math.hypot(dx,dy)>4)bd.moved=true;
+  const cl=v=>Math.max(-.6,Math.min(.6,v));
+  $('wmOx').value=cl(bd.ox+bd.h.sx*dx/bd.h.m).toFixed(3);$('wmOy').value=cl(bd.oy+bd.h.sy*dy/bd.h.m).toFixed(3);showPos();drawA4();
+});
+const bandUp=()=>{if(!bd)return;suppressZoom=bd.moved;bd=null;$('a4').style.cursor='';setTimeout(()=>suppressZoom=false,50)};
+$('a4').addEventListener('pointerup',bandUp);$('a4').addEventListener('pointercancel',bandUp);
+function showPos(){const moved=(+$('wmOx').value||0)||(+$('wmOy').value||0);$('posv').innerHTML=moved?'已移动 <button type="button" class="wm-rs" id="posrs" title="复原位置">↺</button>':'没移动';const b=$('posrs');if(b)b.onclick=e=>{e.preventDefault();$('wmOx').value=0;$('wmOy').value=0;showPos();drawA4()}}
+$('a4').onclick=()=>{if(suppressZoom)return;const k=Math.min(6,Math.max(3,innerWidth*2/210)),c=cv_(210*k,297*k);paint(c.getContext('2d'),k);const bk=document.createElement('div');bk.className='pv';bk.append(c);bk.onclick=()=>bk.remove();document.body.append(bk)};
 
 /* ---------- PDF: the page is painted at 300 dpi, so cards, lines and watermark come out exactly as previewed ---------- */
 $('save').onclick=async()=>{
@@ -354,7 +372,7 @@ for(const id of['lines','gray','wmWhere','wmC','wmS','wmZ'])$(id).addEventListen
 /* ---------- kept across reloads, on this device only (IndexedDB "doc-idcopy") ---------- */
 const IDB=()=>new Promise((ok,no)=>{const r=indexedDB.open('doc-idcopy',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 async function kv(mode,fn){const d=await IDB();return new Promise((ok,no)=>{const t=d.transaction('kv',mode),q=fn(t.objectStore('kv'));t.oncomplete=()=>{d.close();ok(q&&q.result)};t.onerror=()=>no(t.error)})}
-const OPT_IDS=['wmR','wm','wmWhere','wmS','wmZ','wmA','wmC','wmK','margin','gap','lines','gray'];
+const OPT_IDS=['wmOx','wmOy','wmR','wm','wmWhere','wmS','wmZ','wmA','wmC','wmK','margin','gap','lines','gray'];
 let ready=false,saveT=0;
 function saveSoon(){if(!ready)return;clearTimeout(saveT);saveT=setTimeout(saveNow,700)}
 async function saveNow(){
@@ -379,7 +397,7 @@ $('reset').onclick=async()=>{if(!confirm('清掉全部照片和设置，从头�
 restore().then(()=>{
   renderSlots();for(const s of slots)if(s.src){drawEditor(s);warp(s)}
   $('wmAv').textContent=$('wmA').value+'%';$('wmZv').textContent=$('wmZ').value+'%';$('wmRv').textContent=$('wmR').value+'°';syncCorner();
-  ready=true;drawA4();
+  WM.resync();ready=true;drawA4();
 });
 $('wmA').addEventListener('input',()=>{$('wmAv').textContent=$('wmA').value+'%';drawA4()});
 $('wmZ').addEventListener('input',()=>{$('wmZv').textContent=$('wmZ').value+'%';drawA4()});
@@ -387,7 +405,7 @@ $('wmK').addEventListener('change',()=>{drawA4()});
 $('wmR').addEventListener('input',()=>{$('wmRv').textContent=$('wmR').value+'°';drawA4()});
 const ANG_DEF={diag:35,tile:30,corner:45};let lastStyle=$('wmS').value;
 $('wmS').addEventListener('change',()=>{const st=$('wmS').value;if(st!==lastStyle&&ANG_DEF[st]!=null){$('wmR').value=ANG_DEF[st];$('wmRv').textContent=$('wmR').value+'°'}lastStyle=st;drawA4()});
-function syncCorner(){$('l-ang').hidden=!/^(diag|tile|corner)$/.test($('wmS').value);$('l-corner').hidden=$('wmS').value!=='corner'}
+function syncCorner(){$('l-pos').hidden=$('wmS').value!=='corner';showPos();$('l-ang').hidden=!/^(diag|tile|corner)$/.test($('wmS').value);$('l-corner').hidden=$('wmS').value!=='corner'}
 $('wmS').addEventListener('change',syncCorner);$('wm').addEventListener('input',syncCorner);syncCorner();
 WM.resets(['wmWhere','wmS','wmZ','wmR','wmA','wmC','wmK','margin','gap'],{wmR:()=>ANG_DEF[$('wmS').value]??35});
 </script>

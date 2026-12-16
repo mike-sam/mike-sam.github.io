@@ -21,7 +21,8 @@
       // a band across a corner, lines above and below the text; o.corners: any of tl, tr, bl, br (default tl)
       const d = m * .34 * S, band = m * .085 * S, L = d * Math.SQRT2 * 1.25;
       for (const k of (o.corners && o.corners.length ? o.corners : ['tl'])) {
-        const cx = k[1] === 'l' ? b.x + d / 2 : b.x + b.w - d / 2, cy = k[0] === 't' ? b.y + d / 2 : b.y + b.h - d / 2;
+        const off = o.offset || { x: 0, y: 0 }, sx = k[1] === 'l' ? 1 : -1, sy = k[0] === 't' ? 1 : -1;
+        const cx = (k[1] === 'l' ? b.x + d / 2 : b.x + b.w - d / 2) + sx * off.x * m, cy = (k[0] === 't' ? b.y + d / 2 : b.y + b.h - d / 2) + sy * off.y * m;
         ctx.save(); ctx.translate(cx, cy); const a = (o.angle == null ? 45 : o.angle) * Math.PI / 180; ctx.rotate(k === 'tl' || k === 'br' ? -a : a);   // always reads left to right
         ctx.lineWidth = Math.max(1, band * .07);
         for (const y of [-band / 2, band / 2]) { ctx.beginPath(); ctx.moveTo(-L / 2, y); ctx.lineTo(L / 2, y); ctx.stroke() }
@@ -57,14 +58,26 @@
   // a small ↺ beside each setting puts it back to its default; defs: {id: () => value} for defaults that depend on something
   let styled = false;
   function resets(ids, defs = {}) {
-    if (!styled) { styled = true; const st = document.createElement('style'); st.textContent = '.wm-rs{border:0;background:none;color:var(--mut);font-size:14px;line-height:1;padding:2px 4px;margin-left:4px;cursor:pointer;border-radius:6px;vertical-align:1px}.wm-rs:hover{color:var(--acc)}'; document.head.append(st) }
+    if (!styled) { styled = true; const st = document.createElement('style'); st.textContent = '.wm-lh{display:flex;align-items:center;gap:6px;min-height:24px}.wm-lh .wm-lt{flex:1}.wm-rs{border:0;background:none;color:var(--mut);font-size:15px;line-height:1;padding:3px 6px;cursor:pointer;border-radius:6px}.wm-rs:hover{color:var(--acc)}.wm-rs[hidden]{display:none}'; document.head.append(st) }
     for (const id of ids) {
       const el = document.getElementById(id); if (!el) continue; const lab = el.closest('label'); if (!lab || lab.querySelector('.wm-rs')) continue;
       const def = defs[id] || (() => el.tagName === 'SELECT' ? ([...el.options].find(o => o.defaultSelected) || el.options[0]).value : el.defaultValue);
+      // name, current value and ↺ on one line above the control
+      const head = document.createElement('div'); head.className = 'wm-lh'; const lt = document.createElement('span'); lt.className = 'wm-lt';
+      while (lab.firstChild && lab.firstChild !== el) lt.append(lab.firstChild);
       const b = document.createElement('button'); b.type = 'button'; b.className = 'wm-rs'; b.textContent = '↺'; b.title = '恢复默认'; b.setAttribute('aria-label', '恢复默认');
       b.onclick = e => { e.preventDefault(); el.value = def(); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })) };
-      lab.insertBefore(b, el);
+      head.append(lt, b); lab.insertBefore(head, el);
+      const sync = () => { b.hidden = String(el.value) === String(def()) };   // only shown once the setting differs from its default
+      el.addEventListener('input', sync); el.addEventListener('change', sync); setTimeout(sync, 0);
+      (window.__wmSync = window.__wmSync || []).push(sync);
     }
   }
-  window.WM = { draw, adapt, colorize, resets, styles: [['diag', '中间斜字'], ['tile', '重复铺满'], ['corner', '角落斜条'], ['horiz', '中间横字']] };
+  const resync = () => (window.__wmSync || []).forEach(f => f());
+  // where a corner band sits (canvas px), for hit-testing a drag
+  function cornerCentre(b, o, k) {
+    const S = o.size || 1, m = Math.min(b.w, b.h), d = m * .34 * S, off = o.offset || { x: 0, y: 0 }, sx = k[1] === 'l' ? 1 : -1, sy = k[0] === 't' ? 1 : -1;
+    return { x: (k[1] === 'l' ? b.x + d / 2 : b.x + b.w - d / 2) + sx * off.x * m, y: (k[0] === 't' ? b.y + d / 2 : b.y + b.h - d / 2) + sy * off.y * m, r: d * .75, sx, sy, m };
+  }
+  window.WM = { cornerCentre, resync, draw, adapt, colorize, resets, styles: [['diag', '中间斜字'], ['tile', '重复铺满'], ['corner', '角落斜条'], ['horiz', '中间横字']] };
 })();
