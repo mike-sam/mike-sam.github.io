@@ -102,6 +102,15 @@ input[type=text],input[type=number]{font:inherit;font-size:16px;color:var(--ink)
 .cw video{object-fit:fill;max-height:none;border-radius:0;background:none}
 .cmp.fs .cbar{margin:0;padding:8px 10px;color:#fff;--bg:#2a2724;--line:#4a443e}
 body.fsopen{overflow:hidden}
+#home h3{font-size:16px;margin:0 0 6px}
+#recent ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+#recent li{display:flex;align-items:center;gap:10px;padding:8px;background:var(--pan);border:1px solid var(--line);border-radius:12px}
+#recent .rt{width:48px;height:48px;border-radius:8px;object-fit:cover;background:var(--bg);flex:none;display:grid;place-items:center;font-size:11px;color:var(--mut)}
+#recent .rb{flex:1;min-width:0;display:grid;gap:1px;text-align:left;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer}
+#recent .rb b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}#recent .rb span{font-size:12px;color:var(--mut)}
+#recent .ri{flex:none;width:38px;height:38px;border:0;border-radius:10px;background:none;color:var(--mut);font-size:19px;cursor:pointer}
+#recent .ri.on{color:#e0a020}
+#mt.err{color:var(--bad)}
 #msg{font-size:14px;margin:10px 0 0}
 #msg.err{color:var(--bad)}
 </style>
@@ -116,6 +125,14 @@ body.fsopen{overflow:hidden}
   <b>选择档案</b>
   <span>或拖进来 / 贴上图片 · 图片、PDF、视频</span>
 </label>
+<div id="home">
+  <div id="recent" hidden>
+    <h3>最近的档案</h3>
+    <p class="note" style="margin:0 0 8px">存在这台设备的浏览器里，不会上传：最近 8 个，加了 ★ 的一直留着。超过 40 MB 的档案不存（电脑用 Chrome / Edge 选的只记位置，没有大小限制）。</p>
+    <ul></ul>
+  </div>
+  <div id="pins"></div>
+</div>
 
 <div class="card" id="info" hidden>
   <div class="info">
@@ -196,6 +213,7 @@ body.fsopen{overflow:hidden}
 </div>
 </div>
 </main>
+<script src="/doc/lib/pins.js"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -246,7 +264,7 @@ function kindOf(f){
   if(t.startsWith('image/')||/^(heic|heif|jpe?g|png|webp|gif|bmp|avif|tiff?)$/.test(x))return'img';
   return null;
 }
-async function openFile(f){
+async function openFile(f,handle,rid){
   if(!f||busy)return;
   const kind=kindOf(f);
   if(!kind){msg('只支援图片、PDF 和视频。',1);return}
@@ -254,7 +272,7 @@ async function openFile(f){
   cleanup();
   K={file:f,kind,size:f.size,base:(f.name.replace(/\.[^.]+$/,'')||'file').slice(0,80)};
   picked=false;crop=null;est=[];out=null;
-  $('drop').hidden=true;$('info').hidden=false;$('work').hidden=true;$('res').hidden=true;
+  $('drop').hidden=true;$('home').hidden=true;$('mt').className='mt';$('info').hidden=false;$('work').hidden=true;$('res').hidden=true;
   $('lv').textContent='';$('warn').hidden=true;
   $('nm').textContent=f.name;$('mt').textContent=fmt(f.size)+' · 读取中…';$('thumb').textContent='';
   msg('');
@@ -262,9 +280,10 @@ async function openFile(f){
     await ({img:loadImg,pdf:loadPdf,vid:loadVid})[kind](f);
   }catch(e){
     if(g!==fgen)return;
-    $('mt').textContent=fmt(f.size);msg(e.message||String(e),1);return;
+    $('mt').textContent=fmt(f.size)+' · '+(e.message||String(e));$('mt').className='mt err';return;
   }
   if(g!==fgen)return;
+  remember(f,handle,rid).then(id=>{if(K&&g===fgen){K.rid=id;saveThumb()}}).catch(()=>{});
   $('work').hidden=false;
   setupExtras();
   estimate();
@@ -756,11 +775,77 @@ if(window.ResizeObserver)new ResizeObserver(()=>{if(out)cmpLayout()}).observe($(
 
 /* ---------- input ---------- */
 $('f').addEventListener('change',()=>{const f=$('f').files[0];$('f').value='';openFile(f)});
-$('again').onclick=()=>{if(busy)return;$('f').click()};
+$('again').onclick=()=>{if(busy)return;goHome()};
+function goHome(){
+  fgen++;egen++;cleanup();K=null;out=null;
+  $('info').hidden=$('work').hidden=$('res').hidden=true;$('drop').hidden=false;$('home').hidden=false;msg('');renderRecent();
+}
+/* computers with Chrome / Edge: pick through the file system so the file is remembered by place, not copied */
+const FSPICK=!PHONE&&'showOpenFilePicker' in window;
+$('drop').addEventListener('click',async ev=>{
+  if(!FSPICK||ev.target===$('f'))return;ev.preventDefault();
+  let h;try{[h]=await showOpenFilePicker({id:'compress'})}catch(e){if(e&&e.name==='AbortError')return;$('f').click();return}
+  openFile(await h.getFile(),h);
+});
+
+/* ---------- recent files and favourites (IndexedDB "doc-compress") ---------- */
+const RECENT_MAX=8,BLOB_MAX=40*1048576;
+const rdb=()=>new Promise((ok,no)=>{const r=indexedDB.open('doc-compress',1);r.onupgradeneeded=()=>r.result.createObjectStore('files',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+async function rtx(mode,fn){const d=await rdb();return new Promise((ok,no)=>{const t=d.transaction('files',mode),q=fn(t.objectStore('files'));t.oncomplete=()=>{d.close();ok(q&&q.result)};t.onerror=()=>no(t.error)})}
+async function remember(f,handle,rid){
+  const all=await rtx('readonly',st=>st.getAll());
+  const old=all.find(r=>r.id===rid)||all.find(r=>r.name===f.name&&r.size===f.size);
+  if(!handle&&!(old&&(old.blob||old.handle))&&f.size>BLOB_MAX)return null;
+  const rec={id:old?old.id:'f'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:f.name,type:f.type,size:f.size,t:Date.now(),
+    fav:!!(old&&old.fav),thumb:old?old.thumb:'',handle:handle||(old&&old.handle)||null,blob:null};
+  if(!rec.handle)rec.blob=old&&old.blob&&old.size===f.size?old.blob:f;
+  await rtx('readwrite',st=>st.put(rec));
+  const rest=all.filter(r=>r.id!==rec.id&&!r.fav).sort((a,b)=>b.t-a.t);
+  for(const r of rest.slice(RECENT_MAX-1))await rtx('readwrite',st=>st.delete(r.id));
+  return rec.id;
+}
+async function saveThumb(){
+  const el=$('thumb').querySelector('canvas,img');if(!el||!K||!K.rid)return;
+  const c=cv(96,96),x=c.getContext('2d'),w=el.width||el.naturalWidth,h=el.height||el.naturalHeight,m=Math.min(w,h);
+  x.fillStyle='#fff';x.fillRect(0,0,96,96);x.drawImage(el,(w-m)/2,K.kind==='pdf'?0:(h-m)/2,m,m,0,0,96,96);
+  const id=K.rid,thumb=c.toDataURL('image/jpeg',.7);
+  await rtx('readwrite',st=>{const q=st.get(id);q.onsuccess=()=>{if(q.result){q.result.thumb=thumb;st.put(q.result)}};return null});
+}
+const ago=t=>{const d=new Date(t),z=n=>String(n).padStart(2,'0');return`${d.getMonth()+1}月${d.getDate()}日 ${z(d.getHours())}:${z(d.getMinutes())}`};
+async function renderRecent(){
+  let all=[];try{all=await rtx('readonly',st=>st.getAll())}catch(_){}
+  all.sort((a,b)=>(b.fav-a.fav)||(b.t-a.t));
+  const box=$('recent'),ul=box.querySelector('ul');box.hidden=!all.length;ul.textContent='';
+  for(const r of all){
+    const li=document.createElement('li'),kind=kindOf({name:r.name,type:r.type||''});
+    li.innerHTML=`${r.thumb?'<img class="rt" alt="">':'<span class="rt">'+({img:'图片',pdf:'PDF',vid:'视频'}[kind]||'')+'</span>'}<button type="button" class="rb"><b></b><span></span></button><button type="button" class="ri fv" aria-label="收藏"></button><button type="button" class="ri rx" aria-label="从最近的档案移除">✕</button>`;
+    if(r.thumb)li.querySelector('img').src=r.thumb;
+    li.querySelector('b').textContent=r.name;
+    li.querySelector('.rb span').textContent=fmt(r.size)+' · '+ago(r.t)+(r.handle?' · 电脑上的位置':'');
+    const fv=li.querySelector('.fv');fv.textContent=r.fav?'★':'☆';fv.classList.toggle('on',!!r.fav);fv.ariaPressed=!!r.fav;
+    fv.onclick=async()=>{r.fav=!r.fav;await rtx('readwrite',st=>st.put(r));renderRecent()};
+    li.querySelector('.rx').onclick=async()=>{if(r.fav&&!confirm('「'+r.name+'」是收藏的，确定移除？'))return;await rtx('readwrite',st=>st.delete(r.id));renderRecent()};
+    li.querySelector('.rb').onclick=()=>openRec(r);
+    ul.append(li);
+  }
+}
+async function openRec(r){
+  if(r.blob)return openFile(new File([r.blob],r.name,{type:r.type||r.blob.type}),null,r.id);
+  if(r.handle){
+    try{
+      if((await r.handle.queryPermission({mode:'read'}))!=='granted'&&(await r.handle.requestPermission({mode:'read'}))!=='granted')throw Error('perm');
+      return openFile(await r.handle.getFile(),r.handle,r.id);
+    }catch(e){alert(e.message==='perm'?'浏览器没有给读取权限，再点一次试试。':'找不到「'+r.name+'」了（可能被移动、改名或删除）。');return}
+  }
+}
+renderRecent();
+if(window.Pins)Pins.mount($('pins'),{key:'compress',exts:['jpg','jpeg','png','webp','heic','heif','gif','bmp','avif','pdf','mp4','mov','m4v','webm','mkv','3gp'],onFile:(f,h)=>openFile(f,h)});
 const drop=$('drop');
 for(const t of['dragenter','dragover'])document.addEventListener(t,e=>{e.preventDefault();drop.classList.add('over')});
 for(const t of['dragleave','drop'])document.addEventListener(t,e=>{e.preventDefault();if(t==='drop'||!e.relatedTarget)drop.classList.remove('over')});
-document.addEventListener('drop',e=>{const f=e.dataTransfer&&e.dataTransfer.files[0];if(f)openFile(f)});
+document.addEventListener('drop',e=>{const it=e.dataTransfer&&e.dataTransfer.items&&e.dataTransfer.items[0],f=e.dataTransfer&&e.dataTransfer.files[0];if(!f)return;
+  const hp=it&&it.getAsFileSystemHandle?it.getAsFileSystemHandle():null;
+  if(hp)hp.then(h=>openFile(f,h&&h.kind==='file'?h:null),()=>openFile(f));else openFile(f)});
 document.addEventListener('paste',e=>{const it=[...(e.clipboardData&&e.clipboardData.items||[])].find(x=>x.kind==='file');if(!it)return;const f=it.getAsFile();if(f){e.preventDefault();openFile(f.name&&f.name!=='image.png'?f:new File([f],'paste.'+(f.type.split('/')[1]||'png'),{type:f.type}))}});
 </script>
 </body>

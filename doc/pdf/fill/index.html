@@ -134,7 +134,8 @@ h1{flex:none;font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;whi
 #recent li img{width:48px;height:64px;object-fit:cover;object-position:top;border-radius:6px;background:#fff;flex:none}
 #recent li .rb{flex:1;min-width:0;display:grid;gap:2px;text-align:left;background:none;border:0;padding:0;cursor:pointer}
 #recent li .rb b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#recent li .rb span{font-size:13px;color:var(--mut)}
-#recent li .rx{flex:none;width:40px;height:40px;border:0;border-radius:10px;background:none;color:var(--mut);font-size:16px}
+#recent li .rx,#recent li .rf{flex:none;width:40px;height:40px;border:0;border-radius:10px;background:none;color:var(--mut);font-size:16px;cursor:pointer}
+#recent li .rf{font-size:20px}#recent li .rf.on{color:#e0a020}
 </style>
 <section id="empty">
   <div class="drop">
@@ -151,9 +152,10 @@ h1{flex:none;font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;whi
   </div>
   <div id="recent" hidden>
     <h3>最近编辑</h3>
-    <p class="rnote">编辑中的表格会自动存在这台设备的浏览器里（最多 10 份），不会上传。清除浏览器资料会一起删掉。</p>
+    <p class="rnote">编辑中的表格会自动存在这台设备的浏览器里（最近 10 份，加了 ★ 的一直留着），不会上传。清除浏览器资料会一起删掉。</p>
     <ul></ul>
   </div>
+  <div id="fpins"></div>
 </section>
 
 <style>
@@ -388,6 +390,7 @@ body.m-fill .f.s{cursor:pointer}
 
 <script src="lib/pdf.min.js" onload="window.__lp=1"></script>
 <script src="lib/pdf-lib.min.js"></script>
+<script src="/doc/lib/pins.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -1574,8 +1577,9 @@ async function autosave(force){
   const used={};for(const f of fields)if(f.t==='s')for(const k of[f.img,f.img0])if(k&&imgs[k])used[k]=imgs[k];
   let thumb='';try{const c=pages[0].el.querySelector('canvas'),t=document.createElement('canvas');t.width=96;t.height=Math.round(96*c.height/c.width);t.getContext('2d').drawImage(c,0,0,t.width,t.height);thumb=t.toDataURL('image/jpeg',.6)}catch(_){}
   const rec={id:docId,name:fname,t:Date.now(),n:fields.filter(f=>f.t==='s'||(f.t==='t'&&f.v)||(f.t==='c'&&f.s)).length,src:srcBytes,data:{v:2,name:fname,fields:JSON.parse(s),imgs:used},thumb};
-  try{await store('readwrite',st=>st.put(rec));
-    const open=new Set(tabs.map(t=>t.id)),all=(await store('readonly',st=>st.getAll())).filter(r=>!open.has(r.id));all.sort((a,b)=>b.t-a.t);
+  try{const old=await store('readonly',st=>st.get(docId));rec.fav=!!(old&&old.fav);
+    await store('readwrite',st=>st.put(rec));
+    const open=new Set(tabs.map(t=>t.id)),all=(await store('readonly',st=>st.getAll())).filter(r=>!open.has(r.id)&&!r.fav);all.sort((a,b)=>b.t-a.t);
     for(const r of all.slice(Math.max(0,10-open.size)))await store('readwrite',st=>st.delete(r.id))}catch(e){console.warn('autosave',e)}
 }
 setInterval(autosave,3000);
@@ -1584,11 +1588,13 @@ addEventListener('beforeunload',e=>{autosave();if(dirty()){e.preventDefault();e.
 const when=t=>{const d=new Date(t),z=n=>String(n).padStart(2,'0');return`${d.getMonth()+1}月${d.getDate()}日 ${z(d.getHours())}:${z(d.getMinutes())}`};
 async function renderRecent(){
   let all=[];try{all=await store('readonly',st=>st.getAll())}catch(_){}
-  all.sort((a,b)=>b.t-a.t);const box=$('#recent'),ul=box.querySelector('ul');box.hidden=!all.length;ul.textContent='';
+  all.sort((a,b)=>(!!b.fav-!!a.fav)||(b.t-a.t));const box=$('#recent'),ul=box.querySelector('ul');box.hidden=!all.length;ul.textContent='';
   for(const r of all){const li=document.createElement('li');
-    li.innerHTML='<img alt=""><button class="rb"><b></b><span></span></button><button class="rx" aria-label="从最近编辑删除">✕</button>';
+    li.innerHTML='<img alt=""><button class="rb"><b></b><span></span></button><button class="rf" aria-label="收藏"></button><button class="rx" aria-label="从最近编辑删除">✕</button>';
     if(r.thumb)li.querySelector('img').src=r.thumb;else li.querySelector('img').remove();
     li.querySelector('b').textContent=r.name+'.pdf';li.querySelector('span').textContent=when(r.t)+' · 已填 '+r.n+' 项';
+    const rf=li.querySelector('.rf');rf.textContent=r.fav?'★':'☆';rf.classList.toggle('on',!!r.fav);rf.setAttribute('aria-pressed',!!r.fav);
+    rf.onclick=async()=>{r.fav=!r.fav;await store('readwrite',st=>st.put(r));renderRecent()};
     li.querySelector('.rb').onclick=()=>open(null,{buf:new Uint8Array(r.src),restored:r.data,name:r.name,id:r.id,msg:''});
     li.querySelector('.rx').onclick=async()=>{if(!confirm('从最近编辑删除「'+r.name+'」？这台设备上的这份进度会一起删掉。'))return;await store('readwrite',st=>st.delete(r.id));tabs=tabs.filter(t=>t.id!==r.id);if(refId===r.id)hideRef();renderTabs();renderRecent()};
     ul.append(li)}
@@ -1698,6 +1704,7 @@ renderRecent();
 /* ---------- inputs ---------- */
 const isPdf=f=>f.type==='application/pdf'||/\.pdf$/i.test(f.name||'');
 const openPdf=f=>{if(isPdf(f))open(f);else say('目前只支持 PDF 文件。（照片只用在签名）')};
+if(window.Pins)Pins.mount($('#fpins'),{key:'fill',exts:['pdf'],onFile:f=>openPdf(f)});
 const pick=e=>{const f=e.target.files&&e.target.files[0];if(f){openPdf(f);e.target.value=''}};$('#file').addEventListener('change',pick);$('#file').addEventListener('input',pick);
 addEventListener('dragover',e=>e.preventDefault());
 addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)openPdf(f)});
