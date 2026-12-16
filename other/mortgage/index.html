@@ -137,7 +137,7 @@ const pmt=(L,r,n)=>n<=0?L:r?L*r/(1-Math.pow(1+r,-n)):L/n;
 /* ---------- the loan, month by month ---------- */
 function sim(o){
   const n0=o.years*12;let bal=o.L,m=0,rate=o.base,pay=pmt(bal,rate/12,n0),totI=0,never=false,maxPay=pay;
-  const rows=[],evs=(o.evs||[]).map(e=>({at:mIndex(e.at),d:+e.d||0})).filter(e=>e.at!=null),lump={};
+  const rows=[],evs=(o.evs||[]).map(e=>({at:mIndex(e.at),d:(+e.d||0)/100})).filter(e=>e.at!=null),lump={};
   for(const l of o.lumps||[]){const k=mIndex(l.at);if(k!=null&&k>=0)lump[k]=(lump[k]||0)+(+l.amt||0)}
   while(bal>0.005&&m<12*70){
     const r=o.base+evs.filter(e=>e.at<=m).reduce((s,e)=>s+e.d,0);
