@@ -167,7 +167,7 @@ function draw(){
 /* a little person on the slope: lv 0 skips up, 1 jogs, 2 trudges with sweat, 3 crawls on hands, 4 old with a cane */
 function walker(x,y,lv,slope){
   const k='stroke="var(--ink)" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"';
-  const lean=[12,20,30,46,8][lv],deg=lv===4?0:-slope*180/Math.PI;  // stand on the slope, then lean forward
+  const lean=[10,16,24,34,0][lv];  // upright on the slope, leaning forward more the harder it gets
   let b='';
   if(lv===4){ // hunched, cane
     b=`<path d="M-3,0 L-1,-11 L1,0" ${k}/><path d="M-1,-11 Q1,-19 6,-22" ${k}/><path d="M4,-18 L10,-12 L11,0" ${k}/>`+
@@ -187,7 +187,7 @@ function walker(x,y,lv,slope){
   if(lv===0)ex=`<path d="M-14,-30l1.5,3l3,1.5l-3,1.5l-1.5,3l-1.5,-3l-3,-1.5l3,-1.5z M14,-36l1,2l2,1l-2,1l-1,2l-1,-2l-2,-1l2,-1z" fill="var(--ink)"/>`;
   if(lv===2||lv===3)ex=`<path d="M-10,-30q-2,3 0,4q2,-1 0,-4z M-14,-24q-1.5,2.5 0,3q1.5,-.5 0,-3z${lv===3?' M-4,-34q-2,3 0,4q2,-1 0,-4z':''}" fill="light-dark(#3d8ed8,#7cb6ef)"/>`;
   if(lv===4)ex=`<path d="M-8,-18q-2,4 0,8 M-11,-20q-3,6 0,12" stroke="var(--mut)" stroke-width="1.2" fill="none" stroke-linecap="round"/>`;
-  return`<g transform="translate(${x},${y}) rotate(${deg})"><g class="who" style="--sp:${[.45,.6,.9,1.3,1.6][lv]}s"><g transform="rotate(${lean - (lv===4?0:-deg)*0})">${b}</g></g></g><g transform="translate(${x},${y})">${ex}</g>`;
+  return`<g transform="translate(${x},${y})"><g class="who" style="--sp:${[.45,.6,.9,1.3,1.6][lv]}s"><g transform="rotate(${lean})">${b}</g></g></g><g transform="translate(${x},${y})">${ex}</g>`;
 }
 
 /* ---------- 爬坡图: start at different ages, save every year until retirement ---------- */
