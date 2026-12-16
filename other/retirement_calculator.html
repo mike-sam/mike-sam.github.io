@@ -30,6 +30,9 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
 .kv{background:var(--bg);border-radius:10px;padding:10px 12px}.kv b{display:block;font-size:19px;font-variant-numeric:tabular-nums}.kv span{font-size:13px;color:var(--mut)}
 /* climb */
 #climb svg{display:block;width:100%;height:auto;overflow:visible}
+#climb .who{animation:bob var(--sp,1s) ease-in-out infinite alternate;transform-box:fill-box;transform-origin:50% 100%}
+@keyframes bob{to{transform:translateY(-1.5px)}}
+@media (prefers-reduced-motion:reduce){#climb .who{animation:none}}
 .climbl{display:grid;gap:6px;margin-top:10px}
 .climbl div{display:flex;gap:10px;align-items:center;font-size:14px;padding:8px 10px;border-radius:10px;background:var(--bg)}
 .climbl .pill{flex:none;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;color:var(--ink)}
@@ -161,6 +164,32 @@ function draw(){
   $('tb').innerHTML=rows.map(o=>`<tr><td>${o.x}</td><td>${o.add?m2(o.add):'–'}</td><td>${m2(o.int)}</td><td>${m2(o.p)}</td><td>${m2(o.t)}</td></tr>`).join('');
 }
 
+/* a little person on the slope: lv 0 skips up, 1 jogs, 2 trudges with sweat, 3 crawls on hands, 4 old with a cane */
+function walker(x,y,lv,slope){
+  const k='stroke="var(--ink)" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"';
+  const lean=[12,20,30,46,8][lv],deg=lv===4?0:-slope*180/Math.PI;  // stand on the slope, then lean forward
+  let b='';
+  if(lv===4){ // hunched, cane
+    b=`<path d="M-3,0 L-1,-11 L1,0" ${k}/><path d="M-1,-11 Q1,-19 6,-22" ${k}/><path d="M4,-18 L10,-12 L11,0" ${k}/>`+
+      `<circle cx="9" cy="-26" r="5" fill="var(--pan)" ${k.replace('fill="none" ','')}/><path d="M7,-27h.1M11,-27h.1" ${k}/>`;
+  }else if(lv===3){ // almost on all fours
+    b=`<path d="M-8,0 L-4,-9 L-2,0" ${k}/><path d="M-4,-9 L8,-16" ${k}/><path d="M6,-15 L10,-6 L13,0" ${k}/>`+
+      `<circle cx="13" cy="-19" r="5" fill="var(--pan)" ${k.replace('fill="none" ','')}/><path d="M11,-19h.1M15,-19h.1" ${k}/><path d="M12,-16q1,1 2,0" ${k}/>`;
+  }else{
+    const arm=lv===0?'M0,-19 L-7,-23 M0,-19 L7,-14':lv===1?'M0,-19 L-6,-14 M0,-19 L6,-22':'M0,-19 L-4,-12 M0,-19 L5,-13';
+    const leg=lv===0?'M0,-10 L-7,-3 M0,-10 L6,-8 L7,-2':'M0,-10 L-5,0 M0,-10 L5,-5 L6,0';
+    b=`<path d="M0,-10 L0,-21" ${k}/><path d="${arm}" ${k}/><path d="${leg}" ${k}/>`+
+      `<circle cx="0" cy="-27" r="5.5" fill="var(--pan)" ${k.replace('fill="none" ','')}/><path d="M-1,-28h.1M3,-28h.1" ${k}/>`+
+      (lv===0?`<path d="M-1,-25q2,2 4,0" ${k}/>`:lv===2?`<path d="M0,-24h3" ${k}/>`:'');
+  }
+  // extras that don't lean: sparkles / sweat
+  let ex='';
+  if(lv===0)ex=`<path d="M-14,-30l1.5,3l3,1.5l-3,1.5l-1.5,3l-1.5,-3l-3,-1.5l3,-1.5z M14,-36l1,2l2,1l-2,1l-1,2l-1,-2l-2,-1l2,-1z" fill="var(--ink)"/>`;
+  if(lv===2||lv===3)ex=`<path d="M-10,-30q-2,3 0,4q2,-1 0,-4z M-14,-24q-1.5,2.5 0,3q1.5,-.5 0,-3z${lv===3?' M-4,-34q-2,3 0,4q2,-1 0,-4z':''}" fill="light-dark(#3d8ed8,#7cb6ef)"/>`;
+  if(lv===4)ex=`<path d="M-8,-18q-2,4 0,8 M-11,-20q-3,6 0,12" stroke="var(--mut)" stroke-width="1.2" fill="none" stroke-linecap="round"/>`;
+  return`<g transform="translate(${x},${y}) rotate(${deg})"><g class="who" style="--sp:${[.45,.6,.9,1.3,1.6][lv]}s"><g transform="rotate(${lean - (lv===4?0:-deg)*0})">${b}</g></g></g><g transform="translate(${x},${y})">${ex}</g>`;
+}
+
 /* ---------- 爬坡图: start at different ages, save every year until retirement ---------- */
 function startAges(cur,R){
   if(R<=cur)return[R];
@@ -195,6 +224,8 @@ function climb(){
     let cx,cy;
     if(p.lump){cx=fx+8+w/2;cy=baseY-14}
     else{const nx=x(pts[k+1].a),a=sx+(fx-sx)*f,b=nx+(fx-nx)*f;cx=(a+b)/2;cy=baseY+(fy-baseY)*f}
+    if(p.lump)s+=walker(fx+30,baseY-30,4,0);
+    else{const f2=.33,wx=sx+(fx-sx)*f2,wy=baseY+(fy-baseY)*f2;s+=walker(wx,wy,p.lv,Math.atan2(baseY-fy,fx-sx))}
     s+=`<g transform="translate(${cx-w/2},${cy-11})"><rect width="${w}" height="22" rx="11" fill="var(${L[1]})" stroke="var(--line)"/><text x="${w/2}" y="15" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ink)">${txt}</text></g>`;
   });
   $('climb').innerHTML=s+'</svg>';
