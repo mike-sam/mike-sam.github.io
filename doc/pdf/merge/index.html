@@ -104,7 +104,7 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
     <label class="wmx" hidden>样式<select id="wmS"><option value="diag">中间斜字</option><option value="tile">重复铺满</option><option value="corner">角落斜条</option><option value="horiz">中间横字</option></select></label>
     <label class="wmx" hidden>大小 <span id="wmZv">100%</span><input type="range" id="wmZ" min="30" max="300" step="10" value="100" style="accent-color:var(--acc);min-height:32px"></label><label id="l-ang" hidden>角度 <span id="wmRv">35°</span><input type="range" id="wmR" min="-90" max="90" step="5" value="35" style="accent-color:var(--acc);min-height:32px"></label><label id="l-corner" hidden>放在哪个角<select id="wmK"><option value="tl">左上</option><option value="br">右下</option><option value="tl,br">左上 + 右下</option><option value="tr">右上</option><option value="bl">左下</option><option value="tr,bl">右上 + 左下</option><option value="tl,tr,bl,br">四个角</option></select></label>
     <label class="wmx" hidden>透明度 <span id="wmAv">30%</span><input type="range" id="wmA" min="5" max="100" step="5" value="30" style="accent-color:var(--acc);min-height:32px"></label>
-    <label class="wmx" hidden>颜色<select id="wmC"><option value="60,60,60">灰黑</option><option value="200,40,30">红</option><option value="30,70,170">蓝</option><option value="255,255,255">白</option></select></label>
+    <label class="wmx" hidden>颜色<select id="wmC"><option value="auto" selected>自动（深底白字、浅底黑字）</option><option value="60,60,60">灰黑</option><option value="200,40,30">红</option><option value="30,70,170">蓝</option><option value="255,255,255">白</option></select></label>
   </div>
   <div class="wmpv" id="pvBox" style="margin-top:12px;display:flex;gap:12px;align-items:center"><canvas id="pv1" style="width:120px;height:auto;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35);cursor:zoom-in"></canvas><span class="note" style="margin:0">第 1 页的样子（页码、水印）<br>点一下放大</span></div>
   <div class="sizes">
@@ -127,7 +127,7 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
 </div>
 </div>
 </main>
-<script src="/doc/lib/wm.js?v=4"></script>
+<script src="/doc/lib/wm.js?v=5"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -314,12 +314,16 @@ function overlays(n,total,W,H){   // what to draw on a page seen upright as W×H
   return L;
 }
 const wmOpts=()=>({text:$('wm').value,style:$('wmS').value,alpha:+$('wmA').value/100,color:$('wmC').value,size:+$('wmZ').value/100,corners:$('wmK').value.split(','),angle:+$('wmR').value});
-async function stampPdfPage(o,pg,n,total,cache){
+async function stampPdfPage(o,pg,n,total,cache,p){
   const rot=((pg.getRotation().angle%360)+360)%360,{width:w,height:h}=pg.getSize(),[W,H]=rot%180?[h,w]:[w,h];
   const map=(vx,vy)=>rot===90?[w-vy,vx]:rot===180?[w-vx,h-vy]:rot===270?[vy,h-vx]:[vx,vy];
   if($('wm').value.trim()){   // the watermark is one transparent image the size of the page
-    const key='wm'+Math.round(W)+'x'+Math.round(H);let e=cache.get(key);
-    if(!e){const c=cv(W*2,H*2);WM.draw(c.getContext('2d'),{x:0,y:0,w:c.width,h:c.height},wmOpts());e=await o.embedPng(new Uint8Array(await (await blobOf(c,'image/png')).arrayBuffer()));cache.set(key,e)}
+    const op=wmOpts(),auto=op.color==='auto',key='wm'+Math.round(W)+'x'+Math.round(H);let e=auto?null:cache.get(key);
+    if(!e){
+      const c=cv(W*2,H*2);WM.draw(c.getContext('2d'),{x:0,y:0,w:c.width,h:c.height},auto?{...op,color:'0,0,0'}:op);
+      if(auto&&p){const bg=await renderPage(p,144);WM.colorize(c,bg);bg.width=bg.height=0}
+      e=await o.embedPng(new Uint8Array(await (await blobOf(c,'image/png')).arrayBuffer()));if(!auto)cache.set(key,e);
+    }
     const[x,y]=map(0,0);pg.drawImage(e,{x,y,width:W,height:H,rotate:PDFLib.degrees(rot)});
   }
   for(const{im,vx,vy}of overlays(n,total,W,H)){
@@ -331,8 +335,9 @@ async function stampPdfPage(o,pg,n,total,cache){
   }
 }
 function stampCanvas(c,n,total,W,H){
-  const x=c.getContext('2d'),s=c.width/W;
-  WM.draw(x,{x:0,y:0,w:c.width,h:c.height},wmOpts());
+  const x=c.getContext('2d'),s=c.width/W,op=wmOpts();
+  if(op.color==='auto'&&op.text.trim()){const l=cv(c.width,c.height);WM.draw(l.getContext('2d'),{x:0,y:0,w:c.width,h:c.height},{...op,color:'0,0,0'});WM.adapt(x,l)}
+  else WM.draw(x,{x:0,y:0,w:c.width,h:c.height},op);
   for(const{im,vx,vy}of overlays(n,total,W,H))x.drawImage(im.c,vx*s,(H-vy-im.h)*s,im.w*s,im.h*s);
 }
 
@@ -349,7 +354,7 @@ async function buildOriginal(sel,onp,num0=0,total=sel.length){
       const img=f.png?await o.embedPng(f.bytes):await o.embedJpg(f.bytes),pt=imgPt(f),pg=o.addPage([pt.w,pt.h]);
       pg.drawImage(img,{x:0,y:0,width:pt.w,height:pt.h});if(p.rot)pg.setRotation(PDFLib.degrees(p.rot));
     }
-    await stampPdfPage(o,o.getPage(o.getPageCount()-1),num0+k,total,stamps);
+    await stampPdfPage(o,o.getPage(o.getPageCount()-1),num0+k,total,stamps,p);
     onp&&onp((k+1)/sel.length);
   }
   return o.save({useObjectStreams:true});

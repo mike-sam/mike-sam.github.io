@@ -39,21 +39,21 @@
   }
   // "自动" colour, pixel by pixel: `layer` holds the watermark (any colour, its alpha is used); where the paper or
   // card underneath is dark the text becomes white, where it is light the text becomes `light`.
-  function adapt(ctx, layer, light = '40,40,40') {
-    const W = ctx.canvas.width, H = ctx.canvas.height, base = ctx.getImageData(0, 0, W, H), b = base.data;
-    const Ld = layer.getContext('2d').getImageData(0, 0, W, H).data;
-    // judge brightness on a softened copy so fine print or noise on a card doesn't make the text speckled
-    let g = b;
-    try { const t = document.createElement('canvas'); t.width = W; t.height = H; const x = t.getContext('2d'); x.filter = `blur(${Math.max(2, Math.round(W / 300))}px)`; x.drawImage(ctx.canvas, 0, 0); g = x.getImageData(0, 0, W, H).data } catch (_) {}
+  function colorize(layer, bg, light = '40,40,40') {   // recolours `layer` in place from the canvas `bg` (same size)
+    const W = layer.width, H = layer.height, lx = layer.getContext('2d'), L = lx.getImageData(0, 0, W, H), d = L.data;
+    // judge brightness on a softened copy so fine print or noise doesn't make the text speckled
+    const t = document.createElement('canvas'); t.width = W; t.height = H; const x = t.getContext('2d');
+    try { x.filter = `blur(${Math.max(2, Math.round(W / 300))}px)` } catch (_) {}
+    x.drawImage(bg, 0, 0, W, H); const g = x.getImageData(0, 0, W, H).data;
     const [lr, lg, lb] = light.split(',').map(Number);
-    for (let i = 0; i < b.length; i += 4) {
-      const a = Ld[i + 3] / 255; if (!a) continue;
+    for (let i = 0; i < d.length; i += 4) {
+      if (!d[i + 3]) continue;
       const dark = (.2126 * g[i] + .7152 * g[i + 1] + .0722 * g[i + 2]) < 128;
-      const r = dark ? 255 : lr, gg = dark ? 255 : lg, bb = dark ? 255 : lb;
-      b[i] = b[i] * (1 - a) + r * a; b[i + 1] = b[i + 1] * (1 - a) + gg * a; b[i + 2] = b[i + 2] * (1 - a) + bb * a;
+      d[i] = dark ? 255 : lr; d[i + 1] = dark ? 255 : lg; d[i + 2] = dark ? 255 : lb;
     }
-    ctx.putImageData(base, 0, 0);
+    lx.putImageData(L, 0, 0); return layer;
   }
+  function adapt(ctx, layer, light) { colorize(layer, ctx.canvas, light); ctx.drawImage(layer, 0, 0) }
   // a small ↺ beside each setting puts it back to its default; defs: {id: () => value} for defaults that depend on something
   let styled = false;
   function resets(ids, defs = {}) {
@@ -66,5 +66,5 @@
       lab.insertBefore(b, el);
     }
   }
-  window.WM = { draw, adapt, resets, styles: [['diag', '中间斜字'], ['tile', '重复铺满'], ['corner', '角落斜条'], ['horiz', '中间横字']] };
+  window.WM = { draw, adapt, colorize, resets, styles: [['diag', '中间斜字'], ['tile', '重复铺满'], ['corner', '角落斜条'], ['horiz', '中间横字']] };
 })();
