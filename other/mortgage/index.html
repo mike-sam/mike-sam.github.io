@@ -31,6 +31,7 @@
 .tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 tr.now td{background:color-mix(in srgb,var(--acc) 14%,var(--pan))}
 tr.past td{color:var(--mut)}
+.anc{margin-top:10px;border-top:1px solid var(--line);padding-top:10px}.anc summary{color:var(--ink);font-weight:600}
 .rateinfo{font-size:13px;color:var(--mut);margin-top:8px;display:flex;align-items:center;flex-wrap:wrap;gap:4px}
 .rateinfo input.mini{width:72px;min-height:32px;padding:4px 7px;font-size:16px;display:inline-block}
 </style>
@@ -52,6 +53,14 @@ tr.past td{color:var(--mut)}
     <label>你现在几岁（可不填）<input type="number" id="age" min="18" max="80" inputmode="numeric"></label>
   </div>
   <p class="rateinfo">= SBR <input type="number" id="sbr" value="2.75" step="0.05" inputmode="decimal" class="mini" aria-label="SBR %">% + 利差 <b id="spread"></b>%　<span id="sbr-n"></span></p>
+  <details class="anc" id="anc"><summary>已经在供？用银行 app 的数字对准</summary>
+    <div class="grid" style="margin-top:10px">
+      <label>现在欠款 RM（Outstanding Balance）<input type="number" id="curBal" min="0" inputmode="decimal"></label>
+      <label>现在月供 RM（Instalment）<input type="number" id="curPay" min="0" inputmode="decimal" placeholder="可不填"></label>
+      <label>这是哪个月的数字<input type="month" id="curAt"></label>
+    </div>
+    <p class="note">银行的月供常常是贷款开始时按当时的利率定的，之后利率变了不一定会调；flexi / MortgagePlus 户口里放着的钱、多还过的钱，也会让欠款比原本计划少。所以从头推算一定对不上银行。填了这里，就从这个月之后照银行的数字往下算；上面的利率请填<b>现在</b>的利率。</p>
+  </details>
 </div>
 
 <div class="card">
@@ -59,7 +68,7 @@ tr.past td{color:var(--mut)}
   <div class="out">
     <div class="kv hi"><span>每月供</span><b id="o-pay"></b></div>
     <div class="kv"><span>每月住房总开销</span><b id="o-house"></b></div>
-    <div class="kv"><span>总利息</span><b id="o-int"></b></div>
+    <div class="kv"><span id="l-int">总利息</span><b id="o-int"></b></div>
     <div class="kv"><span>还清</span><b id="o-end"></b></div>
   </div>
   <div class="split" id="o-split" aria-hidden="true"><i style="background:var(--c-p)"></i><i style="background:var(--c-i)"></i></div>
@@ -152,6 +161,7 @@ let X={items:[],mode:'pay',tab:'y'};try{const o=JSON.parse(localStorage[XK]);if(
 const saveX=()=>{try{localStorage[XK]=JSON.stringify(X)}catch(_){}};
 const ym=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
 const thisMonth=()=>ym(new Date());
+if(!$('curAt').value)$('curAt').value=ym(new Date());
 const nextMonth=()=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()+1);return ym(d)};
 if(!$('start').value)$('start').value=nextMonth();
 const startYM=()=>{const b=/^(\d{4})-(\d{1,2})/.exec($('start').value||nextMonth());return[+b[1],+b[2]-1]};
@@ -195,7 +205,7 @@ for(const b of document.querySelectorAll('[data-add]'))b.onclick=()=>addItem(b.d
 
 /* ---------- the loan, month by month ---------- */
 function sim(o,items){
-  const n0=o.years*12;let bal=o.L,m=0,rate=o.base,pay=pmt(bal,rate/12,n0),totI=0,never=false,extraTot=0;
+  const n0=o.years*12,an=o.anc;let bal=an?an.bal:o.L,m=an?an.k0:0,rate=o.base,pay=an&&an.pay?an.pay:pmt(bal,rate/12,Math.max(1,n0-m)),totI=0,never=false,extraTot=0;  // anc: start from the bank's figures
   const rows=[],I=items.map(it=>({...it,at:mIndex(it.at),from:mIndex(it.from),to:it.to?mIndex(it.to):Infinity,amt:+it.amt||0,d:(+it.d||0)/100,every:Math.max(1,+it.every||1)}));
   const rates=I.filter(i=>i.t==='rate'&&i.at!=null);
   while(bal>0.005&&m<12*70){
@@ -235,28 +245,39 @@ function calc(){
   const sbr=num('sbr',SBR_NOW);$('spread').textContent=(rate-sbr).toFixed(2);
   $('sbr-n').textContent=Math.abs(sbr-SBR_NOW)<1e-9?'（SBR 跟着 OPR 走；2026 年 11 月是 2.75%）':`（SBR 现在是 ${SBR_NOW.toFixed(2)}%，你填的是 ${sbr.toFixed(2)}%）`;
   const rateItems=X.items.filter(i=>i.t==='rate'&&+i.d&&mIndex(i.at)!=null);
-  const A=sim({L,years,base,mode},[]),B=sim({L,years,base,mode},rateItems),C=sim({L,years,base,mode},X.items);
+  // anchored to the bank's balance / instalment: from the month after that figure, the rest is projected from it
+  const cb=num('curBal',0);let anc=null;
+  if(cb>0){const k=mIndex($('curAt').value||thisMonth());if(k!=null&&k>=0)anc={k,k0:k+1,bal:cb,pay:num('curPay',0)||0}}
+  if(anc)$('anc').open=true;
+  const P=anc?{L,years,base,mode,anc}:{L,years,base,mode};
+  const A=sim({L,years,base,mode},[]),A2=anc?sim(P,[]):A,B=sim(P,rateItems),C=sim(P,X.items);
+  const Lb=anc?anc.bal:L;
+  $('l-int').textContent=anc?'往后的利息':'总利息';
   const hasEv=rateItems.length>0,hasPre=C.extraTot>0||X.items.some(i=>i.t==='pay'&&+i.amt>0);
   const R=C;last={R,L};
   const houseM=num('maint',0)+(num('assess',0)+num('quit',0)+num('ins',0))/12;
   const nowK=mIndex(thisMonth()),curRow=R.rows[Math.max(0,Math.min(R.rows.length-1,nowK))];
-  const payNow=nowK>=0&&nowK<R.rows.length?curRow.pay:R.firstPay;
+  const payNow=nowK>=(anc?anc.k0:0)&&nowK<(anc?anc.k0:0)+R.rows.length?R.rows[nowK-(anc?anc.k0:0)].pay:R.firstPay;
   $('o-pay').textContent=m2(payNow);
   $('o-house').textContent=money(payNow+houseM);
   $('o-int').textContent=money(R.totI);
   $('o-end').textContent=shortM(R.months-1);
-  const s=$('o-split').children,pp=L/(L+R.totI)*100||0;s[0].style.flex=pp;s[1].style.flex=100-pp;
-  $('o-split-n').textContent=`总共要付 ${money(L+R.totI)}：本金 ${pp.toFixed(1)}%、利息 ${(100-pp).toFixed(1)}%。`;
+  const s=$('o-split').children,pp=Lb/(Lb+R.totI)*100||0;s[0].style.flex=pp;s[1].style.flex=100-pp;
+  $('o-split-n').textContent=`${anc?'往后还要付':'总共要付'} ${money(Lb+R.totI)}：本金 ${pp.toFixed(1)}%、利息 ${(100-pp).toFixed(1)}%。`;
   // summary
   const cut=A.months-R.months;
-  const D=[['开始',monthName(0)],['结束',monthName(R.months-1)+(cut>0?` <small>（原本 ${monthName(A.months-1)}）</small>`:'')],
+  const D=[[anc?'照银行数字起算':'开始',monthName(anc?anc.k0:0)],['结束',monthName(R.months-1)+(cut>0?` <small>（原本 ${monthName(A.months-1)}）</small>`:'')],
     ['年期',yrs(R.months)+(cut>0?` <small>缩短 ${yrs(cut)}</small>`:cut<0?` <small>拉长 ${yrs(-cut)}</small>`:'')],
-    ['首月月供',m2(R.firstPay)],['总利息',m2(R.totI)],['总共要付',m2(L+R.totI)]];
+    [anc?'月供':'首月月供',m2(R.firstPay)],[anc?'往后的利息':'总利息',m2(R.totI)],[anc?'往后还要付':'总共要付',m2(Lb+R.totI)]];
+  if(anc){const plan=A.rows[anc.k]?A.rows[anc.k].bal:0,d=plan-anc.bal;D.push(['和原本计划比',`原本 ${monthName(anc.k)} 应该欠 ${m2(plan)}；你${d>=0?'少欠':'多欠'} <span class="${d>=0?'pos':'neg'}">${m2(Math.abs(d))}</span>`])}
   if(hasPre)D.push(['多还合计',m2(R.extraTot)],['省下利息',`<span class="pos">${m2(B.totI-C.totI)}</span>`]);
-  if(hasEv)D.push(['利率变动的影响',`${B.totI>=A.totI?'多付':'少付'}利息 ${m2(Math.abs(B.totI-A.totI))}`]);
+  if(hasEv)D.push(['利率变动的影响',`${B.totI>=A2.totI?'多付':'少付'}利息 ${m2(Math.abs(B.totI-A2.totI))}`]);
   $('sum').innerHTML=D.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('');
   // up to today
-  if(nowK>=0&&nowK<R.rows.length){
+  if(anc){
+    const left=R.months-anc.k0,paidP=L-anc.bal;
+    $('now').innerHTML=`<b>照银行 ${monthName(anc.k)}</b>：现在欠 <b>RM ${m2(anc.bal)}</b>${anc.pay?`，月供 ${m2(anc.pay)}`:''}<br>还有 ${left} 期（${yrs(left)}），${monthName(R.months-1)} 还清<div class="prog" aria-hidden="true"><i style="width:${Math.max(0,paidP/L*100).toFixed(1)}%"></i></div><span style="font-size:12px;color:var(--mut)">本金还了 ${(paidP/L*100).toFixed(1)}%</span>`;
+  }else if(nowK>=0&&nowK<R.rows.length){
     const done=R.rows.slice(0,nowK+1),paidI=done.reduce((s,r)=>s+r.int,0),paidP=done.reduce((s,r)=>s+r.prin+r.extra,0),bal=done[done.length-1].bal;
     $('now').innerHTML=`<b>到 ${monthName(nowK)}</b>：已付 ${done.length} 期，现在欠 <b>RM ${m2(bal)}</b><br>已还本金 ${money(paidP)}、已付利息 ${money(paidI)}，还有 ${R.rows.length-done.length} 期（${yrs(R.rows.length-done.length)}）<div class="prog" aria-hidden="true"><i style="width:${(paidP/L*100).toFixed(1)}%"></i></div><span style="font-size:12px;color:var(--mut)">本金还了 ${(paidP/L*100).toFixed(1)}%</span>`;
     $('now').hidden=false;
@@ -268,8 +289,9 @@ function calc(){
   $('warn').innerHTML=w.map(t=>`<p class="w">${t}</p>`).join('');
   // charts (calendar years)
   const y0=calYear(0),yEnd=calYear(Math.max(A.months,B.months,C.months)-1),xs=[];for(let y=y0;y<=yEnd+1;y++)xs.push(y);
-  const balAtYear=(S,y)=>{if(y===y0)return L;const last=S.rows.filter(r=>calYear(r.m)<y);if(!last.length)return L;const r=last[last.length-1];if(r.bal>0.005)return r.bal;return calYear(r.m)===y-1?0:NaN};
-  const series=[{name:'原本',color:'var(--mut)',dash:true,values:xs.map(y=>balAtYear(A,y))}];
+  const balAtYear=(S,y)=>{const an=S!==A&&anc;if(y===y0&&!an)return L;const last=S.rows.filter(r=>calYear(r.m)<y);if(!last.length)return an?NaN:L;const r=last[last.length-1];if(r.bal>0.005)return r.bal;return calYear(r.m)===y-1?0:NaN};
+  const series=[{name:anc?'原本计划':'原本',color:'var(--mut)',dash:true,values:xs.map(y=>balAtYear(A,y))}];
+  if(anc)series.push({name:'照银行数字',color:'var(--ink)',values:xs.map(y=>balAtYear(A2,y))});
   if(hasEv)series.push({name:'利率变动后',color:'var(--c-i)',values:xs.map(y=>balAtYear(B,y))});
   if(hasPre)series.push({name:'加上多还',color:'var(--c-p)',values:xs.map(y=>balAtYear(C,y))});
   LineChart.draw($('chart-bal'),{xs,series,label:'每年年初的欠款',fmtX:y=>y,tip:i=>`<b>${xs[i]} 年初</b>`+series.map(s=>isFinite(s.values[i])?`<br><span style="color:${s.color}">●</span> ${s.name} ${money(s.values[i])}`:'').join('')});
