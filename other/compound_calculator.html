@@ -28,6 +28,15 @@ input:focus{outline:2px solid var(--acc);outline-offset:1px}
 .vm{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin:0 0 6px}
 .vm button{font:inherit;font-size:13px;color:inherit;background:none;border:0;padding:5px 12px;cursor:pointer}
 .vm button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+/* compact copy of the inputs, pinned to the top once the real ones scroll away */
+#mini{position:fixed;top:0;left:0;right:0;z-index:40;background:color-mix(in srgb,var(--pan) 94%,transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);box-shadow:0 4px 14px rgba(0,0,0,.18);padding:6px max(10px,env(safe-area-inset-right)) 7px max(10px,env(safe-area-inset-left));transform:translateY(-110%);transition:transform .2s;visibility:hidden}
+#mini.on{transform:none;visibility:visible}
+#mini .row{max-width:760px;margin:0 auto;display:grid;grid-template-columns:1.35fr .8fr .8fr .9fr;gap:6px}
+#mini label{gap:1px;font-size:11px;line-height:1.3}
+#mini input{font-size:16px;padding:5px 7px;border-radius:8px}
+#mini .tot{max-width:760px;margin:3px auto 0;font-size:12px;color:var(--mut);display:flex;justify-content:space-between;gap:8px}
+#mini .tot b{color:var(--ink);font-variant-numeric:tabular-nums}
+@media (max-width:340px){#mini label span{display:none}}
 details summary{cursor:pointer;color:var(--mut);font-size:14px}
 .tw{max-height:60vh;overflow:auto;margin-top:8px}
 table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
@@ -42,12 +51,21 @@ tr.stop td{border-bottom:2px dashed var(--mut)}
 </style>
 </head>
 <body>
+<div id="mini" aria-hidden="true" data-noremember>
+  <div class="row">
+    <label>每年存<input type="number" inputmode="decimal" data-for="annualContribution" tabindex="-1"></label>
+    <label>存几年<input type="number" inputmode="numeric" data-for="fixedYears" tabindex="-1"></label>
+    <label>共几年<input type="number" inputmode="numeric" data-for="totalYears" tabindex="-1"></label>
+    <label>利率 %<input type="number" inputmode="decimal" step="0.01" data-for="interestRate" tabindex="-1"></label>
+  </div>
+  <div class="tot"><span>最后总额 <b id="m-total"></b></span><span>利息 <b id="m-int"></b></span></div>
+</div>
 <main>
 <h1>简易复利计算机</h1>
 <p class="sub">每年存一笔，存几年后停下来，让它继续按年复利滚到最后。</p>
 
 <div class="card">
-  <div class="grid">
+  <div class="grid" id="inputs">
     <label>每年存入<input type="number" id="annualContribution" value="1000" min="0" inputmode="decimal"></label>
     <label>存几年<input type="number" id="fixedYears" value="10" min="0" inputmode="numeric"></label>
     <label>总共放几年<input type="number" id="totalYears" value="30" min="1" max="100" inputmode="numeric"></label>
@@ -109,7 +127,7 @@ function calc(){
   const s=$('o-split').children,pp=total?P/total*100:0;s[0].style.flex=pp;s[1].style.flex=100-pp;
   const pc=v=>v>0&&v<1?(v<.1?'不到 0.1':v.toFixed(1)):v>99&&v<100?(v>99.9?'超过 99.9':v.toFixed(1)):v.toFixed(0);
   $('o-note').textContent=total?`本金占 ${pc(pp)}%，利息占 ${pc(100-pp)}%。`+(P?` 每存 1 块，最后变成 ${(total/P).toFixed(2)} 块。`:''):'';
-  draw();
+  draw();syncMini();
   $('tb').innerHTML=rows.map(o=>`<tr${o.y===F&&F<T?' class="stop"':''}><td>${o.y}</td><td>${o.c?m2(o.c):'–'}</td><td>${m2(o.p)}</td><td>${m2(o.int)}</td><td>${m2(o.i)}</td><td>${m2(o.t)}</td></tr>`).join('');
   const q=new URLSearchParams({annualContribution:$('annualContribution').value,fixedYears:$('fixedYears').value,totalYears:$('totalYears').value,interestRate:$('interestRate').value});
   $('shareLinkText').value=location.origin+location.pathname+'?'+q;
@@ -119,6 +137,13 @@ function draw(){
     tip:o=>`<b>第 ${o.y} 年</b><br><span style="color:var(--c-p)">■</span> 本金 ${money(o.p)}${o.n?`（<span style="color:var(--c-n)">■</span> 当年存入 ${money(o.n)}）`:''}<br><span style="color:var(--c-i)">■</span> 利息 ${money(o.i)}<br>合计 <b>${money(o.t)}</b>`});
 }
 for(const id of['annualContribution','fixedYears','totalYears','interestRate'])$(id).addEventListener('input',calc);
+/* the pinned copy: typing there types into the real field (so calc and nav.js's memory see it) */
+const minis=[...document.querySelectorAll('#mini input')];
+function syncMini(){for(const m of minis)if(document.activeElement!==m)m.value=$(m.dataset.for).value;$('m-total').textContent=$('o-total').textContent;$('m-int').textContent=$('o-i').textContent}
+for(const m of minis)m.addEventListener('input',()=>{const o=$(m.dataset.for);o.value=m.value;o.dispatchEvent(new Event('input',{bubbles:true}))});
+const mini=$('mini');
+function showMini(on){mini.classList.toggle('on',on);mini.setAttribute('aria-hidden',!on);for(const m of minis)m.tabIndex=on?0:-1}
+if(window.IntersectionObserver)new IntersectionObserver(([e])=>showMini(!e.isIntersecting&&e.boundingClientRect.top<0),{threshold:0}).observe($('inputs'));
 $('copy').onclick=async()=>{const t=$('shareLinkText');try{await navigator.clipboard.writeText(t.value)}catch(_){t.select();document.execCommand('copy')}$('copy').textContent='已复制';setTimeout(()=>$('copy').textContent='复制分享链接',1500)};
 let VM=localStorage['calc-vm']||'amt';
 function syncVm(){for(const b of $('vm').children)b.setAttribute('aria-pressed',b.dataset.v===VM)}
