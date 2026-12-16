@@ -31,7 +31,8 @@
 .tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 tr.now td{background:color-mix(in srgb,var(--acc) 14%,var(--pan))}
 tr.past td{color:var(--mut)}
-.rateinfo{font-size:13px;color:var(--mut);margin-top:6px}
+.rateinfo{font-size:13px;color:var(--mut);margin-top:8px;display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+.rateinfo input.mini{width:72px;min-height:32px;padding:4px 7px;font-size:16px;display:inline-block}
 </style>
 </head>
 <body>
@@ -50,7 +51,7 @@ tr.past td{color:var(--mut)}
     <label>第一期月份<input type="month" id="start"></label>
     <label>你现在几岁（可不填）<input type="number" id="age" min="18" max="80" inputmode="numeric"></label>
   </div>
-  <p class="rateinfo" id="rateinfo"></p>
+  <p class="rateinfo">= SBR <input type="number" id="sbr" value="2.75" step="0.05" inputmode="decimal" class="mini" aria-label="SBR %">% + 利差 <b id="spread"></b>%　<span id="sbr-n"></span></p>
 </div>
 
 <div class="card">
@@ -145,7 +146,7 @@ const $=id=>document.getElementById(id);
 const money=v=>(v<0?'-':'')+Math.round(Math.abs(v)).toLocaleString('en-US');
 const m2=v=>v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const num=(id,d)=>{const v=parseFloat($(id).value);return isFinite(v)?v:d};
-const SBR=2.75;
+const SBR_NOW=2.75;  // OPR / SBR as of 2026-11-05
 const XK='mortgage:v2';
 let X={items:[],mode:'pay',tab:'y'};try{const o=JSON.parse(localStorage[XK]);if(o)X={items:o.items||[],mode:o.mode||'pay',tab:o.tab||'y'}}catch(_){}
 const saveX=()=>{try{localStorage[XK]=JSON.stringify(X)}catch(_){}};
@@ -231,7 +232,8 @@ function calc(){
   $('loan').placeholder=money(loanAuto);
   const L=Math.max(0,$('loan').value?num('loan',loanAuto):loanAuto);
   const years=Math.min(40,Math.max(1,Math.round(num('years',35)))),rate=num('rate',4.35),base=rate/100,mode=X.mode;
-  $('rateinfo').textContent=`= SBR ${SBR.toFixed(2)}% + 利差 ${(rate-SBR).toFixed(2)}%（SBR 跟着 OPR 走）`;
+  const sbr=num('sbr',SBR_NOW);$('spread').textContent=(rate-sbr).toFixed(2);
+  $('sbr-n').textContent=Math.abs(sbr-SBR_NOW)<1e-9?'（SBR 跟着 OPR 走；2026 年 11 月是 2.75%）':`（SBR 现在是 ${SBR_NOW.toFixed(2)}%，你填的是 ${sbr.toFixed(2)}%）`;
   const rateItems=X.items.filter(i=>i.t==='rate'&&+i.d&&mIndex(i.at)!=null);
   const A=sim({L,years,base,mode},[]),B=sim({L,years,base,mode},rateItems),C=sim({L,years,base,mode},X.items);
   const hasEv=rateItems.length>0,hasPre=C.extraTot>0||X.items.some(i=>i.t==='pay'&&+i.amt>0);
