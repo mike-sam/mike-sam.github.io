@@ -309,6 +309,7 @@ for(const e of document.querySelectorAll('main input:not([data-k]),main select:n
 addEventListener('remember-reset',()=>{X={items:[],mode:'pay',tab:'y'};saveX();setTimeout(()=>{if(!$('start').value)$('start').value=nextMonth();renderItems();syncMode();calc()},0)});
 let rw=0;addEventListener('resize',()=>{const w=$('chart-bal').clientWidth;if(w!==rw){rw=w;calc()}});
 addEventListener('load',()=>{syncMode();calc()});
+window.shareState={get:()=>X,set:o=>{X={items:o.items||[],mode:o.mode||'pay',tab:o.tab||'y'};saveX();renderItems();syncMode();calc()}};
 renderItems();syncMode();calc();
 </script>
 </body>

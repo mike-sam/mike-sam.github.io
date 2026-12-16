@@ -353,6 +353,7 @@ $('#e-mb').addEventListener('input',e=>{const t=e.target.dataset.x;if(!t)return;
 $('#e-os').addEventListener('click',e=>{const v=e.target.dataset&&e.target.dataset.setk;if(v){$('#e-k').value=v;autoK=false;early()}});
 $('#e-xc').onclick=()=>{for(const k in EX)delete EX[k];keepX();schedKey='';early()};
 
+window.shareState={get:()=>({known,EX}),set:o=>{for(const k in EX)delete EX[k];Object.assign(EX,(o&&o.EX)||{});if(o&&(o.known==='eir'||o.known==='flat')){known=o.known;document.querySelectorAll('[data-k]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===known))}keepX();conv();early()}};
 conv();early();
 }
 </script>

@@ -45,8 +45,6 @@ th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:
 thead th{position:sticky;top:0;background:var(--pan);color:var(--mut);font-weight:500;z-index:1}
 thead th:first-child{z-index:2}
 tr.stop td{border-bottom:2px dashed var(--mut)}
-.share{display:flex;gap:8px;align-items:center;margin-top:10px}
-.share input{flex:1;font-size:13px;color:var(--mut)}
 .btn{font:inherit;font-size:14px;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:8px 14px;cursor:pointer;white-space:nowrap}
 </style>
 </head>
@@ -99,7 +97,6 @@ tr.stop td{border-bottom:2px dashed var(--mut)}
       <tbody id="tb"></tbody>
     </table></div>
   </details>
-  <div class="share"><input type="text" id="shareLinkText" readonly aria-label="分享链接" data-noremember><button class="btn" type="button" id="copy">复制分享链接</button></div>
 </div>
 </main>
 <script src="/other/lib/stackchart.js?v=4"></script>
@@ -129,8 +126,6 @@ function calc(){
   $('o-note').textContent=total?`本金占 ${pc(pp)}%，利息占 ${pc(100-pp)}%。`+(P?` 每存 1 块，最后变成 ${(total/P).toFixed(2)} 块。`:''):'';
   draw();syncMini();
   $('tb').innerHTML=rows.map(o=>`<tr${o.y===F&&F<T?' class="stop"':''}><td>${o.y}</td><td>${o.c?m2(o.c):'–'}</td><td>${m2(o.p)}</td><td>${m2(o.int)}</td><td>${m2(o.i)}</td><td>${m2(o.t)}</td></tr>`).join('');
-  const q=new URLSearchParams({annualContribution:$('annualContribution').value,fixedYears:$('fixedYears').value,totalYears:$('totalYears').value,interestRate:$('interestRate').value});
-  $('shareLinkText').value=location.origin+location.pathname+'?'+q;
 }
 function draw(){
   StackChart.draw($('chart'),rows,{pct:VM==='pct',marker:stopAt,markerLabel:'停止存入',label:'每年本金和利息',
@@ -144,7 +139,6 @@ for(const m of minis)m.addEventListener('input',()=>{const o=$(m.dataset.for);o.
 const mini=$('mini');
 function showMini(on){mini.classList.toggle('on',on);mini.setAttribute('aria-hidden',!on);for(const m of minis)m.tabIndex=on?0:-1}
 if(window.IntersectionObserver)new IntersectionObserver(([e])=>showMini(!e.isIntersecting&&e.boundingClientRect.top<0),{threshold:0}).observe($('inputs'));
-$('copy').onclick=async()=>{const t=$('shareLinkText');try{await navigator.clipboard.writeText(t.value)}catch(_){t.select();document.execCommand('copy')}$('copy').textContent='已复制';setTimeout(()=>$('copy').textContent='复制分享链接',1500)};
 let VM=localStorage['calc-vm']||'amt';
 function syncVm(){for(const b of $('vm').children)b.setAttribute('aria-pressed',b.dataset.v===VM)}
 $('vm').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;VM=b.dataset.v;localStorage['calc-vm']=VM;syncVm();draw()});

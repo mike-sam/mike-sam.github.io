@@ -14,6 +14,23 @@
     !el.readOnly && !el.disabled && !el.closest('[data-noremember]') && !el.hasAttribute('data-noremember') &&
     !/^(file|password|hidden|button|submit|reset)$/i.test(el.type || ''));
   let saved = null, cleared = false;
+  /* Share links: every field with an id (hidden ones too, pages keep their modes there) goes into the URL;
+     a page with more state sets window.shareState = {get() -> object, set(object)}, carried as ?s=<base64url JSON>. */
+  const fieldsToShare = () => [...document.querySelectorAll('input[id],select[id],textarea[id]')].filter(el =>
+    !el.closest('[data-noremember]') && !el.hasAttribute('data-noremember') && !/^(file|password|button|submit|reset)$/i.test(el.type || ''));
+  const b64e = o => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const b64d = s => JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/')))));
+  {
+    const q = new URLSearchParams(location.search);
+    for (const el of fieldsToShare()) {
+      if (!q.has(el.id)) continue;
+      const v = q.get(el.id);
+      if (el.type === 'checkbox' || el.type === 'radio') el.checked = v === '1' || v === 'true'; else el.value = v;
+      el.dispatchEvent(new Event('input', {bubbles: true}));
+      el.dispatchEvent(new Event('change', {bubbles: true}));
+    }
+    if (q.has('s') && window.shareState) try { window.shareState.set(b64d(q.get('s'))); } catch (_) {}
+  }
   if (!off) {
     try { saved = JSON.parse(localStorage.getItem(RK)); } catch (_) {}
     const fromUrl = new URLSearchParams(location.search);
@@ -61,7 +78,15 @@
 .msnav-s::-webkit-scrollbar{display:none}
 .msnav-rs{flex:none;border:0;background:none;color:inherit;opacity:.7;font:inherit;font-size:13px;min-height:34px;padding:0 8px;border-radius:999px;cursor:pointer;white-space:nowrap}
 .msnav-rs:hover{opacity:1;background:rgba(255,255,255,.1)}
-@media print{.msnav{display:none}}`;
+.msnav-sh{position:fixed;z-index:35;right:max(14px,env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));display:inline-flex;align-items:center;gap:6px;
+  height:44px;padding:0 16px;border:0;border-radius:999px;background:#c8371e;color:#fff;font:600 15px/1 -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;
+  box-shadow:0 6px 20px rgba(0,0,0,.3);cursor:pointer;touch-action:manipulation}
+.msnav-sh svg{width:18px;height:18px}
+.msnav-sh:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.msnav-tt{position:fixed;z-index:36;left:50%;bottom:calc(68px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:calc(100vw - 24px);padding:9px 14px;border-radius:10px;
+  background:#1c1a18;color:#ece8e2;font:14px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.35);transition:opacity .25s}
+.msnav-tt[hidden]{display:block;opacity:0;pointer-events:none}
+@media print{.msnav,.msnav-sh,.msnav-tt{display:none}}`;
 
   fetch('/other/nav.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : []).then(list => {
     if (!Array.isArray(list)) return;
@@ -98,6 +123,31 @@
       dispatchEvent(new Event('remember-reset')); // pages that keep more than plain fields clear theirs too
       cleared = true; location.reload();
     };
+
+    // floating 分享 button: a link that opens this page with the same inputs
+    if (fieldsToShare().length && !document.querySelector('meta[name=share][content=off]')) {
+      const sh = document.createElement('button');
+      sh.type = 'button'; sh.className = 'msnav-sh'; sh.title = '分享这页和填好的数字';
+      sh.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5"/><path d="M14 10a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5"/></svg>分享';
+      const tt = document.createElement('div'); tt.className = 'msnav-tt'; tt.hidden = true; tt.setAttribute('role', 'status');
+      document.body.append(sh, tt);
+      let ttT = 0;
+      const toast = t => { tt.textContent = t; tt.hidden = false; clearTimeout(ttT); ttT = setTimeout(() => tt.hidden = true, 2200); };
+      const link = () => {
+        const q = new URLSearchParams();
+        for (const el of fieldsToShare()) { const v = el.type === 'checkbox' || el.type === 'radio' ? (el.checked ? '1' : '0') : el.value; if (v !== '') q.set(el.id, v); }
+        if (window.shareState) try { q.set('s', b64e(window.shareState.get())); } catch (_) {}
+        return location.origin + location.pathname + '?' + q;
+      };
+      sh.onclick = async () => {
+        const url = link();
+        if (matchMedia('(pointer:coarse)').matches && navigator.share) {
+          try { await navigator.share({title: document.title, url}); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+        }
+        try { await navigator.clipboard.writeText(url); toast('链接已复制，打开就是现在这些数字'); }
+        catch (_) { prompt('复制这个链接：', url); }
+      };
+    }
 
     const cur = nav.querySelector('.msnav-s [aria-current]');
     if (cur) {

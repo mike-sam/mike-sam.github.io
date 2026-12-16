@@ -92,6 +92,7 @@ function syncMode(){const m=$('calcMode').value;for(const b of $('mode').childre
 for(const e of document.querySelectorAll('main input:not([data-a])'))e.addEventListener('input',calc);
 let rw=0;addEventListener('resize',()=>{const w=$('chart').clientWidth;if(w!==rw){rw=w;calc()}});
 addEventListener('remember-reset',()=>{apS={};try{localStorage.removeItem(AK)}catch(_){}setTimeout(()=>location.reload(),0)});
+window.shareState={get:()=>apS,set:o=>{apS=o||{};try{localStorage[AK]=JSON.stringify(apS)}catch(_){}for(const e of document.querySelectorAll('[data-a]')){const v=(apS[e.dataset.a]||{})[e.dataset.k];if(v!=null)e.value=v}apCalc()}};
 addEventListener('load',()=>{syncMode();calc();apCalc()});syncMode();calc();apCalc();
 </script>
 </body>
