@@ -92,7 +92,12 @@ input[type=text],input[type=number]{font:inherit;font-size:16px;color:var(--ink)
 .cmp.fs .cmpw{flex:1;min-height:0}
 .cmp.fs .cmpv{max-height:none;height:100%;border-radius:0;background:#000}
 .cmp.fs #cmpn{display:none}
-.cmp.fs #vctl{flex:1 1 100%}
+#vctl{flex:1 1 100%}
+.cbar .btn,.cbar .seg button{height:38px;padding:0 13px;display:inline-flex;align-items:center;justify-content:center;gap:6px;line-height:1}
+.cbar .seg{flex-wrap:nowrap}
+.cbar svg{width:16px;height:16px;fill:currentColor;flex:none}
+#vpl{width:42px;padding:0}
+#fsb{margin-left:auto}
 #vtm{white-space:nowrap}
 .cw video{object-fit:fill;max-height:none;border-radius:0;background:none}
 .cmp.fs .cbar{margin:0;padding:8px 10px;color:#fff;--bg:#2a2724;--line:#4a443e}
@@ -182,9 +187,9 @@ body.fsopen{overflow:hidden}
       <span class="tag l" id="tgb">原本</span><span class="tag r" id="tga">压缩后</span></div>
     <div class="cbar">
       <span id="pnav" class="seg" hidden><button type="button" id="ppv">‹</button><span id="pgl" class="note" style="margin:0"></span><button type="button" id="pnx">›</button></span>
-      <span id="vctl" class="grow" style="display:flex;gap:8px;align-items:center" hidden><button class="btn" type="button" id="vpl">▶</button><input type="range" id="vsk" class="grow" min="0" max="1000" value="0" aria-label="播放位置"><span id="vtm" class="note" style="margin:0"></span></span>
+      <span id="vctl" class="grow" style="display:flex;gap:8px;align-items:center" hidden><button class="btn" type="button" id="vpl" aria-label="播放"><svg viewBox="0 0 16 16"><path d="M4 2.5v11l9-5.5z"/></svg></button><input type="range" id="vsk" class="grow" min="0" max="1000" value="0" aria-label="播放位置"><span id="vtm" class="note" style="margin:0"></span></span>
       <span class="seg" id="zm"><button type="button" data-z="1" aria-pressed="true">适合</button><button type="button" data-z="2">2×</button><button type="button" data-z="4">4×</button></span>
-      <button class="btn" type="button" id="fsb">⛶ 全屏</button>
+      <button class="btn" type="button" id="fsb"><svg viewBox="0 0 16 16"><path d="M2 2h5v2H4v3H2zM9 2h5v5h-2V4H9zM2 9h2v3h3v2H2zM12 9h2v5H9v-2h3z"/></svg>全屏</button>
     </div>
     <p class="note" id="cmpn">拖中间的圆点，或点画面任何地方，左边是原本、右边是压缩后。放大后可以滑动看细节。</p>
   </div>
@@ -669,6 +674,7 @@ $('save').onclick=async()=>{
 };
 
 /* ---------- before / after ---------- */
+const ICON={play:'<svg viewBox="0 0 16 16"><path d="M4 2.5v11l9-5.5z"/></svg>',pause:'<svg viewBox="0 0 16 16"><path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/></svg>',fs:'<svg viewBox="0 0 16 16"><path d="M2 2h5v2H4v3H2zM9 2h5v5h-2V4H9zM2 9h2v3h3v2H2zM12 9h2v5H9v-2h3z"/></svg>',ex:'<svg viewBox="0 0 16 16"><path d="M5 2h2v5H2V5h3zM9 2h2v3h3v2H9zM2 9h5v5H5v-3H2zM9 9h5v2h-3v3H9z"/></svg>'};
 let cz=1,cAR=1,cmpDoc=null,cmpK=0,cmpGen=0;
 const cw=$('cw');
 function clearCmp(){
@@ -702,8 +708,8 @@ async function buildCmp(){
     const off=()=>K.t0,sync=()=>{if(Math.abs(B.currentTime-(A.currentTime+off()))>.12)B.currentTime=A.currentTime+off()};
     const rc=cropPx();cAR=rc.w/rc.h;cmpLayout();
     A.onloadedmetadata=()=>{if(g!==cmpGen)return;B.currentTime=off();$('vtm').textContent='0:00 / '+clock(A.duration)};
-    A.onplay=()=>{sync();B.play().catch(()=>{});$('vpl').textContent='⏸'};
-    A.onpause=()=>{B.pause();$('vpl').textContent='▶';sync()};
+    A.onplay=()=>{sync();B.play().catch(()=>{});$('vpl').innerHTML=ICON.pause;$('vpl').ariaLabel='暂停'};
+    A.onpause=()=>{B.pause();$('vpl').innerHTML=ICON.play;$('vpl').ariaLabel='播放';sync()};
     A.onseeked=sync;
     A.ontimeupdate=()=>{if(!A.paused)sync();$('vsk').value=Math.round(A.currentTime/(A.duration||1)*1000);$('vtm').textContent=clock(A.currentTime)+' / '+clock(A.duration||0)};
     $('vpl').onclick=()=>A.paused?A.play():A.pause();
@@ -736,7 +742,7 @@ let tp=null;
 cw.addEventListener('pointerdown',ev=>{if(ev.target!==$('kn'))tp={x:ev.clientX,y:ev.clientY}});
 cw.addEventListener('pointerup',ev=>{if(!tp)return;if(Math.hypot(ev.clientX-tp.x,ev.clientY-tp.y)<8){const r=cw.getBoundingClientRect();setSplit((ev.clientX-r.left)/r.width*100)}tp=null});
 function setFs(on){
-  $('cmp').classList.toggle('fs',on);document.body.classList.toggle('fsopen',on);$('fsb').textContent=on?'✕ 退出全屏':'⛶ 全屏';
+  $('cmp').classList.toggle('fs',on);document.body.classList.toggle('fsopen',on);$('fsb').innerHTML=on?ICON.ex+'退出全屏':ICON.fs+'全屏';
   const el=$('cmp');
   if(on&&el.requestFullscreen&&!document.fullscreenElement)el.requestFullscreen().catch(()=>{});
   if(!on&&document.fullscreenElement)document.exitFullscreen().catch(()=>{});
