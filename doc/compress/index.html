@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="remember" content="off">
+<meta name="nav-title" content="档案压缩">
+<title>档案压缩：图片（含 HEIC）、PDF、视频</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#151412,#ece8e2);--mut:light-dark(#625d56,#a8a198);--pan:light-dark(#fff,#24211e);--line:light-dark(#cdc7be,#3b3631);--acc:#c8371e;--good:light-dark(#2f7d4a,#6cc48b);--bad:light-dark(#b3261e,#ef7d6c)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:720px;margin:0 auto;padding:14px 12px 48px}
+h1{font-size:22px;margin:4px 0 2px}
+h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--mut);font-size:14px;margin:0 0 12px}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+[hidden]{display:none!important}
+.drop{display:grid;place-items:center;gap:4px;text-align:center;padding:26px 12px;border:2px dashed var(--line);border-radius:14px;background:var(--pan);cursor:pointer;margin-bottom:12px}
+.drop.over{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,var(--pan))}
+.drop b{font-size:17px}.drop span{color:var(--mut);font-size:13px}
+.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.info{display:flex;gap:12px;align-items:center}
+.info .th{width:64px;height:64px;border-radius:10px;background:var(--bg);flex:none;object-fit:cover;display:grid;place-items:center;font-size:12px;color:var(--mut);overflow:hidden}
+.info .th img,.info .th canvas{width:100%;height:100%;object-fit:cover}
+.info .tx{flex:1}.info .nm{font-weight:600;word-break:break-all;line-height:1.3}.info .mt{font-size:13px;color:var(--mut)}
+.btn{font:inherit;font-size:14px;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:7px 14px;cursor:pointer}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.btn:disabled{opacity:.45;cursor:default}
+.seg{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.seg button{font:inherit;font-size:14px;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.seg input{font:inherit;font-size:16px;width:86px;padding:5px 8px;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--ink)}
+.lv{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+@media(max-width:520px){.lv{grid-template-columns:repeat(2,1fr)}}
+.lv button{font:inherit;color:inherit;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px;cursor:pointer;display:grid;gap:1px}
+.lv button[aria-pressed=true]{outline:2px solid var(--acc);border-color:var(--acc)}
+.lv .n{font-weight:700}.lv .d{font-size:12px;color:var(--mut)}
+.lv .s{font-size:19px;font-weight:600;font-variant-numeric:tabular-nums;margin-top:4px}
+.lv .p{font-size:12px;color:var(--mut)}
+.lv .ok{color:var(--good)}.lv .no{color:var(--bad)}
+.warn{font-size:14px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--bad) 12%,var(--pan));border:1px solid color-mix(in srgb,var(--bad) 40%,transparent);margin:10px 0 0}
+.note{font-size:13px;color:var(--mut);margin:8px 0 0}
+details.card>summary{cursor:pointer;font-weight:600;list-style-position:inside}
+details.card[open]>summary{margin-bottom:10px}
+/* crop */
+.cropbox{position:relative;display:block;margin:0 auto;max-width:100%;touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden;border-radius:6px;background:#000}
+.cropbox canvas{display:block;width:100%;height:auto}
+#crect{position:absolute;box-shadow:0 0 0 9999px rgba(0,0,0,.55);outline:2px solid #fff;cursor:move;touch-action:none}
+#crect::before,#crect::after{content:"";position:absolute;inset:33.33% 0;border-top:1px solid rgba(255,255,255,.45);border-bottom:1px solid rgba(255,255,255,.45)}
+#crect::after{inset:0 33.33%;border:0;border-left:1px solid rgba(255,255,255,.45);border-right:1px solid rgba(255,255,255,.45)}
+#crect i{position:absolute;width:26px;height:26px;margin:-13px;z-index:1}
+#crect i::after{content:"";position:absolute;inset:7px;background:#fff;border-radius:3px;box-shadow:0 0 2px #000}
+#crect i[data-h=nw]{left:0;top:0;cursor:nwse-resize}#crect i[data-h=ne]{right:0;top:0;cursor:nesw-resize}
+#crect i[data-h=sw]{left:0;bottom:0;cursor:nesw-resize}#crect i[data-h=se]{right:0;bottom:0;cursor:nwse-resize}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.row .grow{flex:1}
+/* pages */
+.pg{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;max-height:52vh;overflow:auto;padding:2px}
+.pg button{font:inherit;font-size:12px;color:inherit;background:var(--bg);border:2px solid transparent;border-radius:8px;padding:4px;cursor:pointer;display:grid;gap:3px;justify-items:center;opacity:.45}
+.pg button[aria-pressed=true]{border-color:var(--acc);opacity:1}
+.pg canvas{width:100%;height:auto;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.pg .ph{width:100%;aspect-ratio:.707;background:var(--line)}
+input[type=text],input[type=number]{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:7px 10px}
+video{display:block;width:100%;max-height:46vh;background:#000;border-radius:8px}
+.trim{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.trim label{display:grid;gap:3px;font-size:13px;color:var(--mut)}
+.trim .r{display:flex;gap:6px}.trim input{width:100%}
+.chk{display:flex;gap:8px;align-items:center;font-size:14px;margin-top:10px}
+.chk input{width:18px;height:18px;accent-color:var(--acc)}
+.go{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.go .btn.pri{font-size:16px;padding:10px 22px}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;flex:1 1 160px}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+#pt{font-size:13px;color:var(--mut)}
+.res .big{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
+.res .pv{margin-top:10px;max-height:50vh;overflow:auto;border-radius:8px;background:var(--bg)}
+.res .pv img,.res .pv video{display:block;max-width:100%;margin:0 auto}
+.res .pv iframe{display:block;width:100%;height:50vh;border:0;background:#fff}
+#msg{font-size:14px;margin:10px 0 0}
+#msg.err{color:var(--bad)}
+</style>
+</head>
+<body>
+<main>
+<h1>档案压缩</h1>
+<p class="sub">图片（含 iPhone 的 HEIC）、PDF、视频。全部在你的设备上处理，不会上传。</p>
+
+<label class="drop" id="drop">
+  <input type="file" id="f" accept="image/*,.heic,.heif,application/pdf,.pdf,video/*,.mov,.mp4,.m4v,.webm,.mkv">
+  <b>选择档案</b>
+  <span>或拖进来 / 贴上图片 · 图片、PDF、视频</span>
+</label>
+
+<div class="card" id="info" hidden>
+  <div class="info">
+    <div class="th" id="thumb"></div>
+    <div class="tx"><div class="nm" id="nm"></div><div class="mt" id="mt"></div></div>
+    <button class="btn" id="again" type="button">换一个</button>
+  </div>
+</div>
+
+<div id="work" hidden>
+<div class="card">
+  <h2>大小上限 <span class="note" style="font-weight:400">（可不设）</span></h2>
+  <div class="seg" id="lims">
+    <button type="button" data-v="0">不限</button>
+    <button type="button" data-v="1">1 MB</button>
+    <button type="button" data-v="2">2 MB</button>
+    <button type="button" data-v="5">5 MB</button>
+    <button type="button" data-v="10">10 MB</button>
+    <button type="button" data-v="25">25 MB</button>
+    <input id="limc" type="number" inputmode="decimal" min="0" step="0.1" placeholder="自订 MB" aria-label="自订上限（MB）">
+  </div>
+</div>
+
+<div class="card">
+  <h2>压缩程度</h2>
+  <div class="lv" id="lv"></div>
+  <p class="note" id="lvn"></p>
+  <div class="warn" id="warn" hidden></div>
+</div>
+
+<details class="card" id="xcrop" hidden>
+  <summary>裁切</summary>
+  <div class="cropbox" id="cropbox"><canvas id="cropcv"></canvas><div id="crect"><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div></div>
+  <div class="row"><span class="note grow" id="cropsz" style="margin:0"></span><button class="btn" id="vsnap" type="button" hidden>用目前画面</button><button class="btn" id="creset" type="button">不裁切</button></div>
+</details>
+
+<details class="card" id="xpages" hidden>
+  <summary>选择页面 <span id="pgc" class="note" style="font-weight:400"></span></summary>
+  <div class="row" style="margin:0 0 10px"><input type="text" id="pgs" class="grow" placeholder="例如 1-3, 5" aria-label="页码"><button class="btn" id="pall" type="button">全选</button><button class="btn" id="p1" type="button">只要第 1 页</button></div>
+  <div class="pg" id="pg"></div>
+</details>
+
+<details class="card" id="xtrim" hidden>
+  <summary>剪辑 / 声音</summary>
+  <video id="vid" controls playsinline preload="metadata"></video>
+  <div class="trim">
+    <label>开始（秒）<span class="r"><input type="number" id="t0" inputmode="decimal" min="0" step="0.1"><button class="btn" type="button" id="t0n">这里</button></span></label>
+    <label>结束（秒）<span class="r"><input type="number" id="t1" inputmode="decimal" min="0" step="0.1"><button class="btn" type="button" id="t1n">这里</button></span></label>
+  </div>
+  <label class="chk"><input type="checkbox" id="mute"> 去掉声音</label>
+</details>
+
+<div class="card">
+  <div class="go">
+    <button class="btn pri" id="go" type="button">压缩</button>
+    <div class="bar" id="bar" hidden><i id="bari"></i></div>
+    <button class="btn" id="stop" type="button" hidden>停止</button>
+  </div>
+  <div id="pt"></div>
+  <p id="msg"></p>
+</div>
+
+<div class="card res" id="res" hidden>
+  <div class="big" id="rsz"></div>
+  <div class="note" id="rnote" style="margin-top:2px"></div>
+  <div class="row"><button class="btn pri" id="save" type="button">下载</button><span class="note" id="rname" style="margin:0"></span></div>
+  <div class="pv" id="pv"></div>
+</div>
+</div>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const PHONE=matchMedia('(pointer:coarse)').matches;
+const LVN=['低','中','高','极限'];
+const IMG_LV=[{L:4096,q:.85},{L:2560,q:.75},{L:1920,q:.62},{L:1280,q:.45}];
+const PDF_LV=[null,{d:150,q:.72},{d:110,q:.6},{d:80,q:.45}];
+const VID_LV=[{S:1080,f:.7,cap:8e6},{S:720,f:.45,cap:3e6},{S:540,f:.3,cap:1.5e6},{S:360,f:.18,cap:6e5}];
+const MB_URL='https://cdn.jsdelivr.net/npm/mediabunny@1.66.8/dist/bundles/mediabunny.min.mjs';
+const HEIC_URL='https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js';
+const PDFJS=['/doc/pdf/fill/lib/pdf.min.js','https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'];
+const PDFLIB=['/doc/pdf/fill/lib/pdf-lib.min.js','https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js'];
+const DOCOPT={useSystemFonts:false,cMapUrl:'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/',cMapPacked:true,standardFontDataUrl:'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/standard_fonts/'};
+const WEBP=(()=>{try{const c=document.createElement('canvas');c.width=c.height=1;return c.toDataURL('image/webp').startsWith('data:image/webp')}catch(_){return false}})();
+
+let K=null;          // the open file and what was read from it
+let lv=Math.min(3,Math.max(0,+(localStorage['cmp-lv']??1)||0));
+let lim=+(localStorage['cmp-lim']||0)*1048576;
+let picked=false;    // the user chose a level by hand for this file
+let est=[];          // per level: {size, blob?, bytes?, approx?}
+let egen=0,fgen=0,crop=null,busy=false,stopReq=false,out=null;
+
+const fmt=b=>b==null?'…':b<1024?b+' B':b<1048576?(b/1024).toFixed(b<10240?1:0)+' KB':(b/1048576).toFixed(b<10485760?2:1)+' MB';
+const even=n=>Math.max(2,Math.round(n/2)*2);
+const cv=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+const blobOf=(c,t,q)=>new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(Error('编码失败（图太大？）')),t,q));
+const tick=()=>new Promise(r=>setTimeout(r,0));
+function msg(t,err){$('msg').textContent=t||'';$('msg').className=err?'err':''}
+function script(srcs){
+  srcs=[].concat(srcs);
+  return new Promise((ok,no)=>{let i=0;const nx=()=>{if(i>=srcs.length)return no(Error('载入失败：'+srcs[0]));const s=document.createElement('script');s.src=srcs[i++];s.onload=()=>ok(s.src);s.onerror=()=>{s.remove();nx()};document.head.append(s)};nx()});
+}
+let pdfReady=null;
+function pdfLibs(){
+  return pdfReady||(pdfReady=(async()=>{
+    const src=await script(PDFJS);
+    pdfjsLib.GlobalWorkerOptions.workerSrc=src.replace(/pdf\.min\.js$/,'pdf.worker.min.js');
+    if(!window.PDFLib)await script(PDFLIB);
+  })().catch(e=>{pdfReady=null;throw e}));
+}
+let mbP=null;const mb=()=>mbP||(mbP=import(MB_URL).catch(e=>{mbP=null;throw e}));
+
+/* ---------- open ---------- */
+function kindOf(f){
+  const t=(f.type||'').toLowerCase(),x=(f.name.split('.').pop()||'').toLowerCase();
+  if(t==='application/pdf'||x==='pdf')return'pdf';
+  if(t.startsWith('video/')||/^(mp4|mov|m4v|webm|mkv|3gp|avi)$/.test(x))return'vid';
+  if(t.startsWith('image/')||/^(heic|heif|jpe?g|png|webp|gif|bmp|avif|tiff?)$/.test(x))return'img';
+  return null;
+}
+async function openFile(f){
+  if(!f||busy)return;
+  const kind=kindOf(f);
+  if(!kind){msg('只支援图片、PDF 和视频。',1);return}
+  const g=++fgen;egen++;
+  cleanup();
+  K={file:f,kind,size:f.size,base:(f.name.replace(/\.[^.]+$/,'')||'file').slice(0,80)};
+  picked=false;crop=null;est=[];out=null;
+  $('drop').hidden=true;$('info').hidden=false;$('work').hidden=true;$('res').hidden=true;
+  $('lv').textContent='';$('warn').hidden=true;
+  $('nm').textContent=f.name;$('mt').textContent=fmt(f.size)+' · 读取中…';$('thumb').textContent='';
+  msg('');
+  try{
+    await ({img:loadImg,pdf:loadPdf,vid:loadVid})[kind](f);
+  }catch(e){
+    if(g!==fgen)return;
+    $('mt').textContent=fmt(f.size);msg(e.message||String(e),1);return;
+  }
+  if(g!==fgen)return;
+  $('work').hidden=false;
+  setupExtras();
+  estimate();
+}
+function cleanup(){
+  if(K){if(K.url)URL.revokeObjectURL(K.url);if(K.doc)K.doc.destroy();if(K.inp)try{K.inp.dispose&&K.inp.dispose()}catch(_){}}
+  if(out&&out.url)URL.revokeObjectURL(out.url);
+  $('vid').removeAttribute('src');$('vid').load();
+  $('pg').textContent='';$('pv').textContent='';
+}
+
+/* ---------- images ---------- */
+function imgEl(b){return new Promise((ok,no)=>{const i=new Image(),u=URL.createObjectURL(b);i.onload=()=>ok(i);i.onerror=()=>{URL.revokeObjectURL(u);no(Error('img'))};i.src=u})}
+async function loadImg(f){
+  let s=await imgEl(f).catch(()=>null);
+  if(!s){try{s=await createImageBitmap(f)}catch(_){}}
+  if(!s&&/hei[cf]/i.test(f.type+' '+f.name)){
+    $('mt').textContent=fmt(f.size)+' · 转换 HEIC 中（第一次要下载转换器）…';
+    await script(HEIC_URL);
+    let b=await heic2any({blob:f,toType:'image/jpeg',quality:.95});
+    if(Array.isArray(b))b=b[0];
+    s=await imgEl(b);K.heic=1;
+  }
+  if(!s)throw Error('读不到这张图片。');
+  K.src=s;K.W=s.naturalWidth||s.width;K.H=s.naturalHeight||s.height;
+  K.alpha=/png|webp|gif|avif/i.test(f.type)&&hasAlpha(s);
+  const t=cv(128,Math.max(1,Math.round(128*K.H/K.W)));t.getContext('2d').drawImage(s,0,0,t.width,t.height);$('thumb').append(t);
+  $('mt').textContent=`${fmt(f.size)} · ${K.W} × ${K.H}${K.heic?' · HEIC':''}`;
+}
+function hasAlpha(s){
+  const c=cv(64,64),x=c.getContext('2d');x.drawImage(s,0,0,64,64);
+  const d=x.getImageData(0,0,64,64).data;for(let i=3;i<d.length;i+=4)if(d[i]<250)return true;return false;
+}
+function cropPx(){
+  const c=crop||{x:0,y:0,w:1,h:1};
+  const x=Math.round(c.x*K.W),y=Math.round(c.y*K.H);
+  return{x,y,w:Math.max(1,Math.min(K.W-x,Math.round(c.w*K.W))),h:Math.max(1,Math.min(K.H-y,Math.round(c.h*K.H)))};
+}
+function down(src,r,w,h,white){
+  // halve step by step first: one big drawImage jump looks grainy on Safari
+  let cur=src,sx=r.x,sy=r.y,sw=r.w,sh=r.h;
+  while(sw/2>=w&&sh/2>=h&&sw>2*w-1){const c=cv(Math.round(sw/2),Math.round(sh/2)),x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(cur,sx,sy,sw,sh,0,0,c.width,c.height);cur=c;sx=sy=0;sw=c.width;sh=c.height}
+  const c=cv(w,h),x=c.getContext('2d');
+  if(white){x.fillStyle='#fff';x.fillRect(0,0,w,h)}
+  x.imageSmoothingQuality='high';x.drawImage(cur,sx,sy,sw,sh,0,0,w,h);return c;
+}
+async function encImg(i){
+  const P=IMG_LV[i],r=cropPx(),s=Math.min(1,P.L/Math.max(r.w,r.h));
+  const w=Math.max(1,Math.round(r.w*s)),h=Math.max(1,Math.round(r.h*s));
+  const webp=K.alpha&&WEBP;
+  const b=await blobOf(down(K.src,r,w,h,!webp),webp?'image/webp':'image/jpeg',P.q);
+  return{size:b.size,blob:b,w,h};
+}
+
+/* ---------- PDF ---------- */
+async function loadPdf(f){
+  await pdfLibs();
+  K.buf=new Uint8Array(await f.arrayBuffer());
+  K.doc=await pdfjsLib.getDocument({data:K.buf.slice(),...DOCOPT}).promise;
+  K.n=K.doc.numPages;K.sel=new Set([...Array(K.n).keys()]);K.r150=new Map();K.lossless=new Map();
+  $('mt').textContent=`${fmt(f.size)} · ${K.n} 页`;
+  const c=await renderPage(0,30);c.style.background='#fff';$('thumb').append(c);
+}
+async function renderPage(p,dpi){
+  const page=await K.doc.getPage(p+1);
+  let vp=page.getViewport({scale:dpi/72});
+  const m=Math.sqrt(14e6/(vp.width*vp.height));if(m<1)vp=page.getViewport({scale:dpi/72*m});
+  const c=cv(Math.max(1,Math.round(vp.width)),Math.max(1,Math.round(vp.height))),x=c.getContext('2d');
+  x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+  // intent 'print' paints without waiting on animation frames (they stop in background tabs)
+  await page.render({canvasContext:x,viewport:vp,intent:'print'}).promise;
+  page.cleanup();return c;
+}
+const selIdx=()=>[...K.sel].sort((a,b)=>a-b);
+async function lossless(idx){
+  const key=idx.join(',');if(K.lossless.has(key))return K.lossless.get(key);
+  const src=await PDFLib.PDFDocument.load(K.buf,{ignoreEncryption:true});
+  let bytes;
+  if(idx.length===K.n)bytes=await src.save({useObjectStreams:true});
+  else{const o=await PDFLib.PDFDocument.create();for(const p of await o.copyPages(src,idx))o.addPage(p);bytes=await o.save({useObjectStreams:true})}
+  K.lossless.clear();K.lossless.set(key,bytes);return bytes;
+}
+async function sample150(p){
+  if(K.r150.has(p))return K.r150.get(p);
+  const c=await renderPage(p,150);if(K.r150.size>=6)K.r150.delete(K.r150.keys().next().value);K.r150.set(p,c);return c;
+}
+async function rasterPdf(i,idx,onp){
+  const P=PDF_LV[i],o=await PDFLib.PDFDocument.create();
+  for(let k=0;k<idx.length;k++){
+    if(stopReq)throw Error('stopped');
+    const page=await K.doc.getPage(idx[k]+1),v1=page.getViewport({scale:1});
+    const c=await renderPage(idx[k],P.d);
+    const img=await o.embedJpg(new Uint8Array(await (await blobOf(c,'image/jpeg',P.q)).arrayBuffer()));
+    o.addPage([v1.width,v1.height]).drawImage(img,{x:0,y:0,width:v1.width,height:v1.height});
+    c.width=c.height=0;onp((k+1)/idx.length,`第 ${k+1} / ${idx.length} 页`);await tick();
+  }
+  return o.save({useObjectStreams:true});
+}
+
+/* ---------- video ---------- */
+async function loadVid(f){
+  if(!('VideoEncoder' in window))throw Error('这个浏览器不能压缩视频（需要 iOS 16.4 以上、Chrome / Edge 94 以上，或较新的 Firefox）。');
+  const M=await mb().catch(()=>{throw Error('视频工具载入失败，请检查网络再试。')});
+  K.inp=new M.Input({source:new M.BlobSource(f),formats:M.ALL_FORMATS});
+  const vt=await K.inp.getPrimaryVideoTrack();
+  if(!vt)throw Error('这个档案里没有视频画面。');
+  const at=await K.inp.getPrimaryAudioTrack();
+  K.dur=await K.inp.computeDuration();
+  K.W=vt.displayWidth;K.H=vt.displayHeight;
+  const vs=await vt.computePacketStats(150).catch(()=>null);
+  const as=at?await at.computePacketStats(150).catch(()=>null):null;
+  K.ab=at?(as&&isFinite(as.averageBitrate)?as.averageBitrate:128e3):0;
+  K.vb=vs&&isFinite(vs.averageBitrate)&&vs.averageBitrate>0?vs.averageBitrate:Math.max(3e5,f.size*8/K.dur-K.ab);
+  K.hasAudio=!!at;K.t0=0;K.t1=K.dur;K.mute=false;
+  K.url=URL.createObjectURL(f);$('vid').src=K.url;
+  $('mt').textContent=`${fmt(f.size)} · ${K.W} × ${K.H} · ${clock(K.dur)} · ${(K.vb/1e6).toFixed(1)} Mbps`;
+  $('thumb').textContent='视频';
+}
+const clock=s=>{s=Math.round(s);const m=Math.floor(s/60);return m+':'+String(s%60).padStart(2,'0')};
+function vidPlan(i){
+  const P=VID_LV[i],r=cropPx(),s=Math.min(1,P.S/Math.min(r.w,r.h));
+  const w=even(r.w*s),h=even(r.h*s);
+  const area=(r.w*r.h)/(K.W*K.H);
+  const br=Math.round(Math.max(1.5e5,Math.min(K.vb*P.f*Math.max(area,.15),P.cap)));
+  const ab=K.mute||!K.hasAudio?0:i===3?64e3:K.ab;
+  const len=Math.max(.1,K.t1-K.t0);
+  return{w,h,br,crop:crop?{left:r.x,top:r.y,width:r.w,height:r.h}:undefined,size:Math.round((br+ab)*len/8*1.02+3e4)};
+}
+async function convertVid(i,onp){
+  const M=await mb(),p=vidPlan(i);
+  const make=async audio=>{
+    const o=new M.Output({format:new M.Mp4OutputFormat({fastStart:'in-memory'}),target:new M.BufferTarget()});
+    const trim=K.t0>0||K.t1<K.dur-.05?{start:K.t0,end:K.t1}:undefined;
+    const conv=await M.Conversion.init({input:K.inp,output:o,tracks:'primary',showWarnings:false,trim,
+      video:{width:p.w,height:p.h,fit:'fill',crop:p.crop,codec:'avc',quality:new M.Quality({bitrate:p.br}),forceTranscode:true},audio});
+    return{conv,o};
+  };
+  let a=K.mute?{discard:true}:i===3?{codec:'aac',quality:new M.Quality({bitrate:64e3}),numberOfChannels:1}:{};
+  let{conv,o}=await make(a);
+  if(!K.mute&&i===3&&conv.discardedTracks.some(d=>d.track.type==='audio'))({conv,o}=await make({}));  // no AAC encoder here: keep the original sound
+  if(!conv.isValid){
+    const r=conv.discardedTracks.map(d=>d.reason);
+    throw Error(r.includes('undecodable_source_codec')?'这个浏览器解不开这段视频的格式（例如 iPhone 的 HEVC 在部分电脑上不行），可以换 Safari / 手机试。':r.includes('no_encodable_target_codec')?'这个浏览器不能编码 H.264 视频。':'这段视频转不了（'+r.join(', ')+'）。');
+  }
+  K.conv=conv;
+  conv.onProgress=x=>onp(x,`${Math.round(x*100)}%`);
+  await conv.execute();K.conv=null;
+  return new Blob([o.target.buffer],{type:'video/mp4'});
+}
+
+/* ---------- estimates ---------- */
+const lvDesc=i=>K.kind==='img'?`${IMG_LV[i].L}px · 质量 ${Math.round(IMG_LV[i].q*100)}%`:K.kind==='pdf'?(i?`转图片 ${PDF_LV[i].d} dpi`:'保留文字，只整理'):(()=>{const p=vidPlan(i);return`${Math.min(p.w,p.h)}p · ${(p.br/1e6).toFixed(p.br<1e6?2:1)} Mbps`})();
+async function estimate(){
+  const g=++egen;est=[];renderLv();
+  try{
+    if(K.kind==='img'){
+      for(let i=0;i<4;i++){await tick();const r=await encImg(i);if(g!==egen)return;est[i]=r;renderLv()}
+    }else if(K.kind==='vid'){
+      for(let i=0;i<4;i++)est[i]={size:vidPlan(i).size,approx:true};
+    }else{
+      const idx=selIdx();
+      if(!idx.length){for(let i=0;i<4;i++)est[i]={size:0,none:true};renderLv();return}
+      const lb=await lossless(idx);if(g!==egen)return;est[0]={size:lb.length,bytes:lb};renderLv();
+      const smp=[...new Set([idx[0],idx[idx.length>>1],idx[idx.length-1]])],acc=[0,0,0,0];
+      for(const p of smp){
+        const c=await sample150(p);if(g!==egen)return;
+        for(let i=1;i<4;i++){const s=PDF_LV[i].d/150;const d=s<1?down(c,{x:0,y:0,w:c.width,h:c.height},Math.round(c.width*s),Math.round(c.height*s),true):c;acc[i]+=(await blobOf(d,'image/jpeg',PDF_LV[i].q)).size}
+        if(g!==egen)return;
+      }
+      for(let i=1;i<4;i++)est[i]={size:Math.round((acc[i]/smp.length*idx.length+1500+idx.length*350)*1.1),approx:true};
+    }
+  }catch(e){if(g===egen)msg('估算失败：'+(e.message||e),1);return}
+  if(g!==egen)return;
+  autoPick();renderLv();
+}
+function autoPick(){
+  if(picked||!lim||est.length<4)return;
+  const i=est.findIndex(e=>e&&e.size<=lim);lv=i<0?3:i;
+}
+function renderLv(){
+  if(!K)return;
+  const box=$('lv');
+  box.innerHTML=LVN.map((n,i)=>{
+    const e=est[i];let s='计算中…',p='',b='';
+    if(e&&e.none){s='—';p='没选页面'}
+    else if(e){
+      s=(e.approx?'约 ':'')+fmt(e.size);
+      p=e.size>=K.size?'不会变小':'−'+Math.round((1-e.size/K.size)*100)+'%';
+      if(lim)b=e.size<=lim?'<span class="ok">✓ 在上限内</span>':'<span class="no">超过上限</span>';
+    }
+    return`<button type="button" data-i="${i}" aria-pressed="${i===lv}"><span class="n">${n}</span><span class="d">${lvDesc(i)}</span><span class="s">${s}</span><span class="p">${p}${b?' · '+b:''}</span></button>`;
+  }).join('');
+  const notes={img:(K.alpha&&WEBP?'透明背景的图存成 WebP。':'存成 JPG')+(K.alpha&&!WEBP?'，透明部分会变白。':'。')+'大小是实际压出来的。'+(K.heic?' HEIC 本身就压得很小，转成 JPG 不一定更小，但到处都能打开。':''),
+    pdf:'“低”只重新整理档案，文字还能选取；中、高、极限把每页转成图片，文字不能再选取，大小是抽几页算出来的估计。',
+    vid:'输出 MP4（H.264）。大小是按码率估的，实际会有出入。处理速度看手机/电脑，大概是视频长度的几分之一到一倍。'};
+  $('lvn').textContent=notes[K.kind];
+  // near the limit: point to crop / pages / trim and open that panel
+  const e=est[lv],w=$('warn');
+  const near=lim&&e&&!e.none&&e.size>lim*.9;
+  if(near){
+    const over=e.size>lim,all=est.length===4&&est.every(x=>x&&x.size>lim);
+    const how={img:'裁切掉不需要的部分',pdf:'少选几页',vid:'剪短一点、裁切画面或去掉声音'}[K.kind];
+    w.innerHTML=(over?(all?'就算“极限”也超过上限 '+fmt(lim)+'。':'这个程度超过上限 '+fmt(lim)+'。'):'很接近上限 '+fmt(lim)+'。')+' 可以'+how+'。';
+    w.hidden=false;
+    const x=$({img:'xcrop',pdf:'xpages',vid:'xtrim'}[K.kind]);if(x&&!x.dataset.auto){x.open=true;x.dataset.auto=1}
+  }else w.hidden=true;
+  $('go').disabled=busy||!e||!!e.none;
+}
+$('lv').addEventListener('click',ev=>{
+  const b=ev.target.closest('button[data-i]');if(!b||busy)return;
+  lv=+b.dataset.i;picked=true;localStorage['cmp-lv']=lv;renderLv();
+});
+
+/* ---------- limit ---------- */
+function renderLim(){
+  const mbv=lim/1048576;let hit=false;
+  for(const b of $('lims').querySelectorAll('button')){const on=+b.dataset.v===mbv;b.setAttribute('aria-pressed',on);hit=hit||on}
+  if(!hit&&mbv&&document.activeElement!==$('limc'))$('limc').value=+mbv.toFixed(2);
+  if(hit)$('limc').value='';
+}
+$('lims').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;setLim(+b.dataset.v)});
+$('limc').addEventListener('input',()=>{const v=parseFloat($('limc').value);setLim(v>0?v:0,true)});
+function setLim(m,typed){
+  lim=m*1048576;localStorage['cmp-lim']=m||'';
+  if(!typed)renderLim();else for(const b of $('lims').querySelectorAll('button'))b.setAttribute('aria-pressed',false);
+  if(K){picked=false;autoPick();renderLv()}
+}
+renderLim();
+
+/* ---------- extras ---------- */
+function setupExtras(){
+  for(const id of['xcrop','xpages','xtrim']){$(id).hidden=true;$(id).open=false;delete $(id).dataset.auto}
+  $('vsnap').hidden=K.kind!=='vid';
+  if(K.kind==='img'){$('xcrop').hidden=false;cropSource(K.src)}
+  if(K.kind==='vid'){
+    $('xtrim').hidden=false;$('xcrop').hidden=false;
+    $('t0').value=0;$('t1').value=K.dur.toFixed(1);$('t0').max=$('t1').max=K.dur.toFixed(1);$('mute').checked=false;$('mute').disabled=!K.hasAudio;
+    cropSource(null);
+    const v=$('vid');const snap=()=>{v.removeEventListener('seeked',snap);if(v.videoWidth)cropSource(v)};
+    const go=()=>{v.addEventListener('seeked',snap);v.currentTime=Math.min(.5,K.dur/2)};
+    if(v.readyState>=1)go();else v.addEventListener('loadedmetadata',go,{once:true});
+  }
+  if(K.kind==='pdf'&&K.n>1){$('xpages').hidden=false;buildPages()}
+}
+/* crop */
+const cbox=$('cropbox'),crect=$('crect');
+function cropSource(src){
+  const c=$('cropcv');
+  if(!src){c.width=K.W>K.H?320:180;c.height=Math.round(c.width*K.H/K.W);c.getContext('2d').fillStyle='#222';c.getContext('2d').fillRect(0,0,c.width,c.height);}
+  else{const sw=src.videoWidth||src.naturalWidth||src.width,sh=src.videoHeight||src.naturalHeight||src.height,s=Math.min(1,900/Math.max(sw,sh));
+    c.width=Math.round(sw*s);c.height=Math.round(sh*s);c.getContext('2d').drawImage(src,0,0,c.width,c.height)}
+  cbox.style.maxWidth=`calc(46vh * ${c.width/c.height})`;
+  drawCrop();
+}
+function drawCrop(){
+  const c=crop||{x:0,y:0,w:1,h:1};
+  Object.assign(crect.style,{left:c.x*100+'%',top:c.y*100+'%',width:c.w*100+'%',height:c.h*100+'%'});
+  const r=K&&K.W?cropPx():null;
+  $('cropsz').textContent=r?(crop?`裁切后 ${r.w} × ${r.h}`:`原尺寸 ${K.W} × ${K.H}`)+' · 拖动框或四角':'';
+}
+let cd=null;
+crect.addEventListener('pointerdown',ev=>{
+  if(busy)return;ev.preventDefault();
+  const R=cbox.getBoundingClientRect();
+  cd={h:ev.target.dataset.h||'m',x:ev.clientX,y:ev.clientY,R,c:{...(crop||{x:0,y:0,w:1,h:1})}};
+  crect.setPointerCapture(ev.pointerId);
+});
+crect.addEventListener('pointermove',ev=>{
+  if(!cd)return;
+  const dx=(ev.clientX-cd.x)/cd.R.width,dy=(ev.clientY-cd.y)/cd.R.height,o=cd.c,M=.04;
+  let{x,y,w,h}=o;
+  if(cd.h==='m'){x=Math.min(1-w,Math.max(0,o.x+dx));y=Math.min(1-h,Math.max(0,o.y+dy))}
+  else{
+    if(cd.h.includes('w')){x=Math.min(o.x+o.w-M,Math.max(0,o.x+dx));w=o.x+o.w-x}
+    if(cd.h.includes('e')){w=Math.min(1-o.x,Math.max(M,o.w+dx))}
+    if(cd.h.includes('n')){y=Math.min(o.y+o.h-M,Math.max(0,o.y+dy));h=o.y+o.h-y}
+    if(cd.h.includes('s')){h=Math.min(1-o.y,Math.max(M,o.h+dy))}
+  }
+  crop={x,y,w,h};drawCrop();
+});
+const cropEnd=()=>{if(!cd)return;cd=null;const c=crop;if(c&&c.x<.002&&c.y<.002&&c.w>.996&&c.h>.996)crop=null;drawCrop();resetOut();estimate()};
+crect.addEventListener('pointerup',cropEnd);crect.addEventListener('pointercancel',cropEnd);
+$('creset').onclick=()=>{if(busy)return;crop=null;drawCrop();resetOut();estimate()};
+$('vsnap').onclick=()=>{const v=$('vid');if(v.videoWidth)cropSource(v)};
+/* pages */
+async function buildPages(){
+  const g=fgen,box=$('pg');box.textContent='';
+  for(let p=0;p<K.n;p++){const b=document.createElement('button');b.type='button';b.dataset.p=p;b.innerHTML=`<div class="ph"></div><span>${p+1}</span>`;box.append(b)}
+  syncPages();
+  for(let p=0;p<K.n&&p<300;p++){
+    if(g!==fgen)return;
+    try{const c=await renderPage(p,18);if(g!==fgen)return;box.children[p].firstChild.replaceWith(c)}catch(_){}
+  }
+}
+function syncPages(fromText){
+  for(const b of $('pg').children)b.setAttribute('aria-pressed',K.sel.has(+b.dataset.p));
+  if(!fromText)$('pgs').value=ranges(selIdx());
+  $('pgc').textContent=`（${K.sel.size} / ${K.n} 页）`;
+}
+function ranges(a){const r=[];for(let i=0;i<a.length;){let j=i;while(j+1<a.length&&a[j+1]===a[j]+1)j++;r.push(j>i?`${a[i]+1}-${a[j]+1}`:`${a[i]+1}`);i=j+1}return r.join(', ')}
+let pgT=0;
+function pagesChanged(fromText){syncPages(fromText);resetOut();clearTimeout(pgT);est=[];renderLv();pgT=setTimeout(estimate,350)}
+$('pg').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b||busy)return;const p=+b.dataset.p;K.sel.has(p)?K.sel.delete(p):K.sel.add(p);pagesChanged()});
+$('pgs').addEventListener('input',()=>{
+  const s=new Set();
+  for(const part of $('pgs').value.split(/[,，\s]+/)){const m=part.match(/^(\d+)(?:\s*[-–~]\s*(\d+))?$/);if(!m)continue;let a=+m[1],b=+(m[2]||m[1]);if(a>b)[a,b]=[b,a];for(let p=Math.max(1,a);p<=Math.min(K.n,b);p++)s.add(p-1)}
+  K.sel=s;pagesChanged(true);
+});
+$('pall').onclick=()=>{if(busy)return;K.sel=new Set([...Array(K.n).keys()]);pagesChanged()};
+$('p1').onclick=()=>{if(busy)return;K.sel=new Set([0]);pagesChanged()};
+/* trim */
+function trimChanged(){
+  let a=parseFloat($('t0').value)||0,b=parseFloat($('t1').value);if(!(b>0))b=K.dur;
+  a=Math.max(0,Math.min(a,K.dur-.1));b=Math.max(a+.1,Math.min(b,K.dur));K.t0=a;K.t1=b;K.mute=$('mute').checked;
+  resetOut();estimate();
+}
+for(const id of['t0','t1'])$(id).addEventListener('change',trimChanged);
+$('mute').addEventListener('change',trimChanged);
+$('t0n').onclick=()=>{$('t0').value=$('vid').currentTime.toFixed(1);trimChanged()};
+$('t1n').onclick=()=>{$('t1').value=$('vid').currentTime.toFixed(1);trimChanged()};
+
+/* ---------- compress ---------- */
+function setBusy(b){
+  busy=b;stopReq=false;$('bar').hidden=!b;$('stop').hidden=!b;$('again').disabled=b;$('bari').style.width='0';$('pt').textContent='';
+  for(const id of['t0','t1','mute','pgs','pall','p1','creset','limc'])$(id).disabled=b||(id==='mute'&&K&&!K.hasAudio);
+  renderLv();
+}
+const prog=(x,t)=>{$('bari').style.width=Math.round(x*100)+'%';$('pt').textContent=t||''};
+$('stop').onclick=()=>{stopReq=true;if(K&&K.conv)K.conv.cancel().catch(()=>{})};
+$('go').onclick=async()=>{
+  if(busy||!K)return;
+  const i=lv,e=est[i];if(!e||e.none)return;
+  msg('');resetOut();setBusy(true);
+  try{
+    let blob,ext;
+    if(K.kind==='img'){blob=e.blob;ext=blob.type==='image/webp'?'webp':'jpg';prog(1)}
+    else if(K.kind==='pdf'){
+      const idx=selIdx();
+      const bytes=i===0?(e.bytes||await lossless(idx)):await rasterPdf(i,idx,prog);
+      blob=new Blob([bytes],{type:'application/pdf'});ext='pdf';
+    }else{prog(0,'准备中…');blob=await convertVid(i,prog);ext='mp4'}
+    showOut(blob,`${K.base}_${['low','medium','high','max'][i]}.${ext}`,i);
+  }catch(err){
+    const m=err&&(err.message||String(err));
+    msg(stopReq||/cancel/i.test(m)||m==='stopped'?'已停止。':'压缩失败：'+m,!stopReq);
+  }finally{if(K)K.conv=null;setBusy(false)}
+};
+function resetOut(){if(out&&out.url)URL.revokeObjectURL(out.url);out=null;$('res').hidden=true;$('pv').textContent=''}
+function showOut(blob,name,i){
+  out={blob,name,url:URL.createObjectURL(blob)};
+  const r=blob.size/K.size;
+  $('rsz').textContent=fmt(blob.size);
+  $('rnote').innerHTML=`原本 ${fmt(K.size)} → ${r>=1?(K.heic?'变大了，但 JPG 到处都能打开':'<b style="color:var(--bad)">没有变小</b>，原档已经压得很好，可以直接用原档'):'小了 '+Math.round((1-r)*100)+'%'}${lim?(blob.size<=lim?' · <span style="color:var(--good)">✓ 在上限 '+fmt(lim)+' 内</span>':' · <span style="color:var(--bad)">仍超过上限 '+fmt(lim)+'</span>'):''}`;
+  $('rname').textContent=name;
+  const canShare=PHONE&&navigator.canShare&&navigator.canShare({files:[new File([blob],name,{type:blob.type})]});
+  $('save').textContent=canShare?'储存 / 分享':'下载';out.share=canShare;
+  const pv=$('pv');pv.textContent='';
+  if(K.kind==='img'){const im=new Image();im.src=out.url;im.alt='压缩后的图片';pv.append(im)}
+  else if(K.kind==='vid'){const v=document.createElement('video');v.src=out.url;v.controls=true;v.playsInline=true;pv.append(v)}
+  else if(!PHONE){const f=document.createElement('iframe');f.src=out.url;f.title='压缩后的 PDF';pv.append(f)}
+  $('res').hidden=false;
+  $('res').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+$('save').onclick=async()=>{
+  if(!out)return;
+  if(out.share){
+    try{await navigator.share({files:[new File([out.blob],out.name,{type:out.blob.type})]});return}
+    catch(e){if(e&&e.name==='AbortError')return}
+  }
+  const a=document.createElement('a');a.href=out.url;a.download=out.name;document.body.append(a);a.click();a.remove();
+};
+
+/* ---------- input ---------- */
+$('f').addEventListener('change',()=>{const f=$('f').files[0];$('f').value='';openFile(f)});
+$('again').onclick=()=>{if(busy)return;$('f').click()};
+const drop=$('drop');
+for(const t of['dragenter','dragover'])document.addEventListener(t,e=>{e.preventDefault();drop.classList.add('over')});
+for(const t of['dragleave','drop'])document.addEventListener(t,e=>{e.preventDefault();if(t==='drop'||!e.relatedTarget)drop.classList.remove('over')});
+document.addEventListener('drop',e=>{const f=e.dataTransfer&&e.dataTransfer.files[0];if(f)openFile(f)});
+document.addEventListener('paste',e=>{const it=[...(e.clipboardData&&e.clipboardData.items||[])].find(x=>x.kind==='file');if(!it)return;const f=it.getAsFile();if(f){e.preventDefault();openFile(f.name&&f.name!=='image.png'?f:new File([f],'paste.'+(f.type.split('/')[1]||'png'),{type:f.type}))}});
+</script>
+</body>
+</html>
