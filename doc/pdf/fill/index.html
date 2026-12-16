@@ -2,6 +2,7 @@
 <html lang="zh">
 <head>
 <meta charset="utf-8">
+<meta name="navbar" content="off"><!-- full-screen editor with its own toolbar; the start page links back to /doc/ -->
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <meta name="description" content="打开 PDF 表格，点一下就能填写、打勾、签名，存成 PDF。文件只在你的设备上处理。">
 <meta name="remember" content="off"><!-- has its own autosave (IndexedDB) -->
@@ -149,6 +150,7 @@ h1{flex:none;font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;whi
       <li>保存时可以一次存两份：自己留底的（_filled，下次用这里打开还能改）和给别人的（已拍平）。</li>
     </ol>
     <div class="row"><label class="btn pri" for="file">打开文件</label><button class="btn" id="demo">用示例表格试试</button></div>
+    <p style="margin:14px 0 0;font-size:14px"><a href="/doc/" style="color:inherit">← 所有文件工具</a></p>
   </div>
   <div id="recent" hidden>
     <h3>最近编辑</h3>

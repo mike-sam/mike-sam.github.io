@@ -5,7 +5,8 @@ Scans other/*.html and other/*/index.html, reads each page's title (or
 tag to each listed page that lacks it. Pages are skipped when they are in
 SKIP, redirect elsewhere, or carry <meta name="nav" content="hide">.
 Also lists the pages under doc/ (doc/**/index.html, skipping hubs marked
-<meta name="nav" content="hub">) in doc/index.json for the /doc/ directory pages.
+<meta name="nav" content="hub">) in doc/index.json for the /doc/ directory pages, and adds the
+navbar to doc pages (it then lists doc tools) unless they carry <meta name="navbar" content="off">.
 Runs in the Pages workflow on the checked-out copy; nothing is committed.
 """
 import html
@@ -84,6 +85,22 @@ def build_doc():
             continue
         url = "/doc/" + rel[: -len("index.html")]
         pages.append({"title": page_title(text, path.parent.name), "url": url, "desc": meta(text, "description") or ""})
+    # the navbar goes on every doc page (directory pages too) unless it opts out with <meta name="navbar" content="off">
+    src = nav_src()
+    for path in sorted(doc.rglob("index.html")):
+        if any(part.startswith(("_", ".")) for part in path.relative_to(doc).parts):
+            continue
+        try:
+            text = path.read_bytes().decode("utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        if (meta(text, "navbar") or "").lower() == "off" or (meta(text, "nav") or "").lower() == "hide":
+            continue
+        if re.search(r'http-equiv\s*=\s*["\']refresh|location\.replace\(', text, re.I):
+            continue
+        new = add_tag(text, src)
+        if new != text:
+            path.write_bytes(new.encode("utf-8"))
     (doc / "index.json").write_text(json.dumps(pages, ensure_ascii=False, indent=1), "utf-8")
     print(f"doc: {len(pages)} pages", *(p["url"] for p in pages), sep="\n  ")
 

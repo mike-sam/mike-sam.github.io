@@ -9,7 +9,9 @@
   /* Remember what was typed into each tool, per page, in localStorage. Fields need an id; a page opts out with
      <meta name="remember" content="off">, a field with data-noremember. Values in the URL (share links) win. */
   const RK = 'remember:' + here;
-  const off = document.querySelector('meta[name=remember][content=off]');
+  // /doc/ tools keep their own state and have their own reset, so there the navbar only navigates
+  const DOC = here.startsWith('/doc/');
+  const off = DOC || document.querySelector('meta[name=remember][content=off]');
   const fieldsToKeep = () => [...document.querySelectorAll('input[id],select[id],textarea[id]')].filter(el =>
     !el.readOnly && !el.disabled && !el.closest('[data-noremember]') && !el.hasAttribute('data-noremember') &&
     !/^(file|password|hidden|button|submit|reset)$/i.test(el.type || ''));
@@ -102,7 +104,7 @@
 .msnav-sheet ul{padding-left:1.2em;margin:0 0 8px}.msnav-sheet p{margin:0 0 8px}
 @media print{.msnav,.msnav-sh,.msnav-tt{display:none}}`;
 
-  fetch('/other/nav.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : []).then(list => {
+  fetch(DOC ? '/doc/index.json' : '/other/nav.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : []).then(list => {
     if (!Array.isArray(list)) return;
     const st = document.createElement('style');
     st.textContent = css;
@@ -114,7 +116,9 @@
     const isHub = here === '/other/';
     const item = p => `<a href="${esc(p.url)}"${norm(p.url) === here ? ' aria-current="page"' : ''}>${esc(p.title)}</a>`;
     nav.innerHTML = `<button class="msnav-home" type="button" title="工具菜单" aria-label="工具菜单" aria-expanded="false" aria-controls="msnav-m">☰</button>`
-      + `<div class="msnav-m" id="msnav-m" hidden><a href="/other/"${isHub ? ' aria-current="page"' : ''}>全部工具</a><hr>${list.map(item).join('')}</div>`
+      + `<div class="msnav-m" id="msnav-m" hidden>${DOC
+          ? `<a href="/doc/"${here === '/doc/' ? ' aria-current="page"' : ''}>全部文件工具</a><a href="/other/">计算机工具 →</a>`
+          : `<a href="/other/"${isHub ? ' aria-current="page"' : ''}>全部工具</a><a href="/doc/">文件工具 →</a>`}<hr>${list.map(item).join('')}</div>`
       + `<div class="msnav-s">${list.map(p => `<a href="${esc(p.url)}"${norm(p.url) === here ? ' aria-current="page"' : ''}>${esc(p.title)}</a>`).join('')}</div>`
       + (!off && fieldsToKeep().length ? '<button class="msnav-rs" type="button" title="清除这页记住的输入，回到预设值">↺ 重填</button>' : '');
 
@@ -155,7 +159,7 @@
     });
 
     // floating 分享 button: a link that opens this page with the same inputs
-    if (fieldsToShare().length && !document.querySelector('meta[name=share][content=off]')) {
+    if (!DOC && fieldsToShare().length && !document.querySelector('meta[name=share][content=off]')) {
       const sh = document.createElement('button');
       sh.type = 'button'; sh.className = 'msnav-sh'; sh.title = '分享这页和填好的数字';
       sh.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5"/><path d="M14 10a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5"/></svg>分享';
