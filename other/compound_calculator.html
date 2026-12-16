@@ -64,7 +64,7 @@ tr.stop td{border-bottom:2px dashed var(--mut)}
 
 <div class="card">
   <h2>每年的钱是怎么长大的</h2>
-  <div class="lg"><span><i style="background:var(--c-p)"></i>之前存的本金</span><span><i style="background:var(--c-n)"></i>当年存入</span><span><i style="background:var(--c-i)"></i>利息</span></div>
+  <div class="lg"><span><i style="background:var(--c-n)"></i>当年存入</span><span><i style="background:var(--c-p)"></i>之前存的本金</span><span><i style="background:var(--c-i)"></i>利息</span></div>
   <div id="chart"></div>
   <p class="note">点或滑过柱子看那一年的数字。虚线后面没有再存钱，增加的全是利息。</p>
 </div>
@@ -80,7 +80,7 @@ tr.stop td{border-bottom:2px dashed var(--mut)}
   <div class="share"><input type="text" id="shareLinkText" readonly aria-label="分享链接" data-noremember><button class="btn" type="button" id="copy">复制分享链接</button></div>
 </div>
 </main>
-<script src="/other/lib/stackchart.js?v=2"></script>
+<script src="/other/lib/stackchart.js?v=3"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);

@@ -37,8 +37,9 @@
     rows.forEach((r, k) => {
       const cx = pl + slot * k + slot / 2, x = cx - bw / 2;
       const g = el('g', {}, svg);
-      // segments bottom-up: principal saved before this year, this year's deposit (r.n, optional), interest
-      const segs = [[r.p - (r.n || 0), 'var(--c-p)'], [r.n || 0, 'var(--c-n)'], [r.i, 'var(--c-i)']].filter(q => q[0] > 0);
+      // segments bottom-up: this year's deposit (r.n, optional; it's the same every year, so a steady band at the base),
+      // principal saved before this year, interest
+      const segs = [[r.n || 0, 'var(--c-n)'], [r.p - (r.n || 0), 'var(--c-p)'], [r.i, 'var(--c-i)']].filter(q => q[0] > 0);
       let acc = 0, below = y(0);
       const vis = segs.map(([v, c]) => { const y0 = y(acc), y1 = y(acc + v); acc += v; return { y0, y1, c } }).filter(q => q.y0 - q.y1 > .5);
       vis.forEach((q, j) => {
