@@ -192,7 +192,7 @@ function calc(){
   $('warn').innerHTML=w.map(t=>`<p class="w">${t}</p>`).join('');
   // charts
   const ny=Math.ceil(Math.max(A.months,B.months,C.months)/12);
-  const balAt=(S,k)=>{const r=S.rows[Math.min(S.rows.length,k*12)-1];return k===0?L:r&&k*12<=S.rows.length?r.bal:0};
+  const balAt=(S,k)=>{if(k===0)return L;if(k*12<=S.rows.length)return S.rows[k*12-1].bal;return (k-1)*12<S.rows.length?0:NaN};  // the line stops where the loan is paid off
   const xs=[...Array(ny+1).keys()];
   const series=[{name:'原本',color:'var(--mut)',dash:true,values:xs.map(k=>balAt(A,k))}];
   if(hasEv)series.push({name:'利率变动后',color:'var(--c-i)',values:xs.map(k=>balAt(B,k))});
