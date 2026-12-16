@@ -90,6 +90,16 @@
 .msnav-tt{position:fixed;z-index:36;left:50%;bottom:calc(68px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:calc(100vw - 24px);padding:9px 14px;border-radius:10px;
   background:#1c1a18;color:#ece8e2;font:14px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.35);transition:opacity .25s}
 .msnav-tt[hidden]{display:block;opacity:0;pointer-events:none}
+.msnav-i{display:inline-grid;place-items:center;width:22px;height:22px;margin-left:6px;padding:0;border:1.5px solid currentColor;border-radius:50%;background:none;color:#c8371e;
+  font:italic 700 13px/1 Georgia,serif;cursor:pointer;vertical-align:middle;opacity:.9;touch-action:manipulation}
+.msnav-i:hover{opacity:1}
+.msnav-bk{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
+.msnav-sheet{width:min(640px,100%);max-height:min(80vh,720px);overflow:auto;background:light-dark(#fff,#24211e);color:light-dark(#151412,#ece8e2);border-radius:16px 16px 0 0;
+  padding:16px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.35);font:14px/1.75 -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif}
+@media(min-width:700px){.msnav-bk{align-items:center}.msnav-sheet{border-radius:16px}}
+.msnav-sheet h3{margin:0 0 8px;font-size:17px;display:flex;align-items:center;gap:8px}
+.msnav-sheet h3 button{margin-left:auto;width:36px;height:36px;border:0;border-radius:10px;background:none;color:inherit;font-size:18px;cursor:pointer}
+.msnav-sheet ul{padding-left:1.2em;margin:0 0 8px}.msnav-sheet p{margin:0 0 8px}
 @media print{.msnav,.msnav-sh,.msnav-tt{display:none}}`;
 
   fetch('/other/nav.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : []).then(list => {
@@ -127,6 +137,22 @@
       dispatchEvent(new Event('remember-reset')); // pages that keep more than plain fields clear theirs too
       cleared = true; location.reload();
     };
+
+    // ⓘ buttons: <button class="msnav-i" data-info="id" data-title="…"> opens the hidden element #id in a sheet
+    document.addEventListener('click', ev => {
+      const b = ev.target.closest('[data-info]'); if (!b) return;
+      ev.preventDefault();
+      const src = document.getElementById(b.dataset.info); if (!src) return;
+      const bk = document.createElement('div'); bk.className = 'msnav-bk';
+      bk.innerHTML = `<div class="msnav-sheet" role="dialog" aria-modal="true"><h3><span></span><button type="button" aria-label="关闭">✕</button></h3></div>`;
+      bk.querySelector('h3 span').textContent = b.dataset.title || b.getAttribute('aria-label') || '说明';
+      const body = document.createElement('div'); body.innerHTML = src.innerHTML; bk.firstChild.append(body);
+      const close = () => { bk.remove(); document.removeEventListener('keydown', esc); b.focus(); };
+      const esc = e => { if (e.key === 'Escape') close(); };
+      bk.addEventListener('click', e => { if (e.target === bk || e.target.closest('h3 button')) close(); });
+      document.addEventListener('keydown', esc);
+      document.body.append(bk); bk.querySelector('h3 button').focus();
+    });
 
     // floating 分享 button: a link that opens this page with the same inputs
     if (fieldsToShare().length && !document.querySelector('meta[name=share][content=off]')) {

@@ -25,7 +25,7 @@
   <div class="grid">
     <label>在哪里工作<select id="country"><option value="my">马来西亚</option><option value="sg">新加坡</option></select></label>
     <label id="l-myst">身份<select id="mySt"><option value="local">马来西亚公民 / PR</option><option value="foreign">外籍员工</option></select></label>
-    <label id="l-sgst" hidden>身份<select id="sgSt"><option value="sc">新加坡公民</option><option value="pr">新加坡 PR</option><option value="ep">Employment Pass</option><option value="sp">S Pass</option><option value="wp">Work Permit</option></select></label>
+    <label id="l-sgst" hidden><span>身份<button type="button" class="msnav-i" data-info="cpf-about" data-title="CPF 是什么、几时可以领？" aria-label="CPF 是什么、几时可以领？">i</button></span><select id="sgSt"><option value="sc">新加坡公民</option><option value="pr">新加坡 PR</option><option value="ep">Employment Pass</option><option value="sp">S Pass</option><option value="wp">Work Permit</option></select></label>
     <label>年龄<input type="number" id="age" value="30" min="15" max="80" inputmode="numeric"></label>
     <label id="l-prsince" hidden>成为 PR 的年月<input type="month" id="prSince"></label>
     <label id="l-prmode" hidden>PR 头两年的 CPF<select id="prMode"><option value="gg">默认（雇主、员工都按递增费率）</option><option value="fg">雇主全额、员工递增</option><option value="ff">双方全额（已申请）</option></select></label>
@@ -89,6 +89,25 @@
   <p class="note" id="y-note"></p>
 </div>
 
+<div id="cpf-about" hidden>
+    <p><b>CPF</b>（中央公积金）是新加坡公民和 PR 的强制储蓄，员工和老板每月一起供款（工作准证没有）。钱分进几个户口：</p>
+    <ul>
+      <li><b>OA 普通户口</b>：买组屋 / 私宅、付房贷、教育；利息约 2.5%。</li>
+      <li><b>SA 特别户口</b>：养老用，55 岁前不能拿出来；利息约 4%。55 岁起关闭，钱转进 RA。</li>
+      <li><b>MA 保健储蓄（MediSave）</b>：住院、手术、部分门诊和医疗保险（MediShield Life）；利息约 4%。</li>
+      <li><b>RA 退休户口</b>：55 岁时开，从 SA、OA 拨钱进来，凑到退休存款额，以后变成每月领的 CPF LIFE；利息约 4%。</li>
+    </ul>
+    <p>户口里头 S$60,000 还多给 1% 利息（55 岁以上头 S$30,000 再多 1%）。年纪越大，供款分进 OA 的比例越少，进 SA / RA、MA 的越多。</p>
+    <p><b>几时可以领：</b></p>
+    <ul>
+      <li><b>55 岁</b>：RA 先存到退休存款额，2026 年满 55 岁的是全额 S$220,400（基本 S$110,200，有房子抵押可以只存基本额；加强 S$440,800）。超过的部分，或至少 S$5,000，可以领出来。</li>
+      <li><b>65 岁</b>起每月领 CPF LIFE，领到终老；存全额大约每月 S$1,780，基本额大约 S$950。</li>
+      <li>OA 平时可以用来买房、付房贷、读书，但不是现金领出来。</li>
+      <li>放弃 PR、永久离开新加坡的（例如回马来西亚），可以申请把 CPF 全部领走。</li>
+      <li>PR 头两年供款比较少（递增费率），第 3 年起和公民一样。</li>
+    </ul>
+    <p>利率、退休存款额每年都会调整，以 cpf.gov.sg 为准。</p>
+  </div>
 <p class="src" id="src"></p>
 </main>
 <script src="/other/lib/mypay.js?v=1"></script>
