@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>电费计算：TNB 住家电费（2025 年 7 月新电价）</title>
+<meta name="nav-title" content="电费">
+<link rel="stylesheet" href="/other/lib/base.css?v=1">
+<style>
+.ap{display:grid;grid-template-columns:1fr 74px 64px 66px;gap:6px 8px;align-items:center;font-size:14px}
+.ap .h{font-size:12px;color:var(--mut)}
+.ap input{padding:6px 7px}
+.ap .k{text-align:right;font-variant-numeric:tabular-nums}
+.bill td:first-child{white-space:normal}
+</style>
+</head>
+<body>
+<main>
+<h1>电费计算</h1>
+<p class="sub">TNB 住家用电（半岛）。用了多少度电要付多少，或从账单反推用了多少度；下面还可以估算家里电器的用电。</p>
+
+<div class="card">
+  <div class="seg" id="mode" role="group" aria-label="怎么算">
+    <button type="button" data-m="kwh" aria-pressed="true">我知道用了几度</button>
+    <button type="button" data-m="rm" aria-pressed="false">我只知道账单多少钱</button>
+  </div>
+  <input type="hidden" id="calcMode" value="kwh">
+  <div class="grid">
+    <label id="l-kwh">这个月用电 kWh（度）<input type="number" id="kwh" value="450" min="0" inputmode="decimal"></label>
+    <label id="l-rm" hidden>账单金额 RM<input type="number" id="rm" value="150" min="0" inputmode="decimal"></label>
+    <label>AFA 燃料调整 sen/kWh<input type="number" id="afa" value="0" step="0.01" inputmode="decimal"></label>
+  </div>
+  <p class="note">AFA 每个月公布一次，账单上叫“Pelarasan Bahan Api Automatik”，正数是附加费、负数是回扣；不知道就留 0。</p>
+</div>
+
+<div class="card">
+  <div class="big" id="o-big"></div>
+  <div class="tw" style="max-height:none"><table class="bill"><tbody id="tb"></tbody></table></div>
+  <p class="note" id="o-note"></p>
+</div>
+
+<div class="card">
+  <h2>用多少度、付多少钱</h2>
+  <div id="chart"></div>
+  <p class="note">600 度以上开始收零售费和服务税、1,000 度以上没有节能回扣、1,500 度以上电能费变贵，所以曲线在这几个地方会跳。</p>
+</div>
+
+<div class="card">
+  <h2>家里电器大概用多少</h2>
+  <div class="ap" id="ap"></div>
+  <div class="row" style="margin-top:10px"><span class="big" style="flex:1">一个月约 <b id="ap-sum"></b> 度</span><button class="btn pri" type="button" id="ap-use">用这个数字算</button></div>
+  <p class="note">瓦数是常见的参考值，看电器上的标签会更准。冷气要看压缩机开多久，变频冷气实际用电通常比标签低。</p>
+</div>
+
+<p class="src">电价查于 2026-12-16，适用 2025 年 7 月 1 日起的住家电价（RP4，到 2027 年底）：电能 27.03 sen/kWh（超过 1,500 度全部按 37.03）、容量 4.55、网络 12.85，零售费 RM10（600 度以下免）；节能回扣（EEI）只给 1,000 度以下，1–200 度每度 25 sen、往上逐级减少，中间各级是估计值；服务税 8% 只算超过 600 度的部分；可再生能源基金（KWTBB）1.6%，300 度以下免。以 TNB 账单为准。</p>
+</main>
+<script src="/other/lib/linechart.js?v=1"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const m2=v=>v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const num=(id,d)=>{const v=parseFloat($(id).value);return isFinite(v)?v:d};
+// EEI rebate, sen/kWh, by monthly use (1–200: 25; 201–250: 24.5; … 901–1000: 0.5 — the middle steps are evened out between those)
+function eei(k){if(k<=0||k>1000)return 0;if(k<=200)return 25;const band=Math.ceil((k-200)/50);return Math.max(.5,24.5-(band-1)*1.6)}
+function bill(k,afa){
+  const e=(k>1500?37.03:27.03)*k/100,cap=4.55*k/100,net=12.85*k/100,ret=k>600?10:0,adj=afa*k/100,reb=-eei(k)*k/100;
+  const perK=((k>1500?37.03:27.03)+4.55+12.85+afa)/100;
+  const sst=k>600?.08*((k-600)*perK+ret):0;
+  const sub=e+cap+net+ret+adj+reb,kw=k>300?.016*sub:0;
+  return{e,cap,net,ret,adj,reb,sst,kw,total:Math.max(0,sub+kw+sst)};
+}
+function kwhFor(rm,afa){let lo=0,hi=5000;for(let i=0;i<50;i++){const m=(lo+hi)/2;(bill(m,afa).total<rm?lo=m:hi=m)}return(lo+hi)/2}
+function calc(){
+  const afa=num('afa',0),byRm=$('calcMode').value==='rm';
+  const k=byRm?kwhFor(Math.max(0,num('rm',0)),afa):Math.max(0,num('kwh',0)),b=bill(k,afa);
+  $('o-big').innerHTML=byRm?`大约用了 <b>${Math.round(k)}</b> 度`:`这个月电费 <b>RM ${m2(b.total)}</b>`;
+  const L=[['电能费',b.e],['容量费',b.cap],['网络费',b.net],['零售费'+(k>600?'':'（600 度以下免）'),b.ret],['AFA 燃料调整',b.adj],['节能回扣 EEI'+(k>1000?'（1,000 度以上没有）':''),b.reb],['KWTBB 1.6%'+(k>300?'':'（300 度以下免）'),b.kw],['服务税 8%（超过 600 度的部分）',b.sst]];
+  $('tb').innerHTML=L.map(([n,v])=>`<tr><td>${n}</td><td>${v<0?'− ':''}${m2(Math.abs(v))}</td></tr>`).join('')+`<tr class="tot"><td>合计</td><td>RM ${m2(b.total)}</td></tr>`;
+  $('o-note').textContent=`平均每度 ${k?(b.total/k*100).toFixed(1):'–'} sen。`+(k>560&&k<=600?' 快到 600 度了，再多会开始收零售费和服务税。':'')+(k>950&&k<=1000?' 快到 1,000 度，超过就没有节能回扣。':'')+(k>1450&&k<=1500?' 快到 1,500 度，超过后全部电能费都按较贵的价格。':'');
+  const xs=[],v=[];for(let x=0;x<=1700;x+=10){xs.push(x);v.push(bill(x,afa).total)}
+  LineChart.draw($('chart'),{xs,series:[{name:'电费',color:'var(--c-p)',values:v}],fmtX:x=>x+'度',label:'用电度数和电费',tip:i=>`<b>${xs[i]} 度</b><br>RM ${m2(v[i])}（每度 ${xs[i]?(v[i]/xs[i]*100).toFixed(1):'–'} sen）`});
+}
+/* appliances */
+const AP=[['冷气 1 匹（变频）',800,8],['冷气 1 匹（非变频）',1000,0],['冰箱',100,24],['热水器（储水式）',3000,.5],['即热式热水器',3500,0],['洗衣机',500,.5],['烘干机',2500,0],['电饭锅',600,1],['电水壶',2000,.2],['电视',100,4],['电脑 / 游戏机',200,3],['风扇',50,8],['电灯（全屋 LED）',100,6]];
+const AK='tnb:ap';let apS={};try{apS=JSON.parse(localStorage[AK])||{}}catch(_){}
+$('ap').innerHTML='<span class="h">电器</span><span class="h">瓦数 W</span><span class="h">每天几小时</span><span class="h" style="text-align:right">每月 kWh</span>'+AP.map(([n,w,h],i)=>{const s=apS[i]||{};return`<span>${n}</span><input type="number" min="0" inputmode="decimal" data-a="${i}" data-k="w" value="${s.w??w}" data-noremember aria-label="${n} 瓦数"><input type="number" min="0" step="0.5" inputmode="decimal" data-a="${i}" data-k="h" value="${s.h??h}" data-noremember aria-label="${n} 每天几小时"><span class="k" id="ak${i}"></span>`}).join('');
+function apCalc(){let t=0;AP.forEach((_,i)=>{const w=+document.querySelector(`[data-a="${i}"][data-k="w"]`).value||0,h=+document.querySelector(`[data-a="${i}"][data-k="h"]`).value||0,k=w*h*30/1000;t+=k;$('ak'+i).textContent=k?Math.round(k):'–'});$('ap-sum').textContent=Math.round(t);return t}
+$('ap').addEventListener('input',ev=>{const t=ev.target;if(t.dataset.a){(apS[t.dataset.a]=apS[t.dataset.a]||{})[t.dataset.k]=t.value;try{localStorage[AK]=JSON.stringify(apS)}catch(_){}apCalc()}});
+$('ap-use').onclick=()=>{$('calcMode').value='kwh';syncMode();$('kwh').value=Math.round(apCalc());$('kwh').dispatchEvent(new Event('input',{bubbles:true}));$('o-big').scrollIntoView({behavior:'smooth',block:'center'})};
+$('mode').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;$('calcMode').value=b.dataset.m;syncMode();calc()});
+function syncMode(){const m=$('calcMode').value;for(const b of $('mode').children)b.setAttribute('aria-pressed',b.dataset.m===m);$('l-kwh').hidden=m!=='kwh';$('l-rm').hidden=m!=='rm'}
+for(const e of document.querySelectorAll('main input:not([data-a])'))e.addEventListener('input',calc);
+let rw=0;addEventListener('resize',()=>{const w=$('chart').clientWidth;if(w!==rw){rw=w;calc()}});
+addEventListener('remember-reset',()=>{apS={};try{localStorage.removeItem(AK)}catch(_){}setTimeout(()=>location.reload(),0)});
+addEventListener('load',()=>{syncMode();calc();apCalc()});syncMode();calc();apCalc();
+</script>
+</body>
+</html>

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>存钱方式比较：定存、ASB、EPF 自愿供款</title>
+<meta name="nav-title" content="存钱比较">
+<link rel="stylesheet" href="/other/lib/base.css?v=1">
+<style>
+.opt{display:grid;grid-template-columns:auto 1fr 96px;gap:8px 10px;align-items:center}
+.opt .n{font-size:14px;line-height:1.35}.opt .n small{display:block;color:var(--mut);font-size:12px}
+.opt input[type=number]{padding:7px 9px}
+.opt .c{width:14px;height:14px;border-radius:4px}
+</style>
+</head>
+<body>
+<main>
+<h1>存钱方式比较</h1>
+<p class="sub">同样的钱放在定存、ASB、EPF 自愿供款或放着不动，几年后差多少。</p>
+
+<div class="card">
+  <div class="grid">
+    <label>一开始放 RM<input type="number" id="init" value="10000" min="0" inputmode="decimal"></label>
+    <label>每月再存 RM<input type="number" id="monthly" value="500" min="0" inputmode="decimal"></label>
+    <label>放几年<input type="number" id="years" value="20" min="1" max="60" inputmode="numeric"></label>
+    <label>每年物价上涨 %<input type="number" id="infl" value="2.5" step="0.5" inputmode="decimal"></label>
+  </div>
+  <label class="chk" style="margin-top:10px"><input type="checkbox" id="real">换成今天的钱（扣掉物价上涨）</label>
+</div>
+
+<div class="card">
+  <h2>每年回酬 %</h2>
+  <div class="opt">
+    <i class="c" style="background:var(--c-p)"></i><div class="n">定存（12 个月，到期续存）<small>2025 年大银行 12 个月定存平均约 2.3%</small></div><input type="number" id="r-fd" value="2.3" step="0.05" inputmode="decimal" aria-label="定存利率">
+    <i class="c" style="background:var(--c-n)"></i><div class="n">ASB<small>2025 年 5.75 仙（股息 5.20 + 红利 0.55）；只限土著</small></div><input type="number" id="r-asb" value="5.75" step="0.05" inputmode="decimal" aria-label="ASB 回酬">
+    <i class="c" style="background:var(--c-i)"></i><div class="n">EPF 自愿供款<small>2025 年 6.15%；55 岁前大部分不能领，每年最多 RM100,000</small></div><input type="number" id="r-epf" value="5.5" step="0.05" inputmode="decimal" aria-label="EPF 股息">
+    <i class="c" style="background:var(--mut)"></i><div class="n">放着不动（储蓄户口 / 现金）<small>储蓄户口利息通常很低</small></div><input type="number" id="r-cash" value="0.25" step="0.05" inputmode="decimal" aria-label="储蓄户口利息">
+  </div>
+</div>
+
+<div class="card">
+  <div id="chart"></div>
+  <div class="tw" style="max-height:none;margin-top:10px"><table><thead><tr><th>方式</th><th>最后有</th><th>赚了</th><th>比放着多</th></tr></thead><tbody id="tb"></tbody></table></div>
+  <p class="note" id="o-note"></p>
+</div>
+
+<p class="src">查于 2026-12-16：ASB 2025 年 5.75 仙（PNB，2025-12-19）；EPF 2025 年 6.15%（2026-02-28）；定存是大银行 12 个月平均的参考数。过去的回酬不代表将来；股息按每月余额平均、每年入账一次计算。</p>
+</main>
+<script src="/other/lib/linechart.js?v=1"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const money=v=>Math.round(v).toLocaleString('en-US');
+const num=(id,d)=>{const v=parseFloat($(id).value);return isFinite(v)?v:d};
+const OPTS=[['fd','定存','var(--c-p)'],['asb','ASB','var(--c-n)'],['epf','EPF 自愿','var(--c-i)'],['cash','放着','var(--mut)']];
+function grow(init,mon,years,r){
+  let b=init;const v=[b];
+  for(let y=0;y<years;y++){let sum=0;for(let m=0;m<12;m++){b+=mon;sum+=b}b+=r*sum/12;v.push(b)}
+  return v;
+}
+function calc(){
+  const init=Math.max(0,num('init',0)),mon=Math.max(0,num('monthly',0)),years=Math.min(60,Math.max(1,Math.round(num('years',20)))),inf=num('infl',0)/100,real=$('real').checked;
+  const put=k=>init+mon*12*k,defl=k=>real?Math.pow(1+inf,k):1;
+  const xs=[...Array(years+1).keys()];
+  const S=OPTS.map(([id,name,color])=>({id,name,color,dash:id==='cash',values:grow(init,mon,years,num('r-'+id,0)/100).map((v,k)=>v/defl(k))}));
+  const putLine={name:'自己存进去的',color:'var(--ink)',dash:true,values:xs.map(k=>put(k)/defl(k))};
+  LineChart.draw($('chart'),{xs,series:[...S,putLine],fmtX:k=>k?k+'年':'开始',label:'几种存钱方式的余额',
+    tip:k=>`<b>${k?'第 '+k+' 年':'开始'}</b>${real?'（今天的钱）':''}`+[...S,putLine].map(s=>`<br><span style="color:${s.color}">●</span> ${s.name} ${money(s.values[k])}`).join('')});
+  const cash=S[3].values[years],inp=put(years)/defl(years);
+  $('tb').innerHTML=S.map(s=>{const f=s.values[years];return`<tr><td><span class="sw" style="background:${s.color}"></span>${s.name}</td><td>${money(f)}</td><td class="${f-inp>=0?'pos':'neg'}">${money(f-inp)}</td><td>${s.id==='cash'?'–':money(f-cash)}</td></tr>`}).join('');
+  const best=S.slice().sort((a,b)=>b.values[years]-a.values[years])[0];
+  $('o-note').textContent=`${years} 年一共存入 ${money(put(years))}。`+(real?` 扣掉每年 ${(inf*100).toFixed(1)}% 的物价上涨后，回酬低于物价上涨的方式其实是在变少。`:` ${best.name}最多，比放着多 ${money(best.values[years]-cash)}。`);
+}
+for(const e of document.querySelectorAll('main input'))e.addEventListener('input',calc);
+let rw=0;addEventListener('resize',()=>{const w=$('chart').clientWidth;if(w!==rw){rw=w;calc()}});
+addEventListener('remember-reset',()=>setTimeout(calc,0));addEventListener('load',calc);calc();
+</script>
+</body>
+</html>

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zakat 计算：收入与储蓄</title>
+<meta name="nav-title" content="Zakat">
+<link rel="stylesheet" href="/other/lib/base.css?v=1">
+</head>
+<body>
+<main>
+<h1>Zakat 计算</h1>
+<p class="sub">收入（pendapatan）和储蓄（simpanan）的 zakat：达到 nisab 就缴 2.5%。</p>
+
+<div class="card">
+  <h2>Nisab</h2>
+  <div class="grid">
+    <label>金价 RM / 克<input type="number" id="gold" value="506" step="1" inputmode="decimal"></label>
+  </div>
+  <div class="big" id="o-nisab" style="margin-top:10px"></div>
+  <p class="note">Nisab = 85 克黄金的价值，随金价变动。各州 zakat 中心（PPZ-MAIWP、LZS 等）会公布自己的数字，请以你那州的为准；这里的金价是 2026 年 12 月 7 日的市场估计。</p>
+</div>
+
+<div class="card">
+  <h2>收入 zakat</h2>
+  <div class="seg" id="mode" role="group" aria-label="算法">
+    <button type="button" data-m="kasar" aria-pressed="true">不扣开销（kasar）</button>
+    <button type="button" data-m="bersih" aria-pressed="false">扣基本开销（bersih）</button>
+  </div>
+  <input type="hidden" id="zMode" value="kasar">
+  <div class="grid">
+    <label>一年总收入 RM（薪水、花红、其他收入）<input type="number" id="inc" value="72000" min="0" inputmode="decimal"></label>
+  </div>
+  <div class="grid" id="ded" hidden style="margin-top:10px">
+    <label>本人基本开销 RM / 年<input type="number" id="d-self" min="0" inputmode="decimal"></label>
+    <label>配偶 RM / 年<input type="number" id="d-sp" min="0" inputmode="decimal"></label>
+    <label>孩子 RM / 年（全部）<input type="number" id="d-kid" min="0" inputmode="decimal"></label>
+    <label>给父母 RM / 年<input type="number" id="d-par" min="0" inputmode="decimal"></label>
+    <label>EPF 员工供款 RM / 年<input type="number" id="d-epf" min="0" inputmode="decimal"></label>
+    <label>其他可扣 RM / 年<input type="number" id="d-oth" min="0" inputmode="decimal"></label>
+  </div>
+  <p class="note" id="ded-n" hidden>能扣多少（had kifayah）各州规定不同，请填你那州 zakat 中心公布的数目。</p>
+  <div class="big" id="o-inc" style="margin-top:10px"></div>
+</div>
+
+<div class="card">
+  <h2>储蓄 zakat</h2>
+  <div class="grid">
+    <label>一整年里最低的储蓄余额 RM<input type="number" id="sav" value="0" min="0" inputmode="decimal"></label>
+  </div>
+  <div class="big" id="o-sav" style="margin-top:10px"></div>
+  <p class="note">储蓄、定存、往来户口等放满一年（haul），最低余额达到 nisab 就缴 2.5%。EPF、ASB 等是否要算、怎么算，各州有不同的规定。</p>
+</div>
+
+<div class="card">
+  <div class="out">
+    <div class="kv hi"><span>一年 zakat 合计</span><b id="o-tot"></b></div>
+    <div class="kv"><span>平均每月</span><b id="o-mon"></b></div>
+  </div>
+  <p class="note">缴给州 zakat 机构的 zakat 可以直接扣所得税（最多扣到 0），可以在<a href="/other/tax/">个人所得税</a>页面填进去看看。</p>
+</div>
+
+<p class="src">只作参考，实际以你所在州的 zakat 机构计算为准。</p>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const m2=v=>v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const num=(id,d)=>{const v=parseFloat($(id).value);return isFinite(v)?v:d};
+function calc(){
+  const nisab=85*Math.max(0,num('gold',0)),bersih=$('zMode').value==='bersih';
+  $('o-nisab').innerHTML=`Nisab 大约 <b>RM ${m2(nisab)}</b>`;
+  const inc=Math.max(0,num('inc',0));
+  const ded=bersih?['d-self','d-sp','d-kid','d-par','d-epf','d-oth'].reduce((s,id)=>s+Math.max(0,num(id,0)),0):0;
+  const base=Math.max(0,inc-ded),zi=base>=nisab?base*.025:0;
+  $('o-inc').innerHTML=base>=nisab?`${bersih?`扣掉 RM${m2(ded)} 后 RM${m2(base)}，`:''}达到 nisab，要缴 <b>RM ${m2(zi)}</b>`:`${bersih?`扣掉开销后 RM${m2(base)}，`:''}没有达到 nisab，不用缴收入 zakat`;
+  const sav=Math.max(0,num('sav',0)),zs=sav>=nisab?sav*.025:0;
+  $('o-sav').innerHTML=sav?(zs?`要缴 <b>RM ${m2(zs)}</b>`:'没有达到 nisab，不用缴'):'';
+  $('o-tot').textContent='RM '+m2(zi+zs);$('o-mon').textContent='RM '+m2((zi+zs)/12);
+}
+$('mode').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;$('zMode').value=b.dataset.m;syncMode();calc()});
+function syncMode(){const m=$('zMode').value;for(const b of $('mode').children)b.setAttribute('aria-pressed',b.dataset.m===m);$('ded').hidden=$('ded-n').hidden=m!=='bersih'}
+for(const e of document.querySelectorAll('main input'))e.addEventListener('input',calc);
+addEventListener('remember-reset',()=>setTimeout(()=>{syncMode();calc()},0));addEventListener('load',()=>{syncMode();calc()});syncMode();calc();
+</script>
+</body>
+</html>

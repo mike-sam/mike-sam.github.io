@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>薪水到手：扣 EPF、SOCSO、EIS、PCB 后实拿多少</title>
+<meta name="nav-title" content="薪水到手">
+<link rel="stylesheet" href="/other/lib/base.css?v=1">
+<style>
+.pay td:first-child{white-space:normal}
+.pay td.m{color:var(--mut)}
+.split i{transition:flex .2s}
+</style>
+</head>
+<body>
+<main>
+<h1>薪水到手</h1>
+<p class="sub">月薪扣掉 EPF、SOCSO、EIS 和每月扣税（PCB）后实拿多少，老板那边总共要付多少。</p>
+
+<div class="card">
+  <div class="grid">
+    <label>月薪 RM（底薪 + 固定津贴）<input type="number" id="wage" value="5000" min="0" inputmode="decimal"></label>
+    <label>年龄<input type="number" id="age" value="30" min="15" max="80" inputmode="numeric"></label>
+    <label>EPF 员工供款<select id="eeRate"><option value="0.11">11%（标准）</option><option value="0.12">12%</option><option value="0.13">13%</option><option value="0.15">15%</option><option value="0.2">20%</option></select></label>
+    <label>每年花红（几个月）<input type="number" id="bonus" value="0" min="0" step="0.5" inputmode="decimal"></label>
+    <label class="chk" style="align-self:end;padding-bottom:10px"><input type="checkbox" id="spouse">配偶没有收入</label>
+    <label>18 岁以下孩子<input type="number" id="kids" value="0" min="0" max="12" inputmode="numeric"></label>
+  </div>
+</div>
+
+<div class="card">
+  <div class="big">每月实拿 <b id="o-net"></b></div>
+  <div class="split" id="sp" aria-hidden="true"></div>
+  <div class="lg" style="margin-top:8px"><span><i style="background:var(--c-p)"></i>实拿</span><span><i style="background:var(--c-n)"></i>EPF</span><span><i style="background:var(--mut)"></i>SOCSO + EIS</span><span><i style="background:var(--c-i)"></i>PCB</span></div>
+  <div class="tw" style="max-height:none"><table class="pay"><tbody id="tb"></tbody></table></div>
+  <p class="note" id="o-note"></p>
+</div>
+
+<div class="card">
+  <h2>一年下来</h2>
+  <div class="out">
+    <div class="kv"><span>年收入（含花红）</span><b id="y-gross"></b></div>
+    <div class="kv"><span>一年实拿</span><b id="y-net"></b></div>
+    <div class="kv"><span>存进 EPF（你 + 老板）</span><b id="y-epf"></b></div>
+    <div class="kv"><span>一年扣的税（估计）</span><b id="y-tax"></b></div>
+  </div>
+  <p class="note">税额是按这个月薪做一整年估算的，只计了个人、EPF、SOCSO、配偶和孩子的减免；其他减免（保险、医药、生活方式等）请用<a href="/other/tax/">个人所得税</a>页面算，通常会退回一些。</p>
+</div>
+
+<p class="src" id="src"></p>
+</main>
+<script src="/other/lib/mypay.js?v=1"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const m2=v=>v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const money=v=>Math.round(v).toLocaleString('en-US');
+const num=(id,d)=>{const v=parseFloat($(id).value);return isFinite(v)?v:d};
+function calc(){
+  const w=Math.max(0,num('wage',0)),age=num('age',30),eeRate=age>=60?0:+$('eeRate').value;
+  const epf=MY.epf(w,age,{eeRate}),so=MY.socso(w,age),ei=MY.eis(w,age);
+  const bonusM=Math.max(0,num('bonus',0)),bonus=w*bonusM;
+  const o={epfMonthly:epf.ee,socsoMonthly:so.ee+ei.ee,spouse:$('spouse').checked,kids:Math.max(0,Math.round(num('kids',0)))};
+  const base=MY.pcbEstimate(w,o),withB=MY.pcbEstimate(w,{...o,bonus,epfBonus:Math.ceil(bonus*epf.eeRate)});
+  const pcb=Math.round(base.monthly*20)/20,bonusTax=Math.max(0,withB.yearTax-base.yearTax);
+  const net=w-epf.ee-so.ee-ei.ee-pcb;
+  $('o-net').textContent='RM '+m2(net);
+  const parts=[[net,'var(--c-p)'],[epf.ee,'var(--c-n)'],[so.ee+ei.ee,'var(--mut)'],[pcb,'var(--c-i)']];
+  $('sp').innerHTML=parts.filter(p=>p[0]>0).map(p=>`<i style="background:${p[1]};flex:${p[0]}"></i>`).join('');
+  $('tb').innerHTML=[
+    ['月薪',w,''],
+    [`EPF（${Math.round(epf.eeRate*100)}%）`,-epf.ee,''],
+    ['SOCSO',-so.ee,''],['EIS',-ei.ee,''],
+    ['PCB 每月扣税（估计）',-pcb,''],
+  ].map(([k,v])=>`<tr><td><span class="sw" style="background:${k.startsWith('EPF')?'var(--c-n)':k.startsWith('PCB')?'var(--c-i)':k==='月薪'?'transparent':'var(--mut)'}"></span>${k}</td><td>${v<0?'− ':''}${m2(Math.abs(v))}</td></tr>`).join('')
+  +`<tr class="tot"><td>实拿</td><td>${m2(net)}</td></tr>`
+  +`<tr><td class="m" colspan="2" style="text-align:left;padding-top:14px">老板另外付</td></tr>`
+  +`<tr><td>EPF（${Math.round(epf.erRate*100)}%）</td><td>${m2(epf.er)}</td></tr><tr><td>SOCSO</td><td>${m2(so.er)}</td></tr><tr><td>EIS</td><td>${m2(ei.er)}</td></tr>`
+  +`<tr class="tot"><td>老板每月总成本</td><td>${m2(w+epf.er+so.er+ei.er)}</td></tr>`;
+  $('o-note').textContent=`每 RM100 月薪，你拿到 RM${(net/w*100||0).toFixed(0)}。`+(age>=60?' 60 岁以上：员工不必缴 EPF、EIS，SOCSO 只有老板缴（工伤保障）。':'')+(w>6000?' SOCSO 和 EIS 只算到 RM6,000，超过的部分不扣。':'')+(bonus?` 花红 ${money(bonus)} 那个月另扣 EPF ${money(Math.ceil(bonus*epf.eeRate))}、税大约 ${money(bonusTax)}。`:'');
+  const yG=w*12+bonus,yEpf=(epf.ee+epf.er)*12+Math.ceil(bonus*epf.eeRate)+Math.ceil(bonus*epf.erRate),yTax=withB.yearTax;
+  $('y-gross').textContent=money(yG);$('y-net').textContent=money(yG-(epf.ee*12+Math.ceil(bonus*epf.eeRate))-(so.ee+ei.ee)*12-yTax);
+  $('y-epf').textContent=money(yEpf);$('y-tax').textContent=money(yTax);
+}
+$('src').textContent=`费率查于 ${MY.asOf}：EPF 员工 11%、老板 13%（月薪 RM5,000 以下）/ 12%；SOCSO 员工 0.5%、老板 1.75%，EIS 各 0.2%，都只算到 RM6,000（2024 年 10 月起）；所得税用 ${MY.ya} 税率。PCB 是估算，实际以 LHDN 的计算和公司薪资系统为准。`;
+for(const e of document.querySelectorAll('main input,main select'))e.addEventListener('input',calc);
+addEventListener('remember-reset',()=>setTimeout(calc,0));addEventListener('load',calc);calc();
+</script>
+</body>
+</html>

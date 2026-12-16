@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>个人所得税：减免、税阶、要补还是会退</title>
+<meta name="nav-title" content="所得税">
+<link rel="stylesheet" href="/other/lib/base.css?v=1">
+<style>
+.rl{display:grid;grid-template-columns:1fr 120px;gap:6px 10px;align-items:center}
+.rl .n{font-size:14px;line-height:1.35}.rl .n small{display:block;color:var(--mut);font-size:12px}
+.rl input{padding:7px 9px}
+.rl .full{color:var(--good)}
+.band{display:grid;grid-template-columns:92px 1fr 70px;gap:8px;align-items:center;font-size:13px;margin:4px 0;font-variant-numeric:tabular-nums}
+.band .bar{height:16px;border-radius:4px;background:var(--bg);overflow:hidden;position:relative}
+.band .bar i{position:absolute;left:0;top:0;bottom:0;background:var(--c-p);border-radius:4px}
+.band .bar i.t{background:var(--c-i)}
+.band.off{opacity:.4}
+.band .r{text-align:right}
+</style>
+</head>
+<body>
+<main>
+<h1>个人所得税</h1>
+<p class="sub" id="sub"></p>
+
+<div class="card">
+  <div class="grid">
+    <label>一年总收入 RM（薪水 + 花红 + 津贴）<input type="number" id="income" value="72000" min="0" inputmode="decimal"></label>
+    <label>其他收入 RM（租金、兼职…）<input type="number" id="otherInc" value="0" min="0" inputmode="decimal"></label>
+    <label>今年已被扣的 PCB RM<input type="number" id="pcbPaid" min="0" inputmode="decimal" placeholder="看 EA 表格"></label>
+    <label>已缴 Zakat / Fitrah RM<input type="number" id="zakat" value="0" min="0" inputmode="decimal"></label>
+  </div>
+</div>
+
+<div class="card">
+  <h2>减免</h2>
+  <p class="note" style="margin:0 0 10px">填你今年实际花的钱，超过上限会自动只算上限。EPF 和 SOCSO 留空就按收入估算。</p>
+  <div class="rl" id="rl"></div>
+</div>
+
+<div class="card">
+  <div class="out">
+    <div class="kv"><span>减免合计</span><b id="o-rel"></b></div>
+    <div class="kv"><span>应课税收入</span><b id="o-ci"></b></div>
+    <div class="kv hi"><span>今年的税</span><b id="o-tax"></b></div>
+    <div class="kv"><span>实际税率</span><b id="o-eff"></b></div>
+  </div>
+  <div class="big" id="o-due" style="margin-top:12px"></div>
+  <p class="note" id="o-note"></p>
+  <h3>每一阶</h3>
+  <div class="lg"><span><i style="background:var(--c-p)"></i>落在这一阶的收入</span><span><i style="background:var(--c-i)"></i>这一阶的税</span></div>
+  <div id="bands"></div>
+</div>
+
+<p class="src" id="src"></p>
+</main>
+<script src="/other/lib/mypay.js?v=1"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const money=v=>Math.round(v).toLocaleString('en-US');
+const m2=v=>v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const num=(id,d)=>{const v=parseFloat($(id).value);return isFinite(v)?v:d};
+$('sub').textContent=`${MY.ya}（今年的收入，明年报税）的税阶和常用减免：减免越多、税越少；最后和已扣的 PCB 比，看要补还是会退。`;
+$('rl').innerHTML=MY.reliefs.map(r=>`<div class="n">${r.name}<small>${r.fixed?'每人都有 RM'+money(r.cap):r.per?'填人数':'上限 RM'+money(r.cap)}</small></div>`+
+  (r.fixed?`<div class="r full">${money(r.cap)}</div>`:`<input type="number" min="0" inputmode="${r.per?'numeric':'decimal'}" id="r-${r.id}" aria-label="${r.name}" ${r.per?'placeholder="0 人"':''}>`)).join('');
+function calc(){
+  const inc=Math.max(0,num('income',0))+Math.max(0,num('otherInc',0));
+  let rel=0;
+  for(const r of MY.reliefs){
+    if(r.fixed){rel+=r.cap;continue}
+    const e=$('r-'+r.id);let v=parseFloat(e.value);
+    if(!isFinite(v)){ // estimates when left empty
+      if(r.id==='epf'){v=num('income',0)*.11;e.placeholder=`估计 ${money(Math.min(4000,v))}`}
+      else if(r.id==='socso'){v=Math.min(6000,num('income',0)/12)*.007*12;e.placeholder=`估计 ${money(Math.min(350,v))}`}
+      else v=0;
+    }
+    rel+=r.per?Math.max(0,Math.round(v))*r.per:Math.min(r.cap,Math.max(0,v));
+  }
+  const ci=Math.max(0,inc-rel),gross=MY.tax(ci),reb=MY.rebate(ci),zak=Math.max(0,num('zakat',0));
+  const tax=Math.max(0,gross-reb-zak);
+  $('o-rel').textContent=money(rel);$('o-ci').textContent=money(ci);$('o-tax').textContent=m2(tax);
+  $('o-eff').textContent=inc?(tax/inc*100).toFixed(2)+'%':'–';
+  const paid=parseFloat($('pcbPaid').value);
+  $('o-due').innerHTML=isFinite(paid)?(paid>tax?`会退回 <b class="pos">RM ${m2(paid-tax)}</b>`:paid<tax?`还要补 <b class="neg">RM ${m2(tax-paid)}</b>`:'刚好，不用补也不会退'):`平均每月 <b>RM ${m2(tax/12)}</b>`;
+  const mr=MY.marginal(ci);
+  $('o-note').textContent=`你的最高税阶是 ${(mr*100).toFixed(0)}%：再多 RM1,000 减免，大约少缴 RM${money(mr*1000)}。`+(reb?' 应课税收入 RM35,000 以下，另有 RM400 回扣。':'')+(zak?` Zakat 直接扣税额（最多扣到 0）。`:'');
+  const bands=MY.taxBands(ci),maxAmt=Math.max(...MY.brackets.map(([hi],i)=>Math.min(hi,ci)-(i?MY.brackets[i-1][0]:0)),1);
+  let lo=0;
+  $('bands').innerHTML=MY.brackets.map(([hi,r])=>{
+    const amt=Math.max(0,Math.min(ci,hi)-lo),t=amt*r,label=`${money(lo)}–${hi===Infinity?'':money(hi)}`;lo=hi;
+    if(lo>ci*4&&lo>100000&&amt===0)return'';
+    return`<div class="band${amt?'':' off'}"><span>${(r*100).toFixed(0)}% <small style="color:var(--mut)">${label.replace(/,000/g,'k')}</small></span><span class="bar"><i style="width:${amt/maxAmt*100}%"></i><i class="t" style="width:${t/maxAmt*100}%"></i></span><span class="r">${amt?money(t):'–'}</span></div>`;
+  }).join('');
+}
+$('src').textContent=`查于 ${MY.asOf}：${MY.ya} 税阶（0%–30%，Budget 2026 没改）；减免上限按 Budget 2026 后的 YA 2026（托儿所 RM3,000、国内旅游 RM1,000 等）。只列常用项目，条件和完整清单以 LHDN 为准。Budget 2027 提议把个人减免提高到 RM12,000、调低中等收入税率，适用于 YA 2027，还没算进来。`;
+for(const e of document.querySelectorAll('main input'))e.addEventListener('input',calc);
+addEventListener('remember-reset',()=>setTimeout(calc,0));addEventListener('load',calc);calc();
+</script>
+</body>
+</html>

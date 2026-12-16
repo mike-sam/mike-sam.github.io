@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EPF 退休估算：55 岁时户口有多少、够用几年</title>
+<meta name="nav-title" content="EPF">
+<link rel="stylesheet" href="/other/lib/base.css?v=1">
+</head>
+<body>
+<main>
+<h1>EPF 退休估算</h1>
+<p class="sub">照现在的月薪、每年加薪和股息，估算退休时 EPF 有多少，退休后每月用多少能撑到几岁。</p>
+
+<div class="card">
+  <div class="grid">
+    <label>现在几岁<input type="number" id="age" value="30" min="16" max="75" inputmode="numeric"></label>
+    <label>算到几岁<input type="number" id="ret" value="55" min="20" max="80" inputmode="numeric"></label>
+    <label>现在 EPF 余额 RM<input type="number" id="bal" value="50000" min="0" inputmode="decimal"></label>
+    <label>月薪 RM<input type="number" id="wage" value="5000" min="0" inputmode="decimal"></label>
+    <label>每年加薪 %<input type="number" id="raise" value="3" step="0.5" inputmode="decimal"></label>
+    <label>每年股息 %<input type="number" id="div" value="5.5" step="0.05" inputmode="decimal"></label>
+    <label>每年自己额外存 RM（自愿 / i-Saraan）<input type="number" id="vol" value="0" min="0" inputmode="decimal"></label>
+    <label>员工供款<select id="eeRate"><option value="0.11">11%</option><option value="0.12">12%</option><option value="0.13">13%</option><option value="0.15">15%</option><option value="0.2">20%</option></select></label>
+  </div>
+  <p class="note" id="hist"></p>
+</div>
+
+<div class="card">
+  <div class="big" id="o-big"></div>
+  <div class="out" style="margin-top:10px">
+    <div class="kv"><span><i class="sw" style="background:var(--c-p)"></i>供款（含现有余额）</span><b id="o-p"></b></div>
+    <div class="kv"><span><i class="sw" style="background:var(--c-i)"></i>股息</span><b id="o-i"></b></div>
+    <div class="kv"><span>退休前最后的月薪</span><b id="o-w"></b></div>
+  </div>
+  <h3>以后的钱分到三个户口</h3>
+  <div class="out" id="o-acc"></div>
+  <p class="note">2024 年 5 月 11 日起，新的供款 75% 进 Akaun Persaraan（55 岁才能领）、15% 进 Akaun Sejahtera（买房、教育、医药等可以领）、10% 进 Akaun Fleksibel（随时可领）。这里假设一直没有领出来；现有余额怎么分要看你的户口。</p>
+</div>
+
+<div class="card">
+  <h2>每年怎么长大</h2>
+  <div class="lg"><span><i style="background:var(--c-n)"></i>当年存入</span><span><i style="background:var(--c-p)"></i>之前的供款</span><span><i style="background:var(--c-i)"></i>股息</span></div>
+  <div id="chart"></div>
+  <p class="note">点或滑过柱子看那一岁的数字。</p>
+</div>
+
+<div class="card">
+  <h2>退休后够用几年</h2>
+  <div class="grid">
+    <label>退休后每月用 RM<input type="number" id="spend" value="3000" min="0" inputmode="decimal"></label>
+    <label>退休后股息 %<input type="number" id="div2" value="4" step="0.25" inputmode="decimal"></label>
+    <label>每年物价上涨 %<input type="number" id="infl" value="2.5" step="0.5" inputmode="decimal"></label>
+  </div>
+  <div class="big" id="o-last" style="margin-top:12px"></div>
+  <div id="chart2"></div>
+  <p class="note">每月用的钱会跟着物价上涨；用完之前剩下的钱继续按退休后的股息生息。想知道要存多少才够，可以用<a href="/other/retirement_calculator.html">退休储蓄计算机</a>。</p>
+</div>
+
+<p class="src" id="src"></p>
+</main>
+<script src="/other/lib/mypay.js?v=1"></script>
+<script src="/other/lib/stackchart.js?v=4"></script>
+<script src="/other/lib/linechart.js?v=1"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const money=v=>Math.round(v).toLocaleString('en-US');
+const num=(id,d)=>{const v=parseFloat($(id).value);return isFinite(v)?v:d};
+const avg=MY.epfDividends.slice(0,5).reduce((s,d)=>s+d[1],0)/5;
+$('hist').innerHTML=`过去的股息：${MY.epfDividends.map(([y,d])=>`${y} 年 ${d.toFixed(2)}%`).join('、')}。最近 5 年平均 ${avg.toFixed(2)}%。未来不一定一样，保守一点用 5%–5.5%。`;
+let rows=[],rows2=[];
+function calc(){
+  const age=Math.round(num('age',30)),ret=Math.max(age+1,Math.round(num('ret',55)));
+  let bal=Math.max(0,num('bal',0)),wage=Math.max(0,num('wage',0));
+  const g=num('raise',0)/100,r=num('div',0)/100,vol=Math.max(0,num('vol',0)),eeRate=+$('eeRate').value;
+  let P=bal,I=0;rows=[];let fut=0;
+  for(let a=age;a<ret;a++){
+    let sum=0,yearIn=0;
+    for(let m=0;m<12;m++){const c=MY.epf(wage,a,{eeRate:a>=60?0:eeRate});const add=c.ee+c.er+(m===11?vol:0);bal+=add;yearIn+=add;sum+=bal}
+    const d=r*sum/12;bal+=d;P+=yearIn;I+=d;fut+=yearIn+d;
+    rows.push({x:a+1,n:yearIn,p:P,i:I,t:bal,w:wage});
+    wage*=1+g;
+  }
+  $('o-big').innerHTML=`${ret} 岁时大约有 <b>RM ${money(bal)}</b>`;
+  $('o-p').textContent=money(P);$('o-i').textContent=money(I);$('o-w').textContent=money(rows.length?rows[rows.length-1].w:0);
+  $('o-acc').innerHTML=MY.epfAccounts.map(([k,s])=>`<div class="kv"><span>${k}（${s*100}%）</span><b>${money(fut*s)}</b></div>`).join('');
+  StackChart.draw($('chart'),rows,{label:'每年 EPF 供款和股息',
+    tip:o=>`<b>${o.x} 岁</b><br><span style="color:var(--c-n)">■</span> 当年存入 ${money(o.n)}<br><span style="color:var(--c-p)">■</span> 供款累计 ${money(o.p)}<br><span style="color:var(--c-i)">■</span> 股息累计 ${money(o.i)}<br>合计 <b>${money(o.t)}</b>`});
+  // drawdown
+  let b=bal,spend=Math.max(0,num('spend',0))*Math.pow(1+num('infl',0)/100,ret-age);const r2=num('div2',0)/100,inf=num('infl',0)/100;
+  const xs=[ret],vals=[b];let a=ret,out=false;
+  while(a<ret+60){let sum=0;for(let m=0;m<12;m++){b-=spend;if(b<=0){b=0;break}sum+=b}if(b<=0){out=true;a++;xs.push(a);vals.push(0);break}b+=r2*sum/12;a++;xs.push(a);vals.push(b);spend*=1+inf}
+  const first=Math.max(0,num('spend',0))*Math.pow(1+num('infl',0)/100,ret-age);
+  $('o-last').innerHTML=out?`大约用到 <b>${a} 岁</b>（${ret} 岁那年每月要 RM${money(first)}，才等于现在的 RM${money(num('spend',0))}）`:`用到 ${ret+60} 岁还有剩：<b>RM ${money(b)}</b>`;
+  LineChart.draw($('chart2'),{xs,series:[{name:'EPF 余额',color:'var(--c-p)',values:vals}],fmtX:v=>v+'岁',label:'退休后 EPF 余额',tip:i=>`<b>${xs[i]} 岁</b><br>余额 ${money(vals[i])}`});
+}
+$('src').textContent=`查于 ${MY.asOf}：员工 11%、老板 13%（月薪 RM5,000 以下）/ 12%，60 岁起员工 0%、老板 4%；2025 年股息 6.15%（2026 年 2 月公布）。股息按每月余额平均计算，和 EPF 按日计算略有出入。`;
+for(const e of document.querySelectorAll('main input,main select'))e.addEventListener('input',calc);
+let rw=0;addEventListener('resize',()=>{const w=$('chart').clientWidth;if(w!==rw){rw=w;calc()}});
+addEventListener('remember-reset',()=>setTimeout(calc,0));addEventListener('load',calc);calc();
+</script>
+</body>
+</html>
