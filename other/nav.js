@@ -9,6 +9,13 @@
   /* Remember what was typed into each tool, per page, in localStorage. Fields need an id; a page opts out with
      <meta name="remember" content="off">, a field with data-noremember. Values in the URL (share links) win. */
   const RK = 'remember:' + here;
+  /* Light / dark: follows the system unless picked here (localStorage "theme"); picking the system's own mode clears it.
+     Pages style themselves with light-dark(), which follows the root's color-scheme. */
+  const TK = 'theme';
+  const sysDark = () => matchMedia('(prefers-color-scheme: dark)').matches;
+  const isDark = () => { const t = localStorage.getItem(TK); return t ? t === 'dark' : sysDark(); };
+  const applyTheme = () => { document.documentElement.style.colorScheme = localStorage.getItem(TK) || ''; };
+  try { applyTheme(); } catch (_) {}
   // /doc/ tools keep their own state and have their own reset, so there the navbar only navigates
   const DOC = here.startsWith('/doc/');
   const off = DOC || document.querySelector('meta[name=remember][content=off]');
@@ -80,6 +87,8 @@
 .msnav-s{flex:1;min-width:0;display:flex;gap:2px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch;
   -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);padding-right:20px}
 .msnav-s::-webkit-scrollbar{display:none}
+.msnav-th{flex:none;width:36px;height:34px;border:0;border-radius:999px;background:none;font-size:17px;line-height:1;cursor:pointer;padding:0}
+.msnav-th:hover{background:rgba(255,255,255,.12)}
 .msnav-rs{flex:none;border:0;background:none;color:inherit;opacity:.7;font:inherit;font-size:13px;min-height:34px;padding:0 8px;border-radius:999px;cursor:pointer;white-space:nowrap}
 .msnav-rs:hover{opacity:1;background:rgba(255,255,255,.1)}
 .msnav-sh{position:fixed;z-index:35;right:max(14px,env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));display:inline-flex;align-items:center;gap:6px;
@@ -120,6 +129,7 @@
           ? `<a href="/doc/"${here === '/doc/' ? ' aria-current="page"' : ''}>全部文件工具</a><a href="/other/">计算机工具 →</a>`
           : `<a href="/other/"${isHub ? ' aria-current="page"' : ''}>全部工具</a><a href="/doc/">文件工具 →</a>`}<hr>${list.map(item).join('')}</div>`
       + `<div class="msnav-s">${list.map(p => `<a href="${esc(p.url)}"${norm(p.url) === here ? ' aria-current="page"' : ''}>${esc(p.title)}</a>`).join('')}</div>`
+      + '<button class="msnav-th" type="button"></button>'
       + (!off && fieldsToKeep().length ? '<button class="msnav-rs" type="button" title="清除这页记住的输入，回到预设值">↺ 重填</button>' : '');
 
     // full-bleed: cancel the page's own body margin
@@ -133,6 +143,16 @@
     btn.onclick = () => show(menu.hidden);
     document.addEventListener('pointerdown', e => { if (!menu.hidden && !nav.contains(e.target)) show(false); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { show(false); btn.focus(); } });
+
+    const th = nav.querySelector('.msnav-th');
+    const showTheme = () => { const d = isDark(); th.textContent = d ? '🌞' : '🌛'; th.title = th.ariaLabel = d ? '换成浅色' : '换成深色'; };
+    th.onclick = () => {
+      const next = isDark() ? 'light' : 'dark';
+      try { if ((next === 'dark') === sysDark()) localStorage.removeItem(TK); else localStorage.setItem(TK, next); } catch (_) {}
+      applyTheme(); showTheme(); dispatchEvent(new Event('themechange'));
+    };
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', showTheme);
+    showTheme();
 
     const rs = nav.querySelector('.msnav-rs');
     if (rs) rs.onclick = () => {
