@@ -3,14 +3,30 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>EPF 退休估算：55 岁时户口有多少、够用几年</title>
-<meta name="nav-title" content="EPF">
+<title>EPF / CPF 退休估算：55 岁时户口有多少、够用几年</title>
+<meta name="nav-title" content="EPF / CPF">
 <link rel="stylesheet" href="/other/lib/base.css?v=3">
 </head>
 <body>
 <main>
-<h1>EPF 退休估算<button type="button" class="msnav-i" data-info="epf-rules" data-title="EPF 的钱几时可以领？" aria-label="EPF 的钱几时可以领？">i</button></h1>
-<p class="sub">照现在的月薪、每年加薪和股息，估算退休时 EPF 有多少，退休后每月用多少能撑到几岁。</p>
+<h1 id="h1">EPF 退休估算</h1>
+<p class="sub" id="sub">照现在的月薪、每年加薪和股息，估算退休时 EPF 有多少，退休后每月用多少能撑到几岁。</p>
+
+<div class="card">
+  <div class="grid">
+    <label>公积金<select id="sys"><option value="epf">🇲🇾 EPF（马来西亚）</option><option value="cpf">🇸🇬 CPF（新加坡）</option></select></label>
+  </div>
+  <div class="row" style="margin-top:10px" id="help-epf">
+    <button class="btn" type="button" data-info="epf-acc" data-title="EPF 三个户口怎么用、几时能领">📘 三个户口怎么用</button>
+    <button class="btn" type="button" data-info="epf-house" data-title="用 EPF 买房须知">🏠 用 EPF 买房须知</button>
+  </div>
+  <div class="row" style="margin-top:10px" id="help-cpf" hidden>
+    <button class="btn" type="button" data-info="cpf-acc" data-title="CPF 四个户口怎么用、几时能领">📘 四个户口怎么用</button>
+    <button class="btn" type="button" data-info="cpf-house" data-title="用 CPF 买房须知">🏠 用 CPF 买房须知</button>
+  </div>
+</div>
+
+<div id="epfv">
 
 <div class="card">
   <div class="grid">
@@ -33,7 +49,7 @@
     <div class="kv"><span><i class="sw" style="background:var(--c-i)"></i>股息</span><b id="o-i"></b></div>
     <div class="kv"><span>退休前最后的月薪</span><b id="o-w"></b></div>
   </div>
-  <h3>以后的钱分到三个户口<button type="button" class="msnav-i" data-info="epf-rules" data-title="EPF 的钱几时可以领？" aria-label="EPF 的钱几时可以领？">i</button></h3>
+  <h3>以后的钱分到三个户口<button type="button" class="msnav-i" data-info="epf-acc" data-title="EPF 三个户口怎么用、几时能领" aria-label="EPF 三个户口怎么用、几时能领">i</button></h3>
   <div class="out" id="o-acc"></div>
   <p class="note">2024 年 5 月 11 日起，新的供款 75% 进 Akaun Persaraan（55 岁才能领）、15% 进 Akaun Sejahtera（买房、教育、医药等可以领）、10% 进 Akaun Fleksibel（随时可领）。这里假设一直没有领出来；现有余额怎么分要看你的户口。</p>
 </div>
@@ -57,17 +73,79 @@
   <p class="note">每月用的钱会跟着物价上涨；用完之前剩下的钱继续按退休后的股息生息。想知道要存多少才够，可以用<a href="/other/retirement_calculator.html">退休储蓄计算机</a>。</p>
 </div>
 
-<div id="epf-rules" hidden>
-    <p>2024 年 5 月 11 日起，每月的供款分进三个户口，各有不同的领取限制：</p>
-    <ul>
-      <li><b>Akaun Fleksibel（10%）</b>：随时可以领，每次最少 RM50，没有原因限制。</li>
-      <li><b>Akaun Sejahtera（15%）</b>：只能为了指定用途领，例如买房 / 建房、减少或还清房贷、每月房贷供款、自己或孩子的教育、严重疾病医药、朝圣，或满 50 岁时领一部分。</li>
-      <li><b>Akaun Persaraan（75%）</b>：基本上要到 <b>55 岁</b>才能领；55 岁起可以一次过、分次或每月领。55 岁前只有离开马来西亚永久居留、身体或精神上无法工作、或去世等情况才能提前领。</li>
-    </ul>
-    <p><b>55 岁以后</b>：之后的新供款会进 Akaun Emas，随时可以领。<b>60 岁</b>起所有户口都可以全部领出来。</p>
-    <p><b>2024 年 5 月以前的旧存款</b>：当时只是把一部分转进 Fleksibel（可选择），其余按原本 Akaun 1 / Akaun 2 的余额分进 Persaraan 和 Sejahtera。</p>
-    <p>领钱的细节（金额上限、需要的文件）常有调整，领之前以 KWSP 的 i-Akaun 或官网为准。这页的估算假设一直没有领出来。</p>
+</div>
+
+<div id="cpfv" hidden>
+<div class="card">
+  <div class="grid">
+    <label>现在几岁<input type="number" id="cAge" value="30" min="16" max="75" inputmode="numeric"></label>
+    <label>算到几岁<input type="number" id="cTo" value="55" min="20" max="80" inputmode="numeric"></label>
+    <label>月薪 S$<input type="number" id="cWage" value="5000" min="0" inputmode="decimal"></label>
+    <label>每年加薪 %<input type="number" id="cRaise" value="3" step="0.5" inputmode="decimal"></label>
+    <label>现在 OA S$<input type="number" id="cOA" value="20000" min="0" inputmode="decimal"></label>
+    <label>现在 SA S$<input type="number" id="cSA" value="10000" min="0" inputmode="decimal"></label>
+    <label>现在 MA S$<input type="number" id="cMA" value="10000" min="0" inputmode="decimal"></label>
+    <label>1 新币 = 几令吉<input type="number" id="cFx" value="3.30" step="0.01" inputmode="decimal"></label>
   </div>
+  <p class="note">按公民 / 第 3 年起的 PR 的全额供款（PR 头两年较少，可以看<a href="/other/salary/">薪水到手</a>）。余额在 CPF app 首页看得到。</p>
+</div>
+<div class="card">
+  <div class="big" id="c-big"></div>
+  <div class="out" style="margin-top:10px" id="c-acc"></div>
+  <p class="note" id="c-55" style="margin-top:12px"></p>
+  <h3>户口怎么长大</h3>
+  <div id="c-chart"></div>
+  <p class="note">点或滑过图看那一岁的数字。55 岁时 SA 关闭，钱转进 RA。</p>
+</div>
+</div>
+
+<div id="epf-acc" hidden>
+  <p>2024 年 5 月 11 日起，每月的供款分进三个户口：</p>
+  <ul>
+    <li><b>Akaun Persaraan（75%）退休户口</b>：养老用，基本上要到 <b>55 岁</b>才能领；55 岁起可以一次过、分次或每月领。55 岁前只有永久离开马来西亚、身体或精神上无法工作、或去世才能提早领。</li>
+    <li><b>Akaun Sejahtera（15%）生活户口</b>：人生大事可以领：买房 / 建房、减少或还清房贷、每月房贷供款、自己或孩子的教育、严重疾病医药、朝圣，或满 50 岁领一部分。</li>
+    <li><b>Akaun Fleksibel（10%）灵活户口</b>：随时可以领，不用理由，每次最少 RM50。</li>
+  </ul>
+  <p><b>股息</b>：三个户口的股息率一样，每年 2–3 月公布上一年的（2025 年 6.15%）。</p>
+  <p><b>55 岁以后</b>：之后的新供款进 Akaun Emas，随时可以领。<b>60 岁</b>起全部都可以领出来。</p>
+  <p><b>2024 年 5 月以前的旧存款</b>：原本的 Akaun 1 变成 Persaraan、Akaun 2 变成 Sejahtera；当时可以选择从 Sejahtera 转一笔进 Fleksibel。</p>
+  <p>细节（金额上限、需要的文件）常有调整，领之前以 KWSP 的 i-Akaun 或官网为准。这页的估算假设一直没有领出来。</p>
+</div>
+<div id="epf-house" hidden>
+  <ul>
+    <li><b>能用哪个户口</b>：Akaun Sejahtera（加上 Fleksibel）可以用在房子上；Akaun Persaraan 不行。</li>
+    <li><b>买房 / 建房</b>：可以领出来付首期等，最多大约是“房价减去贷款额，再加房价的 10%”（这 10% 让你付律师费、印花税等），也受户口余额限制。</li>
+    <li><b>每月房贷</b>：可以申请每月从 Sejahtera 扣钱付房贷，减轻每月现金压力。</li>
+    <li><b>减少或还清房贷</b>：可以一次领出来还贷款，省利息。</li>
+    <li><b>几间</b>：用 EPF 买的通常只限一间房；要再用 EPF 买第二间，一般要先卖掉第一间，或第一间已经还清。可以和配偶、父母、孩子联名。</li>
+    <li><b>想清楚</b>：EPF 每年有约 5–6% 股息；拿出来付首期或还贷，等于少了这笔钱几十年的复利，退休金会变少。房贷利率若比 EPF 股息低，一般不急着用 EPF 提早还清。</li>
+  </ul>
+  <p>条件和文件以 KWSP 为准，申请前先在 i-Akaun 查 Pengeluaran Perumahan。</p>
+</div>
+<div id="cpf-acc" hidden>
+  <p>公民和 PR 每月的供款分进几个户口；年纪越大，进 OA 的越少，进 SA / RA 和 MA 的越多：</p>
+  <ul>
+    <li><b>OA 普通户口</b>：买组屋 / 私宅、付房贷、本地大学学费、投资（CPFIS）、家人保险；利息约 2.5%。</li>
+    <li><b>SA 特别户口</b>：养老用，55 岁前不能拿出来；利息约 4%。<b>55 岁时关闭</b>，钱转进 RA。</li>
+    <li><b>MA 保健储蓄（MediSave）</b>：住院、手术、部分门诊、MediShield Life 和部分私人医疗保险的保费；利息约 4%。有上限（基本医疗储蓄额，2026 年约 S$79,000），超过的流进 SA / RA。</li>
+    <li><b>RA 退休户口</b>：55 岁时开，从 SA、OA 拨钱进来，存到退休存款额；65 岁起变成每月领的 CPF LIFE；利息约 4%。</li>
+  </ul>
+  <p><b>额外利息</b>：几个户口合计的头 S$60,000（其中 OA 最多算 S$20,000）多 1%；55 岁以上，头 S$30,000 再多 1%。</p>
+  <p><b>55 岁</b>：RA 先存到全额退休存款（2026 年满 55 的是 S$220,400；基本额 S$110,200，有房子可以只存基本额），超过的部分可以领，至少能领 S$5,000。<b>65 岁</b>起每月领 CPF LIFE 到终老，存全额大约每月 S$1,700–1,800。</p>
+  <p><b>放弃 PR、永久离开新加坡</b>：可以申请把 CPF 全部领走。工作准证（EP / S Pass / WP）没有 CPF。</p>
+  <p>利率和存款额每年调整，以 cpf.gov.sg 为准。</p>
+</div>
+<div id="cpf-house" hidden>
+  <ul>
+    <li><b>组屋（HDB）</b>：OA 可以付首期和每月房贷。第一次买组屋的，可能有 CPF 购屋津贴，直接存进 OA 用来付房子。</li>
+    <li><b>私宅</b>：银行贷款的首期，至少 5% 要付现金，其余可以用 OA；印花税、律师费、每月房贷也可以用 OA。</li>
+    <li><b>用多少有上限</b>：先能用到“估价上限”（买价和估价取较低的）；用到这里之后，要先在户口里留够基本退休存款，才能继续用到“提款上限”（估价上限的 120%）。</li>
+    <li><b>地契剩多久</b>：剩余地契要能让最年轻的买家住到 95 岁，才能全额用 CPF；不够的话按比例减少。</li>
+    <li><b>卖房时</b>：用掉的 CPF 本金加上“应计利息”（这笔钱若一直留在 OA 会赚到的 2.5%）要退回自己的 OA。这不是罚款，是还给自己的退休金，但卖房拿到手的现金会少很多。</li>
+    <li><b>不能用在</b>：马来西亚或其他国家的房子。</li>
+  </ul>
+  <p>细节以 CPF 和 HDB 网站为准，买之前可以用 CPF 网站的购屋计算机算一次。</p>
+</div>
 
 <p class="src" id="src"></p>
 </main>
@@ -82,6 +160,44 @@ const num=(id,d)=>{const v=parseFloat($(id).value);return isFinite(v)?v:d};
 const avg=MY.epfDividends.slice(0,5).reduce((s,d)=>s+d[1],0)/5;
 $('hist').innerHTML=`过去的股息：${MY.epfDividends.map(([y,d])=>`${y} 年 ${d.toFixed(2)}%`).join('、')}。最近 5 年平均 ${avg.toFixed(2)}%。未来不一定一样，保守一点用 5%–5.5%。`;
 let rows=[],rows2=[];
+/* ---------- CPF (Singapore): citizens / PR from the 3rd year; 2026 rates and allocations, approximate ---------- */
+const CPF={owCeil:8000,bhs:79000,frs2026:220400,life2026:1750,
+  // [up to age, total, to OA, to SA (RA from 55), to MA] as a share of the wage
+  alloc:[[35,.37,.23,.06,.08],[45,.37,.21,.07,.09],[50,.37,.19,.08,.10],[55,.37,.15,.115,.105],[60,.34,.12,.115,.105],[65,.25,.035,.11,.105],[70,.165,.01,.05,.105],[Infinity,.125,.01,.01,.105]]};
+function cpfCalc(){
+  const age=Math.round(num('cAge',30)),to=Math.max(age+1,Math.round(num('cTo',55))),g=num('cRaise',0)/100,fx=num('cFx',0),yr0=new Date().getFullYear();
+  let wage=Math.max(0,num('cWage',0)),OA=Math.max(0,num('cOA',0)),SA=Math.max(0,num('cSA',0)),MA=Math.max(0,num('cMA',0)),RA=0,r55=null;
+  if(age>=55){RA=SA;SA=0}
+  const xs=[age],sOA=[OA],sSA=[age>=55?NaN:SA],sMA=[MA],sRA=[age>=55?RA:NaN];
+  for(let a=age;a<to;a++){
+    if(a===55&&age<55){ // SA closes; SA then OA fill the RA up to that year's full retirement sum
+      const frs=CPF.frs2026*Math.pow(1.035,Math.max(0,yr0+(55-age)-2026)),pool=SA+OA;RA=Math.min(frs,pool);OA=pool-RA;SA=0;r55={RA,frs,left:OA}}
+    const b=CPF.alloc.find(r=>a<r[0]),w=Math.min(wage,CPF.owCeil)*12,aOA=w*b[2],aS=w*b[3],aMA=w*b[4];
+    // interest on balance + half the year's money: OA 2.5%, SA / MA / RA 4%; +1% on the first 60k (OA counted up to 20k); from 55, +1% more on the first 30k
+    const mOA=OA+aOA/2,mS=(a>=55?RA:SA)+aS/2,mMA=MA+aMA/2,base=Math.min(20000,mOA)+mS+mMA;
+    let extra=Math.min(60000,base)*.01;if(a>=55)extra+=Math.min(30000,base)*.01;
+    OA+=aOA+mOA*.025;
+    const ma=MA+aMA+mMA*.04,over=Math.max(0,ma-CPF.bhs);MA=ma-over;
+    if(a>=55)RA+=aS+mS*.04+extra+over;else SA+=aS+mS*.04+extra+over;
+    wage*=1+g;
+    xs.push(a+1);sOA.push(OA);sSA.push(a+1>55?NaN:SA);sMA.push(MA);sRA.push(a+1>55?RA:NaN);
+  }
+  const tot=OA+SA+MA+RA,rm=v=>fx?`（约 RM ${money(v*fx)}）`:'';
+  $('c-big').innerHTML=`${to} 岁时 CPF 大约有 <b>S$ ${money(tot)}</b> <small style="font-size:13px;color:var(--mut)">${rm(tot)}</small>`;
+  const rows=[['OA 普通户口',OA,'var(--c-p)']];if(to<=55)rows.push(['SA 特别户口',SA,'var(--c-i)']);else rows.push(['RA 退休户口',RA,'var(--c-i)']);rows.push(['MA 保健储蓄',MA,'var(--c-n)']);
+  $('c-acc').innerHTML=rows.map(([k,v,c])=>`<div class="kv"><span><i class="sw" style="background:${c}"></i>${k}</span><b>${money(v)}</b></div>`).join('');
+  $('c-55').innerHTML=r55?`55 岁时：SA 和 OA 拨进 RA 共 S$${money(r55.RA)}（那年的全额退休存款约 S$${money(r55.frs)}${r55.RA<r55.frs-1?'，还没存满':''}）；剩下 S$${money(r55.left)} 可以领出来（至少可以领 S$5,000）。65 岁起 CPF LIFE 大约每月 S$${money(CPF.life2026*r55.RA/r55.frs)}，照今天的估算比例，实际看领取时的计划。`
+    :(to<55?'把“算到几岁”调到 55 以上，会显示 55 岁时多少进 RA、多少可以领。':'');
+  const S=[{name:'OA',color:'var(--c-p)',values:sOA},{name:'SA',color:'var(--c-i)',values:sSA},{name:'MA',color:'var(--c-n)',values:sMA}];
+  if(sRA.some(Number.isFinite))S.push({name:'RA',color:'var(--c-i)',dash:true,values:sRA});
+  LineChart.draw($('c-chart'),{xs,series:S,fmtX:v=>v+'岁',label:'CPF 各户口余额',tip:i=>`<b>${xs[i]} 岁</b>`+S.map(z=>Number.isFinite(z.values[i])?`<br><span style="color:${z.color}">●</span> ${z.name} S$${money(z.values[i])}`:'').join('')});
+}
+function syncSys(){
+  const c=$('sys').value==='cpf';$('epfv').hidden=c;$('cpfv').hidden=!c;$('help-epf').hidden=c;$('help-cpf').hidden=!c;
+  $('h1').textContent=c?'CPF 退休估算':'EPF 退休估算';
+  $('sub').textContent=c?'照现在的月薪、每年加薪和 CPF 利息，估算 OA、SA、MA 会有多少，55 岁时多少进 RA、多少可以领。':'照现在的月薪、每年加薪和股息，估算退休时 EPF 有多少，退休后每月用多少能撑到几岁。';
+  if(c)cpfCalc();else calc();
+}
 function calc(){
   const age=Math.round(num('age',30)),ret=Math.max(age+1,Math.round(num('ret',55)));
   let bal=Math.max(0,num('bal',0)),wage=Math.max(0,num('wage',0));
@@ -108,9 +224,11 @@ function calc(){
   LineChart.draw($('chart2'),{xs,series:[{name:'EPF 余额',color:'var(--c-p)',values:vals}],fmtX:v=>v+'岁',label:'退休后 EPF 余额',tip:i=>`<b>${xs[i]} 岁</b><br>余额 ${money(vals[i])}`});
 }
 $('src').textContent=`查于 ${MY.asOf}：员工 11%、老板 13%（月薪 RM5,000 以下）/ 12%，60 岁起员工 0%、老板 4%；2025 年股息 6.15%（2026 年 2 月公布）。股息按每月余额平均计算，和 EPF 按日计算略有出入。`;
-for(const e of document.querySelectorAll('main input,main select'))e.addEventListener('input',calc);
+for(const e of document.querySelectorAll('#epfv input,#epfv select'))e.addEventListener('input',calc);
+for(const e of document.querySelectorAll('#cpfv input'))e.addEventListener('input',cpfCalc);
+$('sys').addEventListener('change',syncSys);
 let rw=0;addEventListener('resize',()=>{const w=$('chart').clientWidth;if(w!==rw){rw=w;calc()}});
-addEventListener('remember-reset',()=>setTimeout(calc,0));addEventListener('load',calc);calc();
+addEventListener('remember-reset',()=>setTimeout(syncSys,0));addEventListener('load',syncSys);syncSys();
 </script>
 </body>
 </html>
