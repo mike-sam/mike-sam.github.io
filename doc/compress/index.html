@@ -284,6 +284,18 @@ async function encImg(i){
   return{size:b.size,blob:b,w,h};
 }
 
+async function fitImg(i){
+  const r=cropPx();let L=Math.min(IMG_LV[i].L,Math.max(r.w,r.h)),q=IMG_LV[i].q,b;
+  const webp=K.alpha&&WEBP;
+  for(let t=0;t<14;t++){
+    if(q>.4)q=Math.max(.4,q-.1);else L=Math.round(L*.85);
+    const s=L/Math.max(r.w,r.h),w=Math.max(1,Math.round(r.w*s)),h=Math.max(1,Math.round(r.h*s));
+    b=await blobOf(down(K.src,r,w,h,!webp),webp?'image/webp':'image/jpeg',q);
+    if(b.size<=lim||L<200)break;
+  }
+  return b;
+}
+
 /* ---------- PDF ---------- */
 async function loadPdf(f){
   await pdfLibs();
@@ -316,8 +328,8 @@ async function sample150(p){
   if(K.r150.has(p))return K.r150.get(p);
   const c=await renderPage(p,150);if(K.r150.size>=6)K.r150.delete(K.r150.keys().next().value);K.r150.set(p,c);return c;
 }
-async function rasterPdf(i,idx,onp){
-  const P=PDF_LV[i],o=await PDFLib.PDFDocument.create();
+async function rasterPdf(P,idx,onp){
+  const o=await PDFLib.PDFDocument.create();
   for(let k=0;k<idx.length;k++){
     if(stopReq)throw Error('stopped');
     const page=await K.doc.getPage(idx[k]+1),v1=page.getViewport({scale:1});
@@ -349,22 +361,26 @@ async function loadVid(f){
   $('thumb').textContent='视频';
 }
 const clock=s=>{s=Math.round(s);const m=Math.floor(s/60);return m+':'+String(s%60).padStart(2,'0')};
-function vidPlan(i){
+function vidPlan(i,force){
   const P=VID_LV[i],r=cropPx(),s=Math.min(1,P.S/Math.min(r.w,r.h));
   const w=even(r.w*s),h=even(r.h*s);
   const area=(r.w*r.h)/(K.W*K.H);
-  const br=Math.round(Math.max(1.5e5,Math.min(K.vb*P.f*Math.max(area,.15),P.cap)));
   const ab=K.mute||!K.hasAudio?0:i===3?64e3:K.ab;
-  const len=Math.max(.1,K.t1-K.t0);
-  return{w,h,br,crop:crop?{left:r.x,top:r.y,width:r.w,height:r.h}:undefined,size:Math.round((br+ab)*len/8*1.02+3e4)};
+  const len=Math.max(.1,K.t1-K.t0),fx=K.vfix||1;
+  const sz=b=>Math.round(((b+ab)*len/8*1.02+3e4)*fx);
+  let br=Math.round(Math.max(1.5e5,Math.min(K.vb*P.f*Math.max(area,.15),P.cap)));
+  const nat=sz(br);let fit=false;
+  if(force)br=force;
+  else if(lim&&nat>lim){const cap=Math.round(((lim*.92/fx-3e4)/1.02*8/len)-ab);if(cap<br){br=Math.max(8e4,cap);fit=true}}
+  return{w,h,br,ab,len,fit,nat,crop:crop?{left:r.x,top:r.y,width:r.w,height:r.h}:undefined,size:sz(br)};
 }
-async function convertVid(i,onp){
-  const M=await mb(),p=vidPlan(i);
+async function convertVid(i,onp,force){
+  const M=await mb(),p=vidPlan(i,force);
   const make=async audio=>{
     const o=new M.Output({format:new M.Mp4OutputFormat({fastStart:'in-memory'}),target:new M.BufferTarget()});
     const trim=K.t0>0||K.t1<K.dur-.05?{start:K.t0,end:K.t1}:undefined;
     const conv=await M.Conversion.init({input:K.inp,output:o,tracks:'primary',showWarnings:false,trim,
-      video:{width:p.w,height:p.h,fit:'fill',crop:p.crop,codec:'avc',quality:new M.Quality({bitrate:p.br}),forceTranscode:true},audio});
+      video:{width:p.w,height:p.h,fit:'fill',crop:p.crop,codec:'avc',quality:new M.Quality({bitrate:p.br,bitrateMode:'constant'}),forceTranscode:true},audio});
     return{conv,o};
   };
   let a=K.mute?{discard:true}:i===3?{codec:'aac',quality:new M.Quality({bitrate:64e3}),numberOfChannels:1}:{};
@@ -381,14 +397,14 @@ async function convertVid(i,onp){
 }
 
 /* ---------- estimates ---------- */
-const lvDesc=i=>K.kind==='img'?`${IMG_LV[i].L}px · 质量 ${Math.round(IMG_LV[i].q*100)}%`:K.kind==='pdf'?(i?`转图片 ${PDF_LV[i].d} dpi`:'保留文字，只整理'):(()=>{const p=vidPlan(i);return`${Math.min(p.w,p.h)}p · ${(p.br/1e6).toFixed(p.br<1e6?2:1)} Mbps`})();
+const lvDesc=i=>K.kind==='vid'&&est[i]&&est[i].fit?(()=>{const p=vidPlan(i);return`${Math.min(p.w,p.h)}p · 按上限压到 ${(p.br/1e6).toFixed(2)} Mbps`})():K.kind==='img'?`${IMG_LV[i].L}px · 质量 ${Math.round(IMG_LV[i].q*100)}%`:K.kind==='pdf'?(i?`转图片 ${PDF_LV[i].d} dpi`:'保留文字，只整理'):(()=>{const p=vidPlan(i);return`${Math.min(p.w,p.h)}p · ${(p.br/1e6).toFixed(p.br<1e6?2:1)} Mbps`})();
 async function estimate(){
   const g=++egen;est=[];renderLv();
   try{
     if(K.kind==='img'){
       for(let i=0;i<4;i++){await tick();const r=await encImg(i);if(g!==egen)return;est[i]=r;renderLv()}
     }else if(K.kind==='vid'){
-      for(let i=0;i<4;i++)est[i]={size:vidPlan(i).size,approx:true};
+      for(let i=0;i<4;i++){const p=vidPlan(i);est[i]={size:p.size,nat:p.nat,fit:p.fit,approx:true}}
     }else{
       const idx=selIdx();
       if(!idx.length){for(let i=0;i<4;i++)est[i]={size:0,none:true};renderLv();return}
@@ -407,7 +423,7 @@ async function estimate(){
 }
 function autoPick(){
   if(picked||!lim||est.length<4)return;
-  const i=est.findIndex(e=>e&&e.size<=lim);lv=i<0?3:i;
+  const i=est.findIndex(e=>e&&(e.nat??e.size)<=lim);lv=i<0?3:i;
 }
 function renderLv(){
   if(!K)return;
@@ -418,7 +434,7 @@ function renderLv(){
     else if(e){
       s=(e.approx?'约 ':'')+fmt(e.size);
       p=e.size>=K.size?'不会变小':'−'+Math.round((1-e.size/K.size)*100)+'%';
-      if(lim)b=e.size<=lim?'<span class="ok">✓ 在上限内</span>':'<span class="no">超过上限</span>';
+      if(lim)b=e.size<=lim?'<span class="ok">✓ 在上限内</span>':K.kind==='pdf'&&i===0?'<span class="no">超过上限</span>':'<span class="no">超过，会再压到上限内</span>';
     }
     return`<button type="button" data-i="${i}" aria-pressed="${i===lv}"><span class="n">${n}</span><span class="d">${lvDesc(i)}</span><span class="s">${s}</span><span class="p">${p}${b?' · '+b:''}</span></button>`;
   }).join('');
@@ -565,13 +581,33 @@ $('go').onclick=async()=>{
   msg('');resetOut();setBusy(true);
   try{
     let blob,ext;
-    if(K.kind==='img'){blob=e.blob;ext=blob.type==='image/webp'?'webp':'jpg';prog(1)}
+    if(K.kind==='img'){blob=e.blob;if(lim&&blob.size>lim)blob=await fitImg(i);ext=blob.type==='image/webp'?'webp':'jpg';prog(1)}
     else if(K.kind==='pdf'){
-      const idx=selIdx();
-      const bytes=i===0?(e.bytes||await lossless(idx)):await rasterPdf(i,idx,prog);
+      const idx=selIdx();let bytes;
+      if(i===0)bytes=e.bytes||await lossless(idx);
+      else{
+        let P={...PDF_LV[i]};
+        for(let t=0;t<4;t++){
+          bytes=await rasterPdf(P,idx,(x,s)=>prog(x,(t?`比上限大，第 ${t+1} 次重压 · `:'')+s));
+          if(!lim||bytes.length<=lim||P.d<=40)break;
+          const r=lim*.92/bytes.length;P={d:Math.max(40,Math.round(P.d*Math.sqrt(r)*(P.q>.4?1.05:1))),q:Math.max(.35,P.q-.08)};
+        }
+      }
       blob=new Blob([bytes],{type:'application/pdf'});ext='pdf';
-    }else{prog(0,'准备中…');blob=await convertVid(i,prog);ext='mp4'}
+    }else{
+      prog(0,'准备中…');let force;
+      for(let t=0;t<4;t++){
+        const pl=vidPlan(i,force),raw=pl.size/(K.vfix||1);
+        blob=await convertVid(i,(x,s)=>prog(x,(t?`比上限大，降低码率第 ${t+1} 次重压 · `:'')+s),force);
+        K.vfix=blob.size/raw;  // this phone's encoder overshoots / undershoots by this much
+        if(!lim||blob.size<=lim)break;
+        const ab=pl.ab*pl.len/8,next=Math.round(pl.br*Math.max(.3,(lim*.92-ab)/Math.max(1,blob.size-ab)));
+        if(next<6e4)break;force=next;
+      }
+      ext='mp4';
+    }
     showOut(blob,`${K.base}_${['low','medium','high','max'][i]}.${ext}`,i);
+    if(K.kind==='vid')estimate();  // sizes now use what this encoder really did
   }catch(err){
     const m=err&&(err.message||String(err));
     msg(stopReq||/cancel/i.test(m)||m==='stopped'?'已停止。':'压缩失败：'+m,!stopReq);
