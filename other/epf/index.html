@@ -201,7 +201,7 @@ function fillSheets(){
     +'<table class="dnt"><tr><th>年龄</th><th>OA</th><th>SA / RA</th><th>MA</th></tr>'
     +CPF.alloc.map((r,k)=>`<tr><td>${band[k]}</td><td>${Math.round(r[2]/r[1]*100)}%</td><td>${Math.round(r[3]/r[1]*100)}%</td><td>${Math.round(r[4]/r[1]*100)}%</td></tr>`).join('')+'</table>'
     +'<p class="note" style="margin:0">每个月存进 CPF 的钱（员工 + 老板）怎么分到几个户口，每行加起来 100%。</p></div>'
-    +'<div class="m-w">'+donut([{name:'到手（月薪扣 20% 后）',v:.8,color:'var(--line)'},...parts],['月薪 + 老板 17%','= 117%'],v=>P(v))
+    +'<div class="m-w">'+donut([{name:'到手（月薪扣 20% 后）',v:.8,color:'var(--line)'},...parts],['月薪+老板','117%'],v=>P(v))
     +'<table class="dnt"><tr><th>年龄</th><th>共</th><th>OA</th><th>SA / RA</th><th>MA</th></tr>'
     +CPF.alloc.map((r,k)=>`<tr><td>${band[k]}</td><td>${P(r[1])}</td><td>${P(r[2])}</td><td>${P(r[3])}</td><td>${P(r[4])}</td></tr>`).join('')+'</table>'
     +'<p class="note" style="margin:0">圆环是 35 岁以下的整份薪酬：月薪 100% 加上老板另给的 17%，共 117%；其中 80% 到手，37% 进 CPF。表格是占月薪的百分比，OA + SA + MA 加起来等于“共”。月薪超过 S$8,000 的部分不用供。</p></div></div>';
