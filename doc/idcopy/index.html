@@ -102,6 +102,10 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
 <script src="/doc/lib/wm.js?v=6"></script>
 <script>
 'use strict';
+// put `els` into `box` in this order, moving only what is out of place (replacing everything would shrink the
+// page for a moment and the browser would jump back to the top)
+function placeIn(box,els){let cur=box.firstElementChild;for(const el of els){if(el!==cur)box.insertBefore(el,cur);else cur=cur.nextElementSibling}while(cur){const n=cur.nextElementSibling;cur.remove();cur=n}}
+
 const $=id=>document.getElementById(id);
 const PHONE=matchMedia('(pointer:coarse)').matches;
 const SIZES={id:{name:'一般证件（IC / 驾照 / 银行卡）',w:85.6,h:54},pp:{name:'护照资料页',w:125,h:88},custom:{name:'自订尺寸',w:100,h:70}};
@@ -124,7 +128,7 @@ let slots=[],sid=0;
 function addSlot(type,label){const S=SIZES[type];slots.push({id:++sid,type,label,w:S.w,h:S.h,src:null,quad:null,rot:0,out:null});}
 addSlot('id','正面');addSlot('id','反面');
 function renderSlots(){
-  const box=$('slots'),keep=new Map([...box.children].map(e=>[+e.dataset.id,e])),frag=document.createDocumentFragment();
+  const box=$('slots'),keep=new Map([...box.children].map(e=>[+e.dataset.id,e])),els=[];
   for(const s of slots){
     let el=keep.get(s.id);
     if(!el){el=document.createElement('div');el.className='card';el.dataset.id=s.id;
@@ -137,9 +141,9 @@ function renderSlots(){
     el.querySelector('.lb').value=s.label;el.querySelector('.ty').value=s.type;
     el.querySelector('.custom').hidden=s.type!=='custom';el.querySelector('.cw').value=s.w;el.querySelector('.ch').value=s.h;
     el.querySelector('.drop').hidden=!!s.src;el.querySelector('.body').hidden=!s.src;
-    frag.append(el);
+    els.push(el);
   }
-  box.replaceChildren(frag);
+  placeIn(box,els);
 }
 function wire(el,s){
   el.querySelector('.lb').oninput=e=>{s.label=e.target.value;drawA4()};
@@ -382,7 +386,7 @@ $('save').onclick=async()=>{
 };
 
 /* ---------- adding slots, paste, options ---------- */
-for(const b of document.querySelectorAll('[data-add]'))b.onclick=()=>{const t=b.dataset.add;if(t==='pair'){const n=slots.filter(s=>s.type==='id').length/2+1|0;addSlot('id',`证件 ${n} 正面`);addSlot('id',`证件 ${n} 反面`)}else addSlot(t,SIZES[t].name.split('（')[0]);renderSlots();drawA4()};
+for(const b of document.querySelectorAll('[data-add]'))b.onclick=()=>{const t=b.dataset.add;if(t==='pair'){const n=slots.filter(s=>s.type==='id').length/2+1|0;addSlot('id',`证件 ${n} 正面`);addSlot('id',`证件 ${n} 反面`)}else addSlot(t,SIZES[t].name.split('（')[0]);renderSlots();drawA4();const el=elOf(slots[slots.length-1]);if(el)el.scrollIntoView({behavior:'smooth',block:'center'})};
 document.addEventListener('paste',e=>{const it=[...(e.clipboardData&&e.clipboardData.items||[])].find(x=>x.kind==='file');if(!it)return;const f=it.getAsFile(),s=slots.find(q=>!q.src);if(f&&s){e.preventDefault();load(s,f)}});
 for(const id of['margin','gap','wm'])$(id).addEventListener('input',drawA4);
 for(const id of['lines','gray','wmWhere','wmC','wmS','wmZ'])$(id).addEventListener('change',drawA4);

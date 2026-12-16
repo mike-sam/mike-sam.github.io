@@ -130,6 +130,10 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
 <script src="/doc/lib/wm.js?v=6"></script>
 <script>
 'use strict';
+// put `els` into `box` in this order, moving only what is out of place (replacing everything would shrink the
+// page for a moment and the browser would jump back to the top)
+function placeIn(box,els){let cur=box.firstElementChild;for(const el of els){if(el!==cur)box.insertBefore(el,cur);else cur=cur.nextElementSibling}while(cur){const n=cur.nextElementSibling;cur.remove();cur=n}}
+
 const $=id=>document.getElementById(id);
 const PHONE=matchMedia('(pointer:coarse)').matches;
 const PDFJS=['/doc/pdf/fill/lib/pdf.min.js','https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'];
@@ -210,7 +214,7 @@ function render(){
   $('files').innerHTML=files.map((f,i)=>f?`<span><i style="background:${f.color}"></i>${f.name.replace(/</g,'&lt;')} · ${pages.filter(p=>p.fid===i&&!p.blank).length} 页<button type="button" data-rmf="${i}" aria-label="拿掉这个档案">✕</button></span>`:'').join('')+`<span style="cursor:pointer" id="add-more">＋ 再加</span>`;
   $('add-more').onclick=()=>$('f').click();
   const g=$('grid'),have=new Map([...g.children].map(t=>[+t.dataset.key,t]));
-  const frag=document.createDocumentFragment();
+  const els=[];
   pages.forEach((p,i)=>{
     let t=have.get(p.key);
     if(!t){t=document.createElement('div');t.className='tile';t.dataset.key=p.key;
@@ -218,9 +222,9 @@ function render(){
       fillThumb(t,p);}
     t.classList.toggle('sel',p.sel);
     const f=fileOf(p);t.querySelector('.fc').style.background=f.color;t.querySelector('.ft b').textContent=i+1;t.querySelector('.ft span').textContent=f.kind==='pdf'?`原第 ${p.idx+1} 页`:f.kind==='blank'?'空白页':'照片';
-    frag.append(t);
+    els.push(t);
   });
-  g.replaceChildren(frag);
+  placeIn(g,els);
   const n=pages.filter(p=>p.sel).length;$('cnt').textContent=`选了 ${n} / ${pages.length} 页`;
   $('go').disabled=!n;
   resetOut();schedule();
