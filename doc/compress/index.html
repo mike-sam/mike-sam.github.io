@@ -121,10 +121,20 @@ body.fsopen{overflow:hidden}
 <p class="sub">图片（含 iPhone 的 HEIC）、PDF、视频。全部在你的设备上处理，不会上传。</p>
 
 <label class="drop" id="drop">
-  <input type="file" id="f" accept="image/*,.heic,.heif,application/pdf,.pdf,video/*,.mov,.mp4,.m4v,.webm,.mkv">
+  <input type="file" id="f" multiple accept="image/*,.heic,.heif,application/pdf,.pdf,video/*,.mov,.mp4,.m4v,.webm,.mkv">
   <b>选择档案</b>
-  <span>或拖进来 / 贴上图片 · 图片、PDF、视频</span>
+  <span>或拖进来 / 贴上图片 · 图片、PDF、视频 · 选几个就一起压缩（手机的档案画面要长按第一个才能多选）</span>
 </label>
+<div class="card" id="batch" hidden>
+  <div class="row" style="justify-content:space-between"><h2 style="margin:0">一起压缩 <span id="b-n" class="note" style="font-weight:400"></span></h2><button class="btn" type="button" id="b-home">换一批</button></div>
+  <div class="opts" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-top:10px;align-items:end">
+    <label style="display:grid;gap:4px;font-size:14px;color:var(--mut)">压缩程度<select id="b-lv" style="font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px"><option value="0">低</option><option value="1" selected>中</option><option value="2">高</option><option value="3">极限</option></select></label>
+    <span class="note" id="b-lim" style="margin:0"></span>
+  </div>
+  <ul id="b-list" style="list-style:none;margin:12px 0 0;padding:0;display:grid;gap:6px"></ul>
+  <div class="row" style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn pri" type="button" id="b-go">全部压缩</button><button class="btn" type="button" id="b-save" hidden>储存全部</button><span class="note" id="b-msg" style="margin:0"></span></div>
+  <p class="note">一起压缩时每个档案用同一个程度和上面的大小上限，不能个别裁切或选页；要细调就一次选一个。压出来比原档还大的，会直接用原档。PDF 用“低”时保留文字，其他程度会把每页变成图片。</p>
+</div>
 <div id="home">
   <div id="recent" hidden>
     <h3>最近的档案</h3>
@@ -272,7 +282,7 @@ async function openFile(f,handle,rid){
   cleanup();
   K={file:f,kind,size:f.size,base:(f.name.replace(/\.[^.]+$/,'')||'file').slice(0,80)};
   picked=false;crop=null;est=[];out=null;
-  $('drop').hidden=true;$('home').hidden=true;$('mt').className='mt';$('info').hidden=false;$('work').hidden=true;$('res').hidden=true;
+  $('drop').hidden=true;$('home').hidden=true;$('batch').hidden=true;$('mt').className='mt';$('info').hidden=false;$('work').hidden=true;$('res').hidden=true;
   $('lv').textContent='';$('warn').hidden=true;
   $('nm').textContent=f.name;$('mt').textContent=fmt(f.size)+' · 读取中…';$('thumb').textContent='';
   msg('');
@@ -774,7 +784,7 @@ addEventListener('resize',()=>{if(out)cmpLayout()});
 if(window.ResizeObserver)new ResizeObserver(()=>{if(out)cmpLayout()}).observe($('cmpv'));
 
 /* ---------- input ---------- */
-$('f').addEventListener('change',()=>{const f=$('f').files[0];$('f').value='';openFile(f)});
+$('f').addEventListener('change',()=>{const l=[...$('f').files];$('f').value='';if(l.length>1)startBatch(l);else openFile(l[0])});
 $('again').onclick=()=>{if(busy)return;goHome()};
 function goHome(){
   fgen++;egen++;cleanup();K=null;out=null;
@@ -784,9 +794,58 @@ function goHome(){
 const FSPICK=!PHONE&&'showOpenFilePicker' in window;
 $('drop').addEventListener('click',async ev=>{
   if(!FSPICK||ev.target===$('f'))return;ev.preventDefault();
-  let h;try{[h]=await showOpenFilePicker({id:'compress'})}catch(e){if(e&&e.name==='AbortError')return;$('f').click();return}
-  openFile(await h.getFile(),h);
+  let hs;try{hs=await showOpenFilePicker({id:'compress',multiple:true})}catch(e){if(e&&e.name==='AbortError')return;$('f').click();return}
+  if(hs.length>1){startBatch(await Promise.all(hs.map(h=>h.getFile())));return}
+  openFile(await hs[0].getFile(),hs[0]);
 });
+
+/* ---------- several files at once: same level, same size limit ---------- */
+let B=[],bBusy=false;
+function startBatch(list){
+  if(busy||bBusy)return;
+  B=list.map(f=>({f,kind:kindOf(f),out:null,state:''}));
+  fgen++;egen++;cleanup();K=null;out=null;
+  $('info').hidden=$('work').hidden=$('res').hidden=true;$('drop').hidden=true;$('home').hidden=true;$('batch').hidden=false;
+  $('b-save').hidden=true;$('b-msg').textContent='';renderBatch();
+}
+function renderBatch(){
+  $('b-n').textContent=`${B.length} 个档案`;
+  $('b-lim').textContent=lim?`大小上限 ${fmt(lim)}（在单个档案画面里设定）`:'没有设大小上限';
+  $('b-list').innerHTML=B.map((b,i)=>`<li style="display:flex;gap:10px;align-items:baseline;padding:8px 10px;border-radius:10px;background:var(--bg);font-size:14px"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${b.f.name.replace(/</g,'&lt;')}</span><span class="note" style="margin:0;white-space:nowrap">${fmt(b.f.size)}${b.out?` → <b style="color:var(--ink)">${fmt(b.out.size)}</b>`:''}${b.state?' · '+b.state:''}</span></li>`).join('');
+}
+async function compressOne(b,i){
+  const f=b.f,kind=b.kind;if(!kind)throw Error('不支援这种档案');
+  cleanup();crop=null;K={file:f,kind,size:f.size,base:(f.name.replace(/\.[^.]+$/,'')||'file').slice(0,80)};
+  await ({img:loadImg,pdf:loadPdf,vid:loadVid})[kind](f);
+  const tag=['low','medium','high','max'][i];let blob,ext;
+  if(kind==='img'){blob=(await encImg(i)).blob;if(lim&&blob.size>lim)blob=await fitImg(i);ext=blob.type==='image/webp'?'webp':'jpg'}
+  else if(kind==='pdf'){
+    const idx=[...Array(K.n).keys()];let bytes;
+    if(i===0)bytes=await lossless(idx);
+    else{let P={...PDF_LV[i]};for(let t=0;t<4;t++){bytes=await rasterPdf(P,idx,(x,s)=>{b.state=s;renderBatch()});if(!lim||bytes.length<=lim||P.d<=40)break;const r=lim*.92/bytes.length;P={d:Math.max(40,Math.round(P.d*Math.sqrt(r))),q:Math.max(.35,P.q-.08)}}}
+    blob=new Blob([bytes],{type:'application/pdf'});ext='pdf';
+  }else{blob=await convertVid(i,x=>{b.state=Math.round(x*100)+'%';renderBatch()});ext='mp4'}
+  if(blob.size>=f.size)return{file:f,same:true};   // the original is already smaller
+  return{file:new File([blob],`${K.base}_${tag}.${ext}`,{type:blob.type})};
+}
+$('b-go').onclick=async()=>{
+  if(bBusy)return;bBusy=true;$('b-go').disabled=true;$('b-save').hidden=true;stopReq=false;
+  const i=+$('b-lv').value;let ok=0;
+  for(const b of B){
+    b.state='压缩中…';b.out=null;renderBatch();
+    try{const r=await compressOne(b,i);b.out=r.file;b.state=r.same?'原档已经够小，用原档':(lim&&r.file.size>lim?'仍超过上限':'✓');ok++}
+    catch(e){b.state='失败：'+(e.message||e)}
+    renderBatch();
+  }
+  cleanup();K=null;bBusy=false;$('b-go').disabled=false;
+  $('b-msg').textContent=`完成 ${ok} / ${B.length} 个`;$('b-save').hidden=!ok;
+};
+$('b-save').onclick=async()=>{
+  const files=B.filter(b=>b.out).map(b=>b.out);if(!files.length)return;
+  if(PHONE&&navigator.canShare&&navigator.canShare({files})){try{await navigator.share({files});return}catch(e){if(e&&e.name==='AbortError')return}}
+  for(const f of files){const a=document.createElement('a'),u=URL.createObjectURL(f);a.href=u;a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);await new Promise(r=>setTimeout(r,400))}
+};
+$('b-home').onclick=()=>{if(bBusy)return;$('batch').hidden=true;B=[];goHome()};
 
 /* ---------- recent files and favourites (IndexedDB "doc-compress") ---------- */
 const RECENT_MAX=8,BLOB_MAX=40*1048576;
@@ -844,6 +903,7 @@ const drop=$('drop');
 for(const t of['dragenter','dragover'])document.addEventListener(t,e=>{e.preventDefault();drop.classList.add('over')});
 for(const t of['dragleave','drop'])document.addEventListener(t,e=>{e.preventDefault();if(t==='drop'||!e.relatedTarget)drop.classList.remove('over')});
 document.addEventListener('drop',e=>{const it=e.dataTransfer&&e.dataTransfer.items&&e.dataTransfer.items[0],f=e.dataTransfer&&e.dataTransfer.files[0];if(!f)return;
+  if(e.dataTransfer.files.length>1){startBatch([...e.dataTransfer.files]);return}
   const hp=it&&it.getAsFileSystemHandle?it.getAsFileSystemHandle():null;
   if(hp)hp.then(h=>openFile(f,h&&h.kind==='file'?h:null),()=>openFile(f));else openFile(f)});
 document.addEventListener('paste',e=>{const it=[...(e.clipboardData&&e.clipboardData.items||[])].find(x=>x.kind==='file');if(!it)return;const f=it.getAsFile();if(f){e.preventDefault();openFile(f.name&&f.name!=='image.png'?f:new File([f],'paste.'+(f.type.split('/')[1]||'png'),{type:f.type}))}});

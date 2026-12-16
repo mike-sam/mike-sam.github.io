@@ -66,8 +66,9 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
 <label class="drop" id="drop">
   <input type="file" id="f" multiple accept="application/pdf,.pdf,image/jpeg,image/png,image/webp,image/heic,.heic">
   <b>加入 PDF 或照片</b>
-  <span>可以一次选几个，或拖进来；之后还可以再加</span>
+  <span>可以一次选几个（手机的档案画面要长按第一个才能多选），或拖进来；之后还可以再加</span>
 </label>
+<div class="row" style="margin:-4px 0 12px"><label class="btn" style="position:relative">🖼 从相册选照片（点选就能多选）<input type="file" id="fp" multiple accept="image/*" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label></div>
 
 <div id="work" hidden>
 <div class="card">
@@ -464,6 +465,7 @@ $('save').onclick=async()=>{
 
 /* ---------- inputs ---------- */
 $('f').addEventListener('change',()=>{const l=[...$('f').files];$('f').value='';addFiles(l)});
+$('fp').addEventListener('change',()=>{const l=[...$('fp').files];$('fp').value='';addFiles(l)});
 $('all').onclick=()=>{pages.forEach(p=>p.sel=true);render()};
 $('none').onclick=()=>{pages.forEach(p=>p.sel=false);render()};
 $('inv').onclick=()=>{pages.forEach(p=>p.sel=!p.sel);render()};
