@@ -2,6 +2,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#151412,#ece8e2);--mut:light-dark(#625d56,#a8a198);--pan:light-dark(#fff,#24211e);--line:light-dark(#cdc7be,#3b3631);--acc:#c8371e;
   --c-p:light-dark(#2f72c4,#5b7ff0);--c-n:light-dark(#16a3a3,#26b0a8);--c-i:light-dark(#d0462a,#e8684c);--good:light-dark(#2f7d4a,#6cc48b);--bad:light-dark(#b3261e,#ef7d6c)}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}   /* label{display:grid} would otherwise show hidden fields */
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;-webkit-text-size-adjust:100%}
 main{max-width:760px;margin:0 auto;padding:14px 12px 40px}
 h1{font-size:22px;margin:4px 0 2px}h2{font-size:17px;margin:0 0 10px}h3{font-size:15px;margin:14px 0 8px}
