@@ -18,12 +18,16 @@
       let row = 0;
       for (let y = -R - lh; y <= R + lh; y += lh, row++) { const off = (row % 2) * tw / 2; for (let x = -R - tw + off; x <= R + tw; x += tw) ctx.fillText(t, x, y) }
     } else if (style === 'corner') {
-      // a band across the top-left corner, reading bottom-left to top-right, lines above and below the text
+      // a band across a corner, lines above and below the text; o.corners: any of tl, tr, bl, br (default tl)
       const d = m * .34 * S, band = m * .085 * S, L = d * Math.SQRT2 * 1.25;
-      ctx.translate(b.x + d / 2, b.y + d / 2); ctx.rotate(-Math.PI / 4);
-      ctx.lineWidth = Math.max(1, band * .07);
-      for (const y of [-band / 2, band / 2]) { ctx.beginPath(); ctx.moveTo(-L / 2, y); ctx.lineTo(L / 2, y); ctx.stroke() }
-      const fs = fit(ctx, t, 700, L * .82, band * .62); ctx.font = `700 ${fs}px ${FONT}`; ctx.fillText(t, 0, 0);
+      for (const k of (o.corners && o.corners.length ? o.corners : ['tl'])) {
+        const cx = k[1] === 'l' ? b.x + d / 2 : b.x + b.w - d / 2, cy = k[0] === 't' ? b.y + d / 2 : b.y + b.h - d / 2;
+        ctx.save(); ctx.translate(cx, cy); ctx.rotate(k === 'tl' || k === 'br' ? -Math.PI / 4 : Math.PI / 4);   // always reads left to right
+        ctx.lineWidth = Math.max(1, band * .07);
+        for (const y of [-band / 2, band / 2]) { ctx.beginPath(); ctx.moveTo(-L / 2, y); ctx.lineTo(L / 2, y); ctx.stroke() }
+        const fs = fit(ctx, t, 700, L * .82, band * .62); ctx.font = `700 ${fs}px ${FONT}`; ctx.fillText(t, 0, 0);
+        ctx.restore();
+      }
     } else {
       const ang = style === 'horiz' ? 0 : Math.atan2(b.h, b.w), len = style === 'horiz' ? b.w * .85 : Math.hypot(b.w, b.h) * .78;
       const fs = fit(ctx, t, 600, len, m * .22) * S; ctx.font = `600 ${fs}px ${FONT}`;
