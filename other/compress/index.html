@@ -220,6 +220,7 @@ async function openFile(f){
   K={file:f,kind,size:f.size,base:(f.name.replace(/\.[^.]+$/,'')||'file').slice(0,80)};
   picked=false;crop=null;est=[];out=null;
   $('drop').hidden=true;$('info').hidden=false;$('work').hidden=true;$('res').hidden=true;
+  $('lv').textContent='';$('warn').hidden=true;
   $('nm').textContent=f.name;$('mt').textContent=fmt(f.size)+' · 读取中…';$('thumb').textContent='';
   msg('');
   try{
@@ -398,7 +399,7 @@ async function estimate(){
         for(let i=1;i<4;i++){const s=PDF_LV[i].d/150;const d=s<1?down(c,{x:0,y:0,w:c.width,h:c.height},Math.round(c.width*s),Math.round(c.height*s),true):c;acc[i]+=(await blobOf(d,'image/jpeg',PDF_LV[i].q)).size}
         if(g!==egen)return;
       }
-      for(let i=1;i<4;i++)est[i]={size:Math.round(acc[i]/smp.length*idx.length+1500+idx.length*350),approx:true};
+      for(let i=1;i<4;i++)est[i]={size:Math.round((acc[i]/smp.length*idx.length+1500+idx.length*350)*1.1),approx:true};
     }
   }catch(e){if(g===egen)msg('估算失败：'+(e.message||e),1);return}
   if(g!==egen)return;
@@ -421,7 +422,7 @@ function renderLv(){
     }
     return`<button type="button" data-i="${i}" aria-pressed="${i===lv}"><span class="n">${n}</span><span class="d">${lvDesc(i)}</span><span class="s">${s}</span><span class="p">${p}${b?' · '+b:''}</span></button>`;
   }).join('');
-  const notes={img:(K.alpha&&WEBP?'透明背景的图存成 WebP。':'存成 JPG')+(K.alpha&&!WEBP?'，透明部分会变白。':'。')+'大小是实际压出来的。',
+  const notes={img:(K.alpha&&WEBP?'透明背景的图存成 WebP。':'存成 JPG')+(K.alpha&&!WEBP?'，透明部分会变白。':'。')+'大小是实际压出来的。'+(K.heic?' HEIC 本身就压得很小，转成 JPG 不一定更小，但到处都能打开。':''),
     pdf:'“低”只重新整理档案，文字还能选取；中、高、极限把每页转成图片，文字不能再选取，大小是抽几页算出来的估计。',
     vid:'输出 MP4（H.264）。大小是按码率估的，实际会有出入。处理速度看手机/电脑，大概是视频长度的几分之一到一倍。'};
   $('lvn').textContent=notes[K.kind];
@@ -581,7 +582,7 @@ function showOut(blob,name,i){
   out={blob,name,url:URL.createObjectURL(blob)};
   const r=blob.size/K.size;
   $('rsz').textContent=fmt(blob.size);
-  $('rnote').innerHTML=`原本 ${fmt(K.size)} → ${r>=1?'<b style="color:var(--bad)">没有变小</b>，原档已经压得很好，可以直接用原档':'小了 '+Math.round((1-r)*100)+'%'}${lim?(blob.size<=lim?' · <span style="color:var(--good)">✓ 在上限 '+fmt(lim)+' 内</span>':' · <span style="color:var(--bad)">仍超过上限 '+fmt(lim)+'</span>'):''}`;
+  $('rnote').innerHTML=`原本 ${fmt(K.size)} → ${r>=1?(K.heic?'变大了，但 JPG 到处都能打开':'<b style="color:var(--bad)">没有变小</b>，原档已经压得很好，可以直接用原档'):'小了 '+Math.round((1-r)*100)+'%'}${lim?(blob.size<=lim?' · <span style="color:var(--good)">✓ 在上限 '+fmt(lim)+' 内</span>':' · <span style="color:var(--bad)">仍超过上限 '+fmt(lim)+'</span>'):''}`;
   $('rname').textContent=name;
   const canShare=PHONE&&navigator.canShare&&navigator.canShare({files:[new File([blob],name,{type:blob.type})]});
   $('save').textContent=canShare?'储存 / 分享':'下载';out.share=canShare;
