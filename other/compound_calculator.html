@@ -1,256 +1,122 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>简易复利计算机</title>
-  <style>
-    body {
-      font-family: Arial, sans-serif;
-      margin: 20px;
-      background-color: #f9f9f9;
-      color: #333;
-    }
-    h1 {
-      text-align: center;
-      color: #4CAF50;
-    }
-    .form-container {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 20px;
-      margin: 20px 0;
-    }
-    .form-field {
-      flex: 1 1 calc(50% - 40px);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-    }
-    label {
-      margin-bottom: 5px;
-      font-size: 16px;
-    }
-    input {
-      padding: 5px;
-      width: 100%;
-      text-align: center;
-      font-size: 14px;
-    }
-    button {
-      padding: 10px 20px;
-      background-color: #4CAF50;
-      color: white;
-      border: none;
-      cursor: pointer;
-      font-size: 16px;
-      border-radius: 5px;
-      margin-top: 20px;
-    }
-    button:hover {
-      background-color: #45a049;
-    }
-    .share-link {
-      text-align: center;
-      margin: 20px 0;
-      display: none; /* Hide by default */
-    }
-    .share-link input {
-      width: 80%;
-      padding: 10px;
-      font-size: 14px;
-      text-align: center;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .table-container {
-      overflow: auto;
-      margin-top: 20px;
-      border: 1px solid #ddd;
-      max-height: 70vh;
-      display: none; /* Hide table container by default */
-    }
-    table {
-      border-collapse: collapse;
-      width: 100%;
-      background-color: white;
-    }
-    th, td {
-      border: 1px solid #ddd;
-      padding: 10px;
-      text-align: center;
-      font-size: 14px;
-    }
-    thead th {
-      position: sticky;
-      top: 0;
-      background-color: #4CAF50;
-      color: white;
-      z-index: 3;
-    }
-    tbody td:first-child, thead th:first-child {
-      position: sticky;
-      left: 0;
-      background-color: #4CAF50;
-      color: white;
-      z-index: 2;
-    }
-    tr:nth-child(even) {
-      background-color: #f9f9f9;
-    }
-    tr:nth-child(odd) {
-      background-color: #ffffff;
-    }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>简易复利计算机</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#151412,#ece8e2);--mut:light-dark(#625d56,#a8a198);--pan:light-dark(#fff,#24211e);--line:light-dark(#cdc7be,#3b3631);--acc:#c8371e;--c-p:light-dark(#2f72c4,#4f8fe0);--c-i:light-dark(#d0462a,#e8684c)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:760px;margin:0 auto;padding:14px 12px 40px}
+h1{font-size:22px;margin:4px 0 2px}h2{font-size:17px;margin:0 0 10px}
+.sub{color:var(--mut);font-size:14px;margin:0 0 12px}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 12px}
+label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
+input{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 10px;width:100%;font-variant-numeric:tabular-nums}
+input:focus{outline:2px solid var(--acc);outline-offset:1px}
+.out{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.kv{background:var(--bg);border-radius:10px;padding:10px 12px}
+.kv b{display:block;font-size:21px;font-variant-numeric:tabular-nums}.kv span{font-size:13px;color:var(--mut)}
+.split{display:flex;height:10px;border-radius:5px;overflow:hidden;margin-top:12px;gap:2px}
+.split i{display:block}
+.lg{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mut);margin:0 0 6px}
+.lg span{display:inline-flex;align-items:center;gap:6px}.lg i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.note{font-size:13px;color:var(--mut);margin:10px 0 0}
+details summary{cursor:pointer;color:var(--mut);font-size:14px}
+.tw{max-height:60vh;overflow:auto;margin-top:8px}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:6px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--pan)}
+thead th{position:sticky;top:0;background:var(--pan);color:var(--mut);font-weight:500;z-index:1}
+thead th:first-child{z-index:2}
+tr.stop td{border-bottom:2px dashed var(--mut)}
+.share{display:flex;gap:8px;align-items:center;margin-top:10px}
+.share input{flex:1;font-size:13px;color:var(--mut)}
+.btn{font:inherit;font-size:14px;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:8px 14px;cursor:pointer;white-space:nowrap}
+</style>
 </head>
 <body>
-  <h1>Simple Compound Interest Calculator</h1>
+<main>
+<h1>简易复利计算机</h1>
+<p class="sub">每年存一笔，存几年后停下来，让它继续按年复利滚到最后。</p>
 
-  <div class="form-container">
-    <div class="form-field">
-      <label for="annualContribution">Annual Contribution:</label>
-      <input type="number" id="annualContribution" value="1000" required>
-    </div>
-    <div class="form-field">
-      <label for="fixedYears">Fixed Contribution Years:</label>
-      <input type="number" id="fixedYears" value="10" required>
-    </div>
-    <div class="form-field">
-      <label for="totalYears">Total Years:</label>
-      <input type="number" id="totalYears" value="30" required>
-    </div>
-    <div class="form-field">
-      <label for="interestRate">Annual Interest Rate (%):</label>
-      <input type="number" id="interestRate" value="4" step="0.01" required>
-    </div>
+<div class="card">
+  <div class="grid">
+    <label>每年存入<input type="number" id="annualContribution" value="1000" min="0" inputmode="decimal"></label>
+    <label>存几年<input type="number" id="fixedYears" value="10" min="0" inputmode="numeric"></label>
+    <label>总共放几年<input type="number" id="totalYears" value="30" min="1" max="100" inputmode="numeric"></label>
+    <label>年利率 %<input type="number" id="interestRate" value="4" step="0.01" inputmode="decimal"></label>
   </div>
+</div>
 
-  <div style="text-align: center;">
-    <button type="button" onclick="generateTable()">Generate Table</button>
+<div class="card">
+  <div class="out">
+    <div class="kv"><span>最后总额</span><b id="o-total"></b></div>
+    <div class="kv"><span>自己存入的本金</span><b id="o-p"></b></div>
+    <div class="kv"><span>利息（复利赚的）</span><b id="o-i"></b></div>
   </div>
+  <div class="split" id="o-split" aria-hidden="true"><i style="background:var(--c-p)"></i><i style="background:var(--c-i)"></i></div>
+  <p class="note" id="o-note"></p>
+</div>
 
-  <div class="share-link" id="shareLinkContainer">
-    <h3>Click to copy to share!</h3>
-    <input type="text" id="shareLinkText" readonly onclick="copyShareLink()">
-  </div>
+<div class="card">
+  <h2>每年的钱是怎么长大的</h2>
+  <div class="lg"><span><i style="background:var(--c-p)"></i>本金</span><span><i style="background:var(--c-i)"></i>利息</span></div>
+  <div id="chart"></div>
+  <p class="note">点或滑过柱子看那一年的数字。虚线后面没有再存钱，增加的全是利息。</p>
+</div>
 
-  <div class="table-container" id="tableContainer">
-    <table id="resultTable">
-      <thead>
-        <tr>
-          <th>Year</th>
-          <th>Accumulated Principal</th>
-          <th>Contributed Principal</th>
-          <th>Accumulated Interest</th>
-          <th>This Year's Interest</th>
-          <th>Total Accumulated Amount</th>
-        </tr>
-      </thead>
-      <tbody>
-        <!-- Dynamic rows will be generated here -->
-      </tbody>
-    </table>
-  </div>
-
-  <script>
-    function generateTable() {
-      const tableContainer = document.getElementById('tableContainer');
-      const tableBody = document.querySelector('#resultTable tbody');
-      const shareLinkContainer = document.getElementById('shareLinkContainer');
-
-      tableBody.innerHTML = ''; // Clear existing rows
-      tableContainer.style.display = 'block'; // Show table container
-      shareLinkContainer.style.display = 'block'; // Show share link
-
-      const annualContribution = parseFloat(document.getElementById('annualContribution').value);
-      const fixedYears = parseInt(document.getElementById('fixedYears').value, 10);
-      const totalYears = parseInt(document.getElementById('totalYears').value, 10);
-      const interestRate = parseFloat(document.getElementById('interestRate').value) / 100;
-
-      let total = 0;
-      let accumulatedPrincipal = 0;
-      let accumulatedInterest = 0;
-
-      for (let year = 1; year <= totalYears; year++) {
-        let contribution = 0;
-        let thisYearInterest = 0;
-
-        if (year <= fixedYears) {
-          contribution = annualContribution;
-          accumulatedPrincipal += contribution;
-        }
-
-        thisYearInterest = total * interestRate;
-        accumulatedInterest += thisYearInterest;
-        total += contribution + thisYearInterest;
-
-        const row = `
-          <tr>
-            <td>${year}</td>
-            <td>${accumulatedPrincipal.toFixed(2)}</td>
-            <td>${contribution > 0 ? contribution.toFixed(2) : '-'}</td>
-            <td>${accumulatedInterest.toFixed(2)}</td>
-            <td>${thisYearInterest.toFixed(2)}</td>
-            <td>${total.toFixed(2)}</td>
-          </tr>
-        `;
-
-        tableBody.innerHTML += row;
-      }
-
-      generateShareLink();
-    }
-
-    function generateShareLink() {
-      const annualContribution = document.getElementById('annualContribution').value;
-      const fixedYears = document.getElementById('fixedYears').value;
-      const totalYears = document.getElementById('totalYears').value;
-      const interestRate = document.getElementById('interestRate').value;
-
-      const params = new URLSearchParams({
-        annualContribution,
-        fixedYears,
-        totalYears,
-        interestRate,
-      });
-
-      const shareLink = `${window.location.origin}${window.location.pathname}?${params.toString()}`;
-      document.getElementById('shareLinkText').value = shareLink;
-    }
-
-    function copyShareLink() {
-      const shareLinkText = document.getElementById('shareLinkText');
-      shareLinkText.select();
-      document.execCommand('copy');
-      alert('Share link copied to clipboard!');
-    }
-    
-    function populateFieldsFromURL() {
-      const params = new URLSearchParams(window.location.search);
-
-      if (params.has('annualContribution')) {
-        document.getElementById('annualContribution').value = params.get('annualContribution');
-      }
-      if (params.has('fixedYears')) {
-        document.getElementById('fixedYears').value = params.get('fixedYears');
-      }
-      if (params.has('totalYears')) {
-        document.getElementById('totalYears').value = params.get('totalYears');
-      }
-      if (params.has('interestRate')) {
-        document.getElementById('interestRate').value = params.get('interestRate');
-      }
-
-      // Auto-generate the table if parameters are present
-      if (params.has('annualContribution') || params.has('fixedYears') || params.has('totalYears') || params.has('interestRate')) {
-        generateTable();
-      }
-    }
-
-    // Populate fields from URL on page load
-    window.onload = populateFieldsFromURL;
-  </script>
+<div class="card">
+  <details>
+    <summary>逐年表格</summary>
+    <div class="tw"><table>
+      <thead><tr><th>年</th><th>今年存入</th><th>本金累计</th><th>今年利息</th><th>利息累计</th><th>总额</th></tr></thead>
+      <tbody id="tb"></tbody>
+    </table></div>
+  </details>
+  <div class="share"><input type="text" id="shareLinkText" readonly aria-label="分享链接" data-noremember><button class="btn" type="button" id="copy">复制分享链接</button></div>
+</div>
+</main>
+<script src="/other/lib/stackchart.js"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const money=v=>Math.round(v).toLocaleString('en-US');
+const m2=v=>v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+let rows=[],stopAt=0;
+function calc(){
+  const A=Math.max(0,parseFloat($('annualContribution').value)||0);
+  const T=Math.min(100,Math.max(1,parseInt($('totalYears').value,10)||1));
+  const F=Math.min(T,Math.max(0,parseInt($('fixedYears').value,10)||0));
+  const r=(parseFloat($('interestRate').value)||0)/100;
+  // same model as before: contributions at the end of each year, interest on last year's total
+  let total=0,P=0,I=0;rows=[];
+  for(let y=1;y<=T;y++){
+    const c=y<=F?A:0,int=total*r;P+=c;I+=int;total+=c+int;
+    rows.push({x:y,y,c,int,p:P,i:I,t:total});
+  }
+  stopAt=F;
+  $('o-total').textContent=money(total);$('o-p').textContent=money(P);$('o-i').textContent=money(I);
+  const s=$('o-split').children,pp=total?P/total*100:0;s[0].style.flex=pp;s[1].style.flex=100-pp;
+  $('o-note').textContent=total?`本金占 ${pp.toFixed(0)}%，利息占 ${(100-pp).toFixed(0)}%。`+(P?` 每存 1 块，最后变成 ${(total/P).toFixed(2)} 块。`:''):'';
+  draw();
+  $('tb').innerHTML=rows.map(o=>`<tr${o.y===F&&F<T?' class="stop"':''}><td>${o.y}</td><td>${o.c?m2(o.c):'–'}</td><td>${m2(o.p)}</td><td>${m2(o.int)}</td><td>${m2(o.i)}</td><td>${m2(o.t)}</td></tr>`).join('');
+  const q=new URLSearchParams({annualContribution:$('annualContribution').value,fixedYears:$('fixedYears').value,totalYears:$('totalYears').value,interestRate:$('interestRate').value});
+  $('shareLinkText').value=location.origin+location.pathname+'?'+q;
+}
+function draw(){
+  StackChart.draw($('chart'),rows,{marker:stopAt,markerLabel:'停止存入',label:'每年本金和利息',
+    tip:o=>`<b>第 ${o.y} 年</b><br><span style="color:var(--c-p)">■</span> 本金 ${money(o.p)}<br><span style="color:var(--c-i)">■</span> 利息 ${money(o.i)}<br>合计 <b>${money(o.t)}</b>`});
+}
+for(const id of['annualContribution','fixedYears','totalYears','interestRate'])$(id).addEventListener('input',calc);
+$('copy').onclick=async()=>{const t=$('shareLinkText');try{await navigator.clipboard.writeText(t.value)}catch(_){t.select();document.execCommand('copy')}$('copy').textContent='已复制';setTimeout(()=>$('copy').textContent='复制分享链接',1500)};
+let rw=0;addEventListener('resize',()=>{const w=$('chart').clientWidth;if(w!==rw){rw=w;draw()}});
+addEventListener('remember-reset',()=>setTimeout(calc,0));
+// URL parameters (old share links) win over remembered inputs; nav.js applies both before load
+addEventListener('load',calc);
+calc();
+</script>
 </body>
 </html>

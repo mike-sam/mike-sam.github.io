@@ -1,345 +1,212 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Retirement Estimator</title>
-  <style>
-    body {
-      font-family: Arial, sans-serif;
-      margin: 20px;
-      background-color: #f9f9f9;
-      color: #333;
-    }
-    h1 {
-      text-align: center;
-      color: #4CAF50;
-    }
-    .form-container {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 20px;
-      margin: 20px 0;
-    }
-    .form-field {
-      flex: 1 1 calc(50% - 40px);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-    }
-    label {
-      margin-bottom: 5px;
-      font-size: 16px;
-    }
-    input[type="number"], select {
-      padding: 5px;
-      width: 100%;
-      text-align: center;
-      font-size: 14px;
-    }
-    input[type="checkbox"] {
-      margin-right: 5px;
-    }
-    button {
-      padding: 10px 20px;
-      background-color: #4CAF50;
-      color: white;
-      border: none;
-      cursor: pointer;
-      font-size: 16px;
-      border-radius: 5px;
-      margin-top: 20px;
-    }
-    button:disabled {
-      background-color: #cccccc;
-      cursor: not-allowed;
-    }
-    button:hover:not(:disabled) {
-      background-color: #45a049;
-    }
-    .tab-container {
-      margin-top: 20px;
-      width: 100%;
-    }
-    .tabs {
-      display: flex;
-      border-bottom: 2px solid #4CAF50;
-    }
-    .tabs div {
-      flex: 1;
-      text-align: center;
-      padding: 10px;
-      cursor: pointer;
-      background-color: #f9f9f9;
-      border: 1px solid #4CAF50;
-      border-bottom: none;
-    }
-    .tabs div.active {
-      background-color: #4CAF50;
-      color: white;
-      font-weight: bold;
-    }
-    .tab-content {
-      display: none;
-      padding: 20px;
-    }
-    .tab-content.active {
-      display: block;
-    }
-    table {
-      border-collapse: collapse;
-      width: 100%;
-      margin-top: 20px;
-      background-color: white;
-    }
-    th, td {
-      border: 1px solid #ddd;
-      padding: 8px;
-      text-align: center;
-    }
-    th {
-      background-color: #4CAF50;
-      color: white;
-    }
-    tr:nth-child(even) {
-      background-color: #f9f9f9;
-    }
-    tr:nth-child(odd) {
-      background-color: white;
-    }
-    .summary {
-      margin: 20px 0;
-      font-size: 16px;
-      color: #333;
-      text-align: center;
-    }
-    .highlight {
-      color: #d9534f;
-      font-weight: bold;
-    }
-    .tag {
-      display: inline-block;
-      background-color: #4CAF50;
-      color: white;
-      padding: 5px 10px;
-      border-radius: 5px;
-      margin-left: 10px;
-      font-size: 14px;
-    }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>退休储蓄计算机：越早开始越轻松</title>
+<meta name="nav-title" content="退休储蓄">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#151412,#ece8e2);--mut:light-dark(#625d56,#a8a198);--pan:light-dark(#fff,#24211e);--line:light-dark(#cdc7be,#3b3631);--acc:#c8371e;--c-p:light-dark(#2f72c4,#4f8fe0);--c-i:light-dark(#d0462a,#e8684c);
+  --d1:light-dark(#d8ecdf,#1f3b2b);--d2:light-dark(#dbe8f6,#1e3147);--d3:light-dark(#f8e6c4,#46381c);--d4:light-dark(#f7d5cc,#4a2620);--d5:light-dark(#ecd0e4,#40243a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:760px;margin:0 auto;padding:14px 12px 40px}
+h1{font-size:22px;margin:4px 0 2px}h2{font-size:17px;margin:0 0 6px}
+.sub{color:var(--mut);font-size:14px;margin:0 0 12px}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 12px}
+label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
+input,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 10px;width:100%;font-variant-numeric:tabular-nums}
+input:focus,select:focus{outline:2px solid var(--acc);outline-offset:1px}
+label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk input{width:18px;height:18px;accent-color:var(--acc)}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.seg button{font:inherit;font-size:14px;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.tgt[hidden]{display:none}
+.hint{font-size:13px;color:var(--mut);margin:8px 0 0}
+.note{font-size:13px;color:var(--mut);margin:10px 0 0}
+.big{font-size:15px;line-height:1.7}.big b{font-size:20px;color:var(--acc);font-variant-numeric:tabular-nums}
+.out{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px}
+.kv{background:var(--bg);border-radius:10px;padding:10px 12px}.kv b{display:block;font-size:19px;font-variant-numeric:tabular-nums}.kv span{font-size:13px;color:var(--mut)}
+/* climb */
+#climb svg{display:block;width:100%;height:auto;overflow:visible}
+.climbl{display:grid;gap:6px;margin-top:10px}
+.climbl div{display:flex;gap:10px;align-items:center;font-size:14px;padding:8px 10px;border-radius:10px;background:var(--bg)}
+.climbl .pill{flex:none;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;color:var(--ink)}
+.climbl .a{flex:none;width:52px;font-weight:600}.climbl .m{flex:1;font-variant-numeric:tabular-nums}.climbl .m small{color:var(--mut)}
+.tabs{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg);margin-bottom:10px}
+.tabs button{flex:1;border:0;background:none;font:inherit;font-size:14px;color:inherit;padding:9px 6px;cursor:pointer}
+.tabs button+button{border-left:1px solid var(--line)}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);font-weight:600}
+.lg{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mut);margin:0 0 6px}
+.lg span{display:inline-flex;align-items:center;gap:6px}.lg i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.lg .tl{width:18px;height:0;border-top:2px dashed var(--ink);border-radius:0}
+details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:10px}
+.tw{max-height:60vh;overflow:auto;margin-top:8px}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:6px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--pan)}
+thead th{position:sticky;top:0;background:var(--pan);color:var(--mut);font-weight:500;z-index:1}thead th:first-child{z-index:2}
+</style>
 </head>
 <body>
-  <h1>Retirement Amount Estimator</h1>
+<main>
+<h1>退休储蓄计算机</h1>
+<p class="sub">退休时要有多少钱、现在开始每期要存多少；越早开始，每期要存的越少。</p>
 
-  <div class="form-container">
-    <div class="form-field">
-      <label for="retirementAmount">Retirement Amount:</label>
-      <input type="number" id="retirementAmount" value="1000000" required>
-    </div>
-    <div class="form-field">
-      <label for="retirementAge">Retirement Age (default 55):</label>
-      <input type="number" id="retirementAge" value="55" required>
-    </div>
-    <div class="form-field">
-      <label for="currentAge">Current Age (required):</label>
-      <input type="number" id="currentAge" placeholder="Enter current age" required>
-    </div>
-    <div class="form-field">
-      <label for="fixedYears">Years of Contribution:</label>
-      <input type="number" id="fixedYears" value="10" required>
-    </div>
-    <div class="form-field">
-      <label for="contributionFrequency">Contribution Frequency:</label>
-      <select id="contributionFrequency">
-        <option value="12">Monthly</option>
-        <option value="4">Quarterly</option>
-        <option value="1">Yearly</option>
-      </select>
-    </div>
-    <div class="form-field">
-      <label for="interestRate">Annual Interest Rate (%):</label>
-      <input type="number" id="interestRate" value="4" step="0.01" required>
-    </div>
-    <div class="form-field">
-      <label for="customContribution">Custom Contribution Amount:</label>
-      <input type="number" id="customContribution" value="5000" required>
-    </div>
-    <div class="form-field">
-      <label>
-        <input type="checkbox" id="includeInterest"> Calculate Contribution with Interest
-      </label>
-    </div>
+<div class="card">
+  <div class="seg" id="mode" role="group" aria-label="目标">
+    <button type="button" data-m="amt" aria-pressed="true">目标：一笔金额</button>
+    <button type="button" data-m="pay" aria-pressed="false">目标：退休后每月领</button>
   </div>
-
-  <div style="text-align: center;">
-    <button type="button" onclick="calculateEstimate()" id="calculateButton" disabled>Calculate Estimate</button>
+  <input type="hidden" id="goalMode" value="amt">
+  <div class="grid">
+    <label class="tgt" id="g-amt">退休时要有<input type="number" id="retirementAmount" value="1000000" min="0" inputmode="decimal"></label>
+    <label class="tgt" id="g-pay" hidden>退休后每月领<input type="number" id="monthlyPayout" value="6000" min="0" inputmode="decimal"></label>
+    <label class="tgt" id="g-yrs" hidden>领几年<input type="number" id="payoutYears" value="20" min="1" inputmode="numeric"></label>
+    <label class="tgt" id="g-pr" hidden>退休后年利率 %<input type="number" id="postRate" value="3" step="0.1" inputmode="decimal"></label>
+    <label>现在几岁<input type="number" id="currentAge" value="30" min="1" max="100" inputmode="numeric"></label>
+    <label>几岁退休<input type="number" id="retirementAge" value="55" min="1" max="100" inputmode="numeric"></label>
+    <label>年利率 %<input type="number" id="interestRate" value="4" step="0.01" inputmode="decimal"></label>
   </div>
+  <p class="hint" id="g-note"></p>
+</div>
 
-  <div class="summary" id="summaryText" style="display:none;"></div>
+<div class="card">
+  <h2>养老储蓄爬坡图</h2>
+  <p class="hint" style="margin:0 0 8px">如果从不同年龄开始、每天都存到退休，要存多少才能到目标。坡越陡越吃力。</p>
+  <div id="climb"></div>
+  <div class="climbl" id="climbl"></div>
+  <p class="note">“轻松 / 较易 / 稍累 / 艰难”是和最早开始的那一档相比：2 倍内较易、5 倍内稍累，再多就艰难。利息按年复利，每年年底存入。</p>
+</div>
 
-  <div class="tab-container" id="tabContainer" style="display:none;">
-    <div class="tabs">
-      <div class="active" onclick="switchTab('generalTable')">General Results</div>
-      <div onclick="switchTab('customTable')">Custom Contribution</div>
-    </div>
-
-    <div id="generalTable" class="tab-content active">
-      <table>
-        <thead>
-          <tr>
-            <th>Year</th>
-            <th>Contribution</th>
-            <th>Interest</th>
-            <th>Total Contribution</th>
-            <th>Total With Interest</th>
-          </tr>
-        </thead>
-        <tbody id="generalTableBody"></tbody>
-      </table>
-    </div>
-
-    <div id="customTable" class="tab-content">
-      <table>
-        <thead>
-          <tr>
-            <th>Year</th>
-            <th>Contribution</th>
-            <th>Interest</th>
-            <th>Total Contribution</th>
-            <th>Total With Interest</th>
-          </tr>
-        </thead>
-        <tbody id="customTableBody"></tbody>
-      </table>
-    </div>
+<div class="card">
+  <h2>存几年就停</h2>
+  <div class="grid">
+    <label>存几年<input type="number" id="fixedYears" value="10" min="1" inputmode="numeric"></label>
+    <label>多久存一次<select id="contributionFrequency"><option value="12">每月</option><option value="4">每季</option><option value="1">每年</option></select></label>
+    <label>我打算每次存<input type="number" id="customContribution" value="5000" min="0" inputmode="decimal"></label>
+    <label class="chk" style="align-self:end;padding-bottom:10px"><input type="checkbox" id="includeInterest" checked>计入利息</label>
   </div>
+  <div class="big" id="s-need" style="margin-top:12px"></div>
+  <div class="out">
+    <div class="kv"><span>照我打算的存，退休时有</span><b id="s-mine"></b></div>
+    <div class="kv"><span>和目标相差</span><b id="s-diff"></b></div>
+  </div>
+</div>
 
-  <script>
-    function enableButtonIfValid() {
-      const currentAge = document.getElementById('currentAge').value;
-      const calculateButton = document.getElementById('calculateButton');
+<div class="card">
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" aria-selected="true" data-t="need">算出来的金额</button>
+    <button type="button" role="tab" aria-selected="false" data-t="mine">我打算存的金额</button>
+  </div>
+  <div class="lg"><span><i style="background:var(--c-p)"></i>本金</span><span><i style="background:var(--c-i)"></i>利息</span><span><i class="tl"></i>目标</span></div>
+  <div id="chart"></div>
+  <p class="note">点或滑过柱子看那一岁的数字。</p>
+  <details><summary>逐年表格</summary>
+    <div class="tw"><table><thead><tr><th>年龄</th><th>今年存入</th><th>今年利息</th><th>本金累计</th><th>总额</th></tr></thead><tbody id="tb"></tbody></table></div>
+  </details>
+</div>
+</main>
+<script src="/other/lib/stackchart.js"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const money=v=>Math.round(v).toLocaleString('en-US');
+const m2=v=>v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const num=(id,d)=>{const v=parseFloat($(id).value);return isFinite(v)?v:d};
+const FREQ={12:'每月',4:'每季',1:'每年'};
+let tab='need',plans={},S={};
 
-      if (currentAge.trim() !== '' && parseInt(currentAge) > 0) {
-        calculateButton.disabled = false;
-      } else {
-        calculateButton.disabled = true;
-      }
-    }
+function target(){
+  if($('goalMode').value!=='pay')return Math.max(0,num('retirementAmount',0));
+  const X=Math.max(0,num('monthlyPayout',0)),N=Math.max(1,num('payoutYears',20)),i=num('postRate',0)/100/12,n=N*12;
+  return i?X*(1-Math.pow(1+i,-n))/i:X*n;   // what you need at retirement to pay yourself X a month for N years
+}
+// the old model: per-period amount c, paid `freq` times a year for `years` years, interest once a year on last year's total
+function simulate(c,freq,years,total,r,withInt){
+  const out=[];let acc=0,P=0,I=0;
+  for(let y=1;y<=total;y++){
+    const add=y<=years?c*freq:0,int=withInt?acc*r:0;acc+=add+int;P+=add;I+=int;
+    out.push({add,int,p:P,i:I,t:acc});
+  }
+  return out;
+}
+function solve(T,freq,years,total,r,withInt){
+  if(!withInt||!r)return T/(years*freq);
+  let lo=0,hi=T/(years*freq);
+  for(let k=0;k<60;k++){const m=(lo+hi)/2;(simulate(m,freq,years,total,r,true).pop().t>=T?hi=m:lo=m)}
+  return hi;
+}
+function calc(){
+  const T=target(),cur=Math.round(num('currentAge',30)),R=Math.round(num('retirementAge',55)),r=num('interestRate',0)/100;
+  const total=Math.max(0,R-cur);
+  $('g-note').textContent=$('goalMode').value==='pay'?`退休时要有 ${money(T)}，才够每月领 ${money(num('monthlyPayout',0))}、领 ${num('payoutYears',20)} 年（剩下的钱继续按 ${num('postRate',0)}% 生息）。`:'';
+  S={T,cur,R,r,total};
+  climb();
+  const freq=+$('contributionFrequency').value,years=Math.min(Math.max(1,Math.round(num('fixedYears',10))),Math.max(1,total)),withInt=$('includeInterest').checked;
+  if(!total){$('s-need').textContent='退休年龄要大于现在的年龄。';$('s-mine').textContent=$('s-diff').textContent='–';plans={};draw();return}
+  const need=solve(T,freq,years,total,r,withInt),mine=num('customContribution',0);
+  plans.need=simulate(need,freq,years,total,r,withInt);plans.mine=simulate(mine,freq,years,total,r,withInt);plans.years=years;
+  $('s-need').innerHTML=`从 ${cur} 岁开始，${FREQ[freq]}存 <b>${money(need)}</b>，存 ${years} 年（到 ${cur+years} 岁）就停，${withInt?`放着按 ${(r*100).toFixed(2).replace(/\.?0+$/,'')}% 滚`:'不算利息'}到 ${R} 岁刚好 ${money(T)}。<br>等于每年 ${money(need*freq)}，自己一共存入 ${money(need*freq*years)}。`;
+  const got=plans.mine[plans.mine.length-1].t,diff=got-T;
+  $('s-mine').textContent=money(got);
+  $('s-diff').textContent=(diff>=0?'多 ':'差 ')+money(Math.abs(diff));$('s-diff').style.color=diff>=0?'':'var(--c-i)';
+  draw();
+}
+function draw(){
+  const rows=(plans[tab]||[]).map((o,k)=>({...o,x:S.cur+k+1}));
+  StackChart.draw($('chart'),rows,{target:S.T,targetLabel:'目标 '+money(S.T),marker:plans.years,markerLabel:'停止存入',label:'每年本金和利息',
+    tip:o=>`<b>${o.x} 岁</b><br><span style="color:var(--c-p)">■</span> 本金 ${money(o.p)}<br><span style="color:var(--c-i)">■</span> 利息 ${money(o.i)}<br>合计 <b>${money(o.t)}</b>`});
+  $('tb').innerHTML=rows.map(o=>`<tr><td>${o.x}</td><td>${o.add?m2(o.add):'–'}</td><td>${m2(o.int)}</td><td>${m2(o.p)}</td><td>${m2(o.t)}</td></tr>`).join('');
+}
 
-    function switchTab(tabId) {
-      // Remove active class from all tabs
-      const tabs = document.querySelectorAll('.tabs div');
-      tabs.forEach(tab => tab.classList.remove('active'));
+/* ---------- 爬坡图: start at different ages, save every year until retirement ---------- */
+function startAges(cur,R){
+  if(R<=cur)return[R];
+  const span=R-cur,k=Math.min(4,span),a=[];
+  for(let j=0;j<k;j++)a.push(Math.round(cur+span*j/k));
+  return[...new Set(a)].concat(R);
+}
+const LV=[['轻松','--d1'],['较易','--d2'],['稍累','--d3'],['艰难','--d4'],['一次付清','--d5']];
+function climb(){
+  const{T,cur,R,r}=S,ages=startAges(cur,R);
+  const pts=ages.map(a=>{
+    const n=R-a;if(n<=0)return{a,n,lump:true,year:T,paid:T};
+    const year=r?T*r/(Math.pow(1+r,n)-1):T/n;   // end-of-year saving, compounded yearly
+    return{a,n,year,day:year/365,month:year/12,paid:year*n};
+  });
+  const first=pts[0].year;
+  pts.forEach(p=>{p.lv=p.lump?4:(p.year/first<=1.05?0:p.year/first<=2?1:p.year/first<=5?2:3)});
+  // svg: lines from each start age to the flag at retirement age
+  const W=Math.max(300,$('climb').clientWidth||600),H=Math.round(W*.52),pl=24,pr=26,pt=40,pb=34,pw=W-pl-pr,ph=H-pt-pb;
+  const x=a=>pl+(a-ages[0])/Math.max(1,R-ages[0])*pw,baseY=pt+ph,fx=x(R),fy=pt;
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="越早开始坡越缓">`;
+  s+=`<line x1="${pl-6}" y1="${baseY}" x2="${fx}" y2="${baseY}" stroke="var(--ink)" stroke-width="2"/>`;
+  s+=`<line x1="${fx}" y1="${baseY}" x2="${fx}" y2="${fy-26}" stroke="var(--ink)" stroke-width="2"/>`;
+  s+=`<path d="M${fx},${fy-26} l22,6 l-22,6z" fill="var(--acc)"/>`;
+  s+=`<text x="${fx-6}" y="${fy-12}" text-anchor="end" font-size="13" font-weight="700" fill="var(--ink)">${R} 岁目标 ${money(T)}</text>`;
+  pts.forEach((p,k)=>{
+    const sx=x(p.a);
+    if(!p.lump)s+=`<line x1="${sx}" y1="${baseY}" x2="${fx}" y2="${fy}" stroke="var(--ink)" stroke-width="${k?1.5:2}" stroke-linecap="round"/>`;
+    s+=`<text x="${sx}" y="${baseY+18}" text-anchor="${p.lump?'end':k?'middle':'start'}" font-size="13" fill="var(--ink)">${p.a} 岁</text>`;
+    // label pill near the middle of each slope
+    const t=p.lump?.55:.38,lx=p.lump?fx-8:sx+(fx-sx)*t,ly=p.lump?baseY-ph*.35:baseY+(fy-baseY)*t;
+    const L=LV[p.lv],w=L[0].length*13+16;
+    s+=`<g transform="translate(${p.lump?lx-w:lx-w-6},${ly-11})"><rect width="${w}" height="22" rx="11" fill="var(${L[1]})" stroke="var(--line)"/><text x="${w/2}" y="15" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ink)">${L[0]}</text></g>`;
+  });
+  $('climb').innerHTML=s+'</svg>';
+  $('climbl').innerHTML=pts.map(p=>`<div><span class="a">${p.a} 岁</span><span class="m">${p.lump?`一次存入 <b>${money(T)}</b>`:`每天 <b>${money(p.day)}</b> <small>· 每月 ${money(p.month)} · ${p.n} 年共存 ${money(p.paid)}${p.paid<T?`，利息帮你 ${money(T-p.paid)}`:''}</small>`}</span><span class="pill" style="background:var(${LV[p.lv][1]})">${LV[p.lv][0]}</span></div>`).join('');
+}
 
-      // Add active class to clicked tab
-      const activeTab = document.querySelector(`.tabs div[onclick="switchTab('${tabId}')"]`);
-      activeTab.classList.add('active');
-
-      // Hide all tab content
-      const tabContents = document.querySelectorAll('.tab-content');
-      tabContents.forEach(content => content.classList.remove('active'));
-
-      // Show the selected tab content
-      document.getElementById(tabId).classList.add('active');
-    }
-
-    function calculateEstimate() {
-      const retirementAmount = parseFloat(document.getElementById('retirementAmount').value);
-      const retirementAge = parseInt(document.getElementById('retirementAge').value, 10) || 55;
-      const currentAge = parseInt(document.getElementById('currentAge').value, 10);
-      const fixedYears = parseInt(document.getElementById('fixedYears').value, 10);
-      const interestRate = parseFloat(document.getElementById('interestRate').value) / 100;
-      const contributionFrequency = parseInt(document.getElementById('contributionFrequency').value, 10);
-      const customContribution = parseFloat(document.getElementById('customContribution').value);
-      const includeInterest = document.getElementById('includeInterest').checked;
-
-      const totalYears = retirementAge - currentAge;
-      const generalTableBody = document.getElementById("generalTableBody");
-      const customTableBody = document.getElementById("customTableBody");
-
-      generalTableBody.innerHTML = "";
-      customTableBody.innerHTML = "";
-
-      let accumulatedAmount = 0;
-      let totalContribution = 0;
-
-      // General Calculation
-      let annualContribution = retirementAmount / (fixedYears * contributionFrequency);
-
-      if (includeInterest) {
-        let low = 0, high = retirementAmount;
-        while (high - low > 0.01) {
-          annualContribution = (low + high) / 2;
-          let tempAccumulated = 0;
-          for (let year = 1; year <= totalYears; year++) {
-            let contribution = year <= fixedYears ? annualContribution * contributionFrequency : 0;
-            let interest = tempAccumulated * interestRate;
-            tempAccumulated += contribution + interest;
-          }
-          if (tempAccumulated >= retirementAmount) high = annualContribution;
-          else low = annualContribution;
-        }
-      }
-
-      accumulatedAmount = 0;
-      totalContribution = 0;
-
-      for (let year = 1; year <= totalYears; year++) {
-        let contribution = year <= fixedYears ? annualContribution * contributionFrequency : 0;
-        let interest = accumulatedAmount * interestRate;
-        accumulatedAmount += contribution + interest;
-        totalContribution += contribution;
-
-        generalTableBody.innerHTML += `
-          <tr>
-            <td>${year}</td>
-            <td>${contribution.toFixed(2)}</td>
-            <td>${interest.toFixed(2)}</td>
-            <td>${totalContribution.toFixed(2)}</td>
-            <td>${accumulatedAmount.toFixed(2)}</td>
-          </tr>
-        `;
-      }
-
-      // Custom Calculation
-      accumulatedAmount = 0;
-      totalContribution = 0;
-
-      for (let year = 1; year <= totalYears; year++) {
-        let contribution = year <= fixedYears ? customContribution * contributionFrequency : 0;
-        let interest = includeInterest ? accumulatedAmount * interestRate : 0;
-        accumulatedAmount += contribution + interest;
-        totalContribution += contribution;
-
-        customTableBody.innerHTML += `
-          <tr>
-            <td>${year}</td>
-            <td>${contribution.toFixed(2)}</td>
-            <td>${interest.toFixed(2)}</td>
-            <td>${totalContribution.toFixed(2)}</td>
-            <td>${accumulatedAmount.toFixed(2)}</td>
-          </tr>
-        `;
-      }
-
-      // Summary
-      const annualSave = (annualContribution * contributionFrequency).toFixed(2);
-      const monthlySave = (annualContribution).toFixed(2);
-      const difference = retirementAmount - accumulatedAmount;
-
-      document.getElementById("summaryText").innerHTML = `
-        To reach your desired retirement amount, you need to save <span class="highlight">$${annualSave}</span> per year. 
-        <span class="tag">$${monthlySave}/month</span><br>
-        Based on your current input, your retirement amount will be <span class="highlight">$${accumulatedAmount.toFixed(2)}</span>. 
-        The difference is <span class="highlight">$${difference.toFixed(2)}</span>.
-      `;
-      document.getElementById("summaryText").style.display = "block";
-
-      document.getElementById("tabContainer").style.display = "block";
-    }
-
-    document.getElementById('currentAge').addEventListener('input', enableButtonIfValid);
-  </script>
+$('mode').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;$('goalMode').value=b.dataset.m;syncMode();calc()});
+function syncMode(){const m=$('goalMode').value;for(const b of $('mode').children)b.setAttribute('aria-pressed',b.dataset.m===m);$('g-amt').hidden=m!=='amt';for(const id of['g-pay','g-yrs','g-pr'])$(id).hidden=m!=='pay'}
+document.querySelector('.tabs').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;tab=b.dataset.t;for(const x of b.parentNode.children)x.setAttribute('aria-selected',x===b);draw()});
+for(const e of document.querySelectorAll('input,select'))e.addEventListener('input',calc);
+let rw=0;addEventListener('resize',()=>{const w=$('chart').clientWidth;if(w!==rw){rw=w;climb();draw()}});
+addEventListener('remember-reset',()=>setTimeout(()=>{syncMode();calc()},0));
+addEventListener('load',()=>{syncMode();calc()});
+syncMode();calc();
+</script>
 </body>
 </html>
