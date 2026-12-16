@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PDF 合并 / 拆页</title>
+<meta name="description" content="几个 PDF 或照片合成一个，或只拿出其中几页；可以换顺序、旋转、删页，存之前先看大小，也可以顺便压缩。文件只在你的设备上处理。">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#151412,#ece8e2);--mut:light-dark(#625d56,#a8a198);--pan:light-dark(#fff,#24211e);--line:light-dark(#cdc7be,#3b3631);--acc:#c8371e;--good:light-dark(#2f7d4a,#6cc48b)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;-webkit-text-size-adjust:100%;padding-bottom:40px}
+main{max-width:960px;margin:0 auto;padding:14px 12px 40px}
+h1{font-size:22px;margin:4px 0 2px}h2{font-size:17px;margin:0 0 10px}
+.sub{color:var(--mut);font-size:14px;margin:0 0 12px}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.drop{display:grid;place-items:center;gap:4px;text-align:center;padding:22px 12px;border:2px dashed var(--line);border-radius:14px;background:var(--pan);cursor:pointer;margin-bottom:12px}
+.drop.over{border-color:var(--acc)}
+.drop b{font-size:17px}.drop span{color:var(--mut);font-size:13px}
+.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.btn{font:inherit;font-size:14px;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:7px 14px;cursor:pointer;white-space:nowrap}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.btn:disabled{opacity:.45;cursor:default}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grow{flex:1}
+.note{font-size:13px;color:var(--mut);margin:8px 0 0}
+.files{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.files span{font-size:12px;padding:3px 9px;border-radius:999px;background:var(--bg);border:1px solid var(--line);display:inline-flex;gap:6px;align-items:center}
+.files i{width:9px;height:9px;border-radius:3px;display:inline-block}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
+.tile{position:relative;border:2px solid transparent;border-radius:10px;background:var(--bg);padding:6px 6px 4px;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:pan-y;-webkit-touch-callout:none}
+.tile.sel{border-color:var(--acc)}
+.tile:not(.sel) .th{opacity:.35}
+.tile .th{aspect-ratio:.75;display:grid;place-items:center;overflow:hidden}
+.tile .th canvas,.tile .th img{max-width:100%;max-height:100%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.tile .ft{display:flex;align-items:center;gap:4px;margin-top:4px;font-size:12px;color:var(--mut)}
+.tile .ft b{color:var(--ink);font-size:13px}
+.tile .ft .fc{width:8px;height:8px;border-radius:2px;flex:none}
+.tile .ck{position:absolute;top:10px;left:10px;width:22px;height:22px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.35);display:grid;place-items:center;color:#fff;font-size:13px;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.tile.sel .ck{background:var(--acc)}
+.tile .tb{position:absolute;top:8px;right:8px;display:flex;flex-direction:column;gap:4px}
+.tile .tb button{width:28px;height:28px;border:0;border-radius:8px;background:rgba(0,0,0,.55);color:#fff;font-size:14px;cursor:pointer;display:grid;place-items:center;padding:0}
+.tile.drag{opacity:.4}
+.ghost{position:fixed;z-index:50;pointer-events:none;width:110px;opacity:.9;transform:rotate(3deg);box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px 14px;align-items:end}
+label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
+input[type=text],select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;width:100%}
+label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk input{width:18px;height:18px;accent-color:var(--acc)}
+.sizes{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-top:12px}
+.kv{border-left:3px solid var(--line);padding:2px 0 2px 10px}.kv b{display:block;font-size:20px;font-variant-numeric:tabular-nums}.kv span{font-size:13px;color:var(--mut)}
+.kv.hi{border-left-color:var(--acc)}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;flex:1 1 160px}.bar i{display:block;height:100%;width:0;background:var(--acc)}
+.res li{margin:4px 0}
+.pv{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.75);display:grid;place-items:center;padding:16px}
+.pv canvas{max-width:100%;max-height:calc(100vh - 80px);background:#fff;border-radius:4px}
+.pv .x{position:absolute;top:12px;right:12px;width:40px;height:40px;border:0;border-radius:50%;background:rgba(255,255,255,.9);color:#000;font-size:18px;cursor:pointer}
+#msg.err{color:#ef7d6c}
+</style>
+</head>
+<body>
+<main>
+<h1>PDF 合并 / 拆页</h1>
+<p class="sub">几个 PDF 或照片合成一个，或只拿出其中几页；可以换顺序、旋转、删页。存之前先看大小，也可以顺便压缩。文件只在你的设备上处理，不会上传。</p>
+
+<label class="drop" id="drop">
+  <input type="file" id="f" multiple accept="application/pdf,.pdf,image/jpeg,image/png,image/webp,image/heic,.heic">
+  <b>加入 PDF 或照片</b>
+  <span>可以一次选几个，或拖进来；之后还可以再加</span>
+</label>
+
+<div id="work" hidden>
+<div class="card">
+  <div class="files" id="files"></div>
+  <div class="row" style="margin-bottom:10px">
+    <button class="btn" type="button" id="all">全选</button>
+    <button class="btn" type="button" id="none">全不选</button>
+    <button class="btn" type="button" id="inv">反选</button>
+    <span class="note grow" id="cnt" style="margin:0"></span>
+  </div>
+  <div class="grid" id="grid"></div>
+  <p class="note">点一下选 / 不选（只有选中的页会存）。按住拖动换顺序（手机要先按住一下）。↻ 旋转、🔍 放大看、✕ 拿掉这一页。</p>
+</div>
+
+<div class="card">
+  <h2>存成</h2>
+  <div class="opts">
+    <label>文件名<input type="text" id="name" autocomplete="off" autocorrect="off" spellcheck="false"></label>
+    <label class="chk"><input type="checkbox" id="cmp">顺便压缩</label>
+    <label id="l-lv" hidden>压缩程度<select id="lv"><option value="1">中（150 dpi，文字清楚）</option><option value="2" selected>高（110 dpi）</option><option value="3">极限（80 dpi，最小）</option></select></label>
+    <label class="chk" id="l-both" hidden><input type="checkbox" id="both" checked>原质量那份也一起存（两份）</label>
+  </div>
+  <div class="sizes">
+    <div class="kv" id="k-orig"><span>原质量</span><b id="s-orig">…</b></div>
+    <div class="kv" id="k-cmp" hidden><span>压缩后（估计）</span><b id="s-cmp">…</b></div>
+  </div>
+  <p class="note" id="s-note"></p>
+  <div class="row" style="margin-top:12px">
+    <button class="btn pri" type="button" id="go">做好 PDF</button>
+    <div class="bar" id="bar" hidden><i id="bari"></i></div>
+    <span class="note" id="pt" style="margin:0"></span>
+  </div>
+  <p class="note" id="msg"></p>
+</div>
+
+<div class="card res" id="res" hidden>
+  <h2>做好了</h2>
+  <ul id="outs" style="margin:0 0 10px;padding-left:1.2em"></ul>
+  <button class="btn pri" type="button" id="save">储存 / 下载</button>
+</div>
+</div>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const PHONE=matchMedia('(pointer:coarse)').matches;
+const PDFJS=['/doc/pdf/fill/lib/pdf.min.js','https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'];
+const PDFLIB=['/doc/pdf/fill/lib/pdf-lib.min.js','https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js'];
+const DOCOPT={useSystemFonts:false,cMapUrl:'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/',cMapPacked:true,standardFontDataUrl:'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/standard_fonts/'};
+const LV={1:{d:150,q:.72},2:{d:110,q:.6},3:{d:80,q:.45}};
+const COLORS=['#2f72c4','#16a3a3','#d0462a','#8a6d1d','#7b5cc4','#3d8b3d'];
+const fmt=b=>b==null?'…':b<1024?b+' B':b<1048576?(b/1024).toFixed(b<10240?1:0)+' KB':(b/1048576).toFixed(b<10485760?2:1)+' MB';
+const cv=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c};
+const blobOf=(c,t,q)=>new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(Error('编码失败')),t,q));
+function script(srcs){return new Promise((ok,no)=>{let i=0;const nx=()=>{if(i>=srcs.length)return no(Error('载入失败'));const s=document.createElement('script');s.src=srcs[i++];s.onload=()=>ok(s.src);s.onerror=()=>{s.remove();nx()};document.head.append(s)};nx()})}
+let libP=null;
+const libs=()=>libP||(libP=(async()=>{const src=await script(PDFJS);pdfjsLib.GlobalWorkerOptions.workerSrc=src.replace(/pdf\.min\.js$/,'pdf.worker.min.js');if(!window.PDFLib)await script(PDFLIB)})().catch(e=>{libP=null;throw e}));
+const msg=(t,err)=>{$('msg').textContent=t||'';$('msg').className='note'+(err?' err':'')};
+
+let files=[],pages=[],seq=0,out=null;
+
+/* ---------- adding files ---------- */
+async function addFiles(list){
+  list=[...list].filter(Boolean);if(!list.length)return;
+  msg('读取中…');
+  try{await libs()}catch(e){msg('PDF 工具载入失败，请检查网络。',1);return}
+  for(const f of list){
+    const isPdf=f.type==='application/pdf'||/\.pdf$/i.test(f.name);
+    try{
+      const fid=files.length,color=COLORS[fid%COLORS.length];
+      if(isPdf){
+        const bytes=new Uint8Array(await f.arrayBuffer());
+        const doc=await pdfjsLib.getDocument({data:bytes.slice(),...DOCOPT}).promise;
+        files.push({name:f.name,kind:'pdf',bytes,doc,n:doc.numPages,color,size:f.size});
+        for(let i=0;i<doc.numPages;i++)pages.push({key:++seq,fid,idx:i,rot:0,sel:true});
+      }else{
+        const img=await loadImage(f);
+        files.push({name:f.name,kind:'img',...img,n:1,color,size:f.size});
+        pages.push({key:++seq,fid,idx:0,rot:0,sel:true});
+      }
+    }catch(e){msg(`「${f.name}」打不开：${e.message||e}`,1);continue}
+  }
+  if(!$('name').value&&files[0])$('name').value=files[0].name.replace(/\.[^.]+$/,'')+(files.length>1?'_合并':'_选页');
+  $('work').hidden=!pages.length;msg('');
+  render();
+}
+async function loadImage(f){
+  const url=URL.createObjectURL(f),im=new Image();
+  await new Promise((ok,no)=>{im.onload=ok;im.onerror=()=>no(Error('这个浏览器读不了这种图片（HEIC 请在 iPhone 上用，或先转成 JPG）'));im.src=url});
+  const w=im.naturalWidth,h=im.naturalHeight;let bytes,png=false;
+  if(f.type==='image/jpeg')bytes=new Uint8Array(await f.arrayBuffer());
+  else if(f.type==='image/png'){bytes=new Uint8Array(await f.arrayBuffer());png=true}
+  else{const c=cv(w,h),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(im,0,0);bytes=new Uint8Array(await (await blobOf(c,'image/jpeg',.92)).arrayBuffer())}
+  return{bytes,png,im,w,h};
+}
+
+/* ---------- drawing pages ---------- */
+const thumbCache=new Map();
+async function baseThumb(p){
+  const k=p.fid+':'+p.idx;if(thumbCache.has(k))return thumbCache.get(k);
+  const f=files[p.fid];let c;
+  if(f.kind==='pdf'){
+    const page=await f.doc.getPage(p.idx+1),vp=page.getViewport({scale:1}),s=220/Math.max(vp.width,vp.height),v=page.getViewport({scale:s});
+    c=cv(v.width,v.height);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+    await page.render({canvasContext:x,viewport:v,intent:'print'}).promise;
+  }else{const s=220/Math.max(f.w,f.h);c=cv(f.w*s,f.h*s);c.getContext('2d').drawImage(f.im,0,0,c.width,c.height)}
+  thumbCache.set(k,c);return c;
+}
+function rotated(src,rot){
+  if(!rot)return src;
+  const sw=rot%180?src.height:src.width,sh=rot%180?src.width:src.height,c=cv(sw,sh),x=c.getContext('2d');
+  x.translate(sw/2,sh/2);x.rotate(rot*Math.PI/180);x.drawImage(src,-src.width/2,-src.height/2);return c;
+}
+async function fillThumb(tile,p){
+  const c=rotated(await baseThumb(p),p.rot),th=tile.querySelector('.th');
+  const d=cv(c.width,c.height);d.getContext('2d').drawImage(c,0,0);th.replaceChildren(d);
+}
+function render(){
+  $('files').innerHTML=files.map((f,i)=>`<span><i style="background:${f.color}"></i>${f.name.replace(/</g,'&lt;')} · ${f.n} 页</span>`).join('')+`<span style="cursor:pointer" id="add-more">＋ 再加</span>`;
+  $('add-more').onclick=()=>$('f').click();
+  const g=$('grid'),have=new Map([...g.children].map(t=>[+t.dataset.key,t]));
+  const frag=document.createDocumentFragment();
+  pages.forEach((p,i)=>{
+    let t=have.get(p.key);
+    if(!t){t=document.createElement('div');t.className='tile';t.dataset.key=p.key;
+      t.innerHTML=`<div class="th"></div><span class="ck">✓</span><div class="tb"><button type="button" data-a="rot" aria-label="旋转">↻</button><button type="button" data-a="zoom" aria-label="放大看">🔍</button><button type="button" data-a="del" aria-label="拿掉这一页">✕</button></div><div class="ft"><i class="fc"></i><b></b><span></span></div>`;
+      fillThumb(t,p);}
+    t.classList.toggle('sel',p.sel);
+    const f=files[p.fid];t.querySelector('.fc').style.background=f.color;t.querySelector('.ft b').textContent=i+1;t.querySelector('.ft span').textContent=f.kind==='pdf'?`原第 ${p.idx+1} 页`:'照片';
+    frag.append(t);
+  });
+  g.replaceChildren(frag);
+  const n=pages.filter(p=>p.sel).length;$('cnt').textContent=`选了 ${n} / ${pages.length} 页`;
+  $('go').disabled=!n;
+  resetOut();schedule();
+}
+
+/* ---------- tile interactions: tap select, buttons, drag to reorder ---------- */
+let drag=null;
+$('grid').addEventListener('click',ev=>{
+  if(drag&&drag.moved)return;
+  const t=ev.target.closest('.tile');if(!t)return;const p=pages.find(q=>q.key===+t.dataset.key);
+  const a=ev.target.closest('[data-a]');
+  if(a){
+    if(a.dataset.a==='rot'){p.rot=(p.rot+90)%360;fillThumb(t,p);resetOut();schedule()}
+    if(a.dataset.a==='del'){pages=pages.filter(q=>q!==p);render();if(!pages.length){files=[];thumbCache.clear();$('work').hidden=true;$('name').value=''}}
+    if(a.dataset.a==='zoom')zoom(p);
+    return;
+  }
+  p.sel=!p.sel;render();
+});
+$('grid').addEventListener('pointerdown',ev=>{
+  const t=ev.target.closest('.tile');if(!t||ev.target.closest('[data-a]'))return;
+  drag={t,x:ev.clientX,y:ev.clientY,id:ev.pointerId,on:false,moved:false,timer:0};
+  if(ev.pointerType!=='mouse')drag.timer=setTimeout(()=>startDrag(ev),300);   // touch: press and hold first, so scrolling still works
+});
+function startDrag(ev){
+  if(!drag||drag.on)return;drag.on=true;drag.t.classList.add('drag');
+  const g=drag.t.cloneNode(true);g.classList.add('ghost');g.classList.remove('drag');document.body.append(g);drag.g=g;moveGhost(drag.lx??drag.x,drag.ly??drag.y);
+  try{drag.t.setPointerCapture(drag.id)}catch(_){}
+  if(navigator.vibrate)navigator.vibrate(10);
+}
+const moveGhost=(x,y)=>{if(drag&&drag.g){drag.g.style.left=x-55+'px';drag.g.style.top=y-70+'px'}};
+document.addEventListener('pointermove',ev=>{
+  if(!drag)return;drag.lx=ev.clientX;drag.ly=ev.clientY;
+  const dist=Math.hypot(ev.clientX-drag.x,ev.clientY-drag.y);
+  if(!drag.on){if(ev.pointerType==='mouse'&&dist>6)startDrag(ev);else if(dist>8){clearTimeout(drag.timer);drag=null}return}
+  ev.preventDefault();drag.moved=true;moveGhost(ev.clientX,ev.clientY);
+  const over=document.elementFromPoint(ev.clientX,ev.clientY);const t=over&&over.closest('.tile:not(.ghost)');
+  if(t&&t!==drag.t){const r=t.getBoundingClientRect(),after=ev.clientX>r.left+r.width/2;t.parentNode.insertBefore(drag.t,after?t.nextSibling:t)}
+  if(ev.clientY<60)scrollBy(0,-12);else if(ev.clientY>innerHeight-60)scrollBy(0,12);
+},{passive:false});
+document.addEventListener('touchmove',ev=>{if(drag&&drag.on)ev.preventDefault()},{passive:false});
+const endDrag=()=>{
+  if(!drag)return;clearTimeout(drag.timer);
+  if(drag.on){drag.t.classList.remove('drag');drag.g&&drag.g.remove();
+    const order=[...$('grid').children].map(t=>+t.dataset.key);pages.sort((a,b)=>order.indexOf(a.key)-order.indexOf(b.key));
+    const d=drag;setTimeout(()=>{if(drag===d)drag=null},0);render();return}
+  drag=null;
+};
+document.addEventListener('pointerup',endDrag);document.addEventListener('pointercancel',endDrag);
+$('grid').addEventListener('contextmenu',ev=>{if(ev.target.closest('.tile'))ev.preventDefault()});
+
+async function zoom(p){
+  const c=rotated(await renderPage(p,110,false),0),bk=document.createElement('div');bk.className='pv';
+  bk.innerHTML='<button class="x" type="button" aria-label="关闭">✕</button>';bk.prepend(c);document.body.append(bk);
+  bk.onclick=e=>{if(e.target===bk||e.target.closest('.x'))bk.remove()};
+}
+
+/* ---------- render a page at a dpi, rotation applied ---------- */
+async function renderPage(p,dpi){
+  const f=files[p.fid];
+  if(f.kind==='pdf'){
+    const page=await f.doc.getPage(p.idx+1);let vp=page.getViewport({scale:dpi/72,rotation:(page.rotate+p.rot)%360});
+    const m=Math.sqrt(14e6/(vp.width*vp.height));if(m<1)vp=page.getViewport({scale:dpi/72*m,rotation:(page.rotate+p.rot)%360});
+    const c=cv(vp.width,vp.height),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+    await page.render({canvasContext:x,viewport:vp,intent:'print'}).promise;page.cleanup();return c;
+  }
+  const pt=imgPt(f),s=Math.min(1,dpi/72*Math.max(pt.w,pt.h)/Math.max(f.w,f.h)),c=cv(f.w*s,f.h*s);
+  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(f.im,0,0,c.width,c.height);return rotated(c,p.rot);
+}
+const imgPt=f=>{const s=842/Math.max(f.w,f.h);return{w:f.w*s,h:f.h*s}};   // a photo becomes a page whose long side is A4 long side
+
+/* ---------- building ---------- */
+async function buildOriginal(sel,onp){
+  const o=await PDFLib.PDFDocument.create(),cache=new Map();
+  for(let k=0;k<sel.length;k++){
+    const p=sel[k],f=files[p.fid];
+    if(f.kind==='pdf'){
+      if(!cache.has(p.fid))cache.set(p.fid,await PDFLib.PDFDocument.load(f.bytes,{ignoreEncryption:true}));
+      const[cp]=await o.copyPages(cache.get(p.fid),[p.idx]);cp.setRotation(PDFLib.degrees((cp.getRotation().angle+p.rot)%360));o.addPage(cp);
+    }else{
+      const img=f.png?await o.embedPng(f.bytes):await o.embedJpg(f.bytes),pt=imgPt(f),pg=o.addPage([pt.w,pt.h]);
+      pg.drawImage(img,{x:0,y:0,width:pt.w,height:pt.h});if(p.rot)pg.setRotation(PDFLib.degrees(p.rot));
+    }
+    onp&&onp((k+1)/sel.length);
+  }
+  return o.save({useObjectStreams:true});
+}
+async function buildCompressed(sel,L,onp){
+  const o=await PDFLib.PDFDocument.create();
+  for(let k=0;k<sel.length;k++){
+    const p=sel[k],f=files[p.fid],c=await renderPage(p,L.d);
+    let w,h;
+    if(f.kind==='pdf'){const page=await f.doc.getPage(p.idx+1),v=page.getViewport({scale:1,rotation:(page.rotate+p.rot)%360});w=v.width;h=v.height}
+    else{const pt=imgPt(f);[w,h]=p.rot%180?[pt.h,pt.w]:[pt.w,pt.h]}
+    const img=await o.embedJpg(new Uint8Array(await (await blobOf(c,'image/jpeg',L.q)).arrayBuffer()));
+    o.addPage([w,h]).drawImage(img,{x:0,y:0,width:w,height:h});c.width=c.height=0;
+    onp&&onp((k+1)/sel.length);await new Promise(r=>setTimeout(r,0));
+  }
+  return o.save({useObjectStreams:true});
+}
+
+/* ---------- size preview ---------- */
+let estT=0,estGen=0;
+const sigOf=()=>pages.filter(p=>p.sel).map(p=>p.fid+'.'+p.idx+'.'+p.rot).join(',');
+function schedule(){clearTimeout(estT);$('s-orig').textContent='计算中…';$('s-cmp').textContent='计算中…';estT=setTimeout(estimate,500)}
+async function estimate(){
+  const g=++estGen,sel=pages.filter(p=>p.sel);
+  $('l-lv').hidden=$('l-both').hidden=$('k-cmp').hidden=!$('cmp').checked;
+  $('k-orig').classList.toggle('hi',!$('cmp').checked||$('both').checked);$('k-cmp').classList.toggle('hi',$('cmp').checked);
+  $('k-orig').style.opacity=$('cmp').checked&&!$('both').checked?.5:1;
+  if(!sel.length){$('s-orig').textContent=$('s-cmp').textContent='–';$('s-note').textContent='';return}
+  try{
+    const b=await buildOriginal(sel);if(g!==estGen)return;
+    const orig=b.length;$('s-orig').textContent=fmt(orig);
+    let note=`${sel.length} 页。`;
+    if($('cmp').checked){
+      const L=LV[$('lv').value],idx=[...new Set([0,sel.length>>1,sel.length-1])];let tot=0;
+      for(const i of idx){const c=await renderPage(sel[i],L.d);tot+=(await blobOf(c,'image/jpeg',L.q)).size;c.width=c.height=0;if(g!==estGen)return}
+      const est=Math.round((tot/idx.length*sel.length+1500+sel.length*350)*1.1);
+      $('s-cmp').textContent='约 '+fmt(est);
+      note+=est>=orig?' 压缩后不会比较小（原本已经很省），建议只存原质量。':` 压缩后约小 ${Math.round((1-est/orig)*100)}%；压缩会把每页变成图片，文字不能再选取或搜索。`;
+    }
+    $('s-note').textContent=note;
+  }catch(e){if(g===estGen)$('s-orig').textContent='算不出'}
+}
+
+/* ---------- make, then save / share ---------- */
+function resetOut(){out=null;$('res').hidden=true}
+$('go').onclick=async()=>{
+  const sel=pages.filter(p=>p.sel);if(!sel.length)return;
+  const base=($('name').value.trim()||'document').replace(/[\\/:*?"<>|]+/g,'_'),cmp=$('cmp').checked,both=!cmp||$('both').checked;
+  $('go').disabled=true;$('bar').hidden=false;msg('');resetOut();
+  const prog=(x,t)=>{$('bari').style.width=Math.round(x*100)+'%';$('pt').textContent=t||''};
+  try{
+    const files_=[];
+    if(both){prog(0,'原质量…');const b=await buildOriginal(sel,x=>prog(cmp?x/2:x,'原质量…'));files_.push(new File([b],base+'.pdf',{type:'application/pdf'}))}
+    if(cmp){const b=await buildCompressed(sel,LV[$('lv').value],x=>prog(both?.5+x/2:x,'压缩中…'));files_.push(new File([b],base+(both?'_小.pdf':'.pdf'),{type:'application/pdf'}))}
+    out=files_;
+    $('outs').innerHTML=out.map(f=>`<li>${f.name.replace(/</g,'&lt;')} — <b>${fmt(f.size)}</b></li>`).join('');
+    $('res').hidden=false;$('res').scrollIntoView({behavior:'smooth',block:'nearest'});
+    $('save').textContent=PHONE&&navigator.canShare&&navigator.canShare({files:out})?'储存 / 分享':(out.length>1?'下载两份':'下载');
+  }catch(e){msg('做不出来：'+(e.message||e),1)}
+  finally{$('go').disabled=false;$('bar').hidden=true;$('pt').textContent=''}
+};
+$('save').onclick=async()=>{
+  if(!out)return;
+  if(PHONE&&navigator.canShare&&navigator.canShare({files:out})){try{await navigator.share({files:out});return}catch(e){if(e&&e.name==='AbortError')return}}
+  for(const f of out){const a=document.createElement('a'),u=URL.createObjectURL(f);a.href=u;a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);await new Promise(r=>setTimeout(r,400))}
+};
+
+/* ---------- inputs ---------- */
+$('f').addEventListener('change',()=>{const l=[...$('f').files];$('f').value='';addFiles(l)});
+$('all').onclick=()=>{pages.forEach(p=>p.sel=true);render()};
+$('none').onclick=()=>{pages.forEach(p=>p.sel=false);render()};
+$('inv').onclick=()=>{pages.forEach(p=>p.sel=!p.sel);render()};
+for(const id of['cmp','lv','both'])$(id).addEventListener('change',()=>{resetOut();schedule()});
+const drop=$('drop');
+for(const t of['dragenter','dragover'])document.addEventListener(t,e=>{if(e.dataTransfer&&[...e.dataTransfer.types].includes('Files')){e.preventDefault();drop.classList.add('over')}});
+document.addEventListener('dragleave',e=>{if(!e.relatedTarget)drop.classList.remove('over')});
+document.addEventListener('drop',e=>{if(!e.dataTransfer||!e.dataTransfer.files.length)return;e.preventDefault();drop.classList.remove('over');addFiles(e.dataTransfer.files)});
+</script>
+</body>
+</html>
