@@ -82,6 +82,8 @@
   height:44px;padding:0 16px;border:0;border-radius:999px;background:#c8371e;color:#fff;font:600 15px/1 -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;
   box-shadow:0 6px 20px rgba(0,0,0,.3);cursor:pointer;touch-action:manipulation}
 .msnav-sh svg{width:18px;height:18px}
+.msnav-sh{transition:opacity .6s,transform .6s}
+.msnav-sh.idle{opacity:0;transform:translateY(10px);pointer-events:none}
 .msnav-sh:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .msnav-tt{position:fixed;z-index:36;left:50%;bottom:calc(68px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:calc(100vw - 24px);padding:9px 14px;border-radius:10px;
   background:#1c1a18;color:#ece8e2;font:14px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.35);transition:opacity .25s}
@@ -134,6 +136,14 @@
       // room at the bottom so the button never sits on the last lines
       const pb = parseFloat(getComputedStyle(document.body).paddingBottom) || 0;
       if (pb < 72) document.body.style.paddingBottom = '72px';
+      // shown while scrolling, fades out once the page has been still for a moment, so it doesn't cover anything
+      let idleT = 0;
+      const wake = () => { sh.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => { if (document.activeElement !== sh) sh.classList.add('idle'); }, 2500); };
+      addEventListener('scroll', wake, {passive: true});
+      addEventListener('wheel', wake, {passive: true});
+      addEventListener('touchmove', wake, {passive: true});
+      sh.addEventListener('focus', wake); sh.addEventListener('blur', wake);
+      wake();
       let ttT = 0;
       const toast = t => { tt.textContent = t; tt.hidden = false; clearTimeout(ttT); ttT = setTimeout(() => tt.hidden = true, 2200); };
       const link = () => {
