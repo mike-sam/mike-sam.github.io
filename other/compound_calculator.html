@@ -34,9 +34,9 @@ input:focus{outline:2px solid var(--acc);outline-offset:1px}
 #mini .row{max-width:760px;margin:0 auto;display:grid;grid-template-columns:1.35fr .8fr .8fr .9fr;gap:6px}
 #mini label{gap:1px;font-size:11px;line-height:1.3}
 #mini input{font-size:16px;padding:5px 7px;border-radius:8px}
-#mini .tot{max-width:760px;margin:3px auto 0;font-size:12px;color:var(--mut);display:flex;justify-content:space-between;gap:8px}
-#mini .tot b{color:var(--ink);font-variant-numeric:tabular-nums}
-@media (max-width:340px){#mini label span{display:none}}
+#mini .hd{max-width:760px;margin:0 auto 3px;font-size:12px;color:var(--mut);display:flex;justify-content:space-between;align-items:baseline;gap:8px;white-space:nowrap}
+#mini .hd>b{font-size:13px;color:var(--ink)}#mini .hd span{overflow:hidden;text-overflow:ellipsis}
+#mini .hd span b{color:var(--ink);font-variant-numeric:tabular-nums}
 details summary{cursor:pointer;color:var(--mut);font-size:14px}
 .tw{max-height:60vh;overflow:auto;margin-top:8px}
 table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
@@ -52,13 +52,13 @@ tr.stop td{border-bottom:2px dashed var(--mut)}
 </head>
 <body>
 <div id="mini" aria-hidden="true" data-noremember>
+  <div class="hd"><b>简易复利计算机</b><span>总额 <b id="m-total"></b> · 利息 <b id="m-int"></b></span></div>
   <div class="row">
     <label>每年存<input type="number" inputmode="decimal" data-for="annualContribution" tabindex="-1"></label>
     <label>存几年<input type="number" inputmode="numeric" data-for="fixedYears" tabindex="-1"></label>
     <label>共几年<input type="number" inputmode="numeric" data-for="totalYears" tabindex="-1"></label>
     <label>利率 %<input type="number" inputmode="decimal" step="0.01" data-for="interestRate" tabindex="-1"></label>
   </div>
-  <div class="tot"><span>最后总额 <b id="m-total"></b></span><span>利息 <b id="m-int"></b></span></div>
 </div>
 <main>
 <h1>简易复利计算机</h1>
