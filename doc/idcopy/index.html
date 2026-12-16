@@ -9,6 +9,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#151412,#ece8e2);--mut:light-dark(#625d56,#a8a198);--pan:light-dark(#fff,#24211e);--line:light-dark(#cdc7be,#3b3631);--acc:#c8371e}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
+html,body{overscroll-behavior-y:none}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;-webkit-text-size-adjust:100%}
 main{max-width:900px;margin:0 auto;padding:14px 12px 60px}
 h1{font-size:22px;margin:4px 0 2px}h2{font-size:17px;margin:0 0 10px}
@@ -35,7 +36,8 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
 .ed canvas{display:block;width:100%;height:auto;border-radius:6px}
 .ed svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .ed polygon{fill:rgba(200,55,30,.12);stroke:#fff;stroke-width:2;vector-effect:non-scaling-stroke;filter:drop-shadow(0 0 2px #000)}
-.ed circle{touch-action:none;fill:#c8371e;stroke:#fff;stroke-width:2;vector-effect:non-scaling-stroke;cursor:grab}
+.ed .hit{fill:transparent;stroke:none;filter:none;touch-action:none}
+.ed circle:not(.hit){touch-action:none;fill:#c8371e;stroke:#fff;stroke-width:2;vector-effect:non-scaling-stroke;cursor:grab}
 .pair{display:grid;grid-template-columns:1.4fr 1fr;gap:12px;align-items:start}
 @media(max-width:600px){.pair{grid-template-columns:1fr}}
 .outv canvas{display:block;width:100%;height:auto;border-radius:6px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.3)}
@@ -69,7 +71,7 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
     <label>盖在<select id="wmWhere"><option value="card">每张证件上</option><option value="page">整页</option></select></label>
     <label>样式<select id="wmS"><option value="diag">中间斜字</option><option value="tile">重复铺满</option><option value="corner" selected>角落斜条</option><option value="horiz">中间横字</option></select></label>
     <label>大小<select id="wmZ"><option value=".7">小</option><option value="1" selected>中</option><option value="1.4">大</option><option value="1.8">特大</option></select></label>
-    <label>深浅<select id="wmA"><option value=".22">淡</option><option value=".38">中</option><option value=".6">深</option><option value=".9" selected>实色</option></select></label>
+    <label>透明度 <span id="wmAv">90%</span><input type="range" id="wmA" min="5" max="100" step="5" value="90" style="accent-color:var(--acc);min-height:32px"></label>
     <label>颜色<select id="wmC"><option value="60,60,60">灰黑</option><option value="200,40,30">红</option><option value="30,70,170">蓝</option></select></label>
   </div>
   <p class="note">交证件副本给别人时写上用途和日期，别人就很难拿去做别的事。</p>
@@ -148,7 +150,8 @@ function wire(el,s){
   el.querySelector('.re').onclick=()=>{s.src=null;s.out=null;s.quad=null;renderSlots();drawA4()};
   // dragging the corners
   const ed=el.querySelector('.ed'),svg=el.querySelector('svg');let k=-1;
-  svg.addEventListener('pointerdown',e=>{const c=e.target.closest('circle');if(!c)return;k=+c.dataset.k;svg.setPointerCapture(e.pointerId);e.preventDefault()});
+  svg.addEventListener('touchstart',e=>{if(e.target.closest('[data-k]'))e.preventDefault()},{passive:false});
+  svg.addEventListener('pointerdown',e=>{const c=e.target.closest('[data-k]');if(!c)return;k=+c.dataset.k;svg.setPointerCapture(e.pointerId);e.preventDefault()});
   svg.addEventListener('pointermove',e=>{if(k<0)return;const r=ed.getBoundingClientRect(),W=s.src.width,H=s.src.height;
     s.quad[k]=[Math.max(0,Math.min(W,(e.clientX-r.left)/r.width*W)),Math.max(0,Math.min(H,(e.clientY-r.top)/r.height*H))];drawEditor(s)});
   svg.addEventListener('touchmove',e=>{if(k>=0)e.preventDefault()},{passive:false});  // iOS: dragging a corner must not scroll the page
@@ -258,7 +261,7 @@ function drawEditor(s){
   if(c.width!==s.src.width||c.height!==s.src.height){c.width=s.src.width;c.height=s.src.height;c.getContext('2d').drawImage(s.src,0,0)}
   el.querySelector('.ed').style.maxWidth=`calc(50vh * ${s.src.width/s.src.height})`;
   const svg=el.querySelector('svg'),r=Math.max(s.src.width,s.src.height)*.022;svg.setAttribute('viewBox',`0 0 ${s.src.width} ${s.src.height}`);svg.setAttribute('preserveAspectRatio','none');
-  svg.innerHTML=`<polygon points="${s.quad.map(p=>p.join(',')).join(' ')}"/>`+s.quad.map((p,i)=>`<circle data-k="${i}" cx="${p[0]}" cy="${p[1]}" r="${r}"/>`).join('');
+  svg.innerHTML=`<polygon points="${s.quad.map(p=>p.join(',')).join(' ')}"/>`+s.quad.map((p,i)=>`<g data-k="${i}"><circle class="hit" cx="${p[0]}" cy="${p[1]}" r="${r*3}"/><circle cx="${p[0]}" cy="${p[1]}" r="${r}"/></g>`).join('');
 }
 
 /* ---------- A4 layout ---------- */
@@ -274,7 +277,7 @@ function wmImg(text,ptPx,angle){
   const c=cv_(W,H),x=c.getContext('2d');x.translate(c.width/2,c.height/2);x.rotate(-a);x.font=font;x.textAlign='center';x.textBaseline='middle';
   x.fillStyle=`rgba(${$('wmC').value},${$('wmA').value})`;x.fillText(text,0,0);return c;
 }
-const wmOpts=()=>({text:$('wm').value,style:$('wmS').value,alpha:+$('wmA').value,color:$('wmC').value,size:+$('wmZ').value});
+const wmOpts=()=>({text:$('wm').value,style:$('wmS').value,alpha:+$('wmA').value/100,color:$('wmC').value,size:+$('wmZ').value});
 function grayOf(c){if(!$('gray').checked)return c;const o=cv_(c.width,c.height),x=o.getContext('2d');x.filter='grayscale(1)';x.drawImage(c,0,0);return o}
 // paint the whole page onto a canvas at pxPerMm
 function paint(ctx,k){
@@ -312,8 +315,9 @@ $('save').onclick=async()=>{
 for(const b of document.querySelectorAll('[data-add]'))b.onclick=()=>{const t=b.dataset.add;if(t==='pair'){const n=slots.filter(s=>s.type==='id').length/2+1|0;addSlot('id',`证件 ${n} 正面`);addSlot('id',`证件 ${n} 反面`)}else addSlot(t,SIZES[t].name.split('（')[0]);renderSlots();drawA4()};
 document.addEventListener('paste',e=>{const it=[...(e.clipboardData&&e.clipboardData.items||[])].find(x=>x.kind==='file');if(!it)return;const f=it.getAsFile(),s=slots.find(q=>!q.src);if(f&&s){e.preventDefault();load(s,f)}});
 for(const id of['margin','gap','wm'])$(id).addEventListener('input',drawA4);
-for(const id of['lines','gray','wmWhere','wmA','wmC','wmS','wmZ'])$(id).addEventListener('change',drawA4);
+for(const id of['lines','gray','wmWhere','wmC','wmS','wmZ'])$(id).addEventListener('change',drawA4);
 renderSlots();drawA4();
+$('wmA').addEventListener('input',()=>{$('wmAv').textContent=$('wmA').value+'%';drawA4()});
 </script>
 </body>
 </html>

@@ -9,6 +9,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#151412,#ece8e2);--mut:light-dark(#625d56,#a8a198);--pan:light-dark(#fff,#24211e);--line:light-dark(#cdc7be,#3b3631);--acc:#c8371e;--good:light-dark(#2f7d4a,#6cc48b)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
+html,body{overscroll-behavior-y:none}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;-webkit-text-size-adjust:100%;padding-bottom:40px}
 main{max-width:960px;margin:0 auto;padding:14px 12px 40px}
 h1{font-size:22px;margin:4px 0 2px}h2{font-size:17px;margin:0 0 10px}
@@ -101,7 +102,7 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
     <label>水印文字（不填就没有）<input type="text" id="wm" placeholder="例如：只供申请贷款用" autocomplete="off"></label>
     <label class="wmx" hidden>样式<select id="wmS"><option value="diag">中间斜字</option><option value="tile">重复铺满</option><option value="corner">角落斜条</option><option value="horiz">中间横字</option></select></label>
     <label class="wmx" hidden>大小<select id="wmZ"><option value=".7">小</option><option value="1" selected>中</option><option value="1.4">大</option><option value="1.8">特大</option></select></label>
-    <label class="wmx" hidden>深浅<select id="wmA"><option value=".18">淡</option><option value=".32" selected>中</option><option value=".55">深</option><option value=".9">实色</option></select></label>
+    <label class="wmx" hidden>透明度 <span id="wmAv">30%</span><input type="range" id="wmA" min="5" max="100" step="5" value="30" style="accent-color:var(--acc);min-height:32px"></label>
     <label class="wmx" hidden>颜色<select id="wmC"><option value="60,60,60">灰黑</option><option value="200,40,30">红</option><option value="30,70,170">蓝</option></select></label>
   </div>
   <div class="wmpv" id="pvBox" style="margin-top:12px;display:flex;gap:12px;align-items:center"><canvas id="pv1" style="width:120px;height:auto;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35);cursor:zoom-in"></canvas><span class="note" style="margin:0">第 1 页的样子（页码、水印）<br>点一下放大</span></div>
@@ -311,7 +312,7 @@ function overlays(n,total,W,H){   // what to draw on a page seen upright as W×H
   }
   return L;
 }
-const wmOpts=()=>({text:$('wm').value,style:$('wmS').value,alpha:+$('wmA').value,color:$('wmC').value,size:+$('wmZ').value});
+const wmOpts=()=>({text:$('wm').value,style:$('wmS').value,alpha:+$('wmA').value/100,color:$('wmC').value,size:+$('wmZ').value});
 async function stampPdfPage(o,pg,n,total,cache){
   const rot=((pg.getRotation().angle%360)+360)%360,{width:w,height:h}=pg.getSize(),[W,H]=rot%180?[h,w]:[w,h];
   const map=(vx,vy)=>rot===90?[w-vy,vx]:rot===180?[w-vx,h-vy]:rot===270?[vy,h-vx]:[vx,vy];
@@ -457,13 +458,14 @@ $('all').onclick=()=>{pages.forEach(p=>p.sel=true);render()};
 $('none').onclick=()=>{pages.forEach(p=>p.sel=false);render()};
 $('inv').onclick=()=>{pages.forEach(p=>p.sel=!p.sel);render()};
 $('blank').onclick=()=>{pages.push({key:++seq,blank:true,fid:null,idx:0,rot:0,sel:true});render();setTimeout(()=>$('grid').lastElementChild.scrollIntoView({behavior:'smooth',block:'center'}),50)};
-for(const id of['cmp','lv','both','mode','pn','pnPos','pnFmt','wmA','wmS','wmZ','wmC'])$(id).addEventListener('change',()=>{syncOpts();resetOut();schedule()});
+for(const id of['cmp','lv','both','mode','pn','pnPos','pnFmt','wmS','wmZ','wmC'])$(id).addEventListener('change',()=>{syncOpts();resetOut();schedule()});
 for(const id of['pnStart','wm'])$(id).addEventListener('input',()=>{syncOpts();resetOut();schedule()});
 function syncOpts(){for(const e of document.querySelectorAll('.pnx'))e.hidden=!$('pn').checked;for(const e of document.querySelectorAll('.wmx'))e.hidden=!$('wm').value.trim()}
 const drop=$('drop');
 for(const t of['dragenter','dragover'])document.addEventListener(t,e=>{if(e.dataTransfer&&[...e.dataTransfer.types].includes('Files')){e.preventDefault();drop.classList.add('over')}});
 document.addEventListener('dragleave',e=>{if(!e.relatedTarget)drop.classList.remove('over')});
 document.addEventListener('drop',e=>{if(!e.dataTransfer||!e.dataTransfer.files.length)return;e.preventDefault();drop.classList.remove('over');addFiles(e.dataTransfer.files)});
+$('wmA').addEventListener('input',()=>{$('wmAv').textContent=$('wmA').value+'%';resetOut();schedule()});
 </script>
 </body>
 </html>
