@@ -56,11 +56,13 @@
   }
 
   const css = `
-.msnav{position:relative;z-index:30;flex:none;display:flex;align-items:center;gap:4px;box-sizing:border-box;width:auto;height:44px;padding:0 6px 0 4px;
+.msnav{position:sticky;top:0;z-index:30;transition:transform .25s,box-shadow .25s;flex:none;display:flex;align-items:center;gap:4px;box-sizing:border-box;width:auto;height:44px;padding:0 6px 0 4px;
   padding-left:max(4px,env(safe-area-inset-left));padding-right:max(6px,env(safe-area-inset-right));
   background:#1c1a18;color:#ece8e2;font:14px/1.2 -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;
   -webkit-text-size-adjust:100%;text-align:left;letter-spacing:normal}
 .msnav *{box-sizing:border-box}
+.msnav.msnav-up{transform:translateY(-110%)}
+.msnav.msnav-stuck{box-shadow:0 4px 14px rgba(0,0,0,.35)}
 .msnav a{flex:none;min-width:auto;color:inherit;text-decoration:none;display:inline-flex;align-items:center;white-space:nowrap;min-height:34px;padding:0 12px;border-radius:999px;touch-action:manipulation}
 .msnav a:hover{background:rgba(255,255,255,.1)}
 .msnav a:focus-visible{outline:2px solid #e8674f;outline-offset:1px}
@@ -160,6 +162,25 @@
         try { await navigator.clipboard.writeText(url); toast('链接已复制，打开就是现在这些数字'); }
         catch (_) { prompt('复制这个链接：', url); }
       };
+    }
+
+    // hides while scrolling down, comes back (pinned to the top) when scrolling up, back in place at the very top.
+    // Pages with their own pinned bar read --msnav-top to sit under it.
+    {
+      let lastY = scrollY, up = false;
+      const setTop = () => document.documentElement.style.setProperty('--msnav-top', (!up && scrollY > 0 ? nav.offsetHeight : 0) + 'px');
+      const onScroll = () => {
+        const y = scrollY;
+        if (y <= nav.offsetHeight) up = false;
+        else if (y > lastY + 6 && menu.hidden) up = true;
+        else if (y < lastY - 6) up = false;
+        nav.classList.toggle('msnav-up', up);
+        nav.classList.toggle('msnav-stuck', !up && y > nav.offsetHeight);
+        if (Math.abs(y - lastY) > 6 || y <= nav.offsetHeight) lastY = y;
+        setTop();
+      };
+      addEventListener('scroll', onScroll, {passive: true});
+      setTop();
     }
 
     const cur = nav.querySelector('.msnav-s [aria-current]');

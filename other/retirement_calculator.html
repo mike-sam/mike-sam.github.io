@@ -48,7 +48,7 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
 .vm button{font:inherit;font-size:13px;color:inherit;background:none;border:0;padding:5px 12px;cursor:pointer}
 .vm button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 /* compact copy of the inputs, pinned to the top once the real ones scroll away */
-#mini{position:fixed;top:0;left:0;right:0;z-index:40;background:color-mix(in srgb,var(--pan) 94%,transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);box-shadow:0 4px 14px rgba(0,0,0,.18);padding:6px max(10px,env(safe-area-inset-right)) 7px max(10px,env(safe-area-inset-left));transform:translateY(-110%);transition:transform .2s;visibility:hidden}
+#mini{position:fixed;top:var(--msnav-top,0px);left:0;right:0;z-index:40;background:color-mix(in srgb,var(--pan) 94%,transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);box-shadow:0 4px 14px rgba(0,0,0,.18);padding:6px max(10px,env(safe-area-inset-right)) 7px max(10px,env(safe-area-inset-left));transform:translateY(-110%);transition:transform .2s,top .25s;visibility:hidden}
 #mini.on{transform:none;visibility:visible}
 #mini .row{max-width:760px;margin:0 auto;display:grid;grid-template-columns:1.4fr .8fr .8fr .85fr;gap:6px}
 #mini label{gap:1px;font-size:11px;line-height:1.3}
