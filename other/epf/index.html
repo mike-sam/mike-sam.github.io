@@ -6,6 +6,17 @@
 <title>EPF / CPF 退休估算：55 岁时户口有多少、够用几年</title>
 <meta name="nav-title" content="EPF / CPF">
 <link rel="stylesheet" href="/other/lib/base.css?v=3">
+<style>
+.dnw{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:10px 0}
+.dnw svg{flex:none}
+.dnl{display:grid;gap:6px;font-size:14px;min-width:0}
+.dnl div{display:flex;align-items:center;gap:8px}
+.dnl i{width:10px;height:10px;border-radius:3px;flex:none}
+.dnl b{font-variant-numeric:tabular-nums}
+.dnt{width:100%;border-collapse:collapse;font-size:13px;margin:6px 0 4px;font-variant-numeric:tabular-nums}
+.dnt th,.dnt td{padding:4px 6px;border-bottom:1px solid var(--line);text-align:right}
+.dnt th:first-child,.dnt td:first-child{text-align:left}
+</style>
 </head>
 <body>
 <main>
@@ -101,6 +112,7 @@
 
 <div id="epf-acc" hidden>
   <p>2024 年 5 月 11 日起，每月的供款分进三个户口：</p>
+  <div data-dn="epf"></div>
   <ul>
     <li><b>Akaun Persaraan（75%）退休户口</b>：养老用，基本上要到 <b>55 岁</b>才能领；55 岁起可以一次过、分次或每月领。55 岁前只有永久离开马来西亚、身体或精神上无法工作、或去世才能提早领。</li>
     <li><b>Akaun Sejahtera（15%）生活户口</b>：人生大事可以领：买房 / 建房、减少或还清房贷、每月房贷供款、自己或孩子的教育、严重疾病医药、朝圣，或满 50 岁领一部分。</li>
@@ -124,6 +136,7 @@
 </div>
 <div id="cpf-acc" hidden>
   <p>公民和 PR 每月的供款分进几个户口；年纪越大，进 OA 的越少，进 SA / RA 和 MA 的越多：</p>
+  <div data-dn="cpf"></div>
   <ul>
     <li><b>OA 普通户口</b>：买组屋 / 私宅、付房贷、本地大学学费、投资（CPFIS）、家人保险；利息约 2.5%。</li>
     <li><b>SA 特别户口</b>：养老用，55 岁前不能拿出来；利息约 4%。<b>55 岁时关闭</b>，钱转进 RA。</li>
@@ -160,6 +173,25 @@ const num=(id,d)=>{const v=parseFloat($(id).value);return isFinite(v)?v:d};
 const avg=MY.epfDividends.slice(0,5).reduce((s,d)=>s+d[1],0)/5;
 $('hist').innerHTML=`过去的股息：${MY.epfDividends.map(([y,d])=>`${y} 年 ${d.toFixed(2)}%`).join('、')}。最近 5 年平均 ${avg.toFixed(2)}%。未来不一定一样，保守一点用 5%–5.5%。`;
 let rows=[],rows2=[];
+/* Donut: parts [{name, v, color}], centre label; slices separated by a 2px surface gap */
+function donut(parts,centre,fmt){
+  const tot=parts.reduce((a,p)=>a+Math.max(0,p.v),0)||1,R=52,C=2*Math.PI*R,gap=parts.filter(p=>p.v>0).length>1?2:0;
+  let off=0,arcs='';
+  for(const p of parts){const len=Math.max(0,p.v)/tot*C;if(len>0)arcs+=`<circle r="${R}" cx="70" cy="70" fill="none" stroke="${p.color}" stroke-width="22" stroke-dasharray="${Math.max(0,len-gap)} ${C}" stroke-dashoffset="${-off}" transform="rotate(-90 70 70)"><title>${p.name}</title></circle>`;off+=len}
+  const ctr=centre?`<text x="70" y="66" text-anchor="middle" font-size="11" fill="var(--mut)">${centre[0]}</text><text x="70" y="84" text-anchor="middle" font-size="15" font-weight="700" fill="var(--ink)">${centre[1]}</text>`:'';
+  const leg=parts.map(p=>`<div><i style="background:${p.color}"></i><span>${p.name}</span><b>${fmt?fmt(p.v,tot):Math.round(p.v/tot*100)+'%'}</b></div>`).join('');
+  return `<div class="dnw"><svg viewBox="0 0 140 140" width="140" height="140" role="img" aria-label="${parts.map(p=>p.name+' '+Math.round(p.v/tot*100)+'%').join('，')}">${arcs}${ctr}</svg><div class="dnl">${leg}</div></div>`;
+}
+const DC={OA:'var(--c-p)',SA:'var(--c-i)',MA:'var(--c-n)'};
+function fillSheets(){
+  document.querySelector('[data-dn=epf]').innerHTML=donut([{name:'Persaraan 退休',v:75,color:'var(--c-i)'},{name:'Sejahtera 生活',v:15,color:'var(--c-p)'},{name:'Fleksibel 灵活',v:10,color:'var(--c-n)'}],['每月供款','100%']);
+  const a=CPF.alloc[0];
+  const band=['35 岁以下','35–45','45–50','50–55','55–60','60–65','65–70','70 以上'];
+  document.querySelector('[data-dn=cpf]').innerHTML=donut([{name:'OA 普通',v:a[2],color:DC.OA},{name:'SA 特别',v:a[3],color:DC.SA},{name:'MA 保健',v:a[4],color:DC.MA}],['35 岁以下','月薪 37%'],(v)=>Math.round(v*1000)/10+'%')
+    +'<table class="dnt"><tr><th>年龄</th><th>共</th><th>OA</th><th>SA / RA</th><th>MA</th></tr>'
+    +CPF.alloc.map((r,i)=>`<tr><td>${band[i]}</td><td>${+(r[1]*100).toFixed(1)}%</td><td>${+(r[2]*100).toFixed(1)}%</td><td>${+(r[3]*100).toFixed(1)}%</td><td>${+(r[4]*100).toFixed(1)}%</td></tr>`).join('')+'</table>'
+    +'<p class="note" style="margin:0">占月薪的百分比（员工 + 老板合计），月薪超过 S$8,000 的部分不用供。</p>';
+}
 /* ---------- CPF (Singapore): citizens / PR from the 3rd year; 2026 rates and allocations, approximate ---------- */
 const CPF={owCeil:8000,bhs:79000,frs2026:220400,life2026:1750,
   // [up to age, total, to OA, to SA (RA from 55), to MA] as a share of the wage
@@ -186,7 +218,7 @@ function cpfCalc(){
   const tot=OA+SA+MA+RA,rm=v=>fx?`（约 RM ${money(v*fx)}）`:'';
   $('c-big').innerHTML=`${to} 岁时 CPF 大约有 <b>S$ ${money(tot)}</b> <small style="font-size:13px;color:var(--mut)">${rm(tot)}</small>`;
   const rows=[['OA 普通户口',OA,'var(--c-p)']];if(to<=55)rows.push(['SA 特别户口',SA,'var(--c-i)']);else rows.push(['RA 退休户口',RA,'var(--c-i)']);rows.push(['MA 保健储蓄',MA,'var(--c-n)']);
-  $('c-acc').innerHTML=rows.map(([k,v,c])=>`<div class="kv"><span><i class="sw" style="background:${c}"></i>${k}</span><b>${money(v)}</b></div>`).join('');
+  $('c-acc').innerHTML=donut(rows.map(([k,v,c])=>({name:k,v,color:c})),[to+' 岁','S$ '+money(tot)],v=>money(v));
   $('c-55').innerHTML=r55?`55 岁时：SA 和 OA 拨进 RA 共 S$${money(r55.RA)}（那年的全额退休存款约 S$${money(r55.frs)}${r55.RA<r55.frs-1?'，还没存满':''}）；剩下 S$${money(r55.left)} 可以领出来（至少可以领 S$5,000）。65 岁起 CPF LIFE 大约每月 S$${money(CPF.life2026*r55.RA/r55.frs)}（以今天的钱算），实际看领取时的计划。`
     :(to<55?'把“算到几岁”调到 55 以上，会显示 55 岁时多少进 RA、多少可以领。':'');
   const S=[{name:'OA',color:'var(--c-p)',values:sOA},{name:'SA',color:'var(--c-i)',values:sSA},{name:'MA',color:'var(--c-n)',values:sMA}];
@@ -213,7 +245,7 @@ function calc(){
   }
   $('o-big').innerHTML=`${ret} 岁时大约有 <b>RM ${money(bal)}</b>`;
   $('o-p').textContent=money(P);$('o-i').textContent=money(I);$('o-w').textContent=money(rows.length?rows[rows.length-1].w:0);
-  $('o-acc').innerHTML=MY.epfAccounts.map(([k,s])=>`<div class="kv"><span>${k}（${s*100}%）</span><b>${money(fut*s)}</b></div>`).join('');
+  {const cs=['var(--c-i)','var(--c-p)','var(--c-n)'];$('o-acc').innerHTML=donut(MY.epfAccounts.map(([k,s],i)=>({name:k,v:fut*s,color:cs[i]})),['以后的钱','RM '+money(fut)],v=>money(v));}
   StackChart.draw($('chart'),rows,{label:'每年 EPF 供款和股息',
     tip:o=>`<b>${o.x} 岁</b><br><span style="color:var(--c-n)">■</span> 当年存入 ${money(o.n)}<br><span style="color:var(--c-p)">■</span> 供款累计 ${money(o.p)}<br><span style="color:var(--c-i)">■</span> 股息累计 ${money(o.i)}<br>合计 <b>${money(o.t)}</b>`});
   // drawdown
@@ -229,7 +261,7 @@ for(const e of document.querySelectorAll('#epfv input,#epfv select'))e.addEventL
 for(const e of document.querySelectorAll('#cpfv input'))e.addEventListener('input',cpfCalc);
 $('sys').addEventListener('change',syncSys);
 let rw=0;addEventListener('resize',()=>{const w=$('chart').clientWidth;if(w!==rw){rw=w;calc()}});
-addEventListener('remember-reset',()=>setTimeout(syncSys,0));addEventListener('load',syncSys);syncSys();
+addEventListener('remember-reset',()=>setTimeout(syncSys,0));addEventListener('load',syncSys);fillSheets();syncSys();
 </script>
 </body>
 </html>
