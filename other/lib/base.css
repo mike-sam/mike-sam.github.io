@@ -11,6 +11,10 @@ h1{font-size:22px;margin:4px 0 2px}h2{font-size:17px;margin:0 0 10px}h3{font-siz
 label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
 input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 10px;width:100%;font-variant-numeric:tabular-nums}
 input:focus,select:focus{outline:2px solid var(--acc);outline-offset:1px}
+input,select{min-height:44px}input[type=checkbox],input[type=radio]{min-height:0}
+/* iOS gives month/date inputs their own minimum width and centres the text: keep them inside their cell */
+input[type=month],input[type=date]{-webkit-appearance:none;appearance:none;display:block;max-width:100%;text-align:left}
+input::-webkit-date-and-time-value{text-align:left;margin:0}
 label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk input{width:18px;height:18px;accent-color:var(--acc);flex:none}
 .seg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .seg button{font:inherit;font-size:14px;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer}
@@ -18,9 +22,10 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
 .btn{font:inherit;font-size:14px;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:7px 14px;cursor:pointer;white-space:nowrap}
 .btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
 .out{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
-.kv{background:var(--bg);border-radius:10px;padding:10px 12px}
+/* results: a line on the left, no box, so they never look like a field to fill in */
+.kv{border-left:3px solid var(--line);padding:2px 0 2px 10px}
 .kv b{display:block;font-size:20px;font-variant-numeric:tabular-nums}.kv span{font-size:13px;color:var(--mut)}
-.kv.hi{outline:2px solid var(--acc)}
+.kv.hi{border-left-color:var(--acc)}.kv.hi b{color:var(--acc)}
 .big{font-size:15px;line-height:1.7}.big b{font-size:21px;color:var(--acc);font-variant-numeric:tabular-nums}
 .note{font-size:13px;color:var(--mut);margin:10px 0 0}
 .sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}

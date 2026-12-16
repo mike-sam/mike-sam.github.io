@@ -26,10 +26,10 @@ input:focus,select:focus{outline:2px solid var(--acc);outline-offset:1px}
 .seg button{font:inherit;font-size:14px;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
 .out{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
-.kv{background:var(--bg);border-radius:10px;padding:10px 12px}
+.kv{border-left:3px solid var(--line);padding:2px 0 2px 10px}
 .kv b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
 .kv span{font-size:13px;color:var(--mut)}
-.kv.hi{outline:2px solid var(--acc)}
+.kv.hi{border-left-color:var(--acc)}
 .note{font-size:13px;color:var(--mut);margin:10px 0 0}
 .go{font:inherit;font-size:14px;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:8px 14px;cursor:pointer;margin-top:10px}
 .go.pri{background:var(--acc);border-color:var(--acc);color:#fff}
@@ -39,7 +39,7 @@ input:focus,select:focus{outline:2px solid var(--acc);outline-offset:1px}
 .tx{overflow-x:auto}.tx td{white-space:nowrap}.tx td:last-child{white-space:normal}
 .tw{max-height:60vh;overflow:auto;margin-top:8px}.tw thead th{position:sticky;top:0;background:var(--pan)}
 .tw input{width:96px;padding:5px 6px;text-align:right}
-.kv.mine{outline:2px solid var(--acc)}.kv.mine span::after{content:" · 你的贷款";color:var(--acc)}
+.kv.mine{border-left-color:var(--acc)}.kv.mine span::after{content:" · 你的贷款";color:var(--acc)}
 .diff{font-size:15px;margin:12px 0 0;padding:10px 12px;border-radius:10px;background:var(--bg)}
 .diff b{color:var(--acc)}
 table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
