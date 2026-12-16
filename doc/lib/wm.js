@@ -1,5 +1,5 @@
 /* Watermarks for the /doc tools, drawn onto a canvas so any language works.
-   WM.draw(ctx, box {x,y,w,h} in canvas px, opts {text, style, alpha, color:'r,g,b', size})
+   WM.draw(ctx, box {x,y,w,h} in canvas px, opts {text, style, alpha, color:'r,g,b', size, angle (deg, diag / tile), corners})
    styles: diag (one line across the middle), tile (repeated over the whole box),
            corner (a band with two lines across the top-left corner), horiz (one line, straight). */
 (function () {
@@ -14,7 +14,7 @@
       ctx.beginPath(); ctx.rect(b.x, b.y, b.w, b.h); ctx.clip();
       const fs = Math.max(6, m * .045 * S); ctx.font = `600 ${fs}px ${FONT}`;
       const tw = ctx.measureText(t).width + fs * 2.2, lh = fs * 3.4, R = Math.hypot(b.w, b.h) / 2;
-      ctx.translate(b.x + b.w / 2, b.y + b.h / 2); ctx.rotate(-30 * Math.PI / 180);
+      ctx.translate(b.x + b.w / 2, b.y + b.h / 2); ctx.rotate(-(o.angle == null ? 30 : o.angle) * Math.PI / 180);
       let row = 0;
       for (let y = -R - lh; y <= R + lh; y += lh, row++) { const off = (row % 2) * tw / 2; for (let x = -R - tw + off; x <= R + tw; x += tw) ctx.fillText(t, x, y) }
     } else if (style === 'corner') {
@@ -29,7 +29,9 @@
         ctx.restore();
       }
     } else {
-      const ang = style === 'horiz' ? 0 : Math.atan2(b.h, b.w), len = style === 'horiz' ? b.w * .85 : Math.hypot(b.w, b.h) * .78;
+      const ang = style === 'horiz' ? 0 : o.angle == null ? Math.atan2(b.h, b.w) : o.angle * Math.PI / 180;
+      // the longest straight line that fits the box at this angle
+      const c = Math.abs(Math.cos(ang)), sn = Math.abs(Math.sin(ang)), len = style === 'horiz' ? b.w * .85 : Math.min(c > 1e-3 ? b.w / c : 1e9, sn > 1e-3 ? b.h / sn : 1e9) * .82;
       const fs = fit(ctx, t, 600, len, m * .22) * S; ctx.font = `600 ${fs}px ${FONT}`;
       ctx.translate(b.x + b.w / 2, b.y + b.h / 2); ctx.rotate(-ang); ctx.fillText(t, 0, 0);
     }

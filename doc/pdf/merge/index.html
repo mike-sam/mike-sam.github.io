@@ -102,9 +102,9 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
   <div class="opts" style="margin-top:10px">
     <label>水印文字（不填就没有）<input type="text" id="wm" placeholder="例如：只供申请贷款用" autocomplete="off"></label>
     <label class="wmx" hidden>样式<select id="wmS"><option value="diag">中间斜字</option><option value="tile">重复铺满</option><option value="corner">角落斜条</option><option value="horiz">中间横字</option></select></label>
-    <label class="wmx" hidden>大小 <span id="wmZv">100%</span><input type="range" id="wmZ" min="30" max="300" step="10" value="100" style="accent-color:var(--acc);min-height:32px"></label><label id="l-corner" hidden>放在哪个角<select id="wmK"><option value="tl">左上</option><option value="br">右下</option><option value="tl,br">左上 + 右下</option><option value="tr">右上</option><option value="bl">左下</option><option value="tr,bl">右上 + 左下</option><option value="tl,tr,bl,br">四个角</option></select></label>
+    <label class="wmx" hidden>大小 <span id="wmZv">100%</span><input type="range" id="wmZ" min="30" max="300" step="10" value="100" style="accent-color:var(--acc);min-height:32px"></label><label id="l-ang" hidden>角度 <span id="wmRv">35°</span><input type="range" id="wmR" min="-90" max="90" step="5" value="35" style="accent-color:var(--acc);min-height:32px"></label><label id="l-corner" hidden>放在哪个角<select id="wmK"><option value="tl">左上</option><option value="br">右下</option><option value="tl,br">左上 + 右下</option><option value="tr">右上</option><option value="bl">左下</option><option value="tr,bl">右上 + 左下</option><option value="tl,tr,bl,br">四个角</option></select></label>
     <label class="wmx" hidden>透明度 <span id="wmAv">30%</span><input type="range" id="wmA" min="5" max="100" step="5" value="30" style="accent-color:var(--acc);min-height:32px"></label>
-    <label class="wmx" hidden>颜色<select id="wmC"><option value="60,60,60">灰黑</option><option value="200,40,30">红</option><option value="30,70,170">蓝</option></select></label>
+    <label class="wmx" hidden>颜色<select id="wmC"><option value="60,60,60">灰黑</option><option value="200,40,30">红</option><option value="30,70,170">蓝</option><option value="255,255,255">白</option></select></label>
   </div>
   <div class="wmpv" id="pvBox" style="margin-top:12px;display:flex;gap:12px;align-items:center"><canvas id="pv1" style="width:120px;height:auto;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35);cursor:zoom-in"></canvas><span class="note" style="margin:0">第 1 页的样子（页码、水印）<br>点一下放大</span></div>
   <div class="sizes">
@@ -127,7 +127,7 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
 </div>
 </div>
 </main>
-<script src="/doc/lib/wm.js?v=2"></script>
+<script src="/doc/lib/wm.js?v=3"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -313,7 +313,7 @@ function overlays(n,total,W,H){   // what to draw on a page seen upright as W×H
   }
   return L;
 }
-const wmOpts=()=>({text:$('wm').value,style:$('wmS').value,alpha:+$('wmA').value/100,color:$('wmC').value,size:+$('wmZ').value/100,corners:$('wmK').value.split(',')});
+const wmOpts=()=>({text:$('wm').value,style:$('wmS').value,alpha:+$('wmA').value/100,color:$('wmC').value,size:+$('wmZ').value/100,corners:$('wmK').value.split(','),angle:+$('wmR').value});
 async function stampPdfPage(o,pg,n,total,cache){
   const rot=((pg.getRotation().angle%360)+360)%360,{width:w,height:h}=pg.getSize(),[W,H]=rot%180?[h,w]:[w,h];
   const map=(vx,vy)=>rot===90?[w-vy,vx]:rot===180?[w-vx,h-vy]:rot===270?[vy,h-vx]:[vx,vy];
@@ -472,13 +472,14 @@ document.addEventListener('drop',e=>{if(!e.dataTransfer||!e.dataTransfer.files.l
 $('wmA').addEventListener('input',()=>{$('wmAv').textContent=$('wmA').value+'%';resetOut();schedule()});
 $('wmZ').addEventListener('input',()=>{$('wmZv').textContent=$('wmZ').value+'%';resetOut();schedule()});
 $('wmK').addEventListener('change',()=>{resetOut();schedule()});
-function syncCorner(){$('l-corner').hidden=$('wmS').value!=='corner'||!$('wm').value.trim()}
+$('wmR').addEventListener('input',()=>{$('wmRv').textContent=$('wmR').value+'°';resetOut();schedule()});
+function syncCorner(){$('l-ang').hidden=!/^(diag|tile)$/.test($('wmS').value)||!$('wm').value.trim();$('l-corner').hidden=$('wmS').value!=='corner'||!$('wm').value.trim()}
 $('wmS').addEventListener('change',syncCorner);$('wm').addEventListener('input',syncCorner);syncCorner();
 
 /* ---------- kept across reloads, on this device only (IndexedDB "doc-merge") ---------- */
 const IDB=()=>new Promise((ok,no)=>{const r=indexedDB.open('doc-merge',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 async function kv(mode,fn){const d=await IDB();return new Promise((ok,no)=>{const t=d.transaction('kv',mode),q=fn(t.objectStore('kv'));t.oncomplete=()=>{d.close();ok(q&&q.result)};t.onerror=()=>no(t.error)})}
-const OPT_IDS=['name','mode','cmp','lv','both','pn','pnPos','pnFmt','pnStart','wm','wmS','wmZ','wmA','wmC','wmK'];
+const OPT_IDS=['wmR','name','mode','cmp','lv','both','pn','pnPos','pnFmt','pnStart','wm','wmS','wmZ','wmA','wmC','wmK'];
 let ready=false,saveT=0;
 function saveSoon(){if(!ready)return;clearTimeout(saveT);saveT=setTimeout(saveNow,700)}
 async function saveNow(){
@@ -507,7 +508,7 @@ async function restore(){
 }
 $('reset').onclick=async()=>{if(!confirm('清掉全部档案和设置，从头开始？'))return;ready=false;try{await kv('readwrite',x=>x.delete('cur'))}catch(_){}location.reload()};
 restore().then(()=>{
-  $('wmAv').textContent=$('wmA').value+'%';$('wmZv').textContent=$('wmZ').value+'%';syncOpts();syncCorner();
+  $('wmAv').textContent=$('wmA').value+'%';$('wmZv').textContent=$('wmZ').value+'%';$('wmRv').textContent=$('wmR').value+'°';syncOpts();syncCorner();
   ready=true;if(pages.length)render();
 });
 </script>
