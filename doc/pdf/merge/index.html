@@ -68,7 +68,6 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
   <b>加入 PDF 或照片</b>
   <span>可以一次选几个（手机的档案画面点每个档案旁的圆圈、或长按，就能多选），或拖进来；之后还可以再加</span>
 </label>
-<div class="row" style="margin:-4px 0 12px"><label class="btn" style="position:relative">🖼 从相册 / 图库选照片<input type="file" id="fp" multiple accept="image/*" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label></div>
 
 <div id="work" hidden>
 <div class="card">
@@ -465,7 +464,6 @@ $('save').onclick=async()=>{
 
 /* ---------- inputs ---------- */
 $('f').addEventListener('change',()=>{const l=[...$('f').files];$('f').value='';addFiles(l)});
-$('fp').addEventListener('change',()=>{const l=[...$('fp').files];$('fp').value='';addFiles(l)});
 $('all').onclick=()=>{pages.forEach(p=>p.sel=true);render()};
 $('none').onclick=()=>{pages.forEach(p=>p.sel=false);render()};
 $('inv').onclick=()=>{pages.forEach(p=>p.sel=!p.sel);render()};
