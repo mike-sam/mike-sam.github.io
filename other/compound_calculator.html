@@ -80,10 +80,12 @@ tr.stop td{border-bottom:2px dashed var(--mut)}
   <div class="share"><input type="text" id="shareLinkText" readonly aria-label="分享链接" data-noremember><button class="btn" type="button" id="copy">复制分享链接</button></div>
 </div>
 </main>
-<script src="/other/lib/stackchart.js"></script>
+<script src="/other/lib/stackchart.js?v=2"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
+// share links: values in the URL fill the inputs with the same id (nav.js leaves those fields alone)
+for(const [k,v] of new URLSearchParams(location.search)){const e=document.getElementById(k);if(e&&/^(INPUT|SELECT)$/.test(e.tagName)){if(e.type==='checkbox')e.checked=v==='1'||v==='true';else e.value=v}}
 const money=v=>Math.round(v).toLocaleString('en-US');
 const m2=v=>v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 let rows=[],stopAt=0;
