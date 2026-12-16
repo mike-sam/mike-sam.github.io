@@ -27,6 +27,7 @@ h1{font-size:22px;margin:4px 0 2px}h2{font-size:17px;margin:0 0 10px}
 .files{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .files span{font-size:12px;padding:3px 9px;border-radius:999px;background:var(--bg);border:1px solid var(--line);display:inline-flex;gap:6px;align-items:center}
 .files i{width:9px;height:9px;border-radius:3px;display:inline-block}
+.files button{border:0;background:none;color:var(--mut);font-size:13px;cursor:pointer;padding:0 0 0 2px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
 .tile{position:relative;border:2px solid transparent;border-radius:10px;background:var(--bg);padding:6px 6px 4px;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:pan-y;-webkit-touch-callout:none}
 .tile.sel{border-color:var(--acc)}
@@ -59,7 +60,7 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
 </head>
 <body>
 <main>
-<h1>PDF 合并 / 拆页</h1>
+<div class="row" style="justify-content:space-between"><h1>PDF 合并 / 拆页</h1><button class="btn" type="button" id="reset" title="清掉全部档案和设置">↺ 重置</button></div>
 <p class="sub">几个 PDF 或照片合成一个，或只拿出其中几页；可以换顺序、旋转、删页。存之前先看大小，也可以顺便压缩。文件只在你的设备上处理，不会上传。</p>
 
 <label class="drop" id="drop">
@@ -75,6 +76,7 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
     <button class="btn" type="button" id="all">全选</button>
     <button class="btn" type="button" id="none">全不选</button>
     <button class="btn" type="button" id="inv">反选</button>
+    <button class="btn" type="button" id="dropUnsel">拿掉没选的页</button>
     <button class="btn" type="button" id="blank">＋ 空白页</button>
     <span class="note grow" id="cnt" style="margin:0"></span>
   </div>
@@ -159,16 +161,16 @@ async function addFiles(list){
       if(isPdf){
         const bytes=new Uint8Array(await f.arrayBuffer());
         const doc=await pdfjsLib.getDocument({data:bytes.slice(),...DOCOPT}).promise;
-        files.push({name:f.name,kind:'pdf',bytes,doc,n:doc.numPages,color,size:f.size});
+        files.push({name:f.name,kind:'pdf',bytes,doc,n:doc.numPages,color,size:f.size,blob:f});
         for(let i=0;i<doc.numPages;i++)pages.push({key:++seq,fid,idx:i,rot:0,sel:true});
       }else{
         const img=await loadImage(f);
-        files.push({name:f.name,kind:'img',...img,n:1,color,size:f.size});
+        files.push({name:f.name,kind:'img',...img,n:1,color,size:f.size,blob:f});
         pages.push({key:++seq,fid,idx:0,rot:0,sel:true});
       }
     }catch(e){msg(`「${f.name}」打不开：${e.message||e}`,1);continue}
   }
-  if(!$('name').value&&files[0])$('name').value=files[0].name.replace(/\.[^.]+$/,'')+(files.length>1?'_合并':'_选页');
+  const f0=files.find(Boolean);if(!$('name').value&&f0)$('name').value=f0.name.replace(/\.[^.]+$/,'')+(files.length>1?'_合并':'_选页');
   $('work').hidden=!pages.length;msg('');
   render();
 }
@@ -205,7 +207,7 @@ async function fillThumb(tile,p){
   const d=cv(c.width,c.height);d.getContext('2d').drawImage(c,0,0);th.replaceChildren(d);
 }
 function render(){
-  $('files').innerHTML=files.map((f,i)=>`<span><i style="background:${f.color}"></i>${f.name.replace(/</g,'&lt;')} · ${f.n} 页</span>`).join('')+`<span style="cursor:pointer" id="add-more">＋ 再加</span>`;
+  $('files').innerHTML=files.map((f,i)=>f?`<span><i style="background:${f.color}"></i>${f.name.replace(/</g,'&lt;')} · ${pages.filter(p=>p.fid===i&&!p.blank).length} 页<button type="button" data-rmf="${i}" aria-label="拿掉这个档案">✕</button></span>`:'').join('')+`<span style="cursor:pointer" id="add-more">＋ 再加</span>`;
   $('add-more').onclick=()=>$('f').click();
   const g=$('grid'),have=new Map([...g.children].map(t=>[+t.dataset.key,t]));
   const frag=document.createDocumentFragment();
@@ -232,7 +234,7 @@ $('grid').addEventListener('click',ev=>{
   const a=ev.target.closest('[data-a]');
   if(a){
     if(a.dataset.a==='rot'){p.rot=(p.rot+90)%360;fillThumb(t,p);resetOut();schedule()}
-    if(a.dataset.a==='del'){pages=pages.filter(q=>q!==p);render();if(!pages.length){files=[];thumbCache.clear();$('work').hidden=true;$('name').value=''}}
+    if(a.dataset.a==='del'){pages=pages.filter(q=>q!==p);render();emptied();saveSoon()}
     if(a.dataset.a==='zoom')zoom(p);
     return;
   }
@@ -396,7 +398,7 @@ function zipOf(entries){
 /* ---------- size preview ---------- */
 let estT=0,estGen=0;
 
-function schedule(){previewSoon();clearTimeout(estT);$('s-orig').textContent='计算中…';$('s-cmp').textContent='计算中…';estT=setTimeout(estimate,500)}
+function schedule(){previewSoon();saveSoon();clearTimeout(estT);$('s-orig').textContent='计算中…';$('s-cmp').textContent='计算中…';estT=setTimeout(estimate,500)}
 async function estimate(){
   const g=++estGen,sel=pages.filter(p=>p.sel);
   $('l-lv').hidden=$('l-both').hidden=$('k-cmp').hidden=!$('cmp').checked;
@@ -456,6 +458,9 @@ $('f').addEventListener('change',()=>{const l=[...$('f').files];$('f').value='';
 $('all').onclick=()=>{pages.forEach(p=>p.sel=true);render()};
 $('none').onclick=()=>{pages.forEach(p=>p.sel=false);render()};
 $('inv').onclick=()=>{pages.forEach(p=>p.sel=!p.sel);render()};
+function emptied(){if(pages.length)return;files=[];thumbCache.clear();$('work').hidden=true;$('name').value=''}
+$('dropUnsel').onclick=()=>{const n=pages.filter(p=>!p.sel).length;if(!n)return;if(!confirm(`拿掉 ${n} 页没选的？`))return;pages=pages.filter(p=>p.sel);render();emptied();saveSoon()};
+$('files').addEventListener('click',e=>{const b=e.target.closest('[data-rmf]');if(!b)return;const i=+b.dataset.rmf,f=files[i];if(!f||!confirm(`拿掉「${f.name}」的全部页面？`))return;files[i]=null;pages=pages.filter(p=>p.fid!==i);render();emptied();saveSoon()});
 $('blank').onclick=()=>{pages.push({key:++seq,blank:true,fid:null,idx:0,rot:0,sel:true});render();setTimeout(()=>$('grid').lastElementChild.scrollIntoView({behavior:'smooth',block:'center'}),50)};
 for(const id of['cmp','lv','both','mode','pn','pnPos','pnFmt','wmS','wmC'])$(id).addEventListener('change',()=>{syncOpts();resetOut();schedule()});
 for(const id of['pnStart','wm'])$(id).addEventListener('input',()=>{syncOpts();resetOut();schedule()});
@@ -469,6 +474,42 @@ $('wmZ').addEventListener('input',()=>{$('wmZv').textContent=$('wmZ').value+'%';
 $('wmK').addEventListener('change',()=>{resetOut();schedule()});
 function syncCorner(){$('l-corner').hidden=$('wmS').value!=='corner'||!$('wm').value.trim()}
 $('wmS').addEventListener('change',syncCorner);$('wm').addEventListener('input',syncCorner);syncCorner();
+
+/* ---------- kept across reloads, on this device only (IndexedDB "doc-merge") ---------- */
+const IDB=()=>new Promise((ok,no)=>{const r=indexedDB.open('doc-merge',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+async function kv(mode,fn){const d=await IDB();return new Promise((ok,no)=>{const t=d.transaction('kv',mode),q=fn(t.objectStore('kv'));t.oncomplete=()=>{d.close();ok(q&&q.result)};t.onerror=()=>no(t.error)})}
+const OPT_IDS=['name','mode','cmp','lv','both','pn','pnPos','pnFmt','pnStart','wm','wmS','wmZ','wmA','wmC','wmK'];
+let ready=false,saveT=0;
+function saveSoon(){if(!ready)return;clearTimeout(saveT);saveT=setTimeout(saveNow,700)}
+async function saveNow(){
+  const opts={};for(const id of OPT_IDS){const e=$(id);opts[id]=e.type==='checkbox'?e.checked:e.value}
+  const st={files:files.map(f=>f&&{name:f.name,kind:f.kind,color:f.color,blob:f.blob}),pages:pages.map(p=>({key:p.key,fid:p.fid,idx:p.idx,rot:p.rot,sel:p.sel,blank:!!p.blank})),opts};
+  try{await kv('readwrite',x=>x.put(st,'cur'))}catch(_){}
+}
+async function restore(){
+  let st=null;try{st=await kv('readonly',x=>x.get('cur'))}catch(_){}
+  if(!st)return;
+  for(const id in st.opts||{}){const e=$(id);if(!e)continue;if(e.type==='checkbox')e.checked=st.opts[id];else e.value=st.opts[id]}
+  if(st.pages&&st.pages.length){
+    msg('读回上次的档案…');
+    try{await libs()}catch(e){msg('PDF 工具载入失败，请检查网络。',1);return}
+    files=[];
+    for(const o of st.files||[]){
+      if(!o||!o.blob){files.push(null);continue}
+      try{
+        if(o.kind==='pdf'){const bytes=new Uint8Array(await o.blob.arrayBuffer()),doc=await pdfjsLib.getDocument({data:bytes.slice(),...DOCOPT}).promise;files.push({name:o.name,kind:'pdf',bytes,doc,n:doc.numPages,color:o.color,size:o.blob.size,blob:o.blob})}
+        else{const img=await loadImage(new File([o.blob],o.name,{type:o.blob.type}));files.push({name:o.name,kind:'img',...img,n:1,color:o.color,size:o.blob.size,blob:o.blob})}
+      }catch(_){files.push(null)}
+    }
+    pages=st.pages.filter(p=>p.blank||files[p.fid]);seq=Math.max(0,...pages.map(p=>p.key));
+    $('work').hidden=!pages.length;msg('');
+  }
+}
+$('reset').onclick=async()=>{if(!confirm('清掉全部档案和设置，从头开始？'))return;ready=false;try{await kv('readwrite',x=>x.delete('cur'))}catch(_){}location.reload()};
+restore().then(()=>{
+  $('wmAv').textContent=$('wmA').value+'%';$('wmZv').textContent=$('wmZ').value+'%';syncOpts();syncCorner();
+  ready=true;if(pages.length)render();
+});
 </script>
 </body>
 </html>
