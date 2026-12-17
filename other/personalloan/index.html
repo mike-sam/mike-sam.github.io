@@ -176,6 +176,11 @@ details.fold>summary .fs{font-size:13px;color:var(--mut);font-weight:400}
   <div class="tw"><table><thead><tr><th>期</th><th>日期</th><th>自己付</th><th id="s-cbh">回扣</th><th>还剩（含利息）</th></tr></thead><tbody id="rows"></tbody></table></div>
 </div>
 
+<div id="i-rates" hidden>
+  <p><b>Flat</b> = 利息 ÷ 本金 ÷ 年数。没回扣那行用银行利息；有回扣那行用实际利息（银行利息 − 回扣），是“平均每年付本金的几 %”，直觉但不准。</p>
+  <p><b>EIR</b> 看的是每一期实际付多少、什么时候付，再反推一个按欠款计算的年利率，比较贷款要看这个。这页的 EIR 是“实际年利率”（每月利率复利 12 次）。</p>
+  <p><b>为什么有回扣时 EIR 7.09% 只对应 Flat 2.975%？</b>回扣让你前面照付全额、后面越付越少、提早还完，钱借的时间比平均分 60 期短，所以同样的利息，EIR 会比较高。把 7.09% 放进“EIR / Flat Rate”那页（每期一样多、分满 60 期）反推，得到的 flat 会比 2.975% 高。两个都对，只是假设的还款方式不同。</p>
+</div>
 <div id="i-terms" hidden>
   <p>回扣（cashback / rebate）一般要每一期都符合条款才拿得到，常见的有：</p>
   <ul>
@@ -463,11 +468,11 @@ function cmpOut(){
   const same=ok.length===res.length&&ok.every(r=>r.p.amt===ok[0].p.amt&&r.p.n===ok[0].p.n),minNet=Math.min(...ok.map(r=>r.net)),minE=Math.min(...ok.map(r=>r.neir));
   const rows=[['#每月'],['月供（标准）',r=>rm(r.first)],['回扣期间自己付',r=>r.during+r.span],['每月回扣',r=>r.cbm],
     ['#整笔贷款'],['总金额<br><small class="sl">本金 + 银行利息</small>',r=>rm(r.b.total)],['银行利息',r=>rm(r.b.profit)],['回扣',r=>r.b.rb?'− '+rm(r.b.rb):'–'],
-    ['实付金额<br><small class="sl"><i>若没迟还</i></small>',r=>`${rm(r.b.cash)}<br><small class="sl">实际利息 ${rm(r.net)}（银行利息 − 回扣）</small>`,'net'],
-    ['#利率（每年）'],['没回扣',r=>rate2(r.geir,r.gflat)],['有回扣（符合条款）<button type="button" class="msnav-i" data-info="i-terms" data-title="拿回扣要符合什么条款？" aria-label="拿回扣要符合什么条款？">i</button>',r=>rate2(r.neir,r.nflat),'eir'],
+    ['实际利息<br><small class="sl">银行利息 − 回扣</small>',r=>rm(r.net),'net'],['实付金额<br><small class="sl"><i>若没迟还</i></small>',r=>rm(r.b.cash),'net'],
+    ['#利率（每年 p.a.）<button type="button" class="msnav-i" data-info="i-rates" data-title="EIR 和 Flat 怎么算？" aria-label="EIR 和 Flat 怎么算？">i</button>'],['没回扣',r=>rate2(r.geir,r.gflat)],['有回扣（符合条款）<button type="button" class="msnav-i" data-info="i-terms" data-title="拿回扣要符合什么条款？" aria-label="拿回扣要符合什么条款？">i</button>',r=>rate2(r.neir,r.nflat),'eir'],
     ['#'],['第几期还完',r=>r.last+' / '+r.p.n]];
   // EIR and flat side by side, each with a small tag
-  function rate2(e,f){return`<span class="rt"><i>EIR</i>${pct3(e)} p.a.</span><br><span class="rt"><i>Flat</i>${pct3(f)} p.a.</span>`}
+  function rate2(e,f){return`<span class="rt"><i>EIR</i>${pct3(e)}</span><br><span class="rt"><i>Flat</i>${pct3(f)}</span>`}
   $('cRes').innerHTML=`<table><thead><tr><th></th>${res.map(r=>`<th>${r.p.name.replace(/</g,'&lt;')}</th>`).join('')}</tr></thead><tbody>`
     +rows.map(([k,g,h])=>k[0]==='#'?(k.length>1?`<tr class="grp"><td colspan="${res.length+1}">${k.slice(1)}</td></tr>`:''):`<tr><td>${k}</td>${res.map(r=>{if(r.err)return'<td>–</td>';const best=ok.length>1&&(h==='net'&&same&&Math.abs(r.net-minNet)<.005||h==='eir'&&Math.abs(r.neir-minE)<1e-9);return`<td class="${best?'best':''}">${g(r)}</td>`}).join('')}</tr>`).join('')+'</tbody></table>';
   const bad=res.find(r=>r.err);
