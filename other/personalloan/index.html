@@ -15,6 +15,7 @@
 .bar i{display:block;min-width:0}
 .w{font-size:14px;padding:9px 12px;border-radius:10px;background:color-mix(in srgb,var(--bad) 12%,var(--pan));border:1px solid color-mix(in srgb,var(--bad) 40%,transparent);margin:10px 0 0}
 table.cmp td,table.cmp th{font-size:15px;padding:6px 4px}table.cmp td:first-child{white-space:normal}table.cmp td:not(:first-child){font-weight:600}table.cmp td.g{color:var(--good)}table.cmp th:not(:first-child){color:var(--ink)}
+tr.rbm td{background:color-mix(in srgb,var(--c-n) 12%,var(--pan))}
 tr.past td{color:var(--mut)}tr.nx td{font-weight:700;background:color-mix(in srgb,var(--ink) 6%,var(--pan))}tr.nt td:first-child{box-shadow:inset 3px 0 var(--acc)}
 .tg{font-size:11px;font-weight:600;border-radius:6px;padding:0 5px;color:#fff}.tg.t{background:var(--acc)}.tg.a{background:var(--ink);color:var(--pan)}
 .cost td:first-child{white-space:normal}
@@ -168,6 +169,7 @@ details.fold>summary .fs{font-size:13px;color:var(--mut);font-weight:400}
     <select id="sY" style="width:auto;min-height:36px;padding:5px 10px" aria-label="年份" data-noremember></select>
   </div>
   <p class="note" id="s-tot" style="margin:0 0 4px"></p>
+  <div class="lg" id="s-lg" style="margin:0 0 2px"><span><i style="background:color-mix(in srgb,var(--c-n) 30%,var(--pan));border:1px solid var(--c-n)"></i>有回扣的期数</span></div>
   <div class="tw"><table><thead><tr><th>期</th><th>日期</th><th>自己付</th><th id="s-cbh">回扣</th><th>还剩（含利息）</th></tr></thead><tbody id="rows"></tbody></table></div>
 </div>
 
@@ -399,14 +401,14 @@ function late(re){
 }
 let sF='up';
 function table(){
-  const a=$('asof').value||today(),R=L.rows,nx=R.find(r=>r.d>a&&r.g>0),nt=R.find(r=>r.d>today()&&r.g>0);$('s-cbh').hidden=!L.rb;
+  const a=$('asof').value||today(),R=L.rows,nx=R.find(r=>r.d>a&&r.g>0),nt=R.find(r=>r.d>today()&&r.g>0);$('s-cbh').hidden=!L.rb;$('s-lg').hidden=!L.rb;
   const ys=[...new Set(R.map(r=>r.d.slice(0,4)))],cy=$('sY').value;
   $('sY').innerHTML='<option value="">全部年份</option>'+ys.map(y=>`<option${y===cy?' selected':''}>${y}</option>`).join('');
   const inY=r=>!$('sY').value||r.d.startsWith($('sY').value),vis=R.filter(r=>inY(r)&&(sF==='all'||(sF==='past'?r.d<=a:r.d>a)));
   const zero=R.filter(r=>r.g===0);
   $('s-sub').textContent=`${vis.length} / ${R.length} 期`+(zero.length?` · 第 ${zero[0].n}–${zero.at(-1).n} 期不用付（提早还完）`:'');
   $('s-tot').textContent=vis.length?`这些期数合计：自己付 ${rm(vis.reduce((t,r)=>t+r.cash,0))}`+(L.rb?`，回扣 ${rm(vis.reduce((t,r)=>t+r.cb,0))}`:''):'没有符合的期数。';
-  $('rows').innerHTML=vis.map(r=>`<tr class="${r.d<=a?'past':''}${nx&&r.n===nx.n?' nx':''}${nt&&r.n===nt.n?' nt':''}" data-n="${r.n}"><td>${r.n}${nt&&r.n===nt.n?' <span class="tg t">今天</span>':''}${nx&&r.n===nx.n&&a!==today()?' <span class="tg a">选的</span>':''}</td><td>${r.d}</td><td>${r.g?rm(r.cash):'不用付'}</td>${L.rb?`<td>${r.cb?rm(r.cb):'–'}</td>`:''}<td>${rm(Math.max(0,r.left))}</td></tr>`).join('');
+  $('rows').innerHTML=vis.map(r=>`<tr class="${r.cb>0?'rbm ':''}${r.d<=a?'past':''}${nx&&r.n===nx.n?' nx':''}${nt&&r.n===nt.n?' nt':''}" data-n="${r.n}"><td>${r.n}${nt&&r.n===nt.n?' <span class="tg t">今天</span>':''}${nx&&r.n===nx.n&&a!==today()?' <span class="tg a">选的</span>':''}</td><td>${r.d}</td><td>${r.g?rm(r.cash):'不用付'}</td>${L.rb?`<td>${r.cb?rm(r.cb):'–'}</td>`:''}<td>${rm(Math.max(0,r.left))}</td></tr>`).join('');
 }
 $('sF').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;sF=b.dataset.f;for(const x of $('sF').children)x.setAttribute('aria-pressed',x===b);table()});
 $('sY').addEventListener('change',table);
