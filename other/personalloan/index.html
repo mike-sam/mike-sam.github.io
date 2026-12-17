@@ -32,6 +32,10 @@ tr.past td{color:var(--mut)}tr.nx td{font-weight:700;background:color-mix(in srg
 #cRes .sl{font-size:12px;font-weight:400;color:var(--mut)}#cRes td.best .sl{color:var(--good)}
 #cRes .rt{white-space:nowrap}#cRes .rt i{font-style:normal;font-size:11px;font-weight:600;color:var(--mut);border:1px solid var(--line);border-radius:5px;padding:0 4px;margin-right:6px;display:inline-block;min-width:34px;text-align:center}
 #cRes td.best .rt i{color:var(--good);border-color:var(--good)}
+#cRes tr.grp .gs{position:sticky;left:6px;display:inline-flex;align-items:center}
+@media (max-width:560px){#cRes table{font-size:13px}#cRes td,#cRes th{padding:5px 4px}#cRes td:first-child{white-space:normal;min-width:96px;max-width:120px}}
+@media print{body>*:not(main),main>*:not(.cmp-print),.msnav,#msnav,nav{display:none!important}main{max-width:none;padding:0}
+  .cmp-print{display:block!important;border:0!important}.cmp-print>*:not(#cRes):not(.pt-title){display:none!important}#cRes{overflow:visible!important}#cRes table{font-size:11px}#cRes .msnav-i{display:none}.pt-title{display:block!important;font-size:16px;font-weight:700;margin:0 0 6px}}
 #cRes td.best{color:var(--good);font-weight:700}
 #lgT button{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:13px;color:var(--mut);background:none;border:0;padding:4px 2px;cursor:pointer}
 #lgT button[aria-pressed=false]{opacity:.4;text-decoration:line-through}
@@ -165,6 +169,7 @@ details.fold>summary .fs{font-size:13px;color:var(--mut);font-weight:400}
   <div class="row" style="margin:0 0 10px;gap:6px 16px"><label class="chk" style="font-size:14px"><input type="checkbox" id="uAmt" data-noremember>统一贷款额</label><label class="chk" style="font-size:14px"><input type="checkbox" id="uN" data-noremember>统一期数</label><span class="note" style="margin:0">勾了只要改第一个方案（有框的那格），其他跟着变</span></div>
   <div id="cEd" class="pls"></div>
   <div class="row" style="margin:10px 0"><button type="button" class="btn" id="cAdd">＋ 加一个方案</button><button type="button" class="btn" id="cCur">＋ 把上面的贷款加进来</button><button type="button" class="btn" id="cReset">↺ 回到预设</button></div>
+  <div class="row" style="margin:0 0 6px"><button type="button" class="btn" id="cImg">🖼 存成图片</button><button type="button" class="btn" id="cPdf">🖨 打印 / 存 PDF</button></div>
   <div class="tw" style="max-height:none" id="cRes"></div>
   <p class="note" id="cMsg"></p>
 </div>
@@ -489,7 +494,7 @@ function cmpOut(){
   // EIR and flat side by side, each with a small tag
   function rate2(e,f){return`<span class="rt"><i>EIR</i>${pct3(e)}</span><br><span class="rt"><i>Flat</i>${pct3(f)}</span>`}
   $('cRes').innerHTML=`<table><thead><tr><th></th>${res.map(r=>`<th>${r.p.name.replace(/</g,'&lt;')}</th>`).join('')}</tr></thead><tbody>`
-    +rows.map(([k,g,h])=>k[0]==='#'?(k.length>1?`<tr class="grp"><td colspan="${res.length+1}">${k.slice(1)}</td></tr>`:''):`<tr><td>${k}</td>${res.map(r=>{if(r.err)return'<td>–</td>';const best=ok.length>1&&(h==='net'&&same&&Math.abs(r.net-minNet)<.005||h==='eir'&&Math.abs(r.neir-minE)<1e-9);return`<td class="${best?'best':''}">${g(r)}</td>`}).join('')}</tr>`).join('')+'</tbody></table>';
+    +rows.map(([k,g,h])=>k[0]==='#'?(k.length>1?`<tr class="grp"><td colspan="${res.length+1}"><span class="gs">${k.slice(1)}</span></td></tr>`:''):`<tr><td>${k}</td>${res.map(r=>{if(r.err)return'<td>–</td>';const best=ok.length>1&&(h==='net'&&same&&Math.abs(r.net-minNet)<.005||h==='eir'&&Math.abs(r.neir-minE)<1e-9);return`<td class="${best?'best':''}">${g(r)}</td>`}).join('')}</tr>`).join('')+'</tbody></table>';
   const bad=res.find(r=>r.err);
   $('cMsg').textContent=bad?`“${bad.p.name}”的数字有问题：${bad.err}`:!same?'贷款额或期数不一样：看 EIR 比较准，总利息不能直接比。'
     :`实际利息最少：${ok.filter(r=>Math.abs(r.net-minNet)<.005).map(r=>r.p.name).join('、')}，最多和最少差 ${rm(Math.max(...ok.map(r=>r.net))-minNet)}。`;
@@ -507,6 +512,32 @@ $('cEd').addEventListener('click',e=>{const d=e.target.closest('[data-del]'),u=e
   if(tk){const i=+tk.dataset.take,c=cfg();Object.assign(P[i],{kind:c.kind,flat:c.flat,rb:c.rb,rb1:c.rb1,rb2:c.rb2});
     if(!U.amt||i===0)P[i].amt=c.amt;if(!U.n||i===0)P[i].n=c.n;saveP();renderCmp()}
   if(u){const p=P[+u.dataset.use];$('kind').value=p.kind;$('preset').value='';$('amt').value=p.amt;$('n').value=p.n;$('flat').value=p.flat;$('rb').value=p.rb;$('rb1').value=p.rb1;$('rb2').value=p.rb2;syncEir('flat');calc();$('kind').scrollIntoView({behavior:'smooth',block:'center'})}});
+/* the comparison as a picture (drawn from the table's text, so it works on any phone) or printed alone */
+function cmpPicture(){
+  const tb=$('cRes').querySelector('table');if(!tb)return;
+  const rows=[...tb.rows].map(tr=>({grp:tr.classList.contains('grp'),head:!!tr.closest('thead'),cells:[...tr.cells].map(td=>{const c=td.cloneNode(true);c.querySelectorAll('.msnav-i,button').forEach(x=>x.remove());
+    return{t:c.innerText.replace(/\s*\n\s*/g,'\n').trim(),best:td.classList.contains('best'),span:td.colSpan}})}));
+  const S=2,c0=190,cw=190,n=Math.max(...rows.map(r=>r.cells.length)),W=c0+cw*(n-1)+24,lh=19,pad=8,font='-apple-system,"PingFang SC","Noto Sans SC",sans-serif';
+  const cv=document.createElement('canvas'),x=cv.getContext('2d');
+  const heights=rows.map(r=>r.grp?26:Math.max(...r.cells.map(c=>c.t.split('\n').length))*lh+pad*2);
+  const title=`个人贷款方案比较 · ${dfmt(today())}`,H=44+heights.reduce((a,b)=>a+b,0)+30;
+  cv.width=W*S;cv.height=H*S;x.scale(S,S);x.fillStyle='#fff';x.fillRect(0,0,W,H);
+  x.fillStyle='#151412';x.font=`700 16px ${font}`;x.fillText(title,12,28);
+  let y=44;rows.forEach((r,i)=>{const h=heights[i];
+    if(r.grp){x.fillStyle='#ece9e4';x.fillRect(12,y,W-24,h);x.fillStyle='#625d56';x.font=`600 12px ${font}`;x.fillText(r.cells[0].t,18,y+17)}
+    else r.cells.forEach((c,j)=>{const lx=j?c0+cw*(j-1)+12:12,w=j?cw:c0,right=j>0;
+      c.t.split('\n').forEach((ln,k)=>{const first=k===0;x.font=`${r.head||(first&&j>0)?'700 ':''}${first?14:12}px ${font}`;
+        x.fillStyle=c.best?'#2f7d4a':first?'#151412':'#625d56';x.textAlign=right?'right':'left';x.fillText(ln,right?lx+w-6:lx+6,y+pad+14+k*lh)});x.textAlign='left'});
+    x.strokeStyle=r.head?'#151412':'#ddd7ce';x.lineWidth=r.head?2:1;x.beginPath();x.moveTo(12,y+h);x.lineTo(W-12,y+h);x.stroke();y+=h});
+  x.fillStyle='#8a847b';x.font=`11px ${font}`;x.fillText('mike-sam.github.io/other/personalloan/ · 估算，以银行结单为准',12,H-10);
+  cv.toBlob(async b=>{const name='loan-compare.png',f=new File([b],name,{type:'image/png'});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}}
+    const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000)},'image/png');
+}
+$('cImg').addEventListener('click',cmpPicture);
+$('cPdf').addEventListener('click',()=>{const card=$('cRes').closest('.card');card.classList.add('cmp-print');
+  let t=card.querySelector('.pt-title');if(!t){t=document.createElement('div');t.className='pt-title';t.hidden=true;card.prepend(t)}t.textContent=`个人贷款方案比较 · ${dfmt(today())}`;
+  const wasOpen=card.open;card.open=true;setTimeout(()=>{print();card.classList.remove('cmp-print');card.open=wasOpen},50)});
 $('cAdd').addEventListener('click',()=>{P.push(planDef('方案 '+(P.length+1),{}));saveP();renderCmp()});
 $('cCur').addEventListener('click',()=>{const c=cfg();P.push({name:'现在这个',kind:c.kind,amt:c.amt,n:c.n,flat:c.flat,rb:c.rb,rb1:c.rb1,rb2:c.rb2});saveP();renderCmp()});
 $('cReset').addEventListener('click',()=>{localStorage.removeItem(PK);U.amt=U.n=true;P=[planDef('HLB 2023',{flat:9,rb:60,rb1:13,rb2:6}),planDef('HLB 2026',{})];renderCmp()});
