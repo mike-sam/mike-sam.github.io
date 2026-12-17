@@ -49,10 +49,11 @@ svg.i{width:16px;height:16px;vertical-align:-3px;flex:none}
 #bar #snd.busy{opacity:.6}
 #rec.on{background:#c81e1e!important}
 #zr{position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top));z-index:5;font:inherit;font-size:14px;color:#fff;background:rgba(200,55,30,.9);border:0;border-radius:999px;padding:7px 14px;cursor:pointer}
+#mm{position:fixed;right:calc(12px + env(safe-area-inset-right));top:calc(48px + env(safe-area-inset-top));z-index:5;border-radius:8px;box-shadow:0 2px 10px rgba(0,0,0,.6);outline:1px solid rgba(255,255,255,.35);touch-action:none;cursor:pointer;background:#000}
 #info{position:fixed;top:calc(10px + env(safe-area-inset-top));left:12px;max-width:calc(100vw - 24px);font-size:12px;color:#ddd;background:rgba(0,0,0,.6);padding:3px 8px;border-radius:8px;transition:opacity .3s;z-index:5}
 #info.off{opacity:0}
 #info.msg{font-size:14px;color:#fff;background:rgba(200,55,30,.9);padding:6px 12px}
-#recd{position:fixed;top:calc(10px + env(safe-area-inset-top));right:12px;font-size:13px;font-weight:600;color:#fff;background:rgba(200,30,30,.85);padding:3px 10px;border-radius:8px;z-index:5;font-variant-numeric:tabular-nums}
+#recd{position:fixed;top:calc(10px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));font-size:13px;font-weight:600;color:#fff;background:rgba(200,30,30,.85);padding:3px 10px;border-radius:8px;z-index:5;font-variant-numeric:tabular-nums}
 .sheet{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;background:rgba(25,25,25,.96);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-radius:16px;padding:14px 16px;z-index:7;display:grid;gap:10px;font-size:14px}
 .sheet .pt{font-weight:600;font-size:15px}
 .sheet .tb{display:flex;justify-content:flex-end;gap:8px}
@@ -118,6 +119,7 @@ svg.i{width:16px;height:16px;vertical-align:-3px;flex:none}
   <div class="tb"><button id="menux" class="ok" type="button" data-t="done"></button></div>
 </div>
 <button id="zr" type="button" hidden></button>
+<canvas id="mm" hidden></canvas>
 <div id="bar" hidden>
   <button id="drag" type="button">⠿</button>
   <select id="cam"></select>
@@ -153,7 +155,7 @@ s1:'HDMI 线接到采集卡，采集卡插进 iPad 的 USB-C（iPadOS 17 以上�
 s2:'按下面的按钮。浏览器会问能不能用“相机”：采集卡在系统里就是一个相机，所以要允许；这页只会打开采集卡，不会开 iPad 自己的镜头。',
 s3:'连上后<b>点一下画面</b>叫出选项（右下角的 ⋯ 也可以）。',
 s4:'会自动找出这张卡最贴近这块屏幕的分辨率，告诉你电脑那边要设成多少。',
-s5:'两指捏合放大缩小，放大后一指拖动；点两下或按“🔍 恢复”回到原大小。',
+s5:'两指捏合放大缩小，放大后一指拖动，右上角的小地图显示你在看哪里（点小地图直接跳过去）；点两下或按“🔍 恢复”回到原大小。',
 s6:'有黑边时选项放在黑边上不挡画面；⚙ 设定里可以换位置、常驻、单行、语言，按住 ⠿ 可以拖到任何地方。',
 s7:'要听声音时才按 🔇 打开，只用采集卡的声音，不会用 iPad 的麦克风。电脑上有两个以上镜头时，可以“➕ 加镜头”叠在画面上一起录。',
 connect:'连接采集卡',connecting:'连接中…',tryAny:'还是试一试',back:'← 所有小工具',
@@ -187,7 +189,7 @@ s1:'Connect HDMI to the capture card and plug the card into the iPad’s USB-C (
 s2:'Press the button below. The browser asks for the “camera”: the capture card is a camera to the system, so allow it. Only the card is opened, never the iPad’s own cameras.',
 s3:'Once connected, <b>tap the picture</b> for the controls (or the ⋯ at the bottom right).',
 s4:'It finds the card’s resolution that best fits this screen and tells you what to set on the computer.',
-s5:'Pinch to zoom, drag with one finger when zoomed; double tap or “🔍 Reset” to go back.',
+s5:'Pinch to zoom and drag with one finger; the minimap at the top right shows where you are (tap it to jump); double tap or “🔍 Reset” to go back.',
 s6:'With black bars the controls sit on them, off the picture; ⚙ Settings moves them, keeps them on, puts them on one line or changes the language; drag ⠿ to put them anywhere.',
 s7:'Tap 🔇 when you want sound: only the card’s audio is used, never the iPad microphone. On a computer with two or more cameras, “➕ Camera” overlays one and records it too.',
 connect:'Connect capture card',connecting:'Connecting…',tryAny:'Try anyway',back:'← All tools',
@@ -374,7 +376,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 /* ---------- controls show / hide ---------- */
 function poke(){bar.classList.remove('off');if(!info.classList.contains('msg'))info.classList.remove('off');clearTimeout(hide);hide=setTimeout(()=>{if(!bar.classList.contains('gap')&&!S.pin)bar.classList.add('off');if(!info.classList.contains('msg'))info.classList.add('off')},3000)}
 function toggleBar(){if(bar.hidden)return;if(bar.classList.contains('off'))poke();else if(!bar.classList.contains('gap')&&!S.pin){bar.classList.add('off');info.classList.add('off');clearTimeout(hide)}else poke()}
-document.addEventListener('click',e=>{if(e.target===v||e.target.closest('#bar,.sheet,#more,.ov,#start,#zr'))return;toggleBar()});
+document.addEventListener('click',e=>{if(e.target===v||e.target.closest('#bar,.sheet,#more,.ov,#start,#zr,#mm'))return;toggleBar()});
 bar.addEventListener('pointerdown',poke);bar.addEventListener('change',poke);
 
 /* ---------- pinch to zoom, drag when zoomed, double tap to go back ---------- */
@@ -384,6 +386,7 @@ function applyZ(){
   Z.x=Math.min(0,Math.max(W-W*Z.k,Z.x));Z.y=Math.min(0,Math.max(H-H*Z.k,Z.y));
   v.style.transform=Z.k===1?'':`translate(${Z.x}px,${Z.y}px) scale(${Z.k})`;
   const zr=$('zr');zr.hidden=Z.k<=1.01||bar.hidden;zr.textContent=t('zoom',Z.k.toFixed(1));
+  mmShow();
 }
 const resetZ=()=>{Z={k:1,x:0,y:0};applyZ();layoutBar()};
 function gest(){const a=[...P.values()];if(a.length>=2){const[p,q]=a;return{cx:(p.x+q.x)/2,cy:(p.y+q.y)/2,d:Math.hypot(p.x-q.x,p.y-q.y)}}return{cx:a[0].x,cy:a[0].y,d:0}}
@@ -405,6 +408,32 @@ v.addEventListener('wheel',e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault
 document.addEventListener('gesturestart',e=>e.preventDefault()); // keep Safari from zooming the whole page
 addEventListener('resize',applyZ);
 $('zr').onclick=e=>{e.stopPropagation();resetZ()};
+
+/* minimap while zoomed: the whole picture small, a box for the part on screen; tap or drag it to move there */
+const mm=$('mm'),mx=mm.getContext('2d');let mmRun=false;
+function mmShow(){
+  const on=Z.k>1.01&&!bar.hidden;mm.hidden=!on;
+  if(on&&!mmRun){mmRun=true;requestAnimationFrame(mmDraw)}
+}
+function mmDraw(){
+  if(mm.hidden){mmRun=false;return}
+  const W=innerWidth,H=innerHeight,mw=Math.round(Math.min(220,W*.22)),mh=Math.round(mw*H/W),d=devicePixelRatio||1;
+  if(mm.width!==mw*d){mm.width=mw*d;mm.height=mh*d;mm.style.width=mw+'px';mm.style.height=mh+'px'}
+  const m=mw/W;mx.setTransform(d,0,0,d,0,0);mx.fillStyle='#000';mx.fillRect(0,0,mw,mh);
+  const vw=v.videoWidth,vh=v.videoHeight;
+  if(vw){const f=v.style.objectFit||'contain';
+    if(f==='fill')mx.drawImage(v,0,0,mw,mh);
+    else{const k=(f==='cover'?Math.max(W/vw,H/vh):Math.min(W/vw,H/vh))*m;mx.drawImage(v,(mw-vw*k)/2,(mh-vh*k)/2,vw*k,vh*k)}}
+  mx.fillStyle='rgba(0,0,0,.45)';const rx=-Z.x/Z.k*m,ry=-Z.y/Z.k*m,rw=W/Z.k*m,rh=H/Z.k*m;
+  mx.fillRect(0,0,mw,ry);mx.fillRect(0,ry+rh,mw,mh-ry-rh);mx.fillRect(0,ry,rx,rh);mx.fillRect(rx+rw,ry,mw-rx-rw,rh);
+  mx.strokeStyle='#ff6a4d';mx.lineWidth=2;mx.strokeRect(rx,ry,rw,rh);
+  requestAnimationFrame(mmDraw);
+}
+{let dn=false;const go=e=>{const r=mm.getBoundingClientRect(),m=r.width/innerWidth;
+   Z.x=innerWidth/2-(e.clientX-r.left)/m*Z.k;Z.y=innerHeight/2-(e.clientY-r.top)/m*Z.k;applyZ()};
+ mm.addEventListener('pointerdown',e=>{e.stopPropagation();dn=true;try{mm.setPointerCapture(e.pointerId)}catch(_){}go(e);poke()});
+ mm.addEventListener('pointermove',e=>{if(dn)go(e)});
+ const st=()=>{dn=false};mm.addEventListener('pointerup',st);mm.addEventListener('pointercancel',st);mm.addEventListener('click',e=>e.stopPropagation())}
 
 /* ---------- where the controls go: on a black bar when there is room (they then stay and cover nothing), else over
    the picture at the bottom, fading. Settings: auto / bottom / top / left / right, or free after dragging ⠿. ---------- */
@@ -578,7 +607,7 @@ $('fs').onclick=async()=>{const d=document;
   try{if(fsEl.requestFullscreen)await fsEl.requestFullscreen();else if(fsEl.webkitRequestFullscreen)fsEl.webkitRequestFullscreen();else throw 0}
   catch(_){if(v.webkitEnterFullscreen)v.webkitEnterFullscreen();else status(t('noFs'),true)}};
 $('home').onclick=()=>{stopRec();[...OV].forEach(removeOverlay);for(const x of[vs,as])if(x)x.getTracks().forEach(tr=>tr.stop());vs=as=null;v.srcObject=null;if(lock)lock.release();
-  bar.hidden=true;$('more').hidden=true;$('zr').hidden=true;info.classList.add('off');v.classList.add('dim');$('go').textContent=t('connect');$('start').hidden=false};
+  bar.hidden=true;$('more').hidden=true;$('zr').hidden=true;mm.hidden=true;info.classList.add('off');v.classList.add('dim');$('go').textContent=t('connect');$('start').hidden=false};
 navigator.mediaDevices&&navigator.mediaDevices.addEventListener&&navigator.mediaDevices.addEventListener('devicechange',()=>{if(vs)fillLists()});
 
 applyLang();
