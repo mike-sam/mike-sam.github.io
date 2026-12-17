@@ -29,6 +29,8 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
 .big{font-size:15px;line-height:1.7}.big b{font-size:20px;color:var(--acc);font-variant-numeric:tabular-nums}
 .out{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px}
 .kv{border-left:3px solid var(--line);padding:2px 0 2px 10px}.kv b{display:block;font-size:19px;font-variant-numeric:tabular-nums}.kv span{font-size:13px;color:var(--mut)}
+.cmp2{width:100%;border-collapse:collapse;font-size:14px}.cmp2 th,.cmp2 td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}.cmp2 th:first-child,.cmp2 td:first-child{text-align:left;color:var(--mut);position:static;background:none;white-space:normal}.cmp2 thead th{color:var(--ink);font-weight:700;position:static}.cmp2 tr.k td{font-weight:700;font-size:16px}.cmp2 .pos{color:var(--good,#2f7d4a)}.cmp2 .neg{color:var(--c-i)}
+#chart2 svg{display:block;width:100%;height:auto;overflow:visible}
 .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}@media(max-width:480px){.grid4{grid-template-columns:repeat(2,1fr)}}
 .sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
 .hh{font-size:15px;margin:14px 0 6px}.hh small{font-weight:400;color:var(--mut);font-size:12px}
@@ -125,7 +127,6 @@ thead th{position:sticky;top:0;background:var(--pan);color:var(--mut);font-weigh
   <h2>存几年就停</h2>
   <p class="hint" style="margin:0 0 8px" id="s-intro"></p>
   <div class="grid"><label>存几年<input type="number" id="fixedYears" value="10" min="1" inputmode="numeric"></label></div>
-  <div class="big" id="s-need" style="margin-top:12px"></div>
   <h3 class="hh">我打算存多少 <small>（填一格，其他自动算）</small></h3>
   <div class="grid4">
     <label>每日<input type="number" data-pp="365" min="0" inputmode="decimal" data-noremember></label>
@@ -134,30 +135,18 @@ thead th{position:sticky;top:0;background:var(--pan);color:var(--mut);font-weigh
     <label>每年<input type="number" data-pp="1" min="0" inputmode="decimal" data-noremember></label>
     <input type="hidden" id="planYear" value="60000">
   </div>
-  <div class="out">
-    <div class="kv"><span><i class="sw" style="background:var(--c-p)"></i>照我打算的存，自己存入的本金</span><b id="s-p"></b></div>
-    <div class="kv"><span><i class="sw" style="background:var(--c-i)"></i>加上利息，退休时有</span><b id="s-mine"></b></div>
-    <div class="kv"><span>和目标相差</span><b id="s-diff"></b></div>
-  </div>
-</div>
-
-<div class="card">
-  <h2>“存几年就停”每年怎么长大</h2>
-  <p class="hint" style="margin:0 0 8px">这张图是上面“存几年就停”那一块：存那几年，之后放着滚到退休。“算出来的”是刚好到目标的金额；“我打算的”是你在每日 / 每月 / 每季 / 每年填的。爬坡图是一直存到退休，跟这里不同。</p>
-  <div class="tabs" role="tablist">
-    <button type="button" role="tab" aria-selected="true" data-t="need">照算出来的金额存</button>
-    <button type="button" role="tab" aria-selected="false" data-t="mine">照我打算的金额存</button>
-  </div>
-  <div class="lg"><span><i style="background:var(--c-n)"></i>当年存入</span><span><i style="background:var(--c-p)"></i>之前存的本金</span><span><i style="background:var(--c-i)"></i>利息</span><span><i class="tl"></i>目标</span></div>
-  <div class="vm" id="vm" role="group" aria-label="显示方式"><button type="button" data-v="amt" aria-pressed="true">金额</button><button type="button" data-v="pct" aria-pressed="false">比例</button></div>
-  <div id="chart"></div>
-  <p class="note">点或滑过柱子看那一岁的数字。</p>
-  <details><summary>逐年表格</summary>
+  <table class="cmp2" style="margin-top:12px"><thead><tr><th></th><th><i class="sw" style="background:var(--c-p)"></i>刚好到目标</th><th><i class="sw" style="background:var(--c-i)"></i>我打算的</th></tr></thead><tbody id="s-tab"></tbody></table>
+  <h3 class="hh" style="margin-top:16px">两种存法，钱怎么长大</h3>
+  <div class="lg"><span><i style="background:var(--c-p)"></i>刚好到目标</span><span><i style="background:var(--c-i)"></i>我打算的</span><span><i class="tl"></i>目标</span></div>
+  <div id="chart2"></div>
+  <p class="note" id="s-cn"></p>
+  <details><summary>逐年表格（我打算的）</summary>
     <div class="tw"><table><thead><tr><th>年龄</th><th>今年存入</th><th>今年利息</th><th>本金累计</th><th>总额</th></tr></thead><tbody id="tb"></tbody></table></div>
   </details>
 </div>
+
 </main>
-<script src="/other/lib/stackchart.js?v=4"></script>
+<script src="/other/lib/linechart.js?v=1"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -213,21 +202,28 @@ function calc(){
   // yearly amounts throughout: saved at the end of each year, interest once a year (same as the climb)
   const years=Math.min(Math.max(1,Math.round(num('fixedYears',10))),Math.max(1,total));
   $('s-intro').textContent=`从现在（${cur} 岁）开始存，存几年就停，之后不再存，放着让利息滚到 ${R} 岁。`;
-  if(!total){$('s-need').textContent='退休年龄要大于现在的年龄。';$('s-mine').textContent=$('s-diff').textContent=$('s-p').textContent='–';plans={};draw();return}
+  if(!total){$('s-tab').innerHTML='<tr><td colspan="3">退休年龄要大于现在的年龄。</td></tr>';plans={};$('chart2').innerHTML='';return}
   const need=solve(T,1,years,total,r,true),mine=Math.max(0,num('planYear',0));
   plans.need=simulate(need,1,years,total,r,true);plans.mine=simulate(mine,1,years,total,r,true);plans.years=years;
   const rp=(r*100).toFixed(2).replace(/\.?0+$/,'');
-  $('s-need').innerHTML=`要刚好在 ${R} 岁存到 ${money(T)}：从 ${cur} 岁开始存 ${years} 年（到 ${cur+years} 岁）就停，按 ${rp}% 滚。每次要存：<div class="q4"><span>每日 <b>${money(need/365)}</b></span><span>每月 <b>${money(need/12)}</b></span><span>每季 <b>${money(need/4)}</b></span><span>每年 <b>${money(need)}</b></span></div><small>自己一共存入 ${money(need*years)}，利息帮你 ${money(Math.max(0,T-need*years))}。</small>`;
+  const pe=v=>money(v),rows2=[['每日',need/365,mine/365],['每月',need/12,mine/12],['每季',need/4,mine/4],['每年',need,mine]];
+  const gotM=plans.mine[plans.mine.length-1].t,dM=gotM-T;
+  $('s-tab').innerHTML=rows2.map(([k,a,b])=>`<tr${k==='每月'?' class="k"':''}><td>${k}存</td><td>${pe(a)}</td><td>${pe(b)}</td></tr>`).join('')
+    +`<tr><td>存 ${years} 年，自己存入</td><td>${pe(need*years)}</td><td>${pe(mine*years)}</td></tr>`
+    +`<tr class="k"><td>${R} 岁时有</td><td>${pe(T)}</td><td>${pe(gotM)}</td></tr>`
+    +`<tr><td>和目标比</td><td>刚好</td><td class="${dM>=0?'pos':'neg'}">${dM>=0?'多 ':'差 '}${pe(Math.abs(dM))}</td></tr>`;
   const got=plans.mine[plans.mine.length-1].t,diff=got-T;
-  $('s-p').textContent=money(mine*years);$('s-mine').textContent=money(got);
-  $('s-diff').textContent=(diff>=0?'多 ':'差 ')+money(Math.abs(diff));$('s-diff').style.color=diff>=0?'':'var(--c-i)';
+
   draw();
 }
 function draw(){
-  const rows=(plans[tab]||[]).map((o,k)=>({...o,n:o.add,x:S.cur+k+1}));
-  StackChart.draw($('chart'),rows,{pct:VM==='pct',target:S.T,targetLabel:'目标 '+money(S.T),marker:plans.years,markerLabel:'停止存入',label:'每年本金和利息',
-    tip:o=>`<b>${o.x} 岁</b><br><span style="color:var(--c-p)">■</span> 本金 ${money(o.p)}${o.n?`（<span style="color:var(--c-n)">■</span> 当年存入 ${money(o.n)}）`:''}<br><span style="color:var(--c-i)">■</span> 利息 ${money(o.i)}<br>合计 <b>${money(o.t)}</b>`});
-  $('tb').innerHTML=rows.map(o=>`<tr><td>${o.x}</td><td>${o.add?m2(o.add):'–'}</td><td>${m2(o.int)}</td><td>${m2(o.p)}</td><td>${m2(o.t)}</td></tr>`).join('');
+  if(!plans.need)return;
+  const xs=[S.cur,...plans.need.map((o,k)=>S.cur+k+1)],A=[0,...plans.need.map(o=>o.t)],B=[0,...plans.mine.map(o=>o.t)],Tg=xs.map(()=>S.T);
+  LineChart.draw($('chart2'),{xs,fmtX:v=>v+'岁',label:'两种存法每年的总额',
+    series:[{name:'刚好',color:'var(--c-p)',values:A},{name:'我打算',color:'var(--c-i)',values:B},{name:'目标',color:'var(--ink)',dash:true,values:Tg}],
+    tip:i=>`<b>${xs[i]} 岁</b><br><span style="color:var(--c-p)">●</span> 刚好到目标 ${money(A[i])}<br><span style="color:var(--c-i)">●</span> 我打算的 ${money(B[i])}<br>目标 ${money(S.T)}`});
+  $('s-cn').textContent=`前 ${plans.years} 年（到 ${S.cur+plans.years} 岁）在存钱，线比较陡；之后不再存，只靠利息慢慢往上。蓝线刚好在 ${S.R} 岁碰到目标虚线；红线在虚线上面就是够了。点或滑过线看那一岁的数字。`;
+  $('tb').innerHTML=plans.mine.map((o,k)=>`<tr><td>${S.cur+k+1}</td><td>${o.add?m2(o.add):'–'}</td><td>${m2(o.int)}</td><td>${m2(o.p)}</td><td>${m2(o.t)}</td></tr>`).join('');
 }
 
 /* a little person on the slope: lv 0 skips up, 1 jogs, 2 trudges with sweat, 3 crawls on hands, 4 old with a cane */
@@ -315,7 +311,6 @@ const PP=[...document.querySelectorAll('[data-pp]')];
 function fillPP(except){const y=Math.max(0,num('planYear',0));for(const e of PP)if(e!==except){const v=y/+e.dataset.pp;e.value=v?(Math.round(v*100)/100):''}}
 for(const e of PP)e.addEventListener('input',()=>{const v=parseFloat(e.value);$('planYear').value=isFinite(v)?v*+e.dataset.pp:0;fillPP(e);calc()});
 $('climbl').addEventListener('click',e=>{const d=e.target.closest('[data-a]');if(!d)return;selStart=+d.dataset.a;climb()});
-document.querySelector('.tabs').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;tab=b.dataset.t;for(const x of b.parentNode.children)x.setAttribute('aria-selected',x===b);draw()});
 for(const e of document.querySelectorAll('main input,main select'))if(!e.closest('#have'))e.addEventListener('input',calc);
 $('have').addEventListener('input',e=>{const t=e.target;if(t.dataset.h==null)return;const h=HV[+t.dataset.h];h[t.dataset.k]=t.dataset.k==='n'?t.value:+t.value||0;saveHV();calc()});
 $('have').addEventListener('click',e=>{const d=e.target.closest('[data-del]');if(!d)return;HV.splice(+d.dataset.del,1);saveHV();renderHave();calc()});
@@ -338,11 +333,7 @@ function syncMini(){
 for(const m of minis)m.addEventListener('input',()=>{const o=$(m.dataset.for);o.value=m.value;o.dispatchEvent(new Event('input',{bubbles:true}))});
 function showMini(on){$('mini').classList.toggle('on',on);$('mini').setAttribute('aria-hidden',!on);for(const m of minis)m.tabIndex=on?0:-1}
 if(window.IntersectionObserver)new IntersectionObserver(([e])=>showMini(!e.isIntersecting&&e.boundingClientRect.top<0),{threshold:0}).observe($('inputs'));
-let VM=localStorage['calc-vm']||'amt';
-function syncVm(){for(const b of $('vm').children)b.setAttribute('aria-pressed',b.dataset.v===VM)}
-$('vm').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;VM=b.dataset.v;localStorage['calc-vm']=VM;syncVm();draw()});
-syncVm();
-let rw=0;addEventListener('resize',()=>{const w=$('chart').clientWidth;if(w!==rw){rw=w;climb();draw()}});
+let rw=0;addEventListener('resize',()=>{const w=$('chart2').clientWidth;if(w!==rw){rw=w;climb();draw()}});
 addEventListener('remember-reset',()=>setTimeout(()=>{fillPP();HV=JSON.parse(JSON.stringify(HDEF));saveHV();renderHave();syncBY();syncMode();calc()},0));
 addEventListener('load',()=>{syncBY();fillPP();syncMode();calc()});
 syncBY();fillPP();syncMode();calc();
