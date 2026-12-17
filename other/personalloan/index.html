@@ -15,7 +15,8 @@
 .bar i{display:block;min-width:0}
 .w{font-size:14px;padding:9px 12px;border-radius:10px;background:color-mix(in srgb,var(--bad) 12%,var(--pan));border:1px solid color-mix(in srgb,var(--bad) 40%,transparent);margin:10px 0 0}
 table.cmp td,table.cmp th{font-size:15px;padding:6px 4px}table.cmp td:first-child{white-space:normal}table.cmp td:not(:first-child){font-weight:600}table.cmp td.g{color:var(--good)}table.cmp th:not(:first-child){color:var(--ink)}
-tr.past td{color:var(--mut)}tr.nx td{font-weight:700}
+tr.past td{color:var(--mut)}tr.nx td{font-weight:700;background:color-mix(in srgb,var(--ink) 6%,var(--pan))}tr.nt td:first-child{box-shadow:inset 3px 0 var(--acc)}
+.tg{font-size:11px;font-weight:600;border-radius:6px;padding:0 5px;color:#fff}.tg.t{background:var(--acc)}.tg.a{background:var(--ink);color:var(--pan)}
 .cost td:first-child{white-space:normal}
 .pls{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
 .pl{border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--bg)}
@@ -105,7 +106,7 @@ details.fold>summary .fs{font-size:13px;color:var(--mut);font-weight:400}
   <h2>每期还多少</h2>
   <div class="seg" id="cMode"><button type="button" data-m="m" aria-pressed="true">每月</button><button type="button" data-m="y" aria-pressed="false">每年</button><button type="button" data-m="c" aria-pressed="false">累计</button></div>
   <div class="row" style="margin:0 0 8px;gap:4px 12px"><label class="chk" style="font-size:14px"><input type="checkbox" id="showLate">叠上迟还情境</label><a href="#lateH" id="goLate" hidden style="font-size:13px;color:var(--mut)">在“迟还的代价”设定 ↓</a></div>
-  <div class="lg" id="lgT"><button type="button" data-s="cash" aria-pressed="true"><i style="background:var(--c-p)"></i>自己付的</button><button type="button" id="y-lglt" data-s="red" aria-pressed="true"><i style="background:var(--bad)"></i>因迟还多付</button><button type="button" id="y-lgrb" data-s="cb" aria-pressed="true"><i style="background:var(--c-n)"></i>银行回扣</button><button type="button" id="y-lgbal" data-s="bal" aria-pressed="true" hidden><i style="background:var(--line)"></i>还剩</button><span><i style="width:14px;height:0;border-top:2px dashed var(--ink);border-radius:0"></i>算到的那天</span></div>
+  <div class="lg" id="lgT"><button type="button" data-s="cash" aria-pressed="true"><i style="background:var(--c-p)"></i>自己付的</button><button type="button" id="y-lglt" data-s="red" aria-pressed="true"><i style="background:var(--bad)"></i>因迟还多付</button><button type="button" id="y-lgrb" data-s="cb" aria-pressed="true"><i style="background:var(--c-n)"></i>银行回扣</button><button type="button" id="y-lgbal" data-s="bal" aria-pressed="true" hidden><i style="background:var(--line)"></i>还剩</button><span><i style="width:14px;height:0;border-top:2px dashed var(--acc);border-radius:0"></i>今天</span><span id="lgA" hidden><i style="width:14px;height:0;border-top:2px dashed var(--ink);border-radius:0"></i>选的日期</span></div>
   <div id="chart" class="ch"></div>
   <p class="note">点上面的颜色可以藏起 / 显示那一项（刻度不变）。点或滑过看那一期 / 那一年的数字。回扣是银行直接存进贷款户口，帮你还掉那一期的一部分；迟还后少拿的回扣要自己补，加上罚款，就是红色那块。</p>
 </div>
@@ -325,15 +326,15 @@ function chart(){
   if(cMode==='y'){
     const Y={};for(const o of M){const y=o.r.d.slice(0,4);(Y[y]=Y[y]||{lab:y,ax:y,cash:0,red:0,cb:0,n:0}).cash+=o.cash;Y[y].red+=o.red;Y[y].cb+=o.cb;Y[y].n++}
     B=Object.values(Y).filter(o=>o.cash+o.red+o.cb>0).map(o=>({...o,title:`${o.lab} 年（${o.n} 期）`}));
-    const yi=B.findIndex(o=>o.lab===a.slice(0,4)),[,mm,dd]=a.split('-').map(Number);mark=yi<0?(a<B[0].lab?0:B.length):yi+(mm-1+dd/31)/12;
+    mark=dt=>{const yi=B.findIndex(o=>o.lab===dt.slice(0,4)),[,mm,dd]=dt.split('-').map(Number);return yi<0?(dt.slice(0,4)<B[0].lab?0:B.length):yi+(mm-1+dd/31)/12};
   }else if(cMode==='c'){
     // every bar is the whole amount owed: what you paid, the late extra and the cashback so far fill it up, the rest is still owed
     const T=M.reduce((t,o)=>t+o.cash+o.red+o.cb,0);let c=0,rd=0,cb=0;
     B=M.map((o,i)=>{c+=o.cash;rd+=o.red;cb+=o.cb;return{lab:o.r.n,ax:i===0||o.r.d.slice(5,7)==='01'?o.r.d.slice(0,4):'',cash:c,red:rd,cb,bal:Math.max(0,T-c-rd-cb),title:`到第 ${o.r.n} 期 · ${dfmt(o.r.d)}（累计）`,cum:1}});
-    const k=M.findIndex(o=>o.r.d>a);mark=k<0?B.length:k;
+    mark=dt=>{const k=M.findIndex(o=>o.r.d>dt);return k<0?B.length:k};
   }else{
     B=M.map((o,i)=>({lab:o.r.n,ax:i===0||o.r.d.slice(5,7)==='01'?o.r.d.slice(0,4):'',cash:o.cash,red:o.red,cb:o.cb,title:`第 ${o.r.n} 期 · ${dfmt(o.r.d)}`,left:o.r.left}));
-    const k=M.findIndex(o=>o.r.d>a);mark=k<0?B.length:k;
+    mark=dt=>{const k=M.findIndex(o=>o.r.d>dt);return k<0?B.length:k};
   }
   const box=$('chart');box.className='ch mc';
   const W=Math.max(300,box.clientWidth||600),H=W<520?220:260,pl=44,pr=8,pt=12,pb=24,pw=W-pl-pr,ph=H-pt-pb,n=B.length,slot=pw/n;
@@ -344,8 +345,10 @@ function chart(){
     for(const [k,c] of [['cash','var(--c-p)'],['red','var(--bad)'],['cb','var(--c-n)'],['bal','var(--line)']]){const v=o[k];if(!v||HID.has(k))continue;
       const y1=y(base+v),h=y(base)-y1;g+=`<rect x="${x0.toFixed(1)}" y="${y1.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0,h-(base>0?1:0)).toFixed(1)}" fill="${c}" ${cMode==='y'?'rx="2"':''}/>`;base+=v}
     if(o.ax)g+=`<text x="${(cMode==='y'?pl+slot*(i+.5):x0).toFixed(1)}" y="${H-6}" font-size="11" fill="var(--mut)" text-anchor="${cMode==='y'?'middle':'start'}">${o.ax}</text>`});
-  const ax=pl+slot*mark;
-  g+=`<line x1="${ax}" x2="${ax}" y1="${pt}" y2="${pt+ph}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="4 3"/><text x="${Math.min(ax+4,W-56)}" y="${pt+2}" font-size="11" fill="var(--ink)">算到这天</text>`;
+  const tdy=today(),pins=[[tdy,'今天','var(--acc)']];if(a!==tdy)pins.push([a,'选的日期','var(--ink)']);
+  const xs=pins.map(([d])=>pl+slot*mark(d)),close=xs.length>1&&Math.abs(xs[0]-xs[1])<60;
+  pins.forEach(([d,lab,col],j)=>{const ax=xs[j];g+=`<line x1="${ax}" x2="${ax}" y1="${pt}" y2="${pt+ph}" stroke="${col}" stroke-width="1.5" stroke-dasharray="4 3"/><text x="${Math.max(pl,Math.min(ax+4,W-52))}" y="${pt+2+(close&&j?13:0)}" font-size="11" font-weight="600" fill="${col}">${lab}</text>`});
+  $('lgA').hidden=a===tdy;
   g+=`<rect class="hl" x="0" y="${pt}" width="${slot}" height="${ph}" fill="var(--ink)" opacity=".07" visibility="hidden"/><rect x="${pl}" y="${pt}" width="${pw}" height="${ph}" fill="transparent" style="cursor:crosshair"/>`;
   box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${cMode==='y'?'每年':cMode==='c'?'累计':'每月'}自己付和回扣">${g}</svg><div class="mtip"></div>`;
   const svg=box.firstChild,tip=box.querySelector('.mtip'),hl=svg.querySelector('.hl');
@@ -396,14 +399,14 @@ function late(re){
 }
 let sF='up';
 function table(){
-  const a=$('asof').value||today(),R=L.rows,nx=R.find(r=>r.d>a&&r.g>0);$('s-cbh').hidden=!L.rb;
+  const a=$('asof').value||today(),R=L.rows,nx=R.find(r=>r.d>a&&r.g>0),nt=R.find(r=>r.d>today()&&r.g>0);$('s-cbh').hidden=!L.rb;
   const ys=[...new Set(R.map(r=>r.d.slice(0,4)))],cy=$('sY').value;
   $('sY').innerHTML='<option value="">全部年份</option>'+ys.map(y=>`<option${y===cy?' selected':''}>${y}</option>`).join('');
   const inY=r=>!$('sY').value||r.d.startsWith($('sY').value),vis=R.filter(r=>inY(r)&&(sF==='all'||(sF==='past'?r.d<=a:r.d>a)));
   const zero=R.filter(r=>r.g===0);
   $('s-sub').textContent=`${vis.length} / ${R.length} 期`+(zero.length?` · 第 ${zero[0].n}–${zero.at(-1).n} 期不用付（提早还完）`:'');
   $('s-tot').textContent=vis.length?`这些期数合计：自己付 ${rm(vis.reduce((t,r)=>t+r.cash,0))}`+(L.rb?`，回扣 ${rm(vis.reduce((t,r)=>t+r.cb,0))}`:''):'没有符合的期数。';
-  $('rows').innerHTML=vis.map(r=>`<tr class="${r.d<=a?'past':''}${nx&&r.n===nx.n?' nx':''}"><td>${r.n}${nx&&r.n===nx.n?' ▸':''}</td><td>${r.d}</td><td>${r.g?rm(r.cash):'不用付'}</td>${L.rb?`<td>${r.cb?rm(r.cb):'–'}</td>`:''}<td>${rm(Math.max(0,r.left))}</td></tr>`).join('');
+  $('rows').innerHTML=vis.map(r=>`<tr class="${r.d<=a?'past':''}${nx&&r.n===nx.n?' nx':''}${nt&&r.n===nt.n?' nt':''}" data-n="${r.n}"><td>${r.n}${nt&&r.n===nt.n?' <span class="tg t">今天</span>':''}${nx&&r.n===nx.n&&a!==today()?' <span class="tg a">选的</span>':''}</td><td>${r.d}</td><td>${r.g?rm(r.cash):'不用付'}</td>${L.rb?`<td>${r.cb?rm(r.cb):'–'}</td>`:''}<td>${rm(Math.max(0,r.left))}</td></tr>`).join('');
 }
 $('sF').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;sF=b.dataset.f;for(const x of $('sF').children)x.setAttribute('aria-pressed',x===b);table()});
 $('sY').addEventListener('change',table);
@@ -481,7 +484,9 @@ function syncTl(){ // slider position = how many instalments are on or before th
   $('tlab').textContent=k===0?'还没开始供':k>=R.length?'全部供完':`第 ${k} 期之后（${dfmt(R[k-1].d)}）`;
   $('tToday').hidden=a===today();
 }
-const asofChanged=()=>{now();table();early();chart();syncTl()};
+const asofChanged=()=>{now();table();early();chart();syncTl();scrollSched()};
+// keep the chosen (or today's) next payment in view inside the schedule box
+function scrollSched(){const box=document.querySelector('#rows').closest('.tw'),tr=box.querySelector('tr.nx')||box.querySelector('tr.nt');if(tr)box.scrollTop=Math.max(0,tr.offsetTop-box.querySelector('thead').offsetHeight-40)}
 $('asof').addEventListener('input',asofChanged);
 $('tl').addEventListener('input',()=>{const k=+$('tl').value,R=L.rows;$('asof').value=k===0?monthShift(R[0].d,-1):R[k-1].d;asofChanged()});
 $('tToday').addEventListener('click',()=>{$('asof').value=today();asofChanged()});
@@ -500,7 +505,7 @@ for(const [title,key] of [['提前结清','early'],['迟还的代价','late'],['
   d.addEventListener('toggle',()=>{FO[key]=d.open;try{localStorage.setItem(FK,JSON.stringify(FO))}catch(_){}});
 }
 $('goLate').addEventListener('click',e=>{e.preventDefault();const d=$('lateH').closest('details');if(d)d.open=true;$('lateH').scrollIntoView({behavior:'smooth',block:'start'})});
-function init(){renderCmp();if(!$('start').value)$('start').value=monthShift(today(),1);if(!$('asof').value)$('asof').value=today();syncEir('flat');calc()}
+function init(){setTimeout(scrollSched,300);renderCmp();if(!$('start').value)$('start').value=monthShift(today(),1);if(!$('asof').value)$('asof').value=today();syncEir('flat');calc()}
 addEventListener('remember-reset',()=>setTimeout(()=>{$('start').value='';init()},0));
 addEventListener('load',init);init();
 </script>
