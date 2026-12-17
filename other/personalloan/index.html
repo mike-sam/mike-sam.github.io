@@ -545,7 +545,7 @@ let pdfLib=null;
 async function loadPdfLib(){if(window.PDFLib)return;for(const u of['/doc/pdf/fill/lib/pdf-lib.min.js','https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js']){try{await new Promise((ok,no)=>{const sc=document.createElement('script');sc.src=u;sc.onload=ok;sc.onerror=no;document.head.append(sc)});if(window.PDFLib)return}catch(_){}}throw Error('PDF 工具载入不了')}
 async function cmpPdf(){
   const cv=cmpCanvas();if(!cv)return;const b=$('cPdf');b.disabled=true;const t=b.textContent;b.textContent='制作中…';
-  try{await loadPdfLib();const {PDFDocument}=PDFLib,doc=await PDFDocument.create(),PW=595.28,PH=841.89,M=28,w=PW-2*M,k=w/cv.width,sliceH=Math.floor((PH-2*M)/k);
+  try{await loadPdfLib();const {PDFDocument}=PDFLib,doc=await PDFDocument.create(),PW=595.28,PH=841.89,M=28,kw=(PW-2*M)/cv.width,kh=(PH-2*M)/cv.height,k=kh>=kw*.65?Math.min(kw,kh):kw,w=cv.width*k,sliceH=Math.floor((PH-2*M)/k);
     for(let y=0;y<cv.height;y+=sliceH){const h=Math.min(sliceH,cv.height-y),c=document.createElement('canvas');c.width=cv.width;c.height=h;c.getContext('2d').drawImage(cv,0,y,cv.width,h,0,0,cv.width,h);
       const img=await doc.embedPng(await (await new Promise(r=>c.toBlob(r,'image/png'))).arrayBuffer()),pg=doc.addPage([PW,PH]);pg.drawImage(img,{x:M,y:PH-M-h*k,width:w,height:h*k})}
     await saveBlob(new Blob([await doc.save()],{type:'application/pdf'}),'loan-compare.pdf')}
