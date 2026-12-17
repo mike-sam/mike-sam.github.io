@@ -12,8 +12,11 @@
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{width:100%;height:100%;background:#000;color:#eee;overflow:hidden;font:15px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC",sans-serif;-webkit-tap-highlight-color:transparent}
-video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000;touch-action:none;transform-origin:0 0}
-#start{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center}
+video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000;touch-action:none;transform-origin:0 0;transition:opacity .4s}
+video.dim{opacity:0}
+#start{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;background:#000;z-index:2;transition:opacity .35s,transform .35s}
+#start.leave{opacity:0;transform:scale(.97);pointer-events:none}
+#start.wait #go{opacity:.6}
 #start .box{max-width:460px;display:grid;gap:14px;justify-items:center}
 #start h1{font-size:24px}
 #start p{color:#aaa;font-size:14px}
@@ -29,6 +32,10 @@ video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;backgroun
 #bar.gap{background:rgba(40,40,40,.6)}
 #zr{position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top));z-index:5;font:inherit;font-size:14px;color:#fff;background:rgba(200,55,30,.9);border:0;border-radius:999px;padding:7px 14px;cursor:pointer}
 #bar button,#bar select{font:inherit;font-size:14px;color:#fff;background:rgba(255,255,255,.14);border:0;border-radius:16px;padding:7px 12px;min-height:34px;cursor:pointer}
+#bar .grp{display:inline-flex;background:rgba(255,255,255,.08);border-radius:16px;padding:2px;gap:2px}
+#bar .grp button{background:none;min-height:30px;padding:5px 10px;border-radius:14px}
+#bar .grp button[aria-pressed=true]{background:rgba(255,255,255,.28);font-weight:600}
+#bar.vert .grp{flex-direction:column}
 #bar select{max-width:200px;-webkit-appearance:none;appearance:none}
 #bar button:active{background:rgba(255,255,255,.32)}
 #info{position:fixed;top:calc(10px + env(safe-area-inset-top));left:12px;font-size:12px;color:#ccc;background:rgba(0,0,0,.55);padding:3px 8px;border-radius:8px;transition:opacity .3s;z-index:5}
@@ -54,7 +61,7 @@ video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;backgroun
 </style>
 </head>
 <body>
-<video id="v" autoplay playsinline></video>
+<video id="v" class="dim" autoplay playsinline></video>
 
 <div id="start">
   <div class="box">
@@ -91,7 +98,7 @@ video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;backgroun
   <select id="cam" aria-label="画面来源"></select>
   <select id="mic" aria-label="声音来源"></select>
   <select id="res" aria-label="解析度"></select>
-  <button id="fit" type="button"></button>
+  <span id="fit" class="grp" role="group" aria-label="画面怎么放"><button type="button" data-f="0">完整</button><button type="button" data-f="1">裁切填满</button><button type="button" data-f="2">拉伸</button></span>
   <button id="snd" type="button"></button>
   <button id="add" type="button">➕ 加镜头</button>
   <button id="fs" type="button">⛶ 全屏</button>
@@ -160,7 +167,7 @@ async function setupRes(){
   }
 }
 $('tipok').onclick=e=>{e.stopPropagation();$('tip').hidden=true};
-function showFit(){const f=FITS[S.fit||0];v.style.objectFit=f[0];$('fit').textContent='▣ '+f[1];if(typeof layoutBar==='function')layoutBar()}
+function showFit(){const f=FITS[S.fit||0];v.style.objectFit=f[0];for(const b of $('fit').children)b.setAttribute('aria-pressed',+b.dataset.f===(S.fit||0));if(typeof layoutBar==='function')layoutBar()}
 function showSnd(){const on=!!as;v.muted=!on;$('snd').textContent=on?'🔊 声音开':'🔇 静音'}
 showFit();
 
@@ -191,7 +198,7 @@ async function fillLists(){
 }
 
 async function connect(){
-  $('err').hidden=true;
+  $('err').hidden=true;$('start').classList.add('wait');$('go').textContent='连接中…';
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){err('这个浏览器不能读取采集卡。iPad 请用 Safari（iPadOS 17 以上）。');return}
   try{
     let {cams}=await devices();
@@ -208,7 +215,9 @@ async function connect(){
     if(S.sound)await soundOn(true);
     await fillLists();
     await setupRes();
-    $('start').hidden=true;bar.hidden=false;$('more').hidden=false;showInfo();layoutBar();poke();wake();
+    const st0=$('start');st0.classList.add('leave');setTimeout(()=>{st0.hidden=true;st0.classList.remove('leave','wait')},360);
+    const reveal=()=>v.classList.remove('dim');if(v.readyState>=2)reveal();else v.addEventListener('loadeddata',reveal,{once:true});
+    bar.hidden=false;$('more').hidden=false;showInfo();layoutBar();poke();wake();
   }catch(e){err(e.name==='NotAllowedError'?'没有允许使用相机。到 设定 → Safari → 相机 允许，再按一次。':'连不上：'+e.message)}
 }
 async function soundOn(quiet){
@@ -223,7 +232,7 @@ async function soundOn(quiet){
   }catch(e){S.sound=false;save();if(!quiet)status(e.name==='NotAllowedError'?'没有允许麦克风，保持静音':'开不了声音：'+e.message)}
   await fillLists();
 }
-function err(m){const x=$('err');x.textContent=m;x.hidden=false}
+function err(m){const x=$('err');x.textContent=m;x.hidden=false;$('start').classList.remove('wait');$('go').textContent='连接采集卡'}
 function status(m){info.textContent=m;info.classList.remove('off');clearTimeout(hide);hide=setTimeout(()=>{info.classList.add('off')},5000)}
 function showInfo(){const t=vs&&vs.getVideoTracks()[0];if(!t)return;const s=t.getSettings(),d=devicePixelRatio||1;let cap='';try{const c=t.getCapabilities&&t.getCapabilities();if(c&&c.width&&c.height)cap=` · 卡最高 ${c.width.max}×${c.height.max}`}catch(_){}info.textContent=`采集卡 ${v.videoWidth||s.width}×${v.videoHeight||s.height}${s.frameRate?' · '+Math.round(s.frameRate)+' fps':''} · 屏幕 ${Math.round(Math.max(screen.width,screen.height)*d)}×${Math.round(Math.min(screen.width,screen.height)*d)}${cap}`}
 v.addEventListener('resize',showInfo);
@@ -276,7 +285,7 @@ function gaps(){ // black bars around the picture, in CSS px
 function layoutBar(){
   if(bar.hidden)return;
   const want=S.pos||'auto',g=gaps();
-  bar.classList.remove('vert');bar.style.cssText='';
+  bar.classList.remove('vert');bar.style.cssText='left:0;right:0;margin:0 auto;width:max-content;transform:none';
   let pos=want,gap=false;
   if(want==='auto'){
     bar.classList.remove('vert');const h=bar.offsetHeight;
@@ -287,10 +296,11 @@ function layoutBar(){
     const sz=pos==='left'||pos==='right'?bar.offsetWidth:bar.offsetHeight;gap=(pos==='left'||pos==='right'?g.lr:g.tb)>=sz+8;
   }
   const st=bar.style,inset=(side,size)=>gap?`calc(${Math.max(4,(size-(side==='h'?bar.offsetHeight:bar.offsetWidth))/2)}px)`:'';
-  if(pos==='bottom'){st.left='50%';st.transform='translateX(-50%)';st.bottom=gap?inset('h',g.tb):'calc(18px + env(safe-area-inset-bottom))';st.top='auto'}
-  if(pos==='top'){st.left='50%';st.transform='translateX(-50%)';st.top=gap?inset('h',g.tb):'calc(12px + env(safe-area-inset-top))';st.bottom='auto'}
-  if(pos==='left'){st.top='50%';st.transform='translateY(-50%)';st.left=gap?inset('v',g.lr):'calc(12px + env(safe-area-inset-left))';st.right='auto';st.bottom='auto'}
-  if(pos==='right'){st.top='50%';st.transform='translateY(-50%)';st.right=gap?inset('v',g.lr):'calc(12px + env(safe-area-inset-right))';st.left='auto';st.bottom='auto'}
+  const H={left:'0',right:'0',margin:'0 auto',width:'max-content',transform:'none'},V={top:'0',bottom:'0',margin:'auto 0',height:'max-content',transform:'none'};
+  if(pos==='bottom')Object.assign(st,H,{bottom:gap?inset('h',g.tb):'calc(18px + env(safe-area-inset-bottom))',top:'auto'});
+  if(pos==='top')Object.assign(st,H,{top:gap?inset('h',g.tb):'calc(12px + env(safe-area-inset-top))',bottom:'auto'});
+  if(pos==='left')Object.assign(st,V,{left:gap?inset('v',g.lr):'calc(12px + env(safe-area-inset-left))',right:'auto'});
+  if(pos==='right')Object.assign(st,V,{right:gap?inset('v',g.lr):'calc(12px + env(safe-area-inset-right))',left:'auto'});
   bar.classList.toggle('gap',gap);if(gap)bar.classList.remove('off');
   $('pos').textContent=POS.find(p=>p[0]===want)[1]+(want==='auto'?'（'+{bottom:'下',top:'上',left:'左',right:'右'}[pos]+'）':'');
   // the zoom pill goes on the other side
@@ -411,7 +421,7 @@ $('rec').onclick=()=>{if(rec&&rec.state==='recording')stopRec();else startRec()}
 $('go').onclick=connect;
 $('res').onchange=async()=>{S.res=$('res').value;save();$('tip').hidden=true;if(rec&&rec.state==='recording')stopRec();try{await vs.getVideoTracks()[0].applyConstraints({...resWanted(),frameRate:{ideal:60}})}catch(_){try{await openVideo(S.cam)}catch(e){status('换不了：'+e.message)}}setTimeout(()=>{showInfo();poke()},300)};
 $('more').onclick=e=>{e.stopPropagation();poke()};
-$('fit').onclick=()=>{S.fit=((S.fit||0)+1)%FITS.length;save();showFit()};
+$('fit').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;S.fit=+b.dataset.f;save();showFit()};
 $('snd').onclick=async()=>{if(rec&&rec.state==='recording'){status('录影中不能换声音');return}if(as){S.sound=false;save();await openAudio('');await fillLists()}else await soundOn(false)};
 $('cam').onchange=async()=>{if(rec&&rec.state==='recording')stopRec();try{await openVideo($('cam').value);await setupRes()}catch(e){status('换不了：'+e.message)}};
 $('mic').onchange=async()=>{if(rec&&rec.state==='recording')stopRec();try{await openAudio($('mic').value);S.mic=$('mic').value;S.sound=!!S.mic;save()}catch(e){status('换不了：'+e.message)}};
@@ -428,7 +438,7 @@ $('shot').onclick=()=>{
     if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}}
     offerSave(b,name)},'image/png');
 };
-$('home').onclick=()=>{stopRec();[...OV].forEach(removeOverlay);for(const x of[vs,as])if(x)x.getTracks().forEach(t=>t.stop());vs=as=null;v.srcObject=null;if(lock)lock.release();bar.hidden=true;$('more').hidden=true;info.classList.add('off');$('start').hidden=false};
+$('home').onclick=()=>{stopRec();[...OV].forEach(removeOverlay);for(const x of[vs,as])if(x)x.getTracks().forEach(t=>t.stop());vs=as=null;v.srcObject=null;if(lock)lock.release();bar.hidden=true;$('more').hidden=true;info.classList.add('off');v.classList.add('dim');$('go').textContent='连接采集卡';$('start').hidden=false};
 navigator.mediaDevices&&navigator.mediaDevices.addEventListener&&navigator.mediaDevices.addEventListener('devicechange',()=>{if(vs)fillLists()});
 </script>
 </body>
