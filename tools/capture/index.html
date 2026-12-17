@@ -60,10 +60,14 @@ video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;backgroun
       <li>HDMI 线接到采集卡，采集卡插进 iPad 的 USB-C（iPadOS 17 以上）。</li>
       <li>按下面的按钮。浏览器会问能不能用“相机”：采集卡在系统里就是一个相机，所以要允许；这页只会打开采集卡，不会开 iPad 自己的镜头。</li>
       <li>连上后<b>点一下画面</b>就会叫出选项（右下角的 ⋯ 也可以），3 秒后自动藏起来。</li>
-      <li>电脑上可以按“➕ 加镜头”，把镜头或别的采集卡叠在上面（拖动移位、两指缩放、◯ 换圆形 / 长方形），录影会一起录进去。iPad / iPhone 的浏览器一次只能开一个镜头，所以那里没有这个按钮。</li>
+      <li>电脑上有两个以上镜头时，会多一个“➕ 加镜头”，把镜头或别的采集卡叠在上面（拖动移位、两指缩放、◯ 换圆形 / 长方形），录影会一起录进去。手机和 iPad 一次只能开一个镜头，所以没有这个按钮。</li>
       <li>两指捏合放大缩小，放大后一指拖动看别的地方，点两下恢复。</li>
       <li>要听声音时才按“🔇 静音”打开声音，浏览器会再问“麦克风”；只会用采集卡的声音，找不到就保持静音，不会用 iPad 的麦克风。</li>
     </ol>
+    <div id="nosup" hidden style="background:rgba(240,180,108,.12);border:1px solid rgba(240,180,108,.5);border-radius:12px;padding:12px 14px;color:#f0c890;font-size:14px;text-align:left;display:grid;gap:10px">
+      <div id="nosupt"></div>
+      <button id="tryany" type="button" style="justify-self:start;font:inherit;font-size:14px;color:#fff;background:rgba(255,255,255,.14);border:0;border-radius:999px;padding:7px 14px;cursor:pointer">还是试一试</button>
+    </div>
     <button id="go" type="button">连接采集卡</button>
     <p>想要真正全屏、没有网址列：在 Safari 按分享 → <b>加入主画面</b>，之后从主画面的图示打开。画面有黑边时：iPad Pro 13 吋是 4:3、11 吋接近 3:2，大部分采集卡默认 16:9。连上后会自动查这张卡支援哪些分辨率，选最贴近这块屏幕的，再告诉你电脑那边要设成多少。</p>
     <div id="err" hidden></div>
@@ -176,6 +180,7 @@ async function fillLists(){
   $('mic').hidden=!named; // names only show after the microphone was allowed once
   $('mic').innerHTML='<option value="">🔇 不要声音</option>'+mics.map((d,i)=>`<option value="${d.deviceId}">${cardMic.test(d.label)&&!builtin.test(d.label)?'🎚 ':'🎙 '}${esc(d.label||'声音 '+(i+1))}</option>`).join('');
   $('mic').value=as?as.getAudioTracks()[0].getSettings().deviceId:'';
+  $('add').hidden=mobile||cams.length<2; // phones and iPad run one camera at a time
 }
 
 async function connect(){
@@ -254,9 +259,16 @@ addEventListener('resize',applyZ);
 /* ---- extra cameras on top (the iPad's own camera, another capture card…): drag to move, pinch to resize,
    ◯ switches round / rectangle, ✕ closes. Some devices can't run two cameras at once: then the browser stops one. ---- */
 const OV=[];
+// what this device is likely to manage, decided before anything is opened
+const UA=navigator.userAgent,isIPad=/iPad/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),isIPhone=/iPhone|iPod/.test(UA),isAndroid=/Android/i.test(UA);
+const mobile=isIPad||isIPhone||isAndroid;
+{const why=isIPhone?'<b>iPhone 不能用</b>：iOS 只在 iPad（iPadOS 17 以上）支援 USB 采集卡，iPhone 的系统不认，所以浏览器看不到。'
+   :isAndroid?'<b>这部 Android 手机多半不能用</b>：大部分 Android 的系统不认 USB 采集卡（要厂商有打开，例如部分 Android 14 以上的手机），浏览器就看不到。能用采集卡的 app 是自己带驱动读 USB，网页做不到。'
+   :isIPad&&!/OS (1[7-9]|[2-9]\d)_/.test(UA)&&!/Version\/(1[7-9]|[2-9]\d)/.test(UA)?'<b>这台 iPad 的系统可能太旧</b>：USB 采集卡要 iPadOS 17 以上。':'';
+ if(why){$('nosupt').innerHTML=why;$('nosup').hidden=false;$('go').hidden=true}
+ $('tryany').onclick=()=>{$('nosup').hidden=true;$('go').hidden=false};}
 // iPhone / iPad: every browser there is WebKit, which runs one camera at a time (a second one stops the card), so no extra cameras
-const iOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-if(iOS)$('add').hidden=true;
+$('add').hidden=true; // shown by fillLists on computers with a second camera
 async function addPick(){
   const {cams}=await devices(),cur=vs&&vs.getVideoTracks()[0].getSettings().deviceId,used=new Set([cur,...OV.map(o=>o.id)]);
   const list=cams.filter(d=>!used.has(d.deviceId));
