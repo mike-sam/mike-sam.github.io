@@ -217,6 +217,7 @@ const $=id=>document.getElementById(id);
 const rm=x=>'RM '+Number(x).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const rm0=x=>'RM '+Math.round(x).toLocaleString('en-US');
 const pct=(x,d=2)=>Number.isFinite(x)?x.toFixed(d)+'%':'–';
+const pct3=x=>Number.isFinite(x)?x.toFixed(3).replace(/(\.\d\d)0$/,'$1')+'%':'–';
 const num=(id,d)=>{const v=parseFloat($(id).value);return Number.isFinite(v)?v:d};
 const round=x=>Math.round((x+Number.EPSILON)*100)/100;
 const today=()=>{const t=new Date();return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')};
@@ -308,7 +309,7 @@ function calc(){
   const eNet=annual(irr(L.P,R.map(r=>r.cash))),eGross=C.kind==='reducing'?annual(irr(L.P,R.map(r=>r.g))):flatToEir(C.flat,C.n);
   // the bank's numbers next to what is really paid with every instalment on time
   const yrs=C.n/12,fG=L.profit/L.P/yrs*100,fN=(L.profit-L.rb)/L.P/yrs*100;$('c-h2').hidden=!hasRb;
-  $('cmp').innerHTML=[['利息',rm0(L.profit),rm0(L.profit-L.rb)],['等于 flat',pct(fG),pct(fN)],['实际年利率 EIR',pct(eGross),pct(eNet)],['自己付的总额',rm0(L.total),rm0(L.cash)]]
+  $('cmp').innerHTML=[['利息',rm0(L.profit),rm0(L.profit-L.rb)],['等于 flat',pct3(fG),pct3(fN)],['实际年利率 EIR',pct3(eGross),pct3(eNet)],['自己付的总额',rm0(L.total),rm0(L.cash)]]
     .map(([k,a,b])=>`<tr><td>${k}</td><td>${a}</td>${hasRb?`<td class="g">${b}</td>`:''}</tr>`).join('');
   const T=L.P+L.profit;$('o-bar').innerHTML=`<i style="flex:${L.P};background:var(--c-p)"></i><i style="flex:${L.profit-L.rb};background:var(--c-i)"></i>`+(hasRb?`<i style="flex:${L.rb};background:var(--c-n)"></i>`:'');
   $('o-lgrb').hidden=!hasRb;
@@ -466,7 +467,7 @@ function cmpOut(){
     ['#利率（每年）'],['没回扣',r=>rate2(r.geir,r.gflat)],['有回扣（符合条款）<button type="button" class="msnav-i" data-info="i-terms" data-title="拿回扣要符合什么条款？" aria-label="拿回扣要符合什么条款？">i</button>',r=>rate2(r.neir,r.nflat),'eir'],
     ['#'],['第几期还完',r=>r.last+' / '+r.p.n]];
   // EIR and flat side by side, each with a small tag
-  function rate2(e,f){return`<span class="rt"><i>EIR</i>${pct(e)} p.a.</span><br><span class="rt"><i>Flat</i>${pct(f)} p.a.</span>`}
+  function rate2(e,f){return`<span class="rt"><i>EIR</i>${pct3(e)} p.a.</span><br><span class="rt"><i>Flat</i>${pct3(f)} p.a.</span>`}
   $('cRes').innerHTML=`<table><thead><tr><th></th>${res.map(r=>`<th>${r.p.name.replace(/</g,'&lt;')}</th>`).join('')}</tr></thead><tbody>`
     +rows.map(([k,g,h])=>k[0]==='#'?(k.length>1?`<tr class="grp"><td colspan="${res.length+1}">${k.slice(1)}</td></tr>`:''):`<tr><td>${k}</td>${res.map(r=>{if(r.err)return'<td>–</td>';const best=ok.length>1&&(h==='net'&&same&&Math.abs(r.net-minNet)<.005||h==='eir'&&Math.abs(r.neir-minE)<1e-9);return`<td class="${best?'best':''}">${g(r)}</td>`}).join('')}</tr>`).join('')+'</tbody></table>';
   const bad=res.find(r=>r.err);
