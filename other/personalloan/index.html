@@ -211,7 +211,7 @@ details.fold>summary .fs{font-size:13px;color:var(--mut);font-weight:400}
   <p>回扣的条件、比率每年会改，申请前看银行的产品说明（PDS）。</p>
 </div>
 
-<p class="src">银行方案的数字来自 HLB Personal Financing-i 的产品说明（2023 年 1 月、2026 年）。月供按 RM5 进位；回扣平均分到有回扣的那几期；后段自付变少是按 2023 年的实际还款表推算的情境，不是银行承诺。提前结清：平息用 Rule of 78，递减本金还剩下的本金。迟还罚款按每日单利算，不计复利和其他费用。一切以银行结单为准。</p>
+<p class="src">银行方案的数字来自 HLB Personal Financing-i 的产品说明（2023 年 1 月、2026 年）。HLB Islamic 费用表（2026 年 12 月查）：Agency fee 免、印花税为批准金额的 0.5%（这页没算进去）、提前结清通知费 N/A、迟还补偿（Ta’widh）为逾期月供每年 1%；导致贷款终止或上法庭的违约，按欠款（本金加应计利润）每年 1%。月供按 RM5 进位；回扣平均分到有回扣的那几期；后段自付变少是按 2023 年的实际还款表推算的情境，不是银行承诺。提前结清：平息用 Rule of 78，递减本金还剩下的本金。迟还罚款按每日单利算，不计复利和其他费用。一切以银行结单为准。</p>
 </main>
 
 <script>
@@ -401,7 +401,7 @@ function early(re){
     ['不结清：从这期起自己还要付',rm(cont)],['结清比继续供省下',(net<0?'− ':'')+rm(Math.abs(net))]].map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('');
   const w=$('e-warn');w.hidden=!(k>0&&notice<($('asof').value||today()));
   if(!w.hidden)w.textContent=`要在 ${dfmt(notice)} 前书面通知银行，这个日期已经过了：如果还没通知，选晚一点的期数。`;
-  $('e-basis').textContent=meth==='r78'?'Rule of 78：退回的利息 = 总利息 × n(n+1) ÷ N(N+1)，n 是剩下的期数。HLB 要提前 3 个月书面通知；通知期间的回扣假设没有了，要自己补上。'
+  $('e-basis').textContent=meth==='r78'?'Rule of 78：退回的利息 = 总利息 × n(n+1) ÷ N(N+1)，n 是剩下的期数。2022 年的 HLB 产品说明写要提前 3 个月书面通知；HLB Islamic 费用表的“提前结清通知费”是 N/A（不收费）。通知期间的回扣假设没有了，要自己补上。'
     :meth==='prin'?'递减本金：结清那天还剩下的本金就是要付的，之后的利息都不用付。':'按银行实际的结清信为准。';
 }
 function late(re){
