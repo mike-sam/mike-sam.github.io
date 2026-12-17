@@ -89,9 +89,9 @@ tr.past td{color:var(--mut)}tr.nx td{font-weight:700}
 
 <div class="card">
   <h2>每期还多少</h2>
-  <div class="seg" id="cMode"><button type="button" data-m="m" aria-pressed="true">每月</button><button type="button" data-m="y" aria-pressed="false">每年</button></div>
+  <div class="seg" id="cMode"><button type="button" data-m="m" aria-pressed="true">每月</button><button type="button" data-m="y" aria-pressed="false">每年</button><button type="button" data-m="c" aria-pressed="false">累计</button></div>
   <label class="chk" style="margin:0 0 8px;font-size:14px"><input type="checkbox" id="showLate">叠上迟还情境（在下面“迟还的代价”设定）</label>
-  <div class="lg" id="lgT"><button type="button" data-s="cash" aria-pressed="true"><i style="background:var(--c-p)"></i>自己付的</button><button type="button" id="y-lglt" data-s="red" aria-pressed="true"><i style="background:var(--bad)"></i>因迟还多付</button><button type="button" id="y-lgrb" data-s="cb" aria-pressed="true"><i style="background:var(--c-n)"></i>银行回扣</button><span><i style="width:14px;height:0;border-top:2px dashed var(--ink);border-radius:0"></i>算到的那天</span></div>
+  <div class="lg" id="lgT"><button type="button" data-s="cash" aria-pressed="true"><i style="background:var(--c-p)"></i>自己付的</button><button type="button" id="y-lglt" data-s="red" aria-pressed="true"><i style="background:var(--bad)"></i>因迟还多付</button><button type="button" id="y-lgrb" data-s="cb" aria-pressed="true"><i style="background:var(--c-n)"></i>银行回扣</button><button type="button" id="y-lgbal" data-s="bal" aria-pressed="true" hidden><i style="background:var(--line)"></i>还剩</button><span><i style="width:14px;height:0;border-top:2px dashed var(--ink);border-radius:0"></i>算到的那天</span></div>
   <div id="chart" class="ch"></div>
   <p class="note">点上面的颜色可以藏起 / 显示那一项（刻度不变）。点或滑过看那一期 / 那一年的数字。回扣是银行直接存进贷款户口，帮你还掉那一期的一部分；迟还后少拿的回扣要自己补，加上罚款，就是红色那块。</p>
 </div>
@@ -280,7 +280,7 @@ function now(){
 const HID=new Set();
 function chart(){
   const R=L.rows,lateOn=$('showLate').checked&&LT.on&&LT.extra.length===R.length,a=$('asof').value||today();
-  $('y-lgrb').hidden=!L.rb;$('y-lglt').hidden=!lateOn;
+  $('y-lgrb').hidden=!L.rb;$('y-lglt').hidden=!lateOn;$('y-lgbal').hidden=cMode!=='c';
   // per month: own cash, extra because of the late payment (red), cashback still received
   const M=R.map((r,i)=>({r,cash:r.cash,red:lateOn?LT.extra[i]:0,cb:r.cb-(lateOn?LT.lost[i]:0)}));
   let B,mark;
@@ -288,27 +288,32 @@ function chart(){
     const Y={};for(const o of M){const y=o.r.d.slice(0,4);(Y[y]=Y[y]||{lab:y,ax:y,cash:0,red:0,cb:0,n:0}).cash+=o.cash;Y[y].red+=o.red;Y[y].cb+=o.cb;Y[y].n++}
     B=Object.values(Y).filter(o=>o.cash+o.red+o.cb>0).map(o=>({...o,title:`${o.lab} 年（${o.n} 期）`}));
     const yi=B.findIndex(o=>o.lab===a.slice(0,4)),[,mm,dd]=a.split('-').map(Number);mark=yi<0?(a<B[0].lab?0:B.length):yi+(mm-1+dd/31)/12;
+  }else if(cMode==='c'){
+    // every bar is the whole amount owed: what you paid, the late extra and the cashback so far fill it up, the rest is still owed
+    const T=M.reduce((t,o)=>t+o.cash+o.red+o.cb,0);let c=0,rd=0,cb=0;
+    B=M.map((o,i)=>{c+=o.cash;rd+=o.red;cb+=o.cb;return{lab:o.r.n,ax:i===0||o.r.d.slice(5,7)==='01'?o.r.d.slice(0,4):'',cash:c,red:rd,cb,bal:Math.max(0,T-c-rd-cb),title:`到第 ${o.r.n} 期 · ${dfmt(o.r.d)}（累计）`,cum:1}});
+    const k=M.findIndex(o=>o.r.d>a);mark=k<0?B.length:k;
   }else{
     B=M.map((o,i)=>({lab:o.r.n,ax:i===0||o.r.d.slice(5,7)==='01'?o.r.d.slice(0,4):'',cash:o.cash,red:o.red,cb:o.cb,title:`第 ${o.r.n} 期 · ${dfmt(o.r.d)}`,left:o.r.left}));
     const k=M.findIndex(o=>o.r.d>a);mark=k<0?B.length:k;
   }
   const box=$('chart');box.className='ch mc';
   const W=Math.max(300,box.clientWidth||600),H=W<520?220:260,pl=44,pr=8,pt=12,pb=24,pw=W-pl-pr,ph=H-pt-pb,n=B.length,slot=pw/n;
-  const top=Math.max(...B.map(o=>o.cash+o.red+o.cb))*1.08||1,st=(()=>{const raw=top/4,m=Math.pow(10,Math.floor(Math.log10(raw))),f=raw/m;return(f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*m})(),hi=Math.ceil(top/st)*st;
+  const top=Math.max(...B.map(o=>o.cash+o.red+o.cb+(o.bal||0)))*1.08||1,st=(()=>{const raw=top/4,m=Math.pow(10,Math.floor(Math.log10(raw))),f=raw/m;return(f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*m})(),hi=Math.ceil(top/st)*st;
   const y=v=>pt+ph-v/hi*ph,cf=new Intl.NumberFormat('zh-CN',{notation:'compact',maximumFractionDigits:1}),bw=Math.max(1,cMode==='y'?Math.min(56,slot*.6):slot-Math.max(1,slot*.18));
   let g='';for(let v=0;v<=hi+1e-9;v+=st)g+=`<line x1="${pl}" x2="${pl+pw}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${pl-6}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="var(--mut)">${v?cf.format(v):0}</text>`;
   B.forEach((o,i)=>{const x0=pl+slot*i+(slot-bw)/2;let base=0;
-    for(const [k,c] of [['cash','var(--c-p)'],['red','var(--bad)'],['cb','var(--c-n)']]){const v=o[k];if(!v||HID.has(k))continue;
+    for(const [k,c] of [['cash','var(--c-p)'],['red','var(--bad)'],['cb','var(--c-n)'],['bal','var(--line)']]){const v=o[k];if(!v||HID.has(k))continue;
       const y1=y(base+v),h=y(base)-y1;g+=`<rect x="${x0.toFixed(1)}" y="${y1.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0,h-(base>0?1:0)).toFixed(1)}" fill="${c}" ${cMode==='y'?'rx="2"':''}/>`;base+=v}
     if(o.ax)g+=`<text x="${(cMode==='y'?pl+slot*(i+.5):x0).toFixed(1)}" y="${H-6}" font-size="11" fill="var(--mut)" text-anchor="${cMode==='y'?'middle':'start'}">${o.ax}</text>`});
   const ax=pl+slot*mark;
   g+=`<line x1="${ax}" x2="${ax}" y1="${pt}" y2="${pt+ph}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="4 3"/><text x="${Math.min(ax+4,W-56)}" y="${pt+2}" font-size="11" fill="var(--ink)">算到这天</text>`;
   g+=`<rect class="hl" x="0" y="${pt}" width="${slot}" height="${ph}" fill="var(--ink)" opacity=".07" visibility="hidden"/><rect x="${pl}" y="${pt}" width="${pw}" height="${ph}" fill="transparent" style="cursor:crosshair"/>`;
-  box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${cMode==='y'?'每年':'每月'}自己付和回扣">${g}</svg><div class="mtip"></div>`;
+  box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${cMode==='y'?'每年':cMode==='c'?'累计':'每月'}自己付和回扣">${g}</svg><div class="mtip"></div>`;
   const svg=box.firstChild,tip=box.querySelector('.mtip'),hl=svg.querySelector('.hl');
   const show=ev=>{const r=svg.getBoundingClientRect(),sx=(ev.clientX-r.left)*W/r.width,i=Math.max(0,Math.min(n-1,Math.floor((sx-pl)/slot))),o=B[i];
     hl.setAttribute('x',pl+slot*i);hl.setAttribute('visibility','visible');
-    tip.innerHTML=`<b>${o.title}</b><br><span style="color:var(--c-p)">●</span> 自己付 ${rm(o.cash)}`+(o.red?`<br><span style="color:var(--bad)">●</span> 因迟还多付 ${rm(o.red)}`:'')+(L.rb?`<br><span style="color:var(--c-n)">●</span> 回扣 ${rm(o.cb)}`:'')+(o.left!=null?`<br>还剩 ${rm(Math.max(0,o.left))}`:`<br>合计 ${rm(o.cash+o.red+o.cb)}`);
+    tip.innerHTML=`<b>${o.title}</b><br><span style="color:var(--c-p)">●</span> 自己付 ${rm(o.cash)}`+(o.red?`<br><span style="color:var(--bad)">●</span> 因迟还多付 ${rm(o.red)}`:'')+(L.rb?`<br><span style="color:var(--c-n)">●</span> 回扣 ${rm(o.cb)}`:'')+(o.cum?`<br><span style="color:var(--mut)">●</span> 还剩 ${rm(o.bal)}<br>已还 ${((o.cash+o.red+o.cb)/(o.cash+o.red+o.cb+o.bal)*100).toFixed(1)}%`:o.left!=null?`<br>还剩 ${rm(Math.max(0,o.left))}`:`<br>合计 ${rm(o.cash+o.red+o.cb)}`);
     tip.style.display='block';const bx=(pl+slot*(i+.5))*r.width/W,tw=tip.offsetWidth;tip.style.left=Math.max(0,Math.min(r.width-tw,bx-tw/2))+'px';tip.style.top='-8px';tip.style.transform='translateY(-100%)'};
   svg.addEventListener('pointermove',show);svg.addEventListener('pointerdown',show);svg.addEventListener('pointerleave',()=>{tip.style.display='none';hl.setAttribute('visibility','hidden')});
 }
