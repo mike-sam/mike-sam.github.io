@@ -28,6 +28,8 @@ video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;backgroun
 #bar button:active{background:rgba(255,255,255,.32)}
 #info{position:fixed;top:calc(10px + env(safe-area-inset-top));left:12px;font-size:12px;color:#ccc;background:rgba(0,0,0,.55);padding:3px 8px;border-radius:8px;transition:opacity .3s;z-index:5}
 #info.off{opacity:0}
+#recd{position:fixed;top:calc(10px + env(safe-area-inset-top));right:12px;font-size:13px;font-weight:600;color:#fff;background:rgba(200,30,30,.85);padding:3px 10px;border-radius:8px;z-index:5;font-variant-numeric:tabular-nums}
+#rec.on{background:#c81e1e}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -40,8 +42,8 @@ video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;backgroun
     <p>把 iPad / 手机 / 电脑当成 HDMI 显示器：接上 USB 采集卡，就能看 Switch、相机、另一台电脑的画面和声音。画面只在你的设备上，不会上传。</p>
     <ol>
       <li>HDMI 线接到采集卡，采集卡插进 iPad 的 USB-C（iPadOS 17 以上）。</li>
-      <li>按下面的按钮，允许使用“相机”和“麦克风”。</li>
-      <li>画面不对的话，在下面的选单换成采集卡（通常叫 USB Video、Capture、Cam Link 之类）。</li>
+      <li>按下面的按钮。浏览器会问能不能用“相机”：采集卡在系统里就是一个相机，所以要允许；这页只会打开采集卡，不会开 iPad 自己的镜头。</li>
+      <li>要听声音时才按“🔇 静音”打开声音，浏览器会再问“麦克风”；只会用采集卡的声音，找不到就保持静音，不会用 iPad 的麦克风。</li>
     </ol>
     <button id="go" type="button">连接采集卡</button>
     <div id="err" hidden></div>
@@ -50,6 +52,7 @@ video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;backgroun
 </div>
 
 <div id="info" class="off"></div>
+<div id="recd" hidden></div>
 <div id="bar" hidden>
   <select id="cam" aria-label="画面来源"></select>
   <select id="mic" aria-label="声音来源"></select>
@@ -57,88 +60,123 @@ video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;backgroun
   <button id="snd" type="button"></button>
   <button id="fs" type="button">⛶ 全屏</button>
   <button id="shot" type="button">📷 截图</button>
+  <button id="rec" type="button">⏺ 录影</button>
   <button id="home" type="button">✕</button>
 </div>
 
 <script>
 /* Show a USB (UVC) HDMI capture card full screen. Everything stays on this device.
-   Picks the external camera over built-in ones, remembers the chosen devices, fit mode and sound; keeps the screen awake. */
+   Only the capture card is opened: built-in cameras are never chosen automatically, and sound is only taken from
+   the capture card (asked for when the user turns sound on). Remembers devices, fit mode and sound; keeps the screen awake;
+   screenshots and recording (MediaRecorder, saved through the share sheet / download). */
 const $=id=>document.getElementById(id),v=$('v'),bar=$('bar'),info=$('info');
 const FITS=[['contain','完整画面'],['cover','裁切填满'],['fill','拉伸填满']];
 const K='tools-capture',S=(()=>{try{return JSON.parse(localStorage.getItem(K))||{}}catch(_){return{}}})();
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(_){}};
-let stream=null,hide=0,lock=null;
-const builtin=/front|back|rear|facetime|前置|後置|后置|integrated|built-in|内建|內建|ultra wide|telephoto|desk view|continuity/i;
+const builtin=/front|back|rear|facetime|前置|後置|后置|integrated|built-in|内建|內建|ultra wide|telephoto|desk view|continuity|iphone|ipad/i;
+const cardMic=/usb|capture|hdmi|cam link|elgato|uvc|video|digital|ms2109|macrosilicon/i;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let vs=null,as=null,hide=0,lock=null,rec=null,chunks=[],recT0=0,recTick=0;
 
 function showFit(){const f=FITS[S.fit||0];v.style.objectFit=f[0];$('fit').textContent='▣ '+f[1]}
-function showSnd(){v.muted=!S.sound;$('snd').textContent=S.sound?'🔊 声音开':'🔇 静音'}
-showFit();showSnd();
+function showSnd(){const on=!!as;v.muted=!on;$('snd').textContent=on?'🔊 声音开':'🔇 静音'}
+showFit();
 
-async function open(camId,micId,anyMic){ // micId '' = no sound, unless anyMic (first open, to get permission and device names)
-  if(stream)stream.getTracks().forEach(t=>t.stop());
-  const video={width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:60}};
-  if(camId)video.deviceId={exact:camId};
-  let audio={echoCancellation:false,noiseSuppression:false,autoGainControl:false};
-  if(micId)audio.deviceId={exact:micId};else if(!anyMic)audio=false;
-  try{stream=await navigator.mediaDevices.getUserMedia({video,audio})}
-  catch(e){ if(e.name==='NotFoundError'||e.name==='OverconstrainedError'){stream=await navigator.mediaDevices.getUserMedia({video,audio:false})} else throw e }
-  v.srcObject=stream;await v.play().catch(()=>{});
-  await listDevices();
-  stream.getVideoTracks()[0].onended=()=>status('采集卡断开了，重新插好后再选一次');
-  wake();
+function attach(){const tr=[...(vs?vs.getVideoTracks():[]),...(as?as.getAudioTracks():[])];v.srcObject=tr.length?new MediaStream(tr):null;v.play().catch(()=>{});showSnd()}
+async function openVideo(id){
+  if(vs)vs.getTracks().forEach(t=>t.stop());vs=null;
+  const video={width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:60}};if(id)video.deviceId={exact:id};
+  vs=await navigator.mediaDevices.getUserMedia({video,audio:false});
+  vs.getVideoTracks()[0].onended=()=>status('采集卡断开了，重新插好后在选单再选一次');
+  S.cam=vs.getVideoTracks()[0].getSettings().deviceId;save();attach();
 }
-
-async function listDevices(){
-  const ds=await navigator.mediaDevices.enumerateDevices();
-  const cams=ds.filter(d=>d.kind==='videoinput'),mics=ds.filter(d=>d.kind==='audioinput');
-  const vt=stream&&stream.getVideoTracks()[0],at=stream&&stream.getAudioTracks()[0];
-  const cur=t=>t&&t.getSettings().deviceId;
-  $('cam').innerHTML=cams.map((d,i)=>`<option value="${d.deviceId}">${esc(d.label||'画面 '+(i+1))}</option>`).join('');
-  $('cam').value=cur(vt)||'';
-  $('mic').innerHTML='<option value="">🔇 不要声音</option>'+mics.map((d,i)=>`<option value="${d.deviceId}">🎙 ${esc(d.label||'声音 '+(i+1))}</option>`).join('');
-  $('mic').value=at?cur(at)||'':'';
-  return{cams,mics};
+async function openAudio(id){
+  if(as)as.getTracks().forEach(t=>t.stop());as=null;
+  if(!id){attach();return}
+  as=await navigator.mediaDevices.getUserMedia({audio:{deviceId:{exact:id},echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  attach();
 }
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function devices(){const d=await navigator.mediaDevices.enumerateDevices();return{cams:d.filter(x=>x.kind==='videoinput'),mics:d.filter(x=>x.kind==='audioinput')}}
+async function fillLists(){
+  const {cams,mics}=await devices();
+  $('cam').innerHTML=cams.map((d,i)=>`<option value="${d.deviceId}">${builtin.test(d.label)?'📱 ':'📺 '}${esc(d.label||'画面 '+(i+1))}</option>`).join('');
+  $('cam').value=vs?vs.getVideoTracks()[0].getSettings().deviceId:'';
+  const named=mics.some(d=>d.label);
+  $('mic').hidden=!named; // names only show after the microphone was allowed once
+  $('mic').innerHTML='<option value="">🔇 不要声音</option>'+mics.map((d,i)=>`<option value="${d.deviceId}">${cardMic.test(d.label)&&!builtin.test(d.label)?'🎚 ':'🎙 '}${esc(d.label||'声音 '+(i+1))}</option>`).join('');
+  $('mic').value=as?as.getAudioTracks()[0].getSettings().deviceId:'';
+}
 
 async function connect(){
   $('err').hidden=true;
-  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){err('这个浏览器不能读取相机 / 采集卡。iPad 请用 Safari（iPadOS 17 以上）。');return}
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){err('这个浏览器不能读取采集卡。iPad 请用 Safari（iPadOS 17 以上）。');return}
   try{
-    await open(S.cam,S.mic,true);         // first open: the remembered device, or whatever the browser gives
-    const {cams,mics}=await listDevices();
-    // the browser often starts with a built-in camera: switch to an external one if there is one
-    const curCam=stream.getVideoTracks()[0].getSettings().deviceId;
-    const ext=cams.find(d=>d.label&&!builtin.test(d.label));
-    // sound only from the capture card: the device's own microphone played through its speaker would howl
-    let micId=S.mic&&mics.some(d=>d.deviceId===S.mic)?S.mic:'';
-    if(!micId){const m=mics.find(d=>d.label&&/usb|capture|hdmi|cam link|elgato|uvc|video|digital/i.test(d.label)&&!builtin.test(d.label));if(m)micId=m.deviceId}
-    await open(ext&&!S.cam?ext.deviceId:curCam,micId);
-    S.cam=stream.getVideoTracks()[0].getSettings().deviceId;const at=stream.getAudioTracks()[0];S.mic=at?at.getSettings().deviceId:'';save();
-    $('start').hidden=true;bar.hidden=false;showInfo();poke();
-  }catch(e){err(e.name==='NotAllowedError'?'没有允许使用相机。到浏览器 / 系统设定里允许这个网站使用相机和麦克风，再按一次。':'连不上：'+e.message)}
+    let {cams}=await devices();
+    let pick=S.cam&&cams.find(d=>d.deviceId===S.cam);
+    if(!pick&&cams.some(d=>d.label))pick=cams.find(d=>d.label&&!builtin.test(d.label)); // names known (allowed before): straight to the card
+    await openVideo(pick?pick.deviceId:'');
+    ({cams}=await devices());
+    const cur=vs.getVideoTracks()[0].getSettings().deviceId,curD=cams.find(d=>d.deviceId===cur);
+    if(curD&&builtin.test(curD.label)){ // the browser started a built-in camera: move to the card, or stop
+      const ext=cams.find(d=>d.label&&!builtin.test(d.label));
+      if(ext)await openVideo(ext.deviceId);
+      else{vs.getTracks().forEach(t=>t.stop());vs=null;S.cam='';save();err('没找到采集卡：只看到 iPad 自己的镜头，所以没有打开。检查采集卡插好了没（转接头要支援资料传输），再按一次。');return}
+    }
+    if(S.sound)await soundOn(true);
+    await fillLists();
+    $('start').hidden=true;bar.hidden=false;showInfo();poke();wake();
+  }catch(e){err(e.name==='NotAllowedError'?'没有允许使用相机。到 设定 → Safari → 相机 允许，再按一次。':'连不上：'+e.message)}
+}
+async function soundOn(quiet){
+  try{
+    let {mics}=await devices();
+    if(!mics.some(d=>d.label)){ // ask once for the microphone permission so the names show, then let go of it
+      const t=await navigator.mediaDevices.getUserMedia({audio:true});t.getTracks().forEach(x=>x.stop());({mics}=await devices());
+    }
+    const m=(S.mic&&mics.find(d=>d.deviceId===S.mic))||mics.find(d=>d.label&&cardMic.test(d.label)&&!builtin.test(d.label));
+    if(!m){S.sound=false;save();await openAudio('');if(!quiet)status('没找到采集卡的声音，保持静音（不会用 iPad 的麦克风）。可以在声音选单自己选');await fillLists();return}
+    await openAudio(m.deviceId);S.sound=true;S.mic=m.deviceId;save();
+  }catch(e){S.sound=false;save();if(!quiet)status(e.name==='NotAllowedError'?'没有允许麦克风，保持静音':'开不了声音：'+e.message)}
+  await fillLists();
 }
 function err(m){const x=$('err');x.textContent=m;x.hidden=false}
-function status(m){info.textContent=m;info.classList.remove('off')}
-function showInfo(){
-  const t=stream&&stream.getVideoTracks()[0];if(!t)return;const s=t.getSettings();
-  info.textContent=`${s.width||v.videoWidth}×${s.height||v.videoHeight}${s.frameRate?' · '+Math.round(s.frameRate)+' fps':''}`;
-}
+function status(m){info.textContent=m;info.classList.remove('off');clearTimeout(hide);hide=setTimeout(()=>{info.classList.add('off')},5000)}
+function showInfo(){const t=vs&&vs.getVideoTracks()[0];if(!t)return;const s=t.getSettings();info.textContent=`${s.width||v.videoWidth}×${s.height||v.videoHeight}${s.frameRate?' · '+Math.round(s.frameRate)+' fps':''}`}
 v.addEventListener('resize',showInfo);
 
 async function wake(){try{if('wakeLock'in navigator&&!lock){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>lock=null)}}catch(_){}}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&stream)wake()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&vs)wake()});
 
-// controls appear on a tap and fade after 3 s
 function poke(){bar.classList.remove('off');info.classList.remove('off');clearTimeout(hide);hide=setTimeout(()=>{bar.classList.add('off');info.classList.add('off')},3000)}
 document.addEventListener('click',e=>{if(bar.hidden||e.target.closest('#bar'))return;if(bar.classList.contains('off'))poke();else{bar.classList.add('off');info.classList.add('off');clearTimeout(hide)}});
 bar.addEventListener('pointerdown',poke);bar.addEventListener('change',poke);
 
+/* ---- recording ---- */
+function recType(){for(const t of['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'])if(window.MediaRecorder&&MediaRecorder.isTypeSupported(t))return t;return''}
+if(!window.MediaRecorder)$('rec').hidden=true;
+function startRec(){
+  if(!v.srcObject)return;const type=recType();chunks=[];
+  rec=new MediaRecorder(v.srcObject,{mimeType:type||undefined,videoBitsPerSecond:12e6,audioBitsPerSecond:192e3});
+  rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  rec.onstop=()=>saveRec(new Blob(chunks,{type:rec.mimeType||type||'video/mp4'}));
+  rec.start(1000);recT0=Date.now();$('rec').classList.add('on');$('rec').textContent='⏹ 停止';
+  const tick=()=>{const t=Math.floor((Date.now()-recT0)/1000);$('recd').textContent='● '+String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');$('recd').hidden=false};tick();recTick=setInterval(tick,500);
+}
+function stopRec(){if(rec&&rec.state!=='inactive')rec.stop();clearInterval(recTick);$('recd').hidden=true;$('rec').classList.remove('on');$('rec').textContent='⏺ 录影'}
+async function saveRec(b){
+  const ext=/webm/.test(b.type)?'webm':'mp4',name='capture-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.'+ext;
+  const f=new File([b],name,{type:b.type});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError'){offerSave(b,name);return}}}
+  offerSave(b,name);
+}
+function offerSave(b,name){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);status('录影已存：'+name+'（'+(b.size/1048576).toFixed(1)+' MB）')}
+$('rec').onclick=()=>{if(rec&&rec.state==='recording')stopRec();else startRec()};
+
 $('go').onclick=connect;
 $('fit').onclick=()=>{S.fit=((S.fit||0)+1)%FITS.length;save();showFit()};
-$('snd').onclick=()=>{S.sound=!S.sound;save();showSnd();if(S.sound)v.play().catch(()=>{})};
-$('cam').onchange=async()=>{S.cam=$('cam').value;save();try{await open(S.cam,$('mic').value);showInfo()}catch(e){status('换不了：'+e.message)}};
-$('mic').onchange=async()=>{S.mic=$('mic').value;save();try{await open($('cam').value,S.mic)}catch(e){status('换不了：'+e.message)}};
+$('snd').onclick=async()=>{if(rec&&rec.state==='recording'){status('录影中不能换声音');return}if(as){S.sound=false;save();await openAudio('');await fillLists()}else await soundOn(false)};
+$('cam').onchange=async()=>{if(rec&&rec.state==='recording')stopRec();try{await openVideo($('cam').value);showInfo()}catch(e){status('换不了：'+e.message)}};
+$('mic').onchange=async()=>{if(rec&&rec.state==='recording')stopRec();try{await openAudio($('mic').value);S.mic=$('mic').value;S.sound=!!S.mic;save()}catch(e){status('换不了：'+e.message)}};
 const fsEl=document.documentElement;
 if(!(fsEl.requestFullscreen||fsEl.webkitRequestFullscreen))$('fs').hidden=true;
 $('fs').onclick=()=>{const d=document;if(d.fullscreenElement||d.webkitFullscreenElement)(d.exitFullscreen||d.webkitExitFullscreen).call(d);else(fsEl.requestFullscreen||fsEl.webkitRequestFullscreen).call(fsEl)};
@@ -146,10 +184,10 @@ $('shot').onclick=()=>{
   if(!v.videoWidth)return;const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);
   c.toBlob(async b=>{const name='capture-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.png',f=new File([b],name,{type:'image/png'});
     if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}}
-    const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)},'image/png');
+    offerSave(b,name)},'image/png');
 };
-$('home').onclick=()=>{if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;v.srcObject=null;if(lock)lock.release();bar.hidden=true;info.classList.add('off');$('start').hidden=false};
-navigator.mediaDevices&&navigator.mediaDevices.addEventListener&&navigator.mediaDevices.addEventListener('devicechange',()=>{if(stream)listDevices()});
+$('home').onclick=()=>{stopRec();for(const x of[vs,as])if(x)x.getTracks().forEach(t=>t.stop());vs=as=null;v.srcObject=null;if(lock)lock.release();bar.hidden=true;info.classList.add('off');$('start').hidden=false};
+navigator.mediaDevices&&navigator.mediaDevices.addEventListener&&navigator.mediaDevices.addEventListener('devicechange',()=>{if(vs)fillLists()});
 </script>
 </body>
 </html>
