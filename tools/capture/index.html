@@ -159,14 +159,14 @@ s2:'按下面的按钮。浏览器会问能不能用“相机”：采集卡在�
 s3:'连上后<b>点一下画面</b>叫出选项（右下角的 ⋯ 也可以）。',
 s4:'会自动找出这张卡最贴近这块屏幕的分辨率，告诉你电脑那边要设成多少。',
 s5:'两指捏合放大缩小，放大后一指拖动，右上角的小地图显示你在看哪里（点小地图直接跳过去）；点两下或按“🔍 恢复”回到原大小。',
-s6:'有黑边时选项放在黑边上不挡画面；图钉让选项一直显示；齿轮设定里可以换位置、单行、语言；按住 ⠿ 可以拖到任何地方。',
+s6:'有黑边时选项放在黑边上不挡画面（一样会自动藏起来）；图钉让选项一直显示；齿轮设定里可以换位置、单行、语言；按住 ⠿ 可以拖到任何地方。',
 s7:'要听电脑那边的声音时，按“声音关”打开，用 iPad 的喇叭播放采集卡传来的声音（不是麦克风，不会收你的声音）。电脑上有两个以上镜头时，可以“➕ 加镜头”叠在画面上一起录。',
 connect:'连接采集卡',connecting:'连接中…',tryAny:'还是试一试',back:'← 所有小工具',
 foot:'想要真正全屏、没有网址列：在 Safari 按分享 → <b>加入主画面</b>，之后从主画面的图示打开。',
 cancel:'取消',gotIt:'知道了',done:'好了',settings:'设定',where:'控制区放哪里',show:'显示',autoHide:'自动藏起来',always:'一直显示',layout:'排列',wrap:'多行',oneLine:'单行',
 pos:{auto:'自动',bottom:'下',top:'上',left:'左',right:'右',free:'自己摆'},
 fit0:'完整',fit1:'裁切',fit2:'拉伸',sndOff:'声音关',sndOn:'声音开',sndTip:'用这台设备的喇叭播放采集卡传来的声音',add:'加镜头',fs:'全屏',fsOn:'全屏中',shot:'截图',rec:'录影',stop:'停止',set:'设定',
-drag:'按住拖动，移到哪里都可以',ownDev:'（本机镜头）',ownMic:'（本机麦克风，会啸叫）',pinOn:'一直显示（再按一次改回自动藏起来）',pinOff:'按一下让控制区一直显示',fsTipOn:'再按一次离开全屏',
+drag:'按住拖动，移到哪里都可以',ownDev:'（本机镜头）',ownMic:'（本机麦克风，会啸叫）',pinOn:'一直显示（再按一次改回自动藏起来）',pinOff:'按一下让控制区一直显示',pinOffNow:'控制区 3 秒后会自动藏起来，点画面叫出',fsTipOn:'再按一次离开全屏',
 noMedia:'这个浏览器不能读取采集卡。iPad 请用 Safari（iPadOS 17 以上）。',
 noCardAndroid:'没找到采集卡：系统只列出手机自己的镜头。大部分 Android 手机的系统不认 USB 采集卡，浏览器就看不到；能用采集卡的 app 是自己带驱动去读 USB，网页做不到。',
 noCard:'没找到采集卡：只看到设备自己的镜头，所以没有打开。检查采集卡插好了没（转接头要支援资料传输），再按一次。',
@@ -200,7 +200,7 @@ foot:'For true full screen with no address bar: in Safari tap Share → <b>Add t
 cancel:'Cancel',gotIt:'Got it',done:'Done',settings:'Settings',where:'Controls position',show:'Show',autoHide:'Auto-hide',always:'Always',layout:'Layout',wrap:'Wrap',oneLine:'One line',
 pos:{auto:'Auto',bottom:'Bottom',top:'Top',left:'Left',right:'Right',free:'Free'},
 fit0:'Fit',fit1:'Crop',fit2:'Stretch',sndOff:'Sound off',sndOn:'Sound on',sndTip:'Play the capture card’s audio on this device’s speaker',add:'Camera',fs:'Full screen',fsOn:'Full screen',shot:'Photo',rec:'Record',stop:'Stop',set:'Settings',
-drag:'Hold and drag to move',ownDev:' (built-in)',ownMic:' (built-in mic: will howl)',pinOn:'Always shown (tap to auto-hide again)',pinOff:'Tap to keep the controls shown',fsTipOn:'Tap again to leave full screen',
+drag:'Hold and drag to move',ownDev:' (built-in)',ownMic:' (built-in mic: will howl)',pinOn:'Always shown (tap to auto-hide again)',pinOff:'Tap to keep the controls shown',pinOffNow:'Controls hide after 3 s; tap the picture to bring them back',fsTipOn:'Tap again to leave full screen',
 noMedia:'This browser can’t read a capture card. On iPad use Safari (iPadOS 17 or later).',
 noCardAndroid:'No capture card found: the system only lists the phone’s own cameras. Most Android phones don’t support USB capture cards, so the browser can’t see it; apps that work bring their own USB driver, which a web page can’t.',
 noCard:'No capture card found: only this device’s own cameras, so nothing was opened. Check the card is plugged in (the adapter must carry data) and try again.',
@@ -398,8 +398,8 @@ async function wake(){try{if('wakeLock'in navigator&&!lock){lock=await navigator
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&vs)wake()});
 
 /* ---------- controls show / hide ---------- */
-function poke(){bar.classList.remove('off');if(!info.classList.contains('msg'))info.classList.remove('off');clearTimeout(hide);hide=setTimeout(()=>{if(!bar.classList.contains('gap')&&!S.pin)bar.classList.add('off');if(!info.classList.contains('msg'))info.classList.add('off')},3000)}
-function toggleBar(){if(bar.hidden)return;if(bar.classList.contains('off'))poke();else if(!bar.classList.contains('gap')&&!S.pin){bar.classList.add('off');info.classList.add('off');clearTimeout(hide)}else poke()}
+function poke(){bar.classList.remove('off');if(!info.classList.contains('msg'))info.classList.remove('off');clearTimeout(hide);hide=setTimeout(()=>{if(!S.pin)bar.classList.add('off');if(!info.classList.contains('msg'))info.classList.add('off')},3000)}
+function toggleBar(){if(bar.hidden)return;if(bar.classList.contains('off'))poke();else if(!S.pin){bar.classList.add('off');info.classList.add('off');clearTimeout(hide)}else poke()}
 document.addEventListener('click',e=>{if(e.target===v||e.target.closest('#bar,.sheet,#more,.ov,#start,#zr,#mm'))return;toggleBar()});
 bar.addEventListener('pointerdown',poke);bar.addEventListener('change',poke);
 
@@ -487,7 +487,7 @@ function layoutBar(){
   let pos=want;
   if(want==='auto'){pos='bottom';for(const p of['bottom','right','top','left']){put(p,true);if(clear()){pos=p;break}}}
   put(pos,true);if(!clear()&&pos!=='free')put(pos,false);
-  const gap=clear();bar.classList.toggle('gap',gap);if(gap||S.pin)bar.classList.remove('off');
+  const gap=clear();bar.classList.toggle('gap',gap);if(S.pin)bar.classList.remove('off');
   $('zr').style.top=pos==='top'?'auto':'';$('zr').style.bottom=pos==='top'?'calc(14px + env(safe-area-inset-bottom))':'';
 }
 addEventListener('resize',layoutBar);if(window.visualViewport)visualViewport.addEventListener('resize',layoutBar);
@@ -511,7 +511,7 @@ function syncMenu(){
 $('set').onclick=e=>{e.stopPropagation();syncMenu();$('menu').hidden=false;clearTimeout(hide)};
 $('menux').onclick=()=>{$('menu').hidden=true;poke()};
 $('m-pos').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;S.pos=b.dataset.v;save();syncMenu();layoutBar()};
-$('pin').onclick=e=>{e.stopPropagation();S.pin=!S.pin;save();showPin();layoutBar();poke()};
+$('pin').onclick=e=>{e.stopPropagation();S.pin=!S.pin;save();showPin();layoutBar();poke();status(t(S.pin?'pinOn':'pinOffNow'))};
 $('m-one').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;S.one=b.dataset.v==='1';save();syncMenu();layoutBar()};
 $('m-lang').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;S.lang=b.dataset.v;save();applyLang()};
 $('lang0').onclick=()=>{S.lang=S.lang==='en'?'zh':'en';save();applyLang()};
