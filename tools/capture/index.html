@@ -32,6 +32,7 @@ video.dim{opacity:0}
 #bar.one>*{flex:none}
 #bar #drag{cursor:grab;touch-action:none;padding:7px 8px;background:none;font-size:16px}
 #bar #pin[aria-pressed=false]{opacity:.45}
+#bar #fs[aria-pressed=true]{background:rgba(255,255,255,.32);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.7)}
 #bar.vert{flex-direction:column;flex-wrap:nowrap;max-width:none;max-height:calc(100vh - 24px);overflow:auto}
 #bar.vert select{max-width:170px}
 #bar.gap{background:rgba(40,40,40,.6)}
@@ -299,7 +300,7 @@ function layoutBar(){
   const H={left:'0',right:'0',margin:'0 auto',width:'max-content',height:'',transform:'none',top:'auto',bottom:'auto'},V={top:'0',bottom:'0',margin:'auto 0',height:'max-content',width:'',transform:'none',left:'auto',right:'auto'};
   const put=(pos,inGap)=>{
     bar.classList.toggle('vert',pos==='left'||pos==='right');st.cssText='';
-    if(pos==='free'){const f=S.free||{x:.5,y:.9};bar.classList.remove('vert');Object.assign(st,{margin:'0',width:'max-content',transform:'none'});
+    if(pos==='free'){const f=S.free||{x:.5,y:.9};bar.classList.remove('vert');Object.assign(st,{margin:'0',width:'max-content',transform:'none',right:'auto',bottom:'auto',top:'0',left:'0'});
       const w=bar.offsetWidth,h=bar.offsetHeight;st.left=Math.max(4,Math.min(g.W-w-4,f.x*g.W-w/2))+'px';st.top=Math.max(4,Math.min(g.H-h-4,f.y*g.H-h/2))+'px';return}
     const vert=pos==='left'||pos==='right';Object.assign(st,vert?V:H);
     const size=vert?bar.offsetWidth:bar.offsetHeight,room=vert?g.lr:g.tb,edge=inGap?Math.max(4,(room-size)/2)+'px':null;
@@ -450,6 +451,8 @@ $('mic').onchange=async()=>{if(rec&&rec.state==='recording')stopRec();try{await 
 const fsEl=document.documentElement;
 const standalone=matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches||navigator.standalone;
 if(standalone)$('fs').hidden=true;
+const showFs=()=>{const on=!!(document.fullscreenElement||document.webkitFullscreenElement);$('fs').setAttribute('aria-pressed',on);$('fs').textContent=on?'⛶ 全屏中':'⛶ 全屏';$('fs').title=on?'再按一次离开全屏':'全屏';setTimeout(layoutBar,200)};
+document.addEventListener('fullscreenchange',showFs);document.addEventListener('webkitfullscreenchange',showFs);
 $('fs').onclick=async()=>{const d=document;
   if(d.fullscreenElement||d.webkitFullscreenElement){(d.exitFullscreen||d.webkitExitFullscreen).call(d);return}
   try{if(fsEl.requestFullscreen)await fsEl.requestFullscreen();else if(fsEl.webkitRequestFullscreen)fsEl.webkitRequestFullscreen();else throw 0}
