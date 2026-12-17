@@ -127,7 +127,7 @@ thead th{position:sticky;top:0;background:var(--pan);color:var(--mut);font-weigh
   <h2>存几年就停</h2>
   <p class="hint" style="margin:0 0 8px" id="s-intro"></p>
   <div class="grid"><label>存几年<input type="number" id="fixedYears" value="10" min="1" inputmode="numeric"></label></div>
-  <h3 class="hh">我打算存多少 <small>（填一格，其他自动算）</small></h3>
+  <h3 class="hh">自定目标：每次存多少 <small>（填一格，其他自动算）</small></h3>
   <div class="grid4">
     <label>每日<input type="number" data-pp="365" min="0" inputmode="decimal" data-noremember></label>
     <label>每月<input type="number" data-pp="12" min="0" inputmode="decimal" data-noremember></label>
@@ -135,12 +135,12 @@ thead th{position:sticky;top:0;background:var(--pan);color:var(--mut);font-weigh
     <label>每年<input type="number" data-pp="1" min="0" inputmode="decimal" data-noremember></label>
     <input type="hidden" id="planYear" value="60000">
   </div>
-  <table class="cmp2" style="margin-top:12px"><thead><tr><th></th><th><i class="sw" style="background:var(--c-p)"></i>刚好到目标</th><th><i class="sw" style="background:var(--c-i)"></i>我打算的</th></tr></thead><tbody id="s-tab"></tbody></table>
+  <table class="cmp2" style="margin-top:12px"><thead><tr><th></th><th><i class="sw" style="background:var(--c-p)"></i>刚好到目标</th><th><i class="sw" style="background:var(--c-i)"></i>自定目标</th></tr></thead><tbody id="s-tab"></tbody></table>
   <h3 class="hh" style="margin-top:16px">两种存法，钱怎么长大</h3>
-  <div class="lg"><span><i style="background:var(--c-p)"></i>刚好到目标</span><span><i style="background:var(--c-i)"></i>我打算的</span><span><i class="tl"></i>目标</span></div>
+  <div class="lg"><span><i style="background:var(--c-p)"></i>刚好到目标</span><span><i style="background:var(--c-i)"></i>自定目标</span><span><i class="tl"></i>目标</span></div>
   <div id="chart2"></div>
   <p class="note" id="s-cn"></p>
-  <details><summary>逐年表格（我打算的）</summary>
+  <details><summary>逐年表格（自定目标）</summary>
     <div class="tw"><table><thead><tr><th>年龄</th><th>今年存入</th><th>今年利息</th><th>本金累计</th><th>总额</th></tr></thead><tbody id="tb"></tbody></table></div>
   </details>
 </div>
@@ -220,9 +220,9 @@ function draw(){
   if(!plans.need)return;
   const xs=[S.cur,...plans.need.map((o,k)=>S.cur+k+1)],A=[0,...plans.need.map(o=>o.t)],B=[0,...plans.mine.map(o=>o.t)],Tg=xs.map(()=>S.T);
   LineChart.draw($('chart2'),{xs,fmtX:v=>v+'岁',label:'两种存法每年的总额',
-    series:[{name:'刚好',color:'var(--c-p)',values:A},{name:'我打算',color:'var(--c-i)',values:B},{name:'目标',color:'var(--ink)',dash:true,values:Tg}],
-    tip:i=>`<b>${xs[i]} 岁</b><br><span style="color:var(--c-p)">●</span> 刚好到目标 ${money(A[i])}<br><span style="color:var(--c-i)">●</span> 我打算的 ${money(B[i])}<br>目标 ${money(S.T)}`});
-  $('s-cn').textContent=`前 ${plans.years} 年（到 ${S.cur+plans.years} 岁）在存钱，线比较陡；之后不再存，只靠利息慢慢往上。蓝线刚好在 ${S.R} 岁碰到目标虚线；红线在虚线上面就是够了。点或滑过线看那一岁的数字。`;
+    series:[{name:'刚好',color:'var(--c-p)',values:A},{name:'自定目标',color:'var(--c-i)',values:B},{name:'目标',color:'var(--ink)',dash:true,values:Tg}],
+    tip:i=>`<b>${xs[i]} 岁</b><br><span style="color:var(--c-p)">●</span> 刚好到目标 ${money(A[i])}<br><span style="color:var(--c-i)">●</span> 自定目标 ${money(B[i])}<br>目标 ${money(S.T)}`});
+  $('s-cn').textContent=`前 ${plans.years} 年（到 ${S.cur+plans.years} 岁）在存钱，线比较陡；之后不再存，只靠利息慢慢往上。蓝线刚好在 ${S.R} 岁碰到目标虚线；红线（自定目标）在虚线上面就是够了。点或滑过线看那一岁的数字。`;
   $('tb').innerHTML=plans.mine.map((o,k)=>`<tr><td>${S.cur+k+1}</td><td>${o.add?m2(o.add):'–'}</td><td>${m2(o.int)}</td><td>${m2(o.p)}</td><td>${m2(o.t)}</td></tr>`).join('');
 }
 
