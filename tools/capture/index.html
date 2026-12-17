@@ -270,7 +270,11 @@ async function addOverlay(id){
   el.innerHTML='<video autoplay playsinline muted></video><button class="sh" type="button" title="圆形 / 长方形">◯</button><button class="x" type="button" aria-label="关掉">✕</button>';
   const vv=el.firstChild;vv.srcObject=st;vv.play().catch(()=>{});
   const n=OV.length,o={id,st,el,vv,w:Math.round(Math.min(innerWidth,innerHeight)*.24),x:0,y:0,round:true};
-  o.x=innerWidth-o.w-20-n*30;o.y=innerHeight-o.w-90-n*30;OV.push(o);
+  { // start in the bottom-right corner of the picture itself (not on a black bar), so it is also in the recording
+    const W=v.videoWidth||16,H=v.videoHeight||9,f=v.style.objectFit||'contain',k=f==='cover'?Math.max(innerWidth/W,innerHeight/H):Math.min(innerWidth/W,innerHeight/H);
+    const r=f==='fill'?innerWidth:Math.min(innerWidth,(innerWidth+W*k)/2),b=f==='fill'?innerHeight:Math.min(innerHeight,(innerHeight+H*k)/2);
+    o.w=Math.round(Math.min(o.w,(f==='fill'?innerHeight:Math.min(innerHeight,H*k))*.35));o.x=r-o.w-20-n*30;o.y=b-o.w-20-n*30}
+  OV.push(o);
   const place=()=>{const h=o.round?o.w:Math.round(o.w*(vv.videoHeight||9)/(vv.videoWidth||16));o.h=h;
     o.x=Math.min(innerWidth-40,Math.max(40-o.w,o.x));o.y=Math.min(innerHeight-40,Math.max(40-h,o.y));
     Object.assign(el.style,{left:o.x+'px',top:o.y+'px',width:o.w+'px',height:h+'px'});el.classList.toggle('round',o.round)};
