@@ -321,7 +321,7 @@ function calc(){
   const runs=[];for(const r of R){if(!(r.cash>0))continue;const l=runs[runs.length-1];if(l&&Math.abs(l.v-r.cash)<.005&&l.b===r.n-1)l.b=r.n;else runs.push({v:r.cash,a:r.n,b:r.n,d:r.d})}
   const per=x=>x.a===x.b?`第 ${x.a} 期`:`第 ${x.a}–${x.b} 期`,ym=d=>{const [y,m]=d.split('-');return`${y}年${+m}月`};
   $('o-mlab').textContent=runs.length>1?'每月自己付':'每月供';
-  $('o-m').innerHTML=rm(runs[0].v)+`<small class="ms">${per(runs[0])}</small>`
+  $('o-m').innerHTML=rm(runs[0].v)+`<small class="ms">${per(runs[0])} · ${ym(runs[0].d)} 起</small>`
     +runs.slice(1).map(x=>`<span class="ml"><b>${rm(x.v)}</b>${per(x)} · ${ym(x.d)}${x.b>x.a?' 起':''}</span>`).join('');
   $('o-rb').textContent=hasRb?'− '+rm(L.rb):'–';$('o-rbk').hidden=!hasRb;
   const D=duty(L.P),eNet=annual(irr(L.P-D,R.map(r=>r.cash))),eGross=C.kind==='reducing'?annual(irr(L.P-D,R.map(r=>r.g))):evenEir(L.P,L.total,C.n);
