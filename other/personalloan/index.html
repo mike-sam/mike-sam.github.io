@@ -71,6 +71,7 @@ details.fold>summary .fs{font-size:13px;color:var(--mut);font-weight:400}
     <label>利率 % flat（平息）<input type="number" id="flat" value="8.5" step="0.05" inputmode="decimal"></label>
     <label>等于 EIR %（实际年利率）<input type="number" id="eir" step="0.01" inputmode="decimal"></label>
     <label>印花税 %（批准金额）<input type="number" id="sd" value="0.5" min="0" step="0.1" inputmode="decimal"></label>
+    <label>印花税怎么付<select id="sdm"><option value="deduct">从贷款里扣（拿到的钱少一点）</option><option value="own">自己另外付</option><option value="add">加进贷款一起借</option></select></label>
   </div>
   <div class="grid" id="rbx" style="margin-top:10px">
     <label>准时还款回扣：总利息的 %<input type="number" id="rb" value="65" min="0" max="100" inputmode="decimal"></label>
@@ -290,7 +291,9 @@ function build(c){
 
 /* ---------- inputs ---------- */
 let L=null,C=null,LT={on:false,extra:[],lost:[]},cMode='m';
-function cfg(){return{pay:$('pay').value,kind:$('kind').value,amt:num('amt',0),n:Math.round(num('n',0)),start:$('start').value||monthShift(today(),1),flat:num('flat',0),rb:num('rb',0),rb1:Math.max(1,Math.round(num('rb1',1))),rb2:Math.max(0,Math.round(num('rb2',0)))}}
+const sdAdd=()=>$('sdm').value==='add'&&num('sd',0)>0&&num('sd',0)<100;
+const approved=a=>sdAdd()?Math.round(a/(1-num('sd',0)/100)*100)/100:a;
+function cfg(){return{pay:$('pay').value,kind:$('kind').value,amt:approved(num('amt',0)),n:Math.round(num('n',0)),start:$('start').value||monthShift(today(),1),flat:num('flat',0),rb:num('rb',0),rb1:Math.max(1,Math.round(num('rb1',1))),rb2:Math.max(0,Math.round(num('rb2',0)))}}
 function syncEir(from){
   const n=Math.round(num('n',0));if(!(n>0))return;
   if(from==='eir'){const f=eirToFlat(num('eir',0),n);if(Number.isFinite(f))$('flat').value=+f.toFixed(4)}
@@ -318,7 +321,7 @@ function calc(){
   const D=duty(L.P),eNet=annual(irr(L.P-D,R.map(r=>r.cash))),eGross=C.kind==='reducing'?annual(irr(L.P-D,R.map(r=>r.g))):evenEir(L.P,L.total,C.n);
   // the bank's numbers next to what is really paid with every instalment on time
   const yrs=C.n/12,fG=L.profit/L.P/yrs*100,fN=(L.profit-L.rb)/L.P/yrs*100;$('c-h2').hidden=!hasRb;
-  $('cmp').innerHTML=[['利息',rm0(L.profit),rm0(L.profit-L.rb)],['等于 flat',pct3(fG),pct3(fN)],['实际年利率 EIR',pct3(eGross),pct3(eNet)],...(D?[['印花税（一开始付）',rm0(D),rm0(D)]]:[]),['自己付的总额'+(D?'（含印花税）':''),rm0(L.total+D),rm0(L.cash+D)]]
+  $('cmp').innerHTML=[['利息',rm0(L.profit),rm0(L.profit-L.rb)],['等于 flat',pct3(fG),pct3(fN)],['实际年利率 EIR',pct3(eGross),pct3(eNet)],...(D?[[sdAdd()?`印花税（加进贷款，借 ${rm0(L.P)}）`:$('sdm').value==='own'?'印花税（自己另外付）':`印花税（从贷款扣，拿到 ${rm0(L.P-D)}）`,rm0(D),rm0(D)]]:[]),['自己付的总额'+(D?'（含印花税）':''),rm0(L.total+(sdAdd()?0:D)),rm0(L.cash+(sdAdd()?0:D))]]
     .map(([k,a,b])=>`<tr><td>${k}</td><td>${a}</td>${hasRb?`<td class="g">${b}</td>`:''}</tr>`).join('');
   const T=L.P+L.profit;$('o-bar').innerHTML=`<i style="flex:${L.P};background:var(--c-p)"></i><i style="flex:${L.profit-L.rb};background:var(--c-i)"></i>`+(hasRb?`<i style="flex:${L.rb};background:var(--c-n)"></i>`:'');
   $('o-lgrb').hidden=!hasRb;
@@ -444,7 +447,7 @@ let P=(()=>{try{const x=JSON.parse(localStorage.getItem(PK));if(Array.isArray(x)
 const UK='personalloan:cmpu',U=(()=>{try{return JSON.parse(localStorage.getItem(UK))||{amt:true,n:true}}catch(_){return{amt:true,n:true}}})();
 const saveP=()=>{if(U.amt)P.forEach(p=>p.amt=P[0].amt);if(U.n)P.forEach(p=>p.n=P[0].n);try{localStorage.setItem(PK,JSON.stringify(P));localStorage.setItem(UK,JSON.stringify(U))}catch(_){}};
 function metrics(p){
-  const c={...p,start:C?C.start:monthShift(today(),1),pay:$('pay').value};if(c.kind==='reducing')c.rb=0;const b=build(c),R=b.rows;
+  const c={...p,amt:approved(p.amt),start:C?C.start:monthShift(today(),1),pay:$('pay').value};if(c.kind==='reducing')c.rb=0;const b=build(c),R=b.rows;
   const cb=R.filter(r=>r.cb>0),cash=R.filter(r=>r.cash>0),rng=xs=>xs.length?(Math.min(...xs)===Math.max(...xs)?rm(xs[0]):rm(Math.min(...xs))+'–'+rm(Math.max(...xs)).slice(3)):'–';
   // cashback: the same every month, the rounding left over goes into the last one; cash: fixed, then smaller towards the end
   const I=(id,t)=>`<button type="button" class="msnav-i" data-info="${id}" data-title="${t}" aria-label="${t}">i</button>`,sm=x=>`<br><span style="font-size:12px;font-weight:400;color:var(--mut)">${x}</span>`;
@@ -473,7 +476,7 @@ function cmpOut(){
   const same=ok.length===res.length&&ok.every(r=>r.p.amt===ok[0].p.amt&&r.p.n===ok[0].p.n),minNet=Math.min(...ok.map(r=>r.net)),minE=Math.min(...ok.map(r=>r.neir));
   const rows=[['#每月'],['月供（标准）',r=>rm(r.first)],['回扣期间自己付',r=>r.during+r.span],['每月回扣',r=>r.cbm],
     ['#整笔贷款'],['总金额<br><small class="sl">本金 + 银行利息</small>',r=>rm(r.b.total)],['银行利息',r=>rm(r.b.profit)],['回扣',r=>r.b.rb?'− '+rm(r.b.rb):'–'],
-    ['实际利息<br><small class="sl">银行利息 − 回扣</small>',r=>rm(r.net),'net'],['印花税<br><small class="sl">批准金额的 %，一开始付</small>',r=>r.sd?rm(r.sd):'–'],['实付金额<br><small class="sl"><i>若没迟还</i>，含印花税</small>',r=>rm(r.b.cash+r.sd),'net'],
+    ['实际利息<br><small class="sl">银行利息 − 回扣</small>',r=>rm(r.net),'net'],['印花税<br><small class="sl">'+({deduct:'从贷款扣',own:'自己另外付',add:'加进贷款一起借'})[$('sdm').value]+'</small>',r=>r.sd?rm(r.sd):'–'],['实付金额<br><small class="sl"><i>若没迟还</i>，含印花税</small>',r=>rm(r.b.cash+(sdAdd()?0:r.sd)),'net'],
     ['#利率（每年 p.a.）<button type="button" class="msnav-i" data-info="i-rates" data-title="EIR 和 Flat 怎么算？" aria-label="EIR 和 Flat 怎么算？">i</button>'],['没回扣',r=>rate2(r.geir,r.gflat)],['有回扣（符合条款）<button type="button" class="msnav-i" data-info="i-terms" data-title="拿回扣要符合什么条款？" aria-label="拿回扣要符合什么条款？">i</button>',r=>rate2(r.neir,r.nflat),'eir'],
     ['平均 Flat（按实际还款期）<br><small class="sl">实际利息 ÷ 本金 ÷ 真正借钱的年数</small>',r=>r.b.rb?`<span class="rt"><i>Flat</i>${pct3(r.aflat)}</span><br><small class="sl">${r.last} 期 = ${(r.last/12).toFixed(2)} 年</small>`:'–'],
     ['#'],['第几期还完',r=>r.last+' / '+r.p.n]];
@@ -506,7 +509,7 @@ $('cReset').addEventListener('click',()=>{localStorage.removeItem(PK);U.amt=U.n=
 $('preset').addEventListener('change',()=>{const v=$('preset').value;if(!v)return;const [f,rb,a,b]=v.split('|');$('kind').value='hlb';
   if(num('n',60)>60||num('n',60)<24)$('n').value=60;$('flat').value=f;$('rb').value=rb;$('rb1').value=a;$('rb2').value=b;syncEir('flat');calc()});
 $('pay').addEventListener('input',()=>calc());
-$('sd').addEventListener('input',()=>calc());
+$('sd').addEventListener('input',()=>calc());$('sdm').addEventListener('input',()=>calc());
 $('kind').addEventListener('change',()=>{if($('kind').value!=='hlb')$('preset').value='';calc()});
 $('flat').addEventListener('input',()=>{$('preset').value='';syncEir('flat');calc()});
 $('eir').addEventListener('input',()=>{$('preset').value='';syncEir('eir');calc()});
