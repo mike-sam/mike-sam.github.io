@@ -171,7 +171,7 @@ details.fold>summary .fs{font-size:13px;color:var(--mut);font-weight:400}
   <div class="row" style="margin:0 0 10px;gap:6px 16px"><label class="chk" style="font-size:14px"><input type="checkbox" id="uAmt" data-noremember>统一贷款额</label><label class="chk" style="font-size:14px"><input type="checkbox" id="uN" data-noremember>统一期数</label><span class="note" style="margin:0">勾了只要改第一个方案（有框的那格），其他跟着变</span></div>
   <div id="cEd" class="pls"></div>
   <div class="row" style="margin:10px 0"><button type="button" class="btn" id="cAdd">＋ 加一个方案</button><button type="button" class="btn" id="cCur">＋ 把上面的贷款加进来</button><button type="button" class="btn" id="cReset">↺ 回到预设</button></div>
-  <div class="row" style="margin:0 0 6px"><button type="button" class="btn" id="cImg">🖼 存成图片</button><button type="button" class="btn" id="cPdf">🖨 打印 / 存 PDF</button></div>
+  <div class="row" style="margin:0 0 6px"><button type="button" class="btn" id="cImg">🖼 存成图片</button><button type="button" class="btn" id="cPdf">📄 存成 PDF</button></div>
   <div class="tw" style="max-height:none" id="cRes"></div>
   <p class="note" id="cMsg"></p>
 </div>
@@ -515,8 +515,8 @@ $('cEd').addEventListener('click',e=>{const d=e.target.closest('[data-del]'),u=e
     if(!U.amt||i===0)P[i].amt=c.amt;if(!U.n||i===0)P[i].n=c.n;saveP();renderCmp()}
   if(u){const p=P[+u.dataset.use];$('kind').value=p.kind;$('preset').value='';$('amt').value=p.amt;$('n').value=p.n;$('flat').value=p.flat;$('rb').value=p.rb;$('rb1').value=p.rb1;$('rb2').value=p.rb2;syncEir('flat');calc();$('kind').scrollIntoView({behavior:'smooth',block:'center'})}});
 /* the comparison as a picture (drawn from the table's text, so it works on any phone) or printed alone */
-function cmpPicture(){
-  const tb=$('cRes').querySelector('table');if(!tb)return;
+function cmpCanvas(){
+  const tb=$('cRes').querySelector('table');if(!tb)return null;
   const rows=[...tb.rows].map(tr=>({grp:tr.classList.contains('grp'),head:!!tr.closest('thead'),cells:[...tr.cells].map(td=>{const c=td.cloneNode(true);c.querySelectorAll('.msnav-i,button').forEach(x=>x.remove());c.querySelectorAll('.rt i').forEach(x=>x.textContent+=' ');c.querySelectorAll('br').forEach(x=>x.replaceWith('\n'));
     return{t:c.textContent.replace(/[ \t]*\n[ \t]*/g,'\n').replace(/\n+/g,'\n').trim(),best:td.classList.contains('best'),span:td.colSpan}})}));
   const S=2,c0=190,cw=190,n=Math.max(...rows.map(r=>r.cells.length)),W=c0+cw*(n-1)+24,lh=19,pad=8,font='-apple-system,"PingFang SC","Noto Sans SC",sans-serif';
@@ -532,14 +532,28 @@ function cmpPicture(){
         x.fillStyle=c.best?'#2f7d4a':first?'#151412':'#625d56';x.textAlign=right?'right':'left';x.fillText(ln,right?lx+w-6:lx+6,y+pad+14+k*lh)});x.textAlign='left'});
     x.strokeStyle=r.head?'#151412':'#ddd7ce';x.lineWidth=r.head?2:1;x.beginPath();x.moveTo(12,y+h);x.lineTo(W-12,y+h);x.stroke();y+=h});
   x.fillStyle='#8a847b';x.font=`11px ${font}`;x.fillText('估算，以银行结单为准',12,H-10);
-  cv.toBlob(async b=>{const name='loan-compare.png',f=new File([b],name,{type:'image/png'});
-    if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}}
-    const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000)},'image/png');
+  return cv;
+}
+async function saveBlob(b,name){
+  const f=new File([b],name,{type:b.type});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+}
+function cmpPicture(){const cv=cmpCanvas();if(cv)cv.toBlob(b=>saveBlob(b,'loan-compare.png'),'image/png')}
+// PDF: the same picture on A4 pages (split when it is taller than a page), made here so there is no browser header / address
+let pdfLib=null;
+async function loadPdfLib(){if(window.PDFLib)return;for(const u of['/doc/pdf/fill/lib/pdf-lib.min.js','https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js']){try{await new Promise((ok,no)=>{const sc=document.createElement('script');sc.src=u;sc.onload=ok;sc.onerror=no;document.head.append(sc)});if(window.PDFLib)return}catch(_){}}throw Error('PDF 工具载入不了')}
+async function cmpPdf(){
+  const cv=cmpCanvas();if(!cv)return;const b=$('cPdf');b.disabled=true;const t=b.textContent;b.textContent='制作中…';
+  try{await loadPdfLib();const {PDFDocument}=PDFLib,doc=await PDFDocument.create(),PW=595.28,PH=841.89,M=28,w=PW-2*M,k=w/cv.width,sliceH=Math.floor((PH-2*M)/k);
+    for(let y=0;y<cv.height;y+=sliceH){const h=Math.min(sliceH,cv.height-y),c=document.createElement('canvas');c.width=cv.width;c.height=h;c.getContext('2d').drawImage(cv,0,y,cv.width,h,0,0,cv.width,h);
+      const img=await doc.embedPng(await (await new Promise(r=>c.toBlob(r,'image/png'))).arrayBuffer()),pg=doc.addPage([PW,PH]);pg.drawImage(img,{x:M,y:PH-M-h*k,width:w,height:h*k})}
+    await saveBlob(new Blob([await doc.save()],{type:'application/pdf'}),'loan-compare.pdf')}
+  catch(e){alert('存不了 PDF：'+e.message)}finally{b.disabled=false;b.textContent=t}
 }
 $('cImg').addEventListener('click',cmpPicture);
-$('cPdf').addEventListener('click',()=>{const card=$('cRes').closest('.card');card.classList.add('cmp-print');
-  let t=card.querySelector('.pt-title');if(!t){t=document.createElement('div');t.className='pt-title';t.hidden=true;card.prepend(t)}t.textContent=`个人贷款方案比较 · ${dfmt(today())}`;
-  const wasOpen=card.open;card.open=true;setTimeout(()=>{print();card.classList.remove('cmp-print');card.open=wasOpen},50)});
+$('cPdf').addEventListener('click',cmpPdf);
+
 $('cAdd').addEventListener('click',()=>{P.push(planDef('方案 '+(P.length+1),{}));saveP();renderCmp()});
 $('cCur').addEventListener('click',()=>{const c=cfg();P.push({name:'现在这个',kind:c.kind,amt:c.amt,n:c.n,flat:c.flat,rb:c.rb,rb1:c.rb1,rb2:c.rb2});saveP();renderCmp()});
 $('cReset').addEventListener('click',()=>{localStorage.removeItem(PK);U.amt=U.n=true;P=[planDef('HLB 2023',{flat:9,rb:60,rb1:13,rb2:6}),planDef('HLB 2026',{})];renderCmp()});
