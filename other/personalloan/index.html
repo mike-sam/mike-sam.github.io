@@ -20,6 +20,7 @@ tr.past td{color:var(--mut)}tr.nx td{font-weight:700}
 .pls{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
 .pl{border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--bg)}
 .pl .pt{display:flex;gap:6px;margin-bottom:8px}.pl .pt input{font-weight:700;background:var(--pan)}
+.pl input.src{outline:2px solid var(--acc);outline-offset:0}.pl input[readonly]{opacity:.6}
 .pl .x{flex:none;width:40px;border:0;border-radius:8px;background:none;color:var(--mut);font-size:15px;cursor:pointer}.pl .x:disabled{opacity:.3}
 .pl .grid{grid-template-columns:repeat(2,1fr);gap:6px 8px}.pl input,.pl select{background:var(--pan);padding:7px 9px;min-height:40px}.pl label{font-size:13px}
 #cRes td.best{color:var(--good);font-weight:700}
@@ -144,6 +145,7 @@ details.fold>summary .fs{font-size:13px;color:var(--mut);font-weight:400}
 <div class="card">
   <h2>比较几个方案</h2>
   <p class="note" style="margin:0 0 10px">最多 5 个，左右对照；绿色是最省的。改这里不会动到上面的贷款，按“用这个方案算上面”才会。</p>
+  <div class="row" style="margin:0 0 10px;gap:6px 16px"><label class="chk" style="font-size:14px"><input type="checkbox" id="uAmt" data-noremember>统一贷款额</label><label class="chk" style="font-size:14px"><input type="checkbox" id="uN" data-noremember>统一期数</label><span class="note" style="margin:0">勾了只要改第一个方案（有框的那格），其他跟着变</span></div>
   <div id="cEd" class="pls"></div>
   <div class="row" style="margin:10px 0"><button type="button" class="btn" id="cAdd">＋ 加一个方案</button><button type="button" class="btn" id="cCur">＋ 把上面的贷款加进来</button><button type="button" class="btn" id="cReset">↺ 回到预设</button></div>
   <div class="tw" style="max-height:none" id="cRes"></div>
@@ -379,7 +381,8 @@ $('sY').addEventListener('change',table);
 const PK='personalloan:cmp';
 const planDef=(name,o)=>({name,kind:'hlb',amt:100000,n:60,flat:8.5,rb:65,rb1:14,rb2:5,...o});
 let P=(()=>{try{const x=JSON.parse(localStorage.getItem(PK));if(Array.isArray(x)&&x.length>=2)return x}catch(_){}return[planDef('HLB 2026',{}),planDef('HLB 2023',{flat:9,rb:60,rb1:13,rb2:6})]})();
-const saveP=()=>{try{localStorage.setItem(PK,JSON.stringify(P))}catch(_){}};
+const UK='personalloan:cmpu',U=(()=>{try{return JSON.parse(localStorage.getItem(UK))||{amt:true,n:true}}catch(_){return{amt:true,n:true}}})();
+const saveP=()=>{if(U.amt)P.forEach(p=>p.amt=P[0].amt);if(U.n)P.forEach(p=>p.n=P[0].n);try{localStorage.setItem(PK,JSON.stringify(P));localStorage.setItem(UK,JSON.stringify(U))}catch(_){}};
 function metrics(p){
   const c={...p,start:C?C.start:monthShift(today(),1)};if(c.kind==='reducing')c.rb=0;const b=build(c),R=b.rows;
   const cb=R.filter(r=>r.cb>0),cash=R.filter(r=>r.cash>0),rng=xs=>xs.length?(Math.min(...xs)===Math.max(...xs)?rm(xs[0]):rm(Math.min(...xs))+'–'+rm(Math.max(...xs)).slice(3)):'–';
@@ -387,13 +390,14 @@ function metrics(p){
     geir:c.kind==='reducing'?annual(irr(b.P,R.map(r=>r.g))):flatToEir(c.flat,c.n),neir:annual(irr(b.P,R.map(r=>r.cash))),last:[...R].reverse().find(r=>r.cash>0).n};
 }
 function renderCmp(){
-  const f=(i,k,lab,attrs)=>`<label>${lab}<input type="number" data-p="${i}" data-k="${k}" value="${P[i][k]}" ${attrs} data-noremember></label>`;
+  saveP();$('uAmt').checked=U.amt;$('uN').checked=U.n;
+  const f=(i,k,lab,attrs)=>{const tied=(k==='amt'&&U.amt)||(k==='n'&&U.n);return`<label>${lab}<input type="number" data-p="${i}" data-k="${k}" value="${P[i][k]}" ${attrs}${tied?(i===0?' class="src"':' readonly tabindex="-1"'):''} data-noremember></label>`};
   $('cEd').innerHTML=P.map((p,i)=>`<div class="pl"><div class="pt"><input type="text" data-p="${i}" data-k="name" value="${p.name.replace(/"/g,'&quot;')}" maxlength="30" aria-label="方案名字" data-noremember><button type="button" class="x" data-del="${i}" ${P.length<=2?'disabled':''} aria-label="删掉这个方案">✕</button></div>
     <div class="grid">
       <label>类型<select data-p="${i}" data-k="kind" data-noremember><option value="hlb"${p.kind==='hlb'?' selected':''}>平息 + 回扣</option><option value="flat"${p.kind==='flat'?' selected':''}>一般平息</option><option value="reducing"${p.kind==='reducing'?' selected':''}>递减本金</option></select></label>
       ${f(i,'amt','贷款额 RM','min="1000" inputmode="decimal"')}${f(i,'n','期数','min="6" inputmode="numeric"')}${f(i,'flat','flat %','step="0.05" inputmode="decimal"')}
       ${p.kind==='reducing'?'':f(i,'rb','回扣 %','min="0" max="100" inputmode="decimal"')+f(i,'rb1','回扣从第几期','min="1" inputmode="numeric"')+f(i,'rb2','最后几期没有','min="0" inputmode="numeric"')}
-    </div><button type="button" class="btn" data-use="${i}" style="margin-top:8px">用这个方案算上面</button></div>`).join('');
+    </div><div class="row" style="margin-top:8px;gap:6px"><button type="button" class="btn" data-use="${i}">用这个方案算上面 ↑</button><button type="button" class="btn" data-take="${i}">用上面的贷款填这个 ↓</button></div></div>`).join('');
   $('cAdd').disabled=$('cCur').disabled=P.length>=5;cmpOut();
 }
 function cmpOut(){
@@ -407,13 +411,18 @@ function cmpOut(){
   $('cMsg').textContent=bad?`“${bad.p.name}”的数字有问题：${bad.err}`:!same?'贷款额或期数不一样：看 EIR 比较准，总利息不能直接比。'
     :`实际利息最少：${ok.filter(r=>Math.abs(r.net-minNet)<.005).map(r=>r.p.name).join('、')}，最多和最少差 ${rm(Math.max(...ok.map(r=>r.net))-minNet)}。`;
 }
-$('cEd').addEventListener('input',e=>{const t=e.target;if(t.dataset.p==null)return;const p=P[+t.dataset.p];p[t.dataset.k]=t.dataset.k==='name'||t.dataset.k==='kind'?t.value:+t.value;saveP();if(t.dataset.k==='kind')renderCmp();else cmpOut()});
+$('cEd').addEventListener('input',e=>{const t=e.target;if(t.dataset.p==null||t.readOnly)return;const k=t.dataset.k,p=P[+t.dataset.p];p[k]=k==='name'||k==='kind'?t.value:+t.value;saveP();
+  if(k==='kind')renderCmp();else{if((k==='amt'&&U.amt)||(k==='n'&&U.n))document.querySelectorAll(`#cEd input[data-k="${k}"]`).forEach(x=>{if(x!==t)x.value=t.value});cmpOut()}});
+for(const [id,k] of [['uAmt','amt'],['uN','n']])$(id).addEventListener('change',()=>{U[k]=$(id).checked;saveP();renderCmp()});
 $('cEd').addEventListener('click',e=>{const d=e.target.closest('[data-del]'),u=e.target.closest('[data-use]');
   if(d){P.splice(+d.dataset.del,1);saveP();renderCmp()}
+  const tk=e.target.closest('[data-take]');
+  if(tk){const i=+tk.dataset.take,c=cfg();Object.assign(P[i],{kind:c.kind,flat:c.flat,rb:c.rb,rb1:c.rb1,rb2:c.rb2});
+    if(!U.amt||i===0)P[i].amt=c.amt;if(!U.n||i===0)P[i].n=c.n;saveP();renderCmp()}
   if(u){const p=P[+u.dataset.use];$('kind').value=p.kind;$('preset').value='';$('amt').value=p.amt;$('n').value=p.n;$('flat').value=p.flat;$('rb').value=p.rb;$('rb1').value=p.rb1;$('rb2').value=p.rb2;syncEir('flat');calc();$('kind').scrollIntoView({behavior:'smooth',block:'center'})}});
 $('cAdd').addEventListener('click',()=>{P.push(planDef('方案 '+(P.length+1),{}));saveP();renderCmp()});
 $('cCur').addEventListener('click',()=>{const c=cfg();P.push({name:'现在这个',kind:c.kind,amt:c.amt,n:c.n,flat:c.flat,rb:c.rb,rb1:c.rb1,rb2:c.rb2});saveP();renderCmp()});
-$('cReset').addEventListener('click',()=>{localStorage.removeItem(PK);P=[planDef('HLB 2026',{}),planDef('HLB 2023',{flat:9,rb:60,rb1:13,rb2:6})];renderCmp()});
+$('cReset').addEventListener('click',()=>{localStorage.removeItem(PK);U.amt=U.n=true;P=[planDef('HLB 2026',{}),planDef('HLB 2023',{flat:9,rb:60,rb1:13,rb2:6})];renderCmp()});
 
 /* ---------- wiring ---------- */
 $('preset').addEventListener('change',()=>{const v=$('preset').value;if(!v)return;const [f,rb,a,b]=v.split('|');$('kind').value='hlb';
