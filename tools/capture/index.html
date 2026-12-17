@@ -233,7 +233,7 @@ function applyZ(){
   v.style.transform=Z.k===1?'':`translate(${Z.x}px,${Z.y}px) scale(${Z.k})`;
 }
 function gest(){const a=[...P.values()];if(a.length>=2){const[p,q]=a;return{cx:(p.x+q.x)/2,cy:(p.y+q.y)/2,d:Math.hypot(p.x-q.x,p.y-q.y)}}return{cx:a[0].x,cy:a[0].y,d:0}}
-v.addEventListener('pointerdown',e=>{P.set(e.pointerId,{x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY});g0={...gest(),Z:{...Z},n:P.size};v.setPointerCapture(e.pointerId)});
+v.addEventListener('pointerdown',e=>{P.set(e.pointerId,{x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY});g0={...gest(),Z:{...Z},n:P.size};try{v.setPointerCapture(e.pointerId)}catch(_){}});
 v.addEventListener('pointermove',e=>{
   const p=P.get(e.pointerId);if(!p||!g0)return;p.x=e.clientX;p.y=e.clientY;
   if(P.size!==g0.n){g0={...gest(),Z:{...Z},n:P.size};return}
@@ -258,6 +258,7 @@ async function addPick(){
   const {cams}=await devices(),cur=vs&&vs.getVideoTracks()[0].getSettings().deviceId,used=new Set([cur,...OV.map(o=>o.id)]);
   const list=cams.filter(d=>!used.has(d.deviceId));
   $('pickl').innerHTML=list.length?list.map((d,i)=>`<button type="button" data-id="${d.deviceId}">${builtin.test(d.label)?'📱 ':'📺 '}${esc(d.label||'镜头 '+(i+1))}</button>`).join(''):'<div style="color:#aaa;font-size:14px">没有别的镜头了。</div>';
+  if(S.oneCam)$('pickl').insertAdjacentHTML('afterbegin','<div style="color:#f0b46c;font-size:13px">上次在这台设备加镜头时，采集卡停了：iPad 的 Safari 一次只能开一个镜头。电脑或部分 Android 可以同时开。</div>');
   $('pick').hidden=false;
 }
 $('add').onclick=e=>{e.stopPropagation();addPick()};
@@ -285,7 +286,7 @@ async function addOverlay(id){
   const pts=new Map();let g=null,actT=0;
   const gg=()=>{const a=[...pts.values()];return a.length>1?{cx:(a[0].x+a[1].x)/2,cy:(a[0].y+a[1].y)/2,d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)}:{cx:a[0].x,cy:a[0].y,d:0}};
   const act=()=>{el.classList.add('act');clearTimeout(actT);actT=setTimeout(()=>el.classList.remove('act'),2500)};
-  el.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;e.stopPropagation();pts.set(e.pointerId,{x:e.clientX,y:e.clientY});el.setPointerCapture(e.pointerId);g={...gg(),x:o.x,y:o.y,w:o.w,n:pts.size};act();$('ovs').append(el)});
+  el.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;e.stopPropagation();pts.set(e.pointerId,{x:e.clientX,y:e.clientY});try{el.setPointerCapture(e.pointerId)}catch(_){}g={...gg(),x:o.x,y:o.y,w:o.w,n:pts.size};act();$('ovs').append(el)});
   el.addEventListener('pointermove',e=>{const p=pts.get(e.pointerId);if(!p||!g)return;p.x=e.clientX;p.y=e.clientY;
     if(pts.size!==g.n){g={...gg(),x:o.x,y:o.y,w:o.w,n:pts.size};return}
     const c=gg();
@@ -296,7 +297,12 @@ async function addOverlay(id){
   el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
   el.addEventListener('click',e=>e.stopPropagation());
   st.getVideoTracks()[0].onended=()=>{removeOverlay(o);status('这个镜头停了（有些设备不能同时开两个镜头）')};
-  const main=vs&&vs.getVideoTracks()[0];if(main)setTimeout(()=>{if(main.readyState==='ended'||main.muted)status('开了这个镜头后，采集卡的画面停了：这台设备可能不能同时开两个镜头')},1500);
+  const main=vs&&vs.getVideoTracks()[0];
+  if(main){let done=false;const lost=async()=>{if(done)return;done=true;removeOverlay(o);S.oneCam=true;save();
+      try{await openVideo(S.cam);showInfo()}catch(_){}
+      status('这台设备的浏览器一次只能开一个镜头，加了镜头采集卡就会停，所以关掉了加的镜头。')};
+    main.addEventListener('mute',lost,{once:true});main.addEventListener('ended',lost,{once:true});
+    setTimeout(()=>{if(main.readyState==='ended'||main.muted)lost();main.removeEventListener('mute',lost);main.removeEventListener('ended',lost)},2500)}
 }
 function removeOverlay(o){o.st.getTracks().forEach(t=>t.stop());o.el.remove();OV.splice(OV.indexOf(o),1)}
 addEventListener('resize',()=>OV.forEach(o=>o.place()));
