@@ -531,7 +531,7 @@ function cmpPicture(){
       c.t.split('\n').forEach((ln,k)=>{const first=k===0;x.font=`${r.head||(first&&j>0)?'700 ':''}${first?14:12}px ${font}`;
         x.fillStyle=c.best?'#2f7d4a':first?'#151412':'#625d56';x.textAlign=right?'right':'left';x.fillText(ln,right?lx+w-6:lx+6,y+pad+14+k*lh)});x.textAlign='left'});
     x.strokeStyle=r.head?'#151412':'#ddd7ce';x.lineWidth=r.head?2:1;x.beginPath();x.moveTo(12,y+h);x.lineTo(W-12,y+h);x.stroke();y+=h});
-  x.fillStyle='#8a847b';x.font=`11px ${font}`;x.fillText('mike-sam.github.io/other/personalloan/ · 估算，以银行结单为准',12,H-10);
+  x.fillStyle='#8a847b';x.font=`11px ${font}`;x.fillText('估算，以银行结单为准',12,H-10);
   cv.toBlob(async b=>{const name='loan-compare.png',f=new File([b],name,{type:'image/png'});
     if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}}
     const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000)},'image/png');
