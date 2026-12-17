@@ -239,7 +239,7 @@ function calc(){
   const last=[...R].reverse().find(r=>r.cash>0),endEarly=last.n<C.n;
   $('o-note').textContent=(hasRb?`回扣抵掉 ${rm0(L.rb)} 利息，实际利息从 ${rm0(L.profit)} 变成 ${rm0(L.profit-L.rb)}，等于 flat ${pct((L.profit-L.rb)/L.P/(C.n/12)*100)}。`:'')
     +(C.kind==='hlb'&&hasRb?` 头 ${R.filter(r=>r.cash===maxC).length} 期每月付 ${rm(maxC)}，之后越付越少（最少 ${rm(minC)}）`+(endEarly?`，第 ${last.n} 期（${dfmt(last.d)}）就还完，比合约早 ${C.n-last.n} 个月。`:'。'):'')
-    +` 最后一期：${dfmt(R[R.length-1].d)}。`;
+    +(endEarly?` 合约到 ${dfmt(R[R.length-1].d)}。`:` 最后一期：${dfmt(R[R.length-1].d)}。`);
   now();chart();early(true);late(true);table();
 }
 function now(){
