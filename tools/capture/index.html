@@ -70,6 +70,7 @@ video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;backgroun
   <button id="fit" type="button"></button>
   <button id="snd" type="button"></button>
   <button id="fs" type="button">⛶ 全屏</button>
+  <button id="pip" type="button">🗗 画中画</button>
   <button id="shot" type="button">📷 截图</button>
   <button id="rec" type="button">⏺ 录影</button>
   <button id="home" type="button">✕</button>
@@ -235,6 +236,15 @@ v.addEventListener('pointerup',up);v.addEventListener('pointercancel',up);
 v.addEventListener('wheel',e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();const k=Z.k*Math.exp(-e.deltaY/200),f=Math.min(8,Math.max(1,k))/Z.k;Z.x=e.clientX-(e.clientX-Z.x)*f;Z.y=e.clientY-(e.clientY-Z.y)*f;Z.k*=f;applyZ()},{passive:false});
 document.addEventListener('gesturestart',e=>e.preventDefault()); // keep Safari from zooming the whole page
 addEventListener('resize',applyZ);
+
+/* ---- picture in picture: the browser allows one floating window at a time ---- */
+const pipOK=document.pictureInPictureEnabled||v.webkitSupportsPresentationMode&&v.webkitSupportsPresentationMode('picture-in-picture');
+if(!pipOK)$('pip').hidden=true;
+$('pip').onclick=async()=>{try{
+  if(document.pictureInPictureElement){await document.exitPictureInPicture();return}
+  if(v.requestPictureInPicture)await v.requestPictureInPicture();
+  else v.webkitSetPresentationMode(v.webkitPresentationMode==='picture-in-picture'?'inline':'picture-in-picture');
+}catch(e){status('开不了画中画：'+e.message)}};
 
 /* ---- recording ---- */
 function recType(){for(const t of['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'])if(window.MediaRecorder&&MediaRecorder.isTypeSupported(t))return t;return''}
