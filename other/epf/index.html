@@ -259,7 +259,7 @@ function hcalc(box){
   const r=rate/1200,n=yrs*12,pay=r?loan*r/(1-Math.pow(1+r,-n)):loan/n;
   const S=x=>'S$'+Math.round(x).toLocaleString('en-US');
   box.querySelector('.hout').innerHTML=[
-    ['借',S(loan)+`（${ltv*100}%）`,''],['首期',S(down),''],['首期用 OA',S(oaDown),''],['首期付现金',S(cashDown)+(minCash?`（至少 ${S(minCash)}）`:''),'hi'],
+    ['借',S(loan)+`（${Math.round(ltv*100)}%）`,''],['首期',S(down),''],['首期用 OA',S(oaDown),''],['首期付现金',S(cashDown)+(minCash?`（至少 ${S(minCash)}）`:''),'hi'],
     ...(cov?[['超出估价的部分（全付现金）',S(cov),'hi']]:[]),['买方印花税 BSD',S(duty)+(dutyCash?`（OA 不够，现金 ${S(dutyCash)}）`:'（OA 够付）'),''],
     ['每月供（'+yrs+' 年、'+rate+'%）',S(pay),''],[flat?'月入至少（MSR 30%）':'月入至少（TDSR 55%，没有别的债）',S(pay/(flat?.30:.55)),'']
   ].map(([k,v,c])=>`<div class="kv ${c}"><span>${k}</span><b style="font-size:17px">${v}</b></div>`).join('');

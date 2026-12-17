@@ -14,6 +14,7 @@
 .bar{display:flex;height:12px;border-radius:6px;overflow:hidden;gap:2px;margin:8px 0 4px;background:var(--line)}
 .bar i{display:block;min-width:0}
 .w{font-size:14px;padding:9px 12px;border-radius:10px;background:color-mix(in srgb,var(--bad) 12%,var(--pan));border:1px solid color-mix(in srgb,var(--bad) 40%,transparent);margin:10px 0 0}
+table.cmp td,table.cmp th{font-size:15px}table.cmp td:not(:first-child){font-weight:600}table.cmp td.g{color:var(--good)}table.cmp th:not(:first-child){color:var(--ink)}
 tr.past td{color:var(--mut)}tr.nx td{font-weight:700}
 .cost td:first-child{white-space:normal}
 </style>
@@ -60,12 +61,9 @@ tr.past td{color:var(--mut)}tr.nx td{font-weight:700}
   <h2>总结</h2>
   <div class="out">
     <div class="kv hi"><span id="o-mlab">每月供</span><b id="o-m"></b></div>
-    <div class="kv"><span>总利息（银行定的）</span><b id="o-int"></b></div>
     <div class="kv" id="o-rbk"><span>准时还款回扣共</span><b id="o-rb" class="pos"></b></div>
-    <div class="kv"><span>实际付的利息</span><b id="o-net"></b></div>
-    <div class="kv"><span>实际年利率 EIR</span><b id="o-eir"></b></div>
-    <div class="kv"><span>自付总额</span><b id="o-cash"></b></div>
   </div>
+  <table class="cmp" style="margin-top:12px"><thead><tr><th></th><th>银行定的</th><th id="c-h2">每期准时还</th></tr></thead><tbody id="cmp"></tbody></table>
   <div class="bar" id="o-bar" aria-hidden="true"></div>
   <div class="lg"><span><i style="background:var(--c-p)"></i>本金</span><span><i style="background:var(--c-i)"></i>实际利息</span><span id="o-lgrb"><i style="background:var(--c-n)"></i>回扣抵掉的利息</span></div>
   <p class="note" id="o-note"></p>
@@ -230,15 +228,16 @@ function calc(){
   const first=R[0].cash,later=R.filter(r=>r.cash>0),minC=Math.min(...later.map(r=>r.cash)),maxC=Math.max(...later.map(r=>r.cash));
   $('o-mlab').textContent=C.kind==='hlb'&&hasRb?'每月自己付（头几年）':'每月供';
   $('o-m').textContent=rm(maxC);
-  $('o-int').textContent=rm(L.profit);$('o-rb').textContent=hasRb?'− '+rm(L.rb):'–';$('o-rbk').hidden=!hasRb;
-  $('o-net').textContent=rm(L.profit-L.rb);$('o-cash').textContent=rm(L.cash);
+  $('o-rb').textContent=hasRb?'− '+rm(L.rb):'–';$('o-rbk').hidden=!hasRb;
   const eNet=annual(irr(L.P,R.map(r=>r.cash))),eGross=C.kind==='reducing'?annual(irr(L.P,R.map(r=>r.g))):flatToEir(C.flat,C.n);
-  $('o-eir').innerHTML=hasRb?`${pct(eNet)} <small style="font-size:13px;font-weight:400;color:var(--mut)">没回扣是 ${pct(eGross)}</small>`:pct(eGross);
+  // the bank's numbers next to what is really paid with every instalment on time
+  const yrs=C.n/12,fG=L.profit/L.P/yrs*100,fN=(L.profit-L.rb)/L.P/yrs*100;$('c-h2').hidden=!hasRb;
+  $('cmp').innerHTML=[['利息',rm(L.profit),rm(L.profit-L.rb)],['等于 flat',pct(fG),pct(fN)],['实际年利率 EIR',pct(eGross),pct(eNet)],['自己付的总额',rm(L.total),rm(L.cash)]]
+    .map(([k,a,b])=>`<tr><td>${k}</td><td>${a}</td>${hasRb?`<td class="g">${b}</td>`:''}</tr>`).join('');
   const T=L.P+L.profit;$('o-bar').innerHTML=`<i style="flex:${L.P};background:var(--c-p)"></i><i style="flex:${L.profit-L.rb};background:var(--c-i)"></i>`+(hasRb?`<i style="flex:${L.rb};background:var(--c-n)"></i>`:'');
   $('o-lgrb').hidden=!hasRb;
   const last=[...R].reverse().find(r=>r.cash>0),endEarly=last.n<C.n;
-  $('o-note').textContent=(hasRb?`回扣抵掉 ${rm0(L.rb)} 利息，实际利息从 ${rm0(L.profit)} 变成 ${rm0(L.profit-L.rb)}，等于 flat ${pct((L.profit-L.rb)/L.P/(C.n/12)*100)}。`:'')
-    +(C.kind==='hlb'&&hasRb?` 头 ${R.filter(r=>r.cash===maxC).length} 期每月付 ${rm(maxC)}，之后越付越少（最少 ${rm(minC)}）`+(endEarly?`，第 ${last.n} 期（${dfmt(last.d)}）就还完，比合约早 ${C.n-last.n} 个月。`:'。'):'')
+  $('o-note').textContent=(C.kind==='hlb'&&hasRb?`头 ${R.filter(r=>r.cash===maxC).length} 期每月付 ${rm(maxC)}，之后越付越少（最少 ${rm(minC)}）`+(endEarly?`，第 ${last.n} 期（${dfmt(last.d)}）就还完，比合约早 ${C.n-last.n} 个月。`:'。'):'')
     +(endEarly?` 合约到 ${dfmt(R[R.length-1].d)}。`:` 最后一期：${dfmt(R[R.length-1].d)}。`);
   now();chart();early(true);late(true);table();
 }
