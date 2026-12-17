@@ -34,6 +34,17 @@ video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;backgroun
 #tip{position:fixed;left:50%;top:calc(44px + env(safe-area-inset-top));transform:translateX(-50%);width:min(520px,calc(100vw - 24px));background:rgba(25,25,25,.92);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#eee;border-radius:16px;padding:14px 16px;font-size:14px;z-index:6;display:grid;gap:10px}
 #tip b{color:#fff}#tip .tb{display:flex;justify-content:flex-end}
 #tip button{font:inherit;font-size:14px;color:#fff;background:#c8371e;border:0;border-radius:999px;padding:7px 16px;cursor:pointer}
+.ov{position:fixed;z-index:3;border-radius:14px;overflow:hidden;background:#111;box-shadow:0 4px 18px rgba(0,0,0,.5);touch-action:none;cursor:grab}
+.ov.round{border-radius:50%}
+.ov video{position:static;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.ov .x{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:14px;line-height:1;cursor:pointer;opacity:0;transition:opacity .2s}
+.ov .sh{position:absolute;top:6px;left:6px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:13px;line-height:1;cursor:pointer;opacity:0;transition:opacity .2s}
+.ov.act .x,.ov.act .sh{opacity:1}
+.ov.round .x{top:14%;right:14%}.ov.round .sh{top:14%;left:14%}
+#pick{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,calc(100vw - 24px));background:rgba(25,25,25,.95);border-radius:16px;padding:14px 16px;z-index:7;display:grid;gap:8px}
+#pick .pt{font-weight:600}#pick .tb{display:flex;justify-content:flex-end}
+#pick button{font:inherit;font-size:14px;color:#fff;background:rgba(255,255,255,.14);border:0;border-radius:12px;padding:9px 12px;text-align:left;cursor:pointer}
+#pick #pickx{background:none;color:#aaa}
 #more{position:fixed;right:calc(12px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));width:40px;height:40px;border-radius:50%;border:0;font-size:22px;line-height:1;color:#fff;background:rgba(40,40,40,.45);opacity:.35;z-index:4;cursor:pointer}
 [hidden]{display:none!important}
 </style>
@@ -49,6 +60,7 @@ video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;backgroun
       <li>HDMI 线接到采集卡，采集卡插进 iPad 的 USB-C（iPadOS 17 以上）。</li>
       <li>按下面的按钮。浏览器会问能不能用“相机”：采集卡在系统里就是一个相机，所以要允许；这页只会打开采集卡，不会开 iPad 自己的镜头。</li>
       <li>连上后<b>点一下画面</b>就会叫出选项（右下角的 ⋯ 也可以），3 秒后自动藏起来。</li>
+      <li>“➕ 加镜头”可以把 iPad 的镜头或别的采集卡叠在上面（拖动移位、两指缩放、◯ 换圆形 / 长方形），录影会一起录进去。</li>
       <li>两指捏合放大缩小，放大后一指拖动看别的地方，点两下恢复。</li>
       <li>要听声音时才按“🔇 静音”打开声音，浏览器会再问“麦克风”；只会用采集卡的声音，找不到就保持静音，不会用 iPad 的麦克风。</li>
     </ol>
@@ -62,6 +74,8 @@ video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;backgroun
 <div id="info" class="off"></div>
 <div id="recd" hidden></div>
 <button id="more" type="button" hidden aria-label="选项">⋯</button>
+<div id="ovs"></div>
+<div id="pick" hidden><div class="pt">加哪个镜头 / 画面？</div><div id="pickl"></div><div class="tb"><button id="pickx" type="button">取消</button></div></div>
 <div id="tip" hidden><div id="tipt"></div><div class="tb"><button id="tipok" type="button">知道了</button></div></div>
 <div id="bar" hidden>
   <select id="cam" aria-label="画面来源"></select>
@@ -69,8 +83,8 @@ video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;backgroun
   <select id="res" aria-label="解析度"></select>
   <button id="fit" type="button"></button>
   <button id="snd" type="button"></button>
+  <button id="add" type="button">➕ 加镜头</button>
   <button id="fs" type="button">⛶ 全屏</button>
-  <button id="pip" type="button">🗗 画中画</button>
   <button id="shot" type="button">📷 截图</button>
   <button id="rec" type="button">⏺ 录影</button>
   <button id="home" type="button">✕</button>
@@ -208,7 +222,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 function poke(){bar.classList.remove('off');info.classList.remove('off');clearTimeout(hide);hide=setTimeout(()=>{bar.classList.add('off');info.classList.add('off')},3000)}
 function toggleBar(){if(bar.hidden)return;if(bar.classList.contains('off'))poke();else{bar.classList.add('off');info.classList.add('off');clearTimeout(hide)}}
 // taps on the picture (black bars included) are handled by the gesture code below; anything else here
-document.addEventListener('click',e=>{if(e.target===v||e.target.closest('#bar,#tip,#more'))return;toggleBar()});
+document.addEventListener('click',e=>{if(e.target===v||e.target.closest('#bar,#tip,#more,.ov,#pick'))return;toggleBar()});
 bar.addEventListener('pointerdown',poke);bar.addEventListener('change',poke);
 
 /* ---- pinch to zoom, drag to move when zoomed, double tap to go back ---- */
@@ -237,27 +251,85 @@ v.addEventListener('wheel',e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault
 document.addEventListener('gesturestart',e=>e.preventDefault()); // keep Safari from zooming the whole page
 addEventListener('resize',applyZ);
 
-/* ---- picture in picture: the browser allows one floating window at a time ---- */
-const pipOK=document.pictureInPictureEnabled||v.webkitSupportsPresentationMode&&v.webkitSupportsPresentationMode('picture-in-picture');
-if(!pipOK)$('pip').hidden=true;
-$('pip').onclick=async()=>{try{
-  if(document.pictureInPictureElement){await document.exitPictureInPicture();return}
-  if(v.requestPictureInPicture)await v.requestPictureInPicture();
-  else v.webkitSetPresentationMode(v.webkitPresentationMode==='picture-in-picture'?'inline':'picture-in-picture');
-}catch(e){status('开不了画中画：'+e.message)}};
+/* ---- extra cameras on top (the iPad's own camera, another capture card…): drag to move, pinch to resize,
+   ◯ switches round / rectangle, ✕ closes. Some devices can't run two cameras at once: then the browser stops one. ---- */
+const OV=[];
+async function addPick(){
+  const {cams}=await devices(),cur=vs&&vs.getVideoTracks()[0].getSettings().deviceId,used=new Set([cur,...OV.map(o=>o.id)]);
+  const list=cams.filter(d=>!used.has(d.deviceId));
+  $('pickl').innerHTML=list.length?list.map((d,i)=>`<button type="button" data-id="${d.deviceId}">${builtin.test(d.label)?'📱 ':'📺 '}${esc(d.label||'镜头 '+(i+1))}</button>`).join(''):'<div style="color:#aaa;font-size:14px">没有别的镜头了。</div>';
+  $('pick').hidden=false;
+}
+$('add').onclick=e=>{e.stopPropagation();addPick()};
+$('pickx').onclick=()=>$('pick').hidden=true;
+$('pickl').onclick=async e=>{const b=e.target.closest('[data-id]');if(!b)return;$('pick').hidden=true;
+  try{await addOverlay(b.dataset.id)}catch(er){status('开不了这个镜头：'+er.message)}};
+async function addOverlay(id){
+  const st=await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:id},width:{ideal:1280},height:{ideal:720}},audio:false});
+  const el=document.createElement('div');el.className='ov round';
+  el.innerHTML='<video autoplay playsinline muted></video><button class="sh" type="button" title="圆形 / 长方形">◯</button><button class="x" type="button" aria-label="关掉">✕</button>';
+  const vv=el.firstChild;vv.srcObject=st;vv.play().catch(()=>{});
+  const n=OV.length,o={id,st,el,vv,w:Math.round(Math.min(innerWidth,innerHeight)*.24),x:0,y:0,round:true};
+  o.x=innerWidth-o.w-20-n*30;o.y=innerHeight-o.w-90-n*30;OV.push(o);
+  const place=()=>{const h=o.round?o.w:Math.round(o.w*(vv.videoHeight||9)/(vv.videoWidth||16));o.h=h;
+    o.x=Math.min(innerWidth-40,Math.max(40-o.w,o.x));o.y=Math.min(innerHeight-40,Math.max(40-h,o.y));
+    Object.assign(el.style,{left:o.x+'px',top:o.y+'px',width:o.w+'px',height:h+'px'});el.classList.toggle('round',o.round)};
+  o.place=place;vv.addEventListener('resize',place);place();
+  $('ovs').append(el);
+  el.querySelector('.x').onclick=e=>{e.stopPropagation();removeOverlay(o)};
+  el.querySelector('.sh').onclick=e=>{e.stopPropagation();o.round=!o.round;place()};
+  const pts=new Map();let g=null,actT=0;
+  const gg=()=>{const a=[...pts.values()];return a.length>1?{cx:(a[0].x+a[1].x)/2,cy:(a[0].y+a[1].y)/2,d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)}:{cx:a[0].x,cy:a[0].y,d:0}};
+  const act=()=>{el.classList.add('act');clearTimeout(actT);actT=setTimeout(()=>el.classList.remove('act'),2500)};
+  el.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;e.stopPropagation();pts.set(e.pointerId,{x:e.clientX,y:e.clientY});el.setPointerCapture(e.pointerId);g={...gg(),x:o.x,y:o.y,w:o.w,n:pts.size};act();$('ovs').append(el)});
+  el.addEventListener('pointermove',e=>{const p=pts.get(e.pointerId);if(!p||!g)return;p.x=e.clientX;p.y=e.clientY;
+    if(pts.size!==g.n){g={...gg(),x:o.x,y:o.y,w:o.w,n:pts.size};return}
+    const c=gg();
+    if(pts.size>1&&g.d){const w=Math.min(innerWidth*.9,Math.max(80,g.w*c.d/g.d));o.x=g.x-(w-g.w)/2+(c.cx-g.cx);o.y=g.y-(w-g.w)/2+(c.cy-g.cy);o.w=w}
+    else{o.x=g.x+c.cx-g.cx;o.y=g.y+c.cy-g.cy}
+    place();act()});
+  const end=e=>{pts.delete(e.pointerId);g=pts.size?{...gg(),x:o.x,y:o.y,w:o.w,n:pts.size}:null};
+  el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
+  el.addEventListener('click',e=>e.stopPropagation());
+  st.getVideoTracks()[0].onended=()=>{removeOverlay(o);status('这个镜头停了（有些设备不能同时开两个镜头）')};
+  const main=vs&&vs.getVideoTracks()[0];if(main)setTimeout(()=>{if(main.readyState==='ended'||main.muted)status('开了这个镜头后，采集卡的画面停了：这台设备可能不能同时开两个镜头')},1500);
+}
+function removeOverlay(o){o.st.getTracks().forEach(t=>t.stop());o.el.remove();OV.splice(OV.indexOf(o),1)}
+addEventListener('resize',()=>OV.forEach(o=>o.place()));
+
+/* recording with extra cameras: draw everything into a canvas the size of the capture, as it looks on screen */
+let comp=null;
+function compStream(){
+  const W=v.videoWidth,H=v.videoHeight,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  // where the picture sits on screen (object-fit, zoom), to map the camera windows onto the recorded frame
+  const box=()=>{const f=v.style.objectFit||'contain',sw=innerWidth,sh=innerHeight;let k;
+    if(f==='fill')return{ox:0,oy:0,kx:sw/W,ky:sh/H};k=f==='cover'?Math.max(sw/W,sh/H):Math.min(sw/W,sh/H);return{ox:(sw-W*k)/2,oy:(sh-H*k)/2,kx:k,ky:k}};
+  let run=true;
+  const draw=()=>{if(!run)return;x.drawImage(v,0,0,W,H);const b=box();
+    for(const o of OV){const vw=o.vv.videoWidth,vh=o.vv.videoHeight;if(!vw)continue;
+      const sx=(o.x-Z.x)/Z.k,sy=(o.y-Z.y)/Z.k,sw=o.w/Z.k,sh=o.h/Z.k,X=(sx-b.ox)/b.kx,Y=(sy-b.oy)/b.ky,w=sw/b.kx,h=sh/b.ky;
+      const s=Math.max(w/vw,h/vh),cw=w/s,ch=h/s; // object-fit: cover
+      x.save();x.beginPath();if(o.round)x.ellipse(X+w/2,Y+h/2,w/2,h/2,0,0,7);else x.roundRect?x.roundRect(X,Y,w,h,14/b.kx):x.rect(X,Y,w,h);x.clip();
+      x.drawImage(o.vv,(vw-cw)/2,(vh-ch)/2,cw,ch,X,Y,w,h);x.restore()}
+    requestAnimationFrame(draw)};
+  draw();
+  const out=c.captureStream(30);if(as)as.getAudioTracks().forEach(t=>out.addTrack(t));
+  comp={stop:()=>{run=false;out.getVideoTracks().forEach(t=>t.stop())}};return out;
+}
 
 /* ---- recording ---- */
 function recType(){for(const t of['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'])if(window.MediaRecorder&&MediaRecorder.isTypeSupported(t))return t;return''}
 if(!window.MediaRecorder)$('rec').hidden=true;
 function startRec(){
   if(!v.srcObject)return;const type=recType();chunks=[];
-  rec=new MediaRecorder(v.srcObject,{mimeType:type||undefined,videoBitsPerSecond:12e6,audioBitsPerSecond:192e3});
+  const src=OV.length?compStream():v.srcObject;
+  rec=new MediaRecorder(src,{mimeType:type||undefined,videoBitsPerSecond:12e6,audioBitsPerSecond:192e3});
   rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
   rec.onstop=()=>saveRec(new Blob(chunks,{type:rec.mimeType||type||'video/mp4'}));
   rec.start(1000);recT0=Date.now();$('rec').classList.add('on');$('rec').textContent='⏹ 停止';
   const tick=()=>{const t=Math.floor((Date.now()-recT0)/1000);$('recd').textContent='● '+String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');$('recd').hidden=false};tick();recTick=setInterval(tick,500);
 }
-function stopRec(){if(rec&&rec.state!=='inactive')rec.stop();clearInterval(recTick);$('recd').hidden=true;$('rec').classList.remove('on');$('rec').textContent='⏺ 录影'}
+function stopRec(){if(rec&&rec.state!=='inactive')rec.stop();if(comp){setTimeout(()=>{comp&&comp.stop();comp=null},500)}clearInterval(recTick);$('recd').hidden=true;$('rec').classList.remove('on');$('rec').textContent='⏺ 录影'}
 async function saveRec(b){
   const ext=/webm/.test(b.type)?'webm':'mp4',name='capture-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.'+ext;
   const f=new File([b],name,{type:b.type});
@@ -287,7 +359,7 @@ $('shot').onclick=()=>{
     if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}}
     offerSave(b,name)},'image/png');
 };
-$('home').onclick=()=>{stopRec();for(const x of[vs,as])if(x)x.getTracks().forEach(t=>t.stop());vs=as=null;v.srcObject=null;if(lock)lock.release();bar.hidden=true;$('more').hidden=true;info.classList.add('off');$('start').hidden=false};
+$('home').onclick=()=>{stopRec();[...OV].forEach(removeOverlay);for(const x of[vs,as])if(x)x.getTracks().forEach(t=>t.stop());vs=as=null;v.srcObject=null;if(lock)lock.release();bar.hidden=true;$('more').hidden=true;info.classList.add('off');$('start').hidden=false};
 navigator.mediaDevices&&navigator.mediaDevices.addEventListener&&navigator.mediaDevices.addEventListener('devicechange',()=>{if(vs)fillLists()});
 </script>
 </body>
