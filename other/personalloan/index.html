@@ -14,7 +14,7 @@
 .bar{display:flex;height:12px;border-radius:6px;overflow:hidden;gap:2px;margin:8px 0 4px;background:var(--line)}
 .bar i{display:block;min-width:0}
 .w{font-size:14px;padding:9px 12px;border-radius:10px;background:color-mix(in srgb,var(--bad) 12%,var(--pan));border:1px solid color-mix(in srgb,var(--bad) 40%,transparent);margin:10px 0 0}
-table.cmp td,table.cmp th{font-size:15px}table.cmp td:not(:first-child){font-weight:600}table.cmp td.g{color:var(--good)}table.cmp th:not(:first-child){color:var(--ink)}
+table.cmp td,table.cmp th{font-size:15px;padding:6px 4px}table.cmp td:first-child{white-space:normal}table.cmp td:not(:first-child){font-weight:600}table.cmp td.g{color:var(--good)}table.cmp th:not(:first-child){color:var(--ink)}
 tr.past td{color:var(--mut)}tr.nx td{font-weight:700}
 .cost td:first-child{white-space:normal}
 </style>
@@ -63,7 +63,7 @@ tr.past td{color:var(--mut)}tr.nx td{font-weight:700}
     <div class="kv hi"><span id="o-mlab">每月供</span><b id="o-m"></b></div>
     <div class="kv" id="o-rbk"><span>准时还款回扣共</span><b id="o-rb" class="pos"></b></div>
   </div>
-  <table class="cmp" style="margin-top:12px"><thead><tr><th></th><th>银行定的</th><th id="c-h2">每期准时还</th></tr></thead><tbody id="cmp"></tbody></table>
+  <table class="cmp" style="margin-top:12px"><thead><tr><th></th><th>银行定的</th><th id="c-h2">准时还款</th></tr></thead><tbody id="cmp"></tbody></table>
   <div class="bar" id="o-bar" aria-hidden="true"></div>
   <div class="lg"><span><i style="background:var(--c-p)"></i>本金</span><span><i style="background:var(--c-i)"></i>实际利息</span><span id="o-lgrb"><i style="background:var(--c-n)"></i>回扣抵掉的利息</span></div>
   <p class="note" id="o-note"></p>
@@ -232,7 +232,7 @@ function calc(){
   const eNet=annual(irr(L.P,R.map(r=>r.cash))),eGross=C.kind==='reducing'?annual(irr(L.P,R.map(r=>r.g))):flatToEir(C.flat,C.n);
   // the bank's numbers next to what is really paid with every instalment on time
   const yrs=C.n/12,fG=L.profit/L.P/yrs*100,fN=(L.profit-L.rb)/L.P/yrs*100;$('c-h2').hidden=!hasRb;
-  $('cmp').innerHTML=[['利息',rm(L.profit),rm(L.profit-L.rb)],['等于 flat',pct(fG),pct(fN)],['实际年利率 EIR',pct(eGross),pct(eNet)],['自己付的总额',rm(L.total),rm(L.cash)]]
+  $('cmp').innerHTML=[['利息',rm0(L.profit),rm0(L.profit-L.rb)],['等于 flat',pct(fG),pct(fN)],['实际年利率 EIR',pct(eGross),pct(eNet)],['自己付的总额',rm0(L.total),rm0(L.cash)]]
     .map(([k,a,b])=>`<tr><td>${k}</td><td>${a}</td>${hasRb?`<td class="g">${b}</td>`:''}</tr>`).join('');
   const T=L.P+L.profit;$('o-bar').innerHTML=`<i style="flex:${L.P};background:var(--c-p)"></i><i style="flex:${L.profit-L.rb};background:var(--c-i)"></i>`+(hasRb?`<i style="flex:${L.rb};background:var(--c-n)"></i>`:'');
   $('o-lgrb').hidden=!hasRb;
