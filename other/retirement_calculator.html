@@ -248,7 +248,7 @@ function startAges(cur,R){
   for(let j=0;j<k;j++)a.push(Math.round(cur+span*j/k));
   return[...new Set(a)].concat(R);
 }
-const LV=[['轻松','--d1'],['较易','--d2'],['稍累','--d3'],['艰难','--d4'],['一次付清','--d5']];
+const LV=[['轻松','--d1'],['吃力','--d2'],['紧绷','--d3'],['很难','--d4'],['一次付清','--d5']];
 function climb(){
   const{T,cur,R,r}=S,ages=startAges(cur,R);
   const pts=ages.map(a=>{
@@ -258,9 +258,12 @@ function climb(){
   });
   const first=pts[0].year;S.first=pts[0].lump?null:pts[0];
   const inc=S.inc>0?S.inc:0;
-  pts.forEach(p=>{if(p.lump){p.lv=4;return}if(inc){p.pct=p.month/inc;p.lv=p.pct<=.1?0:p.pct<=.2?1:p.pct<=.35?2:3}else p.lv=p.year/first<=1.05?0:p.year/first<=2?1:p.year/first<=5?2:3});
-  $('lvNote').innerHTML=(inc?`“轻松 / 较易 / 稍累 / 艰难”按每月要存的钱占你现在月收入 ${money(inc)} 的比例：10% 以内轻松、20% 以内较易、35% 以内稍累，再多就艰难。`
-    :`“轻松 / 较易 / 稍累 / 艰难”现在是和最早开始的那一档比（2 倍内较易、5 倍内稍累，再多就艰难），所以最早那档一定是“轻松”。<b>填上月收入</b>，就改按占收入的比例判断，比较准。`)+'利息按年复利，每年年底存入。';
+  // with an income: share of it; without: how much a day (RM20 / 40 / 100)
+  pts.forEach(p=>{if(p.lump){p.lv=4;return}if(inc){p.pct=p.month/inc;p.lv=p.pct<=.1?0:p.pct<=.2?1:p.pct<=.35?2:3}else p.lv=p.day<=20?0:p.day<=40?1:p.day<=100?2:3});
+  const hard=pts.some(p=>p.lv===3);
+  $('lvNote').innerHTML=(inc?`按每月要存的钱占你月收入 ${money(inc)} 的比例：10% 以内轻松、20% 以内吃力、35% 以内紧绷，再多就很难。`
+    :`按每天要存多少：20 以内轻松、40 以内吃力、100 以内紧绷，再多就很难。填上月收入，会改按占收入的比例判断，比较准。`)
+    +(hard?'<br>“很难”的话可以：早点开始、延后退休、降低目标、提高收入，或找回报比较高的做法（回报越高风险越大，要分散）。':'')+'<br>利息按年复利，每年年底存入。';
   // svg: lines from each start age to the flag at retirement age
   const W=Math.max(300,$('climb').clientWidth||600),H=Math.round(W*(W<520?.78:.5)),pl=22,pr=64,pt=40,pb=34,pw=W-pl-pr,ph=H-pt-pb;
   const x=a=>pl+(a-ages[0])/Math.max(1,R-ages[0])*pw,baseY=pt+ph,fx=x(R),fy=pt;
