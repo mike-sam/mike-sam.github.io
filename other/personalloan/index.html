@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>个人贷款：准时还款回扣、到今天还剩多少、提前结清、迟还的代价</title>
+<meta name="nav-title" content="个人贷款">
+<meta name="description" content="个人贷款（Personal Loan / Personal Financing-i）每月供多少、准时还款回扣（cashback）实际省多少、真实利率、到今天还剩多少、提前结清和迟还要多付多少。">
+<link rel="stylesheet" href="/other/lib/base.css?v=3">
+<style>
+.ch{--c-i:var(--c-n)}               /* in this page's chart the second colour is the cashback, not interest */
+.now{background:var(--bg);border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.7}
+.now b{font-variant-numeric:tabular-nums}
+.bar{display:flex;height:12px;border-radius:6px;overflow:hidden;gap:2px;margin:8px 0 4px;background:var(--line)}
+.bar i{display:block;min-width:0}
+.w{font-size:14px;padding:9px 12px;border-radius:10px;background:color-mix(in srgb,var(--bad) 12%,var(--pan));border:1px solid color-mix(in srgb,var(--bad) 40%,transparent);margin:10px 0 0}
+tr.past td{color:var(--mut)}tr.nx td{font-weight:700}
+.cost td:first-child{white-space:normal}
+</style>
+</head>
+<body>
+<main>
+<h1>个人贷款<button type="button" class="msnav-i" data-info="pl-about" data-title="准时还款回扣是什么？" aria-label="准时还款回扣是什么？">i</button></h1>
+<p class="sub">每月供多少、准时还款回扣（cashback）实际省多少、真实利率是多少，到今天还剩多少，提前结清或迟还要多付多少。只想把 flat rate 换成 EIR，用 <a href="/other/carloan/">EIR / Flat Rate</a>。</p>
+
+<div class="card">
+  <h2>贷款</h2>
+  <div class="grid">
+    <label>类型<select id="kind">
+      <option value="hlb">平息 + 准时还款回扣（如 HLB Personal Financing-i）</option>
+      <option value="flat">一般平息（flat rate）</option>
+      <option value="reducing">递减本金（按余额算利息）</option>
+    </select></label>
+    <label id="presetL">银行方案（选了会帮你填）<select id="preset">
+      <option value="">自己填</option>
+      <option value="8.5|65|14|5">HLB 2026 · 受薪 · RM8,000 以上 · 8.5% · 回扣 65%</option>
+      <option value="9.5|30|14|5">HLB 2026 · 受薪 · RM2,000–7,999 · 9.5% · 回扣 30%</option>
+      <option value="8.5|55|14|5">HLB 2026 · 自雇 · RM8,000 以上 · 8.5% · 回扣 55%</option>
+      <option value="9.5|20|14|5">HLB 2026 · 自雇 · RM2,000–7,999 · 9.5% · 回扣 20%</option>
+      <option value="10.5|30|14|5">HLB 2026 · 非 HLB 户口 · RM8,000 以上 · 10.5% · 回扣 30%</option>
+      <option value="10.5|10|14|5">HLB 2026 · 非 HLB 户口 · RM2,000–7,999 · 10.5% · 回扣 10%</option>
+      <option value="9|60|13|6">HLB 2023 · 9% · 回扣 60%</option>
+    </select></label>
+    <label>贷款额 RM<input type="number" id="amt" value="100000" min="1000" step="1000" inputmode="decimal"></label>
+    <label>期数（月）<input type="number" id="n" value="60" min="6" max="120" inputmode="numeric"></label>
+    <label>第一期还款日<input type="date" id="start"></label>
+    <label>利率 % flat（平息）<input type="number" id="flat" value="8.5" step="0.05" inputmode="decimal"></label>
+    <label>等于 EIR %（实际年利率）<input type="number" id="eir" step="0.01" inputmode="decimal"></label>
+  </div>
+  <div class="grid" id="rbx" style="margin-top:10px">
+    <label>准时还款回扣：总利息的 %<input type="number" id="rb" value="65" min="0" max="100" inputmode="decimal"></label>
+    <label>回扣从第几期开始<input type="number" id="rb1" value="14" min="1" inputmode="numeric"></label>
+    <label>最后几期没有回扣<input type="number" id="rb2" value="5" min="0" inputmode="numeric"></label>
+  </div>
+  <p class="note" id="kindNote"></p>
+  <div class="w" id="cfgErr" hidden></div>
+</div>
+
+<div class="card">
+  <h2>总结</h2>
+  <div class="out">
+    <div class="kv hi"><span id="o-mlab">每月供</span><b id="o-m"></b></div>
+    <div class="kv"><span>总利息（银行定的）</span><b id="o-int"></b></div>
+    <div class="kv" id="o-rbk"><span>准时还款回扣共</span><b id="o-rb" class="pos"></b></div>
+    <div class="kv"><span>实际付的利息</span><b id="o-net"></b></div>
+    <div class="kv"><span>实际年利率 EIR</span><b id="o-eir"></b></div>
+    <div class="kv"><span>自付总额</span><b id="o-cash"></b></div>
+  </div>
+  <div class="bar" id="o-bar" aria-hidden="true"></div>
+  <div class="lg"><span><i style="background:var(--c-p)"></i>本金</span><span><i style="background:var(--c-i)"></i>实际利息</span><span id="o-lgrb"><i style="background:var(--c-n)"></i>回扣抵掉的利息</span></div>
+  <p class="note" id="o-note"></p>
+</div>
+
+<div class="card">
+  <h2>到今天</h2>
+  <div class="grid"><label>算到哪一天<input type="date" id="asof" data-noremember></label></div>
+  <div class="now" id="now" style="margin-top:10px"></div>
+</div>
+
+<div class="card">
+  <h2>每年还多少</h2>
+  <div class="lg"><span><i style="background:var(--c-p)"></i>自己付的</span><span id="y-lgrb"><i style="background:var(--c-n)"></i>银行回扣</span></div>
+  <div id="chart" class="ch"></div>
+  <p class="note">点或滑过柱子看那一年的数字。回扣是银行直接存进贷款户口，帮你还掉那一期的一部分。</p>
+</div>
+
+<div class="card">
+  <h2>提前结清</h2>
+  <div class="grid">
+    <label>在第几期结清<select id="eM" data-noremember></select></label>
+    <label>结清方法<select id="eMeth"></select></label>
+    <label>要提前几个月通知<input type="number" id="eNot" value="3" min="0" max="12" inputmode="numeric"></label>
+    <label>结清手续费 RM<input type="number" id="eFee" value="0" min="0" inputmode="decimal"></label>
+    <label id="eRuleL">回扣从什么时候停<select id="eRule"><option value="notice">提交通知时就停</option><option value="settle">结清时才停</option></select></label>
+  </div>
+  <div class="out" style="margin-top:12px">
+    <div class="kv hi"><span>一次过要付</span><b id="e-pay"></b></div>
+    <div class="kv"><span>退回的利息</span><b id="e-ibra" class="pos"></b></div>
+    <div class="kv" id="e-lostk"><span>少拿的回扣</span><b id="e-lost" class="neg"></b></div>
+    <div class="kv"><span>比继续供省下</span><b id="e-net"></b></div>
+  </div>
+  <details style="margin-top:10px"><summary>计算过程</summary>
+    <table class="cost" style="margin-top:6px"><tbody id="e-tab"></tbody></table>
+  </details>
+  <div class="w" id="e-warn" hidden></div>
+  <p class="note" id="e-basis"></p>
+</div>
+
+<div class="card">
+  <h2>迟还的代价</h2>
+  <div class="grid">
+    <label>哪一期迟还<select id="lM" data-noremember></select></label>
+    <label>迟了几天<input type="number" id="lD" value="7" min="0" max="3650" inputmode="numeric"></label>
+    <label>迟还的金额 RM<input type="number" id="lA" min="0" inputmode="decimal" data-noremember></label>
+    <label>迟还罚款 % 年（Ta’widh）<input type="number" id="lR" value="1" min="0" step="0.5" inputmode="decimal"></label>
+    <label id="lRuleL">回扣怎么算<select id="lRule"><option value="from">从那期起全部没有</option><option value="next">从下一期起没有</option><option value="one">只没有那一期</option><option value="keep">照样有</option></select></label>
+  </div>
+  <div class="out" style="margin-top:12px">
+    <div class="kv hi"><span>总共要多付</span><b id="l-extra" class="neg"></b></div>
+    <div class="kv" id="l-lostk"><span>少拿的回扣</span><b id="l-lost"></b></div>
+    <div class="kv"><span>迟还罚款</span><b id="l-fee"></b></div>
+    <div class="kv"><span>实际年利率变成</span><b id="l-eir"></b></div>
+  </div>
+  <p class="note" id="l-basis"></p>
+</div>
+
+<div class="card">
+  <details id="sched"><summary><b style="color:var(--ink)">逐月明细</b> <span id="s-sub"></span></summary>
+    <div class="tw"><table><thead><tr><th>期</th><th>日期</th><th>自己付</th><th id="s-cbh">回扣</th><th>还剩（含利息）</th></tr></thead><tbody id="rows"></tbody></table></div>
+  </details>
+</div>
+
+<div id="pl-about" hidden>
+  <p>有些个人贷款（例如 HLB Personal Financing-i）有<b>准时还款回扣</b>：每期都准时还，银行就把一部分利息退回来，直接存进贷款户口，帮你还掉那一期的一部分。</p>
+  <ul>
+    <li><b>回扣多少</b>：总利息的某个百分比（例如 65%），分摊在中间那几期；头一年和最后几期通常没有。</li>
+    <li><b>月供怎么变</b>：有回扣的那几期，你自己付的就少了。HLB 的做法是月供照旧，回扣让贷款提早还完；这页按 2023 年的实际还款表推算，前四分之三的期数付原本的月供，之后越付越少。</li>
+    <li><b>一次迟还</b>，那期之后的回扣通常就没了，另外还有迟还罚款（Ta’widh，伊斯兰贷款大约每年 1%）。所以真正的代价往往是少拿的回扣，不是罚款。</li>
+    <li><b>提前结清</b>：退回还没到期的利息（HLB 用 Rule of 78 算 Ibra’），但之后的回扣也拿不到，要提前几个月书面通知。</li>
+  </ul>
+  <p>回扣的条件、比率每年会改，申请前看银行的产品说明（PDS）。</p>
+</div>
+
+<p class="src">银行方案的数字来自 HLB Personal Financing-i 的产品说明（2023 年 1 月、2026 年）。月供按 RM5 进位；回扣平均分到有回扣的那几期；后段自付变少是按 2023 年的实际还款表推算的情境，不是银行承诺。提前结清：平息用 Rule of 78，递减本金还剩下的本金。迟还罚款按每日单利算，不计复利和其他费用。一切以银行结单为准。</p>
+</main>
+
+<script src="/other/lib/stackchart.js?v=4"></script>
+<script>
+/* Personal loan with an optional pay-on-time cashback (HLB Personal Financing-i style), adapted from a standalone dashboard.
+   Schedule rows: {n, d (YYYY-MM-DD), cash (paid by you), cb (bank cashback into the account), g (cash + cb), left (scheduled amount still owed after this row)}.
+   Money is worked in cents. */
+const $=id=>document.getElementById(id);
+const rm=x=>'RM '+Number(x).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const rm0=x=>'RM '+Math.round(x).toLocaleString('en-US');
+const pct=(x,d=2)=>Number.isFinite(x)?x.toFixed(d)+'%':'–';
+const num=(id,d)=>{const v=parseFloat($(id).value);return Number.isFinite(v)?v:d};
+const round=x=>Math.round((x+Number.EPSILON)*100)/100;
+const today=()=>{const t=new Date();return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')};
+const dfmt=s=>{const [y,m,d]=s.split('-').map(Number);return `${y}年${m}月${d}日`};
+function monthShift(iso,k){const [y,m,d]=iso.split('-').map(Number),t=new Date(Date.UTC(y,m-1+k,1)),last=new Date(Date.UTC(t.getUTCFullYear(),t.getUTCMonth()+1,0)).getUTCDate();
+  return t.getUTCFullYear()+'-'+String(t.getUTCMonth()+1).padStart(2,'0')+'-'+String(Math.min(d,last)).padStart(2,'0')}
+
+/* ---------- rates ---------- */
+const annual=r=>Math.expm1(12*Math.log1p(r))*100;                 // monthly rate → effective yearly %
+const monthly=eir=>Math.expm1(Math.log1p(eir/100)/12);
+function irr(P,pays){ // monthly rate that discounts the payments to P
+  const sum=pays.reduce((a,p)=>a+p,0);if(!(P>0)||!pays.length)return NaN;if(Math.abs(sum-P)<1e-9)return 0;
+  const pv=r=>pays.reduce((a,p,i)=>a+p*Math.exp(-(i+1)*Math.log1p(r)),0);
+  let lo=sum>=P?0:-.99,hi=sum>=P?1:0;while(pv(hi)>P&&hi<1e3)hi*=2;
+  for(let i=0;i<100;i++){const m=(lo+hi)/2;if(pv(m)>P)lo=m;else hi=m}return(lo+hi)/2;
+}
+const flatToEir=(f,n)=>annual(irr(1,Array(n).fill((1+f/100*n/12)/n)));
+function eirToFlat(e,n){const r=monthly(e);if(Math.abs(r)<1e-12)return 0;const pmt=r/(-Math.expm1(-n*Math.log1p(r)));return Math.max(0,(pmt*n-1)/(n/12)*100)}
+
+/* ---------- the schedule ---------- */
+function build(c){
+  const P=Math.round(c.amt*100);let profit,total,gross,prin=[];
+  if(c.kind==='reducing'){
+    const r=monthly(flatToEir(c.flat,c.n)),pay=Math.max(1,Math.round(r===0?P/c.n:P*r/(-Math.expm1(-c.n*Math.log1p(r)))));
+    let left=P;gross=[];prin=[left/100];
+    for(let i=0;i<c.n;i++){const it=Math.round(left*r),g=i===c.n-1?left+it:Math.min(left+it,Math.max(it,pay));left-=g-it;gross.push(g);prin.push(left/100)}
+    total=gross.reduce((a,v)=>a+v,0);profit=total-P;
+  }else{
+    profit=Math.round(P*c.flat/100*c.n/12);total=P+profit;
+    const m=c.kind==='hlb'?Math.ceil(total/c.n/500)*500:Math.max(1,Math.ceil(total/c.n));let rest=total;
+    gross=Array.from({length:c.n},()=>{const g=Math.min(rest,m);rest-=g;return g});
+  }
+  const rb=c.kind==='reducing'?0:Math.round(profit*c.rb/100);
+  const elig=gross.map((g,i)=>i+1>=c.rb1&&i+1<=c.n-c.rb2&&g>0?i:-1).filter(i=>i>=0);
+  if(rb>0&&!elig.length)throw Error('有回扣的期数是 0：把“回扣从第几期开始”调早，或“最后几期没有回扣”调少。');
+  if(rb>elig.reduce((a,i)=>a+gross[i],0))throw Error('回扣比有回扣那几期的月供还多：调低回扣 %，或让回扣期长一点。');
+  const cb=Array(c.n).fill(0);let rows;
+  if(c.kind==='hlb'){
+    // cashback spread evenly (RM1 steps); the fixed instalment stays for the first 3/4 of the term, then what is left is spread to the planned payoff
+    if(rb>0){const first=Math.floor(rb/elig.length/100)*100;elig.forEach((i,k)=>cb[i]=k===elig.length-1?rb-first*(elig.length-1):first)}
+    const cashT=total-rb,m=Math.ceil(total/c.n/500)*500,end=Math.max(Math.ceil(cashT/m),rb>0?elig.at(-1)+1:0),fixed=Math.min(Math.floor(c.n*.75),Math.max(0,end-1),Math.floor(cashT/m));
+    let rest=cashT,acc=0;
+    rows=Array.from({length:c.n},(_,i)=>{const cash=i>=end?0:i<fixed?Math.min(rest,m):i===end-1?rest:Math.min(rest,Math.ceil(rest/(end-i)));rest-=cash;acc+=cash+cb[i];
+      return{n:i+1,d:monthShift(c.start,i),cash:cash/100,cb:cb[i]/100,g:(cash+cb[i])/100,left:(total-acc)/100}});
+  }else{
+    let bal=rb;elig.forEach((i,k)=>{const cnt=elig.length-k,cap=elig.slice(k+1).reduce((a,j)=>a+gross[j],0),pref=cnt===1?bal:Math.floor(bal/cnt);cb[i]=Math.min(gross[i],Math.max(pref,bal-cap));bal-=cb[i]});
+    let acc=0;rows=gross.map((g,i)=>{acc+=g;return{n:i+1,d:monthShift(c.start,i),cash:(g-cb[i])/100,cb:cb[i]/100,g:g/100,left:(total-acc)/100}});
+  }
+  return{rows,P:P/100,profit:profit/100,total:total/100,rb:rb/100,cash:(total-rb)/100,prin};
+}
+
+/* ---------- inputs ---------- */
+let L=null,C=null;
+function cfg(){return{kind:$('kind').value,amt:num('amt',0),n:Math.round(num('n',0)),start:$('start').value||monthShift(today(),1),flat:num('flat',0),rb:num('rb',0),rb1:Math.max(1,Math.round(num('rb1',1))),rb2:Math.max(0,Math.round(num('rb2',0)))}}
+function syncEir(from){
+  const n=Math.round(num('n',0));if(!(n>0))return;
+  if(from==='eir'){const f=eirToFlat(num('eir',0),n);if(Number.isFinite(f))$('flat').value=+f.toFixed(4)}
+  else{const e=flatToEir(num('flat',0),n);if(Number.isFinite(e))$('eir').value=+e.toFixed(3)}
+}
+function showKind(){
+  const k=$('kind').value,rbOn=k!=='reducing';
+  $('rbx').hidden=!rbOn;$('presetL').hidden=k!=='hlb';
+  $('kindNote').textContent=k==='hlb'?'月供按 RM5 进位；回扣平均分到“回扣开始”到“最后几期之前”那几期，只要每期准时还。'
+    :k==='flat'?'利息 = 贷款额 × 利率 × 年数，平均分到每个月。没有回扣就把回扣 % 填 0。'
+    :'月供固定，利息按每月还剩的本金算（EIR 就是实际利率）。没有回扣。';
+}
+
+/* ---------- everything below the inputs ---------- */
+function calc(){
+  showKind();
+  try{C=cfg();if(!(C.amt>0)||!(C.n>0))throw Error('先填贷款额和期数。');L=build(C);$('cfgErr').hidden=true}
+  catch(e){$('cfgErr').textContent=e.message;$('cfgErr').hidden=false;return}
+  const R=L.rows,hasRb=L.rb>0;
+  // summary
+  const first=R[0].cash,later=R.filter(r=>r.cash>0),minC=Math.min(...later.map(r=>r.cash)),maxC=Math.max(...later.map(r=>r.cash));
+  $('o-mlab').textContent=C.kind==='hlb'&&hasRb?'每月自己付（头几年）':'每月供';
+  $('o-m').textContent=rm(maxC);
+  $('o-int').textContent=rm(L.profit);$('o-rb').textContent=hasRb?'− '+rm(L.rb):'–';$('o-rbk').hidden=!hasRb;
+  $('o-net').textContent=rm(L.profit-L.rb);$('o-cash').textContent=rm(L.cash);
+  const eNet=annual(irr(L.P,R.map(r=>r.cash))),eGross=C.kind==='reducing'?annual(irr(L.P,R.map(r=>r.g))):flatToEir(C.flat,C.n);
+  $('o-eir').innerHTML=hasRb?`${pct(eNet)} <small style="font-size:13px;font-weight:400;color:var(--mut)">没回扣是 ${pct(eGross)}</small>`:pct(eGross);
+  const T=L.P+L.profit;$('o-bar').innerHTML=`<i style="flex:${L.P};background:var(--c-p)"></i><i style="flex:${L.profit-L.rb};background:var(--c-i)"></i>`+(hasRb?`<i style="flex:${L.rb};background:var(--c-n)"></i>`:'');
+  $('o-lgrb').hidden=!hasRb;
+  const last=[...R].reverse().find(r=>r.cash>0),endEarly=last.n<C.n;
+  $('o-note').textContent=(hasRb?`回扣抵掉 ${rm0(L.rb)} 利息，实际利息从 ${rm0(L.profit)} 变成 ${rm0(L.profit-L.rb)}，等于 flat ${pct((L.profit-L.rb)/L.P/(C.n/12)*100)}。`:'')
+    +(C.kind==='hlb'&&hasRb?` 头 ${R.filter(r=>r.cash===maxC).length} 期每月付 ${rm(maxC)}，之后越付越少（最少 ${rm(minC)}）`+(endEarly?`，第 ${last.n} 期（${dfmt(last.d)}）就还完，比合约早 ${C.n-last.n} 个月。`:'。'):'')
+    +` 最后一期：${dfmt(R[R.length-1].d)}。`;
+  now();chart();early(true);late(true);table();
+}
+function now(){
+  const a=$('asof').value||today(),R=L.rows,past=R.filter(r=>r.d<=a),cash=past.reduce((s,r)=>s+r.cash,0),cb=past.reduce((s,r)=>s+r.cb,0);
+  const left=L.cash+L.rb-cash-cb,leftCash=L.cash-cash,leftCb=L.rb-cb,nx=R.find(r=>r.d>a&&r.g>0),T=L.cash+L.rb;
+  if(!past.length){$('now').innerHTML=`还没开始供。第一期是 <b>${dfmt(R[0].d)}</b>，要付 <b>${rm(R[0].cash)}</b>。`;return}
+  $('now').innerHTML=`已经供了 <b>${past.length}</b> 期：自己付了 <b>${rm(cash)}</b>`+(L.rb?`，回扣 <b>${rm(cb)}</b>`:'')+`。<br>`
+    +(left>0.005?`还欠 <b>${rm(left)}</b>（含利息）`+(L.rb?`：自己还要付 <b>${rm(leftCash)}</b>，回扣还有 <b>${rm(leftCb)}</b>`:'')+`。`:'<b>已经还完了。</b>')
+    +(nx?`<br>下一期 <b>${dfmt(nx.d)}</b>：付 <b>${rm(nx.cash)}</b>`+(nx.cb?`（回扣 ${rm(nx.cb)}）`:'')+`。`:'')
+    +`<div class="bar"><i style="flex:${cash};background:var(--c-p)"></i><i style="flex:${cb};background:var(--c-n)"></i><i style="flex:${Math.max(0,left)};background:transparent"></i></div>`
+    +`<span style="color:var(--mut);font-size:13px">已还 ${((cash+cb)/T*100).toFixed(1)}%</span>`;
+}
+function chart(){
+  const Y={};for(const r of L.rows){const y=r.d.slice(0,4);(Y[y]=Y[y]||{x:y,p:0,i:0}).p+=r.cash;Y[y].i+=r.cb}
+  const rows=Object.values(Y).filter(o=>o.p+o.i>0);$('y-lgrb').hidden=!L.rb;
+  StackChart.draw($('chart'),rows,{label:'每年自己付和回扣',tip:o=>`<b>${o.x} 年</b><br><span style="color:var(--c-p)">●</span> 自己付 ${rm(o.p)}`+(L.rb?`<br><span style="color:var(--c-n)">●</span> 回扣 ${rm(o.i)}`:'')+`<br>合计 ${rm(o.p+o.i)}`});
+}
+function months(sel,keep){ // a select of the paying months, kept on the chosen one (or the next one from today)
+  const R=L.rows.filter(r=>r.g>0),cur=+$(sel).value,nx=(R.find(r=>r.d>today())||R[R.length-1]).n;
+  $(sel).innerHTML=R.map(r=>`<option value="${r.n}">第 ${r.n} 期 · ${dfmt(r.d)}</option>`).join('');
+  $(sel).value=keep&&R.some(r=>r.n===cur)?cur:nx;
+}
+function early(re){
+  if(re){months('eM',true);const ms=C.kind==='reducing'?[['prin','还剩下的本金']]:[['r78','Rule of 78（Ibra’）'],['pro','按剩下期数平均退'],['none','不退利息']];
+    const cur=$('eMeth').value;$('eMeth').innerHTML=ms.map(([v,t])=>`<option value="${v}">${t}</option>`).join('');$('eMeth').value=ms.some(m=>m[0]===cur)?cur:ms[0][0]}
+  const R=L.rows,m=+$('eM').value||1,row=R[m-1],N=C.n,n=N-m+1,bal=m===1?L.total:R[m-2].left,fee=round(Math.max(0,num('eFee',0))),k=Math.max(0,Math.min(12,Math.round(num('eNot',0))));
+  const notice=monthShift(row.d,-k),meth=$('eMeth').value,since=$('eRule').value==='notice'?notice:row.d;
+  const ibra=meth==='prin'?Math.max(0,round(bal-(L.prin[m-1]??bal))):meth==='r78'?Math.min(bal,round(L.profit*n*(n+1)/(N*(N+1)))):meth==='pro'?Math.min(bal,round(L.profit*n/N)):0;
+  const lost=round(R.filter(r=>r.d>=since).reduce((a,r)=>a+r.cb,0)),noticeCash=round(R.filter(r=>r.d>=since&&r.d<row.d).reduce((a,r)=>a+r.cb,0));
+  const pay=round(Math.max(0,bal-ibra)+fee),cont=round(R.filter(r=>r.d>=row.d).reduce((a,r)=>a+r.cash,0)),net=round(ibra-lost-fee);
+  $('e-pay').textContent=rm(pay);$('e-ibra').textContent=rm(ibra);$('e-lost').textContent=lost?'− '+rm(lost):'–';$('e-lostk').hidden=!L.rb;$('eRuleL').hidden=!L.rb;
+  $('e-net').textContent=(net<0?'− ':'')+rm(Math.abs(net));$('e-net').className=net>=0?'pos':'neg';
+  $('e-tab').innerHTML=[[`第 ${m} 期之前还欠（含利息）`,rm(bal)],['减：退回的利息',rm(ibra)],['加：手续费',rm(fee)],['= 一次过要付',rm(pay)],
+    ...(L.rb?[[`通知期间少拿的回扣（要自己补，${k} 个月）`,rm(noticeCash)],['之后本来会拿的回扣',rm(lost-noticeCash)]]:[]),
+    ['不结清：从这期起自己还要付',rm(cont)],['结清比继续供省下',(net<0?'− ':'')+rm(Math.abs(net))]].map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('');
+  const w=$('e-warn');w.hidden=!(k>0&&notice<($('asof').value||today()));
+  if(!w.hidden)w.textContent=`要在 ${dfmt(notice)} 前书面通知银行，这个日期已经过了：如果还没通知，选晚一点的期数。`;
+  $('e-basis').textContent=meth==='r78'?'Rule of 78：退回的利息 = 总利息 × n(n+1) ÷ N(N+1)，n 是剩下的期数。HLB 要提前 3 个月书面通知；通知期间的回扣假设没有了，要自己补上。'
+    :meth==='prin'?'递减本金：结清那天还剩下的本金就是要付的，之后的利息都不用付。':'按银行实际的结清信为准。';
+}
+function late(re){
+  if(re){months('lM',true);$('lA').value=L.rows[+$('lM').value-1].cash}
+  const R=L.rows,m=+$('lM').value||1,row=R[m-1],days=Math.max(0,Math.min(3650,Math.round(num('lD',0)))),amt=Math.max(0,num('lA',0)),rate=Math.max(0,num('lR',0)),rule=$('lRule').value,on=days>0&&amt>0;
+  const lostFor=r=>!on||rule==='keep'?0:rule==='from'&&r.n>=m||rule==='next'&&r.n>m||rule==='one'&&r.n===m?r.cb:0;
+  // simple daily charge, each day over the days of its own year, only up to the end of the loan
+  let fee=0;const due=new Date(row.d+'T00:00:00Z'),end=new Date(R[R.length-1].d+'T00:00:00Z'),inT=Math.min(days,Math.max(0,Math.round((end-due)/864e5)));
+  for(let i=1;i<=inT;i++){const d=new Date(due);d.setUTCDate(d.getUTCDate()+i);const y=d.getUTCFullYear();fee+=amt*rate/100/((Date.UTC(y+1,0,1)-Date.UTC(y,0,1))/864e5)}
+  fee=round(fee);const lost=round(R.reduce((a,r)=>a+lostFor(r),0)),extra=lost+fee;
+  const cash=R.map(r=>r.cash+lostFor(r));cash[m-1]+=fee;
+  $('l-extra').textContent=rm(extra);$('l-lost').textContent=lost?rm(lost)+`（${R.filter(r=>lostFor(r)>0).length} 期）`:'–';$('l-lostk').hidden=!L.rb;$('lRuleL').hidden=!L.rb;
+  $('l-fee').textContent=rm(fee);$('l-eir').textContent=pct(annual(irr(L.P,cash)));
+  $('l-basis').textContent=(L.rb?`一次迟还，回扣通常就停了（按银行条款）：少拿的回扣要自己补，这才是大头。`:'')+`罚款 = 迟还金额 × ${rate}% ÷ 365 × ${inT} 天`+(days>inT?`（只算到贷款到期那天，之后的不计）`:'')+`。不含律师信、追讨等其他费用。`;
+}
+function table(){
+  const a=$('asof').value||today(),nx=L.rows.find(r=>r.d>a&&r.g>0);$('s-cbh').hidden=!L.rb;
+  $('s-sub').textContent=`· ${L.rows.length} 期`;
+  $('rows').innerHTML=L.rows.map(r=>`<tr class="${r.d<=a?'past':''}${nx&&r.n===nx.n?' nx':''}"><td>${r.n}</td><td>${r.d}</td><td>${rm(r.cash)}</td>${L.rb?`<td>${r.cb?rm(r.cb):'–'}</td>`:''}<td>${rm(Math.max(0,r.left))}</td></tr>`).join('');
+}
+
+/* ---------- wiring ---------- */
+$('preset').addEventListener('change',()=>{const v=$('preset').value;if(!v)return;const [f,rb,a,b]=v.split('|');$('kind').value='hlb';
+  if(num('n',60)>60||num('n',60)<24)$('n').value=60;$('flat').value=f;$('rb').value=rb;$('rb1').value=a;$('rb2').value=b;syncEir('flat');calc()});
+$('kind').addEventListener('change',()=>{if($('kind').value!=='hlb')$('preset').value='';calc()});
+$('flat').addEventListener('input',()=>{$('preset').value='';syncEir('flat');calc()});
+$('eir').addEventListener('input',()=>{$('preset').value='';syncEir('eir');calc()});
+$('n').addEventListener('input',()=>{syncEir('flat');calc()});
+for(const id of['amt','start','rb','rb1','rb2'])$(id).addEventListener('input',()=>{if(['rb','rb1','rb2'].includes(id))$('preset').value='';calc()});
+$('asof').addEventListener('input',()=>{now();table();early()});
+for(const id of['eM','eMeth','eNot','eFee','eRule'])$(id).addEventListener('input',()=>early());
+$('lM').addEventListener('change',()=>{$('lA').value=L.rows[+$('lM').value-1].cash;late()});
+for(const id of['lD','lA','lR','lRule'])$(id).addEventListener('input',()=>late());
+function init(){if(!$('start').value)$('start').value=monthShift(today(),1);if(!$('asof').value)$('asof').value=today();syncEir('flat');calc()}
+addEventListener('remember-reset',()=>setTimeout(()=>{$('start').value='';init()},0));
+addEventListener('load',init);init();
+</script>
+</body>
+</html>
