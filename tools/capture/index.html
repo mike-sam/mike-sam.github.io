@@ -191,7 +191,7 @@ async function connect(){
     if(curD&&builtin.test(curD.label)){ // the browser started a built-in camera: move to the card, or stop
       const ext=cams.find(d=>d.label&&!builtin.test(d.label));
       if(ext)await openVideo(ext.deviceId);
-      else{vs.getTracks().forEach(t=>t.stop());vs=null;S.cam='';save();err('没找到采集卡：只看到 iPad 自己的镜头，所以没有打开。检查采集卡插好了没（转接头要支援资料传输），再按一次。');return}
+      else{vs.getTracks().forEach(t=>t.stop());vs=null;S.cam='';save();err(/Android/i.test(navigator.userAgent)?'没找到采集卡：系统只列出手机自己的镜头。大部分 Android 手机的系统不认 USB 采集卡（要手机厂商有打开 USB 镜头支援，例如部分 Android 14 以上的手机），浏览器就看不到；那些能用采集卡的 app 是自己带驱动去读 USB，网页做不到。':'没找到采集卡：只看到设备自己的镜头，所以没有打开。检查采集卡插好了没（转接头要支援资料传输），再按一次。');return}
     }
     if(S.sound)await soundOn(true);
     await fillLists();
