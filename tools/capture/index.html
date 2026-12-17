@@ -39,6 +39,9 @@ svg.i{width:16px;height:16px;vertical-align:-3px;flex:none}
 #bar.gap{background:rgba(40,40,40,.6)}
 #bar button,#bar select{font:inherit;font-size:14px;color:#fff;background:rgba(255,255,255,.14);border:0;border-radius:16px;padding:7px 12px;min-height:34px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 #bar select{max-width:200px;-webkit-appearance:none;appearance:none}
+#bar .sel{position:relative;display:inline-flex;align-items:center}
+#bar .sel .si{position:absolute;left:10px;display:flex;pointer-events:none;color:#fff}
+#bar .sel select{padding-left:32px;padding-right:24px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23ccc' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 8px center;background-size:14px}
 #bar button:active{background:rgba(255,255,255,.32)}
 #bar #drag{cursor:grab;touch-action:none;padding:7px 8px;background:none;font-size:16px}
 #bar .grp{display:inline-flex;background:rgba(255,255,255,.08);border-radius:16px;padding:2px;gap:2px}
@@ -121,9 +124,9 @@ svg.i{width:16px;height:16px;vertical-align:-3px;flex:none}
 <canvas id="mm" hidden></canvas>
 <div id="bar" hidden>
   <button id="drag" type="button">⠿</button>
-  <select id="cam"></select>
-  <select id="mic"></select>
-  <select id="res"></select>
+  <label class="sel" id="camw"><span class="si" id="cami"></span><select id="cam"></select></label>
+  <label class="sel" id="micw"><span class="si" id="mici"></span><select id="mic"></select></label>
+  <label class="sel" id="resw"><span class="si" id="resi"></span><select id="res"></select></label>
   <span id="fit" class="grp" role="group">
     <button type="button" data-f="0"><svg class="i" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="3" width="16" height="14" rx="2"/><rect x="2.8" y="6.5" width="14.4" height="7" fill="currentColor" stroke="none"/></svg><span data-t="fit0"></span></button>
     <button type="button" data-f="1"><svg class="i" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="5" width="12" height="10" rx="1.5" fill="currentColor" stroke="none"/><path d="M2 7V3h4M18 7V3h-4M2 13v4h4M18 13v4h-4"/></svg><span data-t="fit1"></span></button>
@@ -163,7 +166,7 @@ foot:'想要真正全屏、没有网址列：在 Safari 按分享 → <b>加入�
 cancel:'取消',gotIt:'知道了',done:'好了',settings:'设定',where:'控制区放哪里',show:'显示',autoHide:'自动藏起来',always:'一直显示',layout:'排列',wrap:'多行',oneLine:'单行',
 pos:{auto:'自动',bottom:'下',top:'上',left:'左',right:'右',free:'自己摆'},
 fit0:'完整',fit1:'裁切',fit2:'拉伸',sndOff:'声音关',sndOn:'声音开',sndTip:'用这台设备的喇叭播放采集卡传来的声音',add:'加镜头',fs:'全屏',fsOn:'全屏中',shot:'截图',rec:'录影',stop:'停止',set:'设定',
-drag:'按住拖动，移到哪里都可以',pinOn:'一直显示（再按一次改回自动藏起来）',pinOff:'按一下让控制区一直显示',fsTipOn:'再按一次离开全屏',
+drag:'按住拖动，移到哪里都可以',ownDev:'（本机镜头）',ownMic:'（本机麦克风，会啸叫）',pinOn:'一直显示（再按一次改回自动藏起来）',pinOff:'按一下让控制区一直显示',fsTipOn:'再按一次离开全屏',
 noMedia:'这个浏览器不能读取采集卡。iPad 请用 Safari（iPadOS 17 以上）。',
 noCardAndroid:'没找到采集卡：系统只列出手机自己的镜头。大部分 Android 手机的系统不认 USB 采集卡，浏览器就看不到；能用采集卡的 app 是自己带驱动去读 USB，网页做不到。',
 noCard:'没找到采集卡：只看到设备自己的镜头，所以没有打开。检查采集卡插好了没（转接头要支援资料传输），再按一次。',
@@ -197,7 +200,7 @@ foot:'For true full screen with no address bar: in Safari tap Share → <b>Add t
 cancel:'Cancel',gotIt:'Got it',done:'Done',settings:'Settings',where:'Controls position',show:'Show',autoHide:'Auto-hide',always:'Always',layout:'Layout',wrap:'Wrap',oneLine:'One line',
 pos:{auto:'Auto',bottom:'Bottom',top:'Top',left:'Left',right:'Right',free:'Free'},
 fit0:'Fit',fit1:'Crop',fit2:'Stretch',sndOff:'Sound off',sndOn:'Sound on',sndTip:'Play the capture card’s audio on this device’s speaker',add:'Camera',fs:'Full screen',fsOn:'Full screen',shot:'Photo',rec:'Record',stop:'Stop',set:'Settings',
-drag:'Hold and drag to move',pinOn:'Always shown (tap to auto-hide again)',pinOff:'Tap to keep the controls shown',fsTipOn:'Tap again to leave full screen',
+drag:'Hold and drag to move',ownDev:' (built-in)',ownMic:' (built-in mic: will howl)',pinOn:'Always shown (tap to auto-hide again)',pinOff:'Tap to keep the controls shown',fsTipOn:'Tap again to leave full screen',
 noMedia:'This browser can’t read a capture card. On iPad use Safari (iPadOS 17 or later).',
 noCardAndroid:'No capture card found: the system only lists the phone’s own cameras. Most Android phones don’t support USB capture cards, so the browser can’t see it; apps that work bring their own USB driver, which a web page can’t.',
 noCard:'No capture card found: only this device’s own cameras, so nothing was opened. Check the card is plugged in (the adapter must carry data) and try again.',
@@ -225,6 +228,7 @@ function applyLang(){
   $('lang0').textContent=S.lang==='en'?'中文':'English';
   $('drag').title=$('drag').ariaLabel=t('drag');
   $('add').innerHTML=I.add+t('add');$('shot').innerHTML=I.shot+t('shot');$('set').innerHTML=I.set;$('set').title=$('set').ariaLabel=t('set');$('home').innerHTML=I.close;$('home').title=$('home').ariaLabel=t('close');
+  $('cami').innerHTML=I.cam;$('mici').innerHTML=I.mic;$('resi').innerHTML=I.res;
   $('set').classList.add('ico');$('pin').classList.add('ico');$('home').classList.add('ico');showPin();
   $('cam').ariaLabel=t('picture');$('mic').ariaLabel=t('sound');
   showSnd();showFs();showRec();showFit();checkSupport();
@@ -260,7 +264,7 @@ async function probe(){
 function resWanted(){const [w,h]=wh(S.res&&S.res!=='auto'?S.res:(S.sugg||'1920x1080'));return{width:{ideal:w},height:{ideal:h}}}
 function fillRes(modes){
   const sg=S.sugg,list=modes&&modes.length?modes:CANDS,[sw,sh]=scr();
-  $('res').innerHTML=`<option value="" disabled>${t('screen')} ${sw}×${sh}（${ratioName(sw,sh)}）</option><option value="auto">★ ${t('auto')}（${t('suggest')} ${sg?xy(sg)+'，'+ratioName(...wh(sg)):'1920×1080'}）</option>`
+  $('res').innerHTML=`<option value="" disabled>${t('screen')} ${sw}×${sh}（${ratioName(sw,sh)}）</option><option value="auto">${t('auto')}（${t('suggest')} ${sg?xy(sg)+'，'+ratioName(...wh(sg)):'1920×1080'}）</option>`
     +list.map(m=>`<option value="${m}">${xy(m)}（${ratioName(...wh(m))}）</option>`).join('');
   $('res').value=S.res&&list.includes(S.res)?S.res:'auto';
 }
@@ -289,7 +293,10 @@ const I={
   pin:ic('<path d="M12.5 2.5l5 5-2 .8-3.3 3.3.3 3.4-1.5 1.5-3.4-3.4L4 16.7M7.6 9.1l3.3-3.3.8-2z"/>'),
   set:ic('<circle cx="10" cy="10" r="2.6"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4"/>'),
   add:ic('<rect x="2.5" y="5.5" width="10.5" height="9" rx="1.5"/><path d="M13 9l4.5-2.5v7L13 11"/><path d="M7.75 8v4M5.75 10h4"/>'),
-  close:ic('<path d="M5 5l10 10M15 5L5 15"/>')
+  close:ic('<path d="M5 5l10 10M15 5L5 15"/>'),
+  cam:ic('<rect x="2.5" y="4" width="15" height="10" rx="1.5"/><path d="M7 17h6M10 14v3"/><path d="M8 7.5v3.5l3-1.75z" fill="currentColor"/>'),
+  mic:ic('<path d="M3 10h2l2-5 3 10 3-8 2 3h2"/>'),
+  res:ic('<rect x="2.5" y="3.5" width="15" height="13" rx="1.5"/><path d="M6 13.5h-1.5V12M14 6.5h1.5V8M15.5 12v1.5H14M4.5 8V6.5H6"/>')
 };
 function showPin(){$('pin').innerHTML=I.pin;$('pin').setAttribute('aria-pressed',!!S.pin);$('pin').title=$('pin').ariaLabel=t(S.pin?'pinOn':'pinOff')}
 // speaker icons: this button plays the card's sound through this device's speaker (it is not a microphone)
@@ -316,11 +323,11 @@ async function openAudio(id){
 async function devices(){const d=await navigator.mediaDevices.enumerateDevices();return{cams:d.filter(x=>x.kind==='videoinput'),mics:d.filter(x=>x.kind==='audioinput')}}
 async function fillLists(){
   const {cams,mics}=await devices();
-  $('cam').innerHTML=cams.map((d,i)=>`<option value="${d.deviceId}">${builtin.test(d.label)?'📱 ':'📺 '}${esc(d.label||t('picture')+' '+(i+1))}</option>`).join('');
+  $('cam').innerHTML=cams.map((d,i)=>`<option value="${d.deviceId}">${esc(d.label||t('picture')+' '+(i+1))}${builtin.test(d.label)?t('ownDev'):''}</option>`).join('');
   $('cam').value=vs?vs.getVideoTracks()[0].getSettings().deviceId:'';
-  $('mic').hidden=!as; // the sound list only while sound is on (the 🔇 button opens a chooser otherwise)
-  $('mic').innerHTML=`<option value="">🔇 ${t('noSound')}</option>`+mics.map((d,i)=>`<option value="${d.deviceId}">${cardMic.test(d.label)&&!builtin.test(d.label)?'🎚 ':'🎙 '}${esc(d.label||t('sound')+' '+(i+1))}</option>`).join('');
-  $('mic').value=as?as.getAudioTracks()[0].getSettings().deviceId:'';
+  $('micw').hidden=!as; // the sound list only while sound is on (the 🔇 button opens a chooser otherwise)
+  $('mic').innerHTML=`<option value="">${t('noSound')}</option>`+mics.map((d,i)=>`<option value="${d.deviceId}">${esc(d.label||t('sound')+' '+(i+1))}${builtin.test(d.label)?t('ownMic'):''}</option>`).join('');
+  $('mic').value=as&&as.getAudioTracks()[0]?as.getAudioTracks()[0].getSettings().deviceId:'';
   $('add').hidden=mobile||cams.length<2; // phones and iPad run one camera at a time
 }
 
