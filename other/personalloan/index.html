@@ -16,6 +16,8 @@
 .w{font-size:14px;padding:9px 12px;border-radius:10px;background:color-mix(in srgb,var(--bad) 12%,var(--pan));border:1px solid color-mix(in srgb,var(--bad) 40%,transparent);margin:10px 0 0}
 table.cmp td,table.cmp th{font-size:15px;padding:6px 4px}table.cmp td:first-child{white-space:normal}table.cmp td:not(:first-child){font-weight:600}table.cmp td.g{color:var(--good)}table.cmp th:not(:first-child){color:var(--ink)}
 tr.rbm td{background:color-mix(in srgb,var(--c-n) 12%,var(--pan))}
+#o-m .ms{display:block;font-size:12px;font-weight:400;color:var(--mut);margin-top:2px}
+#o-m .ml{display:block;font-size:13px;font-weight:400;color:var(--mut);margin-top:4px}#o-m .ml b{display:inline;font-size:15px;color:var(--ink);margin-right:6px}
 tr.past td{color:var(--mut)}tr.nx td{font-weight:700;background:color-mix(in srgb,var(--ink) 6%,var(--pan))}tr.nt td:first-child{box-shadow:inset 3px 0 var(--acc)}
 .tg{font-size:11px;font-weight:600;border-radius:6px;padding:0 5px;color:#fff}.tg.t{background:var(--acc)}.tg.a{background:var(--ink);color:var(--pan)}
 .cost td:first-child{white-space:normal}
@@ -315,8 +317,12 @@ function calc(){
   const R=L.rows,hasRb=L.rb>0;
   // summary
   const first=R[0].cash,later=R.filter(r=>r.cash>0),minC=Math.min(...later.map(r=>r.cash)),maxC=Math.max(...later.map(r=>r.cash));
-  $('o-mlab').textContent=C.kind==='hlb'&&hasRb?'每月自己付（头几年）':'每月供';
-  $('o-m').textContent=rm(maxC);
+  // runs of the same amount: the first one big, the later ones listed under it with their months
+  const runs=[];for(const r of R){if(!(r.cash>0))continue;const l=runs[runs.length-1];if(l&&Math.abs(l.v-r.cash)<.005&&l.b===r.n-1)l.b=r.n;else runs.push({v:r.cash,a:r.n,b:r.n,d:r.d})}
+  const per=x=>x.a===x.b?`第 ${x.a} 期`:`第 ${x.a}–${x.b} 期`,ym=d=>{const [y,m]=d.split('-');return`${y}年${+m}月`};
+  $('o-mlab').textContent=runs.length>1?'每月自己付':'每月供';
+  $('o-m').innerHTML=rm(runs[0].v)+`<small class="ms">${per(runs[0])}</small>`
+    +runs.slice(1).map(x=>`<span class="ml"><b>${rm(x.v)}</b>${per(x)} · ${ym(x.d)}${x.b>x.a?' 起':''}</span>`).join('');
   $('o-rb').textContent=hasRb?'− '+rm(L.rb):'–';$('o-rbk').hidden=!hasRb;
   const D=duty(L.P),eNet=annual(irr(L.P-D,R.map(r=>r.cash))),eGross=C.kind==='reducing'?annual(irr(L.P-D,R.map(r=>r.g))):evenEir(L.P,L.total,C.n);
   // the bank's numbers next to what is really paid with every instalment on time
