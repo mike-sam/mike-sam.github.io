@@ -25,6 +25,11 @@ tr.past td{color:var(--mut)}tr.nx td{font-weight:700}
 #cRes td.best{color:var(--good);font-weight:700}
 #lgT button{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:13px;color:var(--mut);background:none;border:0;padding:4px 2px;cursor:pointer}
 #lgT button[aria-pressed=false]{opacity:.4;text-decoration:line-through}
+details.fold>summary{list-style:none;display:flex;align-items:baseline;gap:8px;color:var(--ink)}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary h2{margin:0;flex:1}details.fold>summary::after{content:"展开 ▾";font-size:13px;color:var(--mut)}
+details.fold[open]>summary{margin-bottom:10px}details.fold[open]>summary::after{content:"收起 ▴"}
+details.fold>summary .fs{font-size:13px;color:var(--mut);font-weight:400}
 .mc{position:relative}.mc svg{display:block;width:100%;height:auto;overflow:visible}
 .mtip{position:absolute;pointer-events:none;background:var(--pan);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:13px;line-height:1.5;box-shadow:0 4px 16px rgba(0,0,0,.18);white-space:nowrap;display:none;z-index:2}
 </style>
@@ -90,7 +95,7 @@ tr.past td{color:var(--mut)}tr.nx td{font-weight:700}
 <div class="card">
   <h2>每期还多少</h2>
   <div class="seg" id="cMode"><button type="button" data-m="m" aria-pressed="true">每月</button><button type="button" data-m="y" aria-pressed="false">每年</button><button type="button" data-m="c" aria-pressed="false">累计</button></div>
-  <label class="chk" style="margin:0 0 8px;font-size:14px"><input type="checkbox" id="showLate">叠上迟还情境（在下面“迟还的代价”设定）</label>
+  <label class="chk" style="margin:0 0 8px;font-size:14px"><input type="checkbox" id="showLate">叠上迟还情境</label> <a href="#lateH" id="goLate" style="font-size:13px;color:var(--mut)">在“迟还的代价”设定 ↓</a>
   <div class="lg" id="lgT"><button type="button" data-s="cash" aria-pressed="true"><i style="background:var(--c-p)"></i>自己付的</button><button type="button" id="y-lglt" data-s="red" aria-pressed="true"><i style="background:var(--bad)"></i>因迟还多付</button><button type="button" id="y-lgrb" data-s="cb" aria-pressed="true"><i style="background:var(--c-n)"></i>银行回扣</button><button type="button" id="y-lgbal" data-s="bal" aria-pressed="true" hidden><i style="background:var(--line)"></i>还剩</button><span><i style="width:14px;height:0;border-top:2px dashed var(--ink);border-radius:0"></i>算到的那天</span></div>
   <div id="chart" class="ch"></div>
   <p class="note">点上面的颜色可以藏起 / 显示那一项（刻度不变）。点或滑过看那一期 / 那一年的数字。回扣是银行直接存进贷款户口，帮你还掉那一期的一部分；迟还后少拿的回扣要自己补，加上罚款，就是红色那块。</p>
@@ -433,6 +438,15 @@ addEventListener('resize',()=>{if(L)chart()});
 for(const id of['eM','eMeth','eNot','eFee','eRule'])$(id).addEventListener('input',()=>early());
 $('lM').addEventListener('change',()=>{const m=+$('lM').value;$('lA').value=m?L.rows[m-1].cash:'';if(m&&!$('showLate').checked)$('showLate').checked=true;late();chart()});
 for(const id of['lD','lA','lR','lRule'])$(id).addEventListener('input',()=>late());
+/* the longer sections start folded; each one remembers whether it was left open */
+const FK='personalloan:open',FO=(()=>{try{return JSON.parse(localStorage.getItem(FK))||{}}catch(_){return{}}})();
+for(const [title,key] of [['提前结清','early'],['迟还的代价','late'],['比较几个方案','cmp']]){
+  const h=[...document.querySelectorAll('.card>h2')].find(e=>e.textContent.trim()===title);if(!h)continue;
+  const card=h.parentElement,d=document.createElement('details');d.className='card fold';d.open=!!FO[key];
+  const sm=document.createElement('summary');sm.append(h);d.append(sm,...card.childNodes);card.replaceWith(d);
+  d.addEventListener('toggle',()=>{FO[key]=d.open;try{localStorage.setItem(FK,JSON.stringify(FO))}catch(_){}});
+}
+$('goLate').addEventListener('click',e=>{e.preventDefault();const d=$('lateH').closest('details');if(d)d.open=true;$('lateH').scrollIntoView({behavior:'smooth',block:'start'})});
 function init(){renderCmp();if(!$('start').value)$('start').value=monthShift(today(),1);if(!$('asof').value)$('asof').value=today();syncEir('flat');calc()}
 addEventListener('remember-reset',()=>setTimeout(()=>{$('start').value='';init()},0));
 addEventListener('load',init);init();
