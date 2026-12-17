@@ -135,9 +135,9 @@ thead th{position:sticky;top:0;background:var(--pan);color:var(--mut);font-weigh
     <label>每年<input type="number" data-pp="1" min="0" inputmode="decimal" data-noremember></label>
     <input type="hidden" id="planYear" value="60000">
   </div>
-  <table class="cmp2" style="margin-top:12px"><thead><tr><th></th><th><i class="sw" style="background:var(--c-p)"></i>刚好到目标</th><th><i class="sw" style="background:var(--c-i)"></i>自定目标</th></tr></thead><tbody id="s-tab"></tbody></table>
+  <table class="cmp2" style="margin-top:12px"><thead><tr><th></th><th><i class="sw" style="background:var(--c-p)"></i>退休目标</th><th><i class="sw" style="background:var(--c-i)"></i>自定目标</th></tr></thead><tbody id="s-tab"></tbody></table>
   <h3 class="hh" style="margin-top:16px">两种存法，钱怎么长大</h3>
-  <div class="lg"><span><i style="background:var(--c-p)"></i>刚好到目标</span><span><i style="background:var(--c-i)"></i>自定目标</span><span><i class="tl"></i>目标</span></div>
+  <div class="lg"><span><i style="background:var(--c-p)"></i>退休目标</span><span><i style="background:var(--c-i)"></i>自定目标</span><span><i class="tl"></i>目标金额</span></div>
   <div id="chart2"></div>
   <p class="note" id="s-cn"></p>
   <details><summary>逐年表格（自定目标）</summary>
@@ -220,9 +220,9 @@ function draw(){
   if(!plans.need)return;
   const xs=[S.cur,...plans.need.map((o,k)=>S.cur+k+1)],A=[0,...plans.need.map(o=>o.t)],B=[0,...plans.mine.map(o=>o.t)],Tg=xs.map(()=>S.T);
   LineChart.draw($('chart2'),{xs,fmtX:v=>v+'岁',label:'两种存法每年的总额',
-    series:[{name:'刚好',color:'var(--c-p)',values:A},{name:'自定目标',color:'var(--c-i)',values:B},{name:'目标',color:'var(--ink)',dash:true,values:Tg}],
-    tip:i=>`<b>${xs[i]} 岁</b><br><span style="color:var(--c-p)">●</span> 刚好到目标 ${money(A[i])}<br><span style="color:var(--c-i)">●</span> 自定目标 ${money(B[i])}<br>目标 ${money(S.T)}`});
-  $('s-cn').textContent=`前 ${plans.years} 年（到 ${S.cur+plans.years} 岁）在存钱，线比较陡；之后不再存，只靠利息慢慢往上。蓝线刚好在 ${S.R} 岁碰到目标虚线；红线（自定目标）在虚线上面就是够了。点或滑过线看那一岁的数字。`;
+    series:[{name:'退休目标',color:'var(--c-p)',values:A},{name:'自定目标',color:'var(--c-i)',values:B},{name:'目标金额',color:'var(--ink)',dash:true,values:Tg}],
+    tip:i=>`<b>${xs[i]} 岁</b><br><span style="color:var(--c-p)">●</span> 退休目标 ${money(A[i])}<br><span style="color:var(--c-i)">●</span> 自定目标 ${money(B[i])}<br>目标 ${money(S.T)}`});
+  $('s-cn').textContent=`前 ${plans.years} 年（到 ${S.cur+plans.years} 岁）在存钱，线比较陡；之后不再存，只靠利息慢慢往上。蓝线（退休目标）刚好在 ${S.R} 岁碰到目标金额虚线；红线（自定目标）在虚线上面就是够了。点或滑过线看那一岁的数字。`;
   $('tb').innerHTML=plans.mine.map((o,k)=>`<tr><td>${S.cur+k+1}</td><td>${o.add?m2(o.add):'–'}</td><td>${m2(o.int)}</td><td>${m2(o.p)}</td><td>${m2(o.t)}</td></tr>`).join('');
 }
 
