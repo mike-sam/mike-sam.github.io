@@ -60,6 +60,7 @@ h2{font-size:17px;margin:0 0 10px}
 .steps code{font:13px/1.5 ui-monospace,Consolas,monospace;background:var(--bg);border-radius:6px;padding:2px 6px;display:inline-block;margin-top:2px;white-space:normal;word-break:break-word}
 .steps .r{color:var(--acc);font-weight:600}
 .tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:999px;background:var(--bg);border:1px solid var(--line);margin-left:6px}
+.cg svg{display:block;width:100%;height:auto;overflow:visible}
 </style>
 </head>
 <body>
@@ -105,6 +106,15 @@ h2{font-size:17px;margin:0 0 10px}
     </div>
     <p class="note" id="c-n"></p>
     <button class="go" id="c-go">用这组数字算提早还清 →</button>
+  </div>
+  <div class="card" id="c-pic">
+    <h2 style="font-size:17px;margin:0 0 4px">图解：flat 和 EIR 差在哪</h2>
+    <p class="note" style="margin:0 0 8px">同一笔贷款、同样的月供，只是两种说法。差别在“利息按哪个数字算”。</p>
+    <div class="lg"><span><i style="background:var(--line)"></i>年初还欠的本金</span><span><i style="width:16px;height:0;border-top:2px dashed var(--acc);border-radius:0"></i>原本借的（flat 一直按这个算）</span></div>
+    <div id="c-g1" class="cg"></div>
+    <div class="lg" style="margin-top:12px"><span><i style="background:transparent;border:1.5px solid var(--mut)"></i>flat：利息平均摊到每年</span><span><i style="background:var(--c-i)"></i>EIR：按还欠的算，每年实际付的利息</span></div>
+    <div id="c-g2" class="cg"></div>
+    <p class="note" id="c-gn"></p>
   </div>
   <details class="card steps" open><summary>计算过程</summary><ol id="c-steps"></ol></details>
 </section>
@@ -224,6 +234,27 @@ document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{
   if(cur)$('#c-r').value=(+cur).toFixed(2);
   keepX();$('#c-r').dispatchEvent(new Event('input',{bubbles:true}));
 });
+/* picture for the converter: what the interest is charged on, and how the yearly interest is spread */
+function drawConv(ok,p,y,flat,eir,m,n){
+  $('#c-pic').hidden=!ok;if(!ok)return;
+  const i=eir/1200,yrs=Math.ceil(n/12),bal=[],intr=[];let b=p;
+  for(let k=0;k<yrs;k++){bal.push(b);let t=0;for(let j=0;j<12&&k*12+j<n;j++){const it=b*i;t+=it;b=Math.max(0,b-(m-it))}intr.push(t)}
+  const flatY=p*flat/100*Math.min(1,n/12),W=Math.max(300,$('#c-g1').clientWidth||600),cf=new Intl.NumberFormat('zh-CN',{notation:'compact',maximumFractionDigits:1});
+  const bars=(box,H,top,draw)=>{const pl=40,pr=6,pt=14,pb=20,pw=W-pl-pr,ph=H-pt-pb,slot=pw/yrs,bw=Math.min(40,slot*.6),y=v=>pt+ph-v/top*ph;
+    let g='';for(const v of[0,top/2,top])g+=`<line x1="${pl}" x2="${pl+pw}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${pl-5}" y="${y(v)+4}" text-anchor="end" font-size="10" fill="var(--mut)">${v?cf.format(v):0}</text>`;
+    for(let k=0;k<yrs;k++){const x=pl+slot*k+(slot-bw)/2;g+=draw(k,x,bw,y)+(yrs<=12||k%2===0?`<text x="${x+bw/2}" y="${H-5}" text-anchor="middle" font-size="10" fill="var(--mut)">第${k+1}年</text>`:'')}
+    return{g,pl,pw,y,svg:x=>$(box).innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img">${x}</svg>`}};
+  // 1: what the interest is charged on
+  const A=bars('#c-g1',170,p*1.12,(k,x,bw,y)=>`<rect x="${x}" y="${y(bal[k])}" width="${bw}" height="${y(0)-y(bal[k])}" rx="2" fill="var(--line)"><title>第${k+1}年初还欠 ${rm(bal[k])}</title></rect>`);
+  A.g+=`<line x1="${A.pl}" x2="${A.pl+A.pw}" y1="${A.y(p)}" y2="${A.y(p)}" stroke="var(--acc)" stroke-width="2" stroke-dasharray="5 4"/>`;A.svg(A.g);
+  // 2: interest per year, flat average vs on the amount still owed
+  const top2=Math.max(flatY,...intr)*1.15;
+  const B=bars('#c-g2',170,top2,(k,x,bw,y)=>`<rect x="${x}" y="${y(intr[k])}" width="${bw}" height="${y(0)-y(intr[k])}" rx="2" fill="var(--c-i)"><title>第${k+1}年利息 ${rm(intr[k])}</title></rect><rect x="${x-2}" y="${y(flatY)}" width="${bw+4}" height="${y(0)-y(flatY)}" rx="2" fill="none" stroke="var(--mut)" stroke-width="1.5" stroke-dasharray="3 2"/>`);B.svg(B.g);
+  const avgBal=bal.reduce((a,v)=>a+v,0)/yrs;
+  $('#c-gn').innerHTML=`两种算法总利息一样（${rm(m*n-p)}）。flat 每年都按原本借的 ${rm(p)} 算，所以每年一样 ${rm(flatY)}；实际上你每期都在还本金，欠款越来越少，按欠款算的利息从第一年 ${rm(intr[0])} 降到最后一年 ${rm(intr[yrs-1])}。`
+    +`<br>平均来说你只欠着大约 ${Math.round(avgBal/p*100)}% 的本金，同样的利息除以更小的欠款，利率就高了：所以 EIR（${pct(eir)}）大约是 flat（${pct(flat)}）的两倍。`;
+}
+addEventListener('resize',()=>{if(cv)conv()});
 function conv(){
   const p=num('#c-p'),y=num('#c-y'),r=num('#c-r'),n=Math.round(y*12);
   $('#c-rl').textContent=known==='flat'?'Flat rate (% 每年)':'EIR (% 每年)';
@@ -238,6 +269,7 @@ function conv(){
   $('#c-m').textContent=ok?rm(m):'–';
   $('#c-i').textContent=ok?rm(m*n-p):'–';
   $('#c-t').textContent=ok?rm(m*n):'–';
+  drawConv(ok,p,y,flat,eir,m,n);
   $('#c-n').textContent=ok?`粗估：EIR ≈ flat × 2N/(N+1) = ${pct(flat*2*n/(n+1))}（精确值是 ${pct(eir)}）。flat ${pct(flat)} 看起来低，是因为它一直按原始本金算利息。`:'';
   const i=eir/1200,P=n0(p),N=n;
   $('#c-steps').innerHTML=!ok?'':(known==='flat'?[
