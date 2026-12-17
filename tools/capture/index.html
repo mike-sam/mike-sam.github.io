@@ -205,11 +205,13 @@ async function wake(){try{if('wakeLock'in navigator&&!lock){lock=await navigator
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&vs)wake()});
 
 function poke(){bar.classList.remove('off');info.classList.remove('off');clearTimeout(hide);hide=setTimeout(()=>{bar.classList.add('off');info.classList.add('off')},3000)}
-document.addEventListener('click',e=>{if(bar.hidden||e.target.closest('#bar,#tip'))return;if(Date.now()-gestEnd<400)return;if(bar.classList.contains('off'))poke();else{bar.classList.add('off');info.classList.add('off');clearTimeout(hide)}});
+function toggleBar(){if(bar.hidden)return;if(bar.classList.contains('off'))poke();else{bar.classList.add('off');info.classList.add('off');clearTimeout(hide)}}
+// taps on the picture (black bars included) are handled by the gesture code below; anything else here
+document.addEventListener('click',e=>{if(e.target===v||e.target.closest('#bar,#tip,#more'))return;toggleBar()});
 bar.addEventListener('pointerdown',poke);bar.addEventListener('change',poke);
 
 /* ---- pinch to zoom, drag to move when zoomed, double tap to go back ---- */
-let Z={k:1,x:0,y:0},gestEnd=0,lastTap=0;const P=new Map();let g0=null;
+let Z={k:1,x:0,y:0},gestEnd=0,lastTap=0,tapT=0;const P=new Map();let g0=null;
 function applyZ(){
   const W=innerWidth,H=innerHeight;Z.k=Math.min(8,Math.max(1,Z.k));
   Z.x=Math.min(0,Math.max(W-W*Z.k,Z.x));Z.y=Math.min(0,Math.max(H-H*Z.k,Z.y));
@@ -226,7 +228,9 @@ v.addEventListener('pointermove',e=>{
 });
 const up=e=>{const p=P.get(e.pointerId);P.delete(e.pointerId);g0=P.size?{...gest(),Z:{...Z},n:P.size}:null;
   if(p&&!P.size&&Math.hypot(p.x-p.x0,p.y-p.y0)<8&&Date.now()-gestEnd>300){ // a tap: two quick taps reset the zoom
-    if(Date.now()-lastTap<300&&Z.k>1){Z={k:1,x:0,y:0};applyZ();gestEnd=Date.now();lastTap=0}else lastTap=Date.now()}};
+    clearTimeout(tapT);
+    if(Date.now()-lastTap<300){lastTap=0;if(Z.k>1){Z={k:1,x:0,y:0};applyZ();gestEnd=Date.now()}}
+    else{lastTap=Date.now();tapT=setTimeout(toggleBar,280)}}};
 v.addEventListener('pointerup',up);v.addEventListener('pointercancel',up);
 v.addEventListener('wheel',e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();const k=Z.k*Math.exp(-e.deltaY/200),f=Math.min(8,Math.max(1,k))/Z.k;Z.x=e.clientX-(e.clientX-Z.x)*f;Z.y=e.clientY-(e.clientY-Z.y)*f;Z.k*=f;applyZ()},{passive:false});
 document.addEventListener('gesturestart',e=>e.preventDefault()); // keep Safari from zooming the whole page
