@@ -114,7 +114,7 @@ function resWanted(){
 }
 function fillRes(modes){
   const sg=S.sugg,list=modes&&modes.length?modes:CANDS;
-  $('res').innerHTML=`<option value="auto">★ 自动（建议 ${sg?sg.replace('x','×')+'，'+ratioName(...sg.split('x').map(Number)):'1920×1080'}）</option>`
+  const [sw,sh]=scr();$('res').innerHTML=`<option value="" disabled>屏幕 ${sw}×${sh}（${ratioName(sw,sh)}）</option><option value="auto">★ 自动（建议 ${sg?sg.replace('x','×')+'，'+ratioName(...sg.split('x').map(Number)):'1920×1080'}）</option>`
     +list.map(m=>{const [w,h]=m.split('x').map(Number);return`<option value="${m}">${w}×${h}（${ratioName(w,h)}）</option>`}).join('');
   $('res').value=S.res&&list.includes(S.res)?S.res:'auto';
 }
