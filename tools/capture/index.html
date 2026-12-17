@@ -60,7 +60,7 @@ video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;backgroun
       <li>HDMI 线接到采集卡，采集卡插进 iPad 的 USB-C（iPadOS 17 以上）。</li>
       <li>按下面的按钮。浏览器会问能不能用“相机”：采集卡在系统里就是一个相机，所以要允许；这页只会打开采集卡，不会开 iPad 自己的镜头。</li>
       <li>连上后<b>点一下画面</b>就会叫出选项（右下角的 ⋯ 也可以），3 秒后自动藏起来。</li>
-      <li>“➕ 加镜头”可以把 iPad 的镜头或别的采集卡叠在上面（拖动移位、两指缩放、◯ 换圆形 / 长方形），录影会一起录进去。</li>
+      <li>电脑上可以按“➕ 加镜头”，把镜头或别的采集卡叠在上面（拖动移位、两指缩放、◯ 换圆形 / 长方形），录影会一起录进去。iPad / iPhone 的浏览器一次只能开一个镜头，所以那里没有这个按钮。</li>
       <li>两指捏合放大缩小，放大后一指拖动看别的地方，点两下恢复。</li>
       <li>要听声音时才按“🔇 静音”打开声音，浏览器会再问“麦克风”；只会用采集卡的声音，找不到就保持静音，不会用 iPad 的麦克风。</li>
     </ol>
@@ -254,6 +254,9 @@ addEventListener('resize',applyZ);
 /* ---- extra cameras on top (the iPad's own camera, another capture card…): drag to move, pinch to resize,
    ◯ switches round / rectangle, ✕ closes. Some devices can't run two cameras at once: then the browser stops one. ---- */
 const OV=[];
+// iPhone / iPad: every browser there is WebKit, which runs one camera at a time (a second one stops the card), so no extra cameras
+const iOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+if(iOS)$('add').hidden=true;
 async function addPick(){
   const {cams}=await devices(),cur=vs&&vs.getVideoTracks()[0].getSettings().deviceId,used=new Set([cur,...OV.map(o=>o.id)]);
   const list=cams.filter(d=>!used.has(d.deviceId));
