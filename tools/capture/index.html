@@ -300,7 +300,7 @@ async function addOverlay(id){
   const main=vs&&vs.getVideoTracks()[0];
   if(main){let done=false;const lost=async()=>{if(done)return;done=true;removeOverlay(o);S.oneCam=true;save();
       try{await openVideo(S.cam);showInfo()}catch(_){}
-      status('这台设备的浏览器一次只能开一个镜头，加了镜头采集卡就会停，所以关掉了加的镜头。')};
+      $('tipt').innerHTML='这台设备的浏览器<b>一次只能开一个镜头</b>：加了镜头，采集卡的画面就停了，所以已经关掉加的镜头，换回采集卡。<br><br>iPad 的 Safari 是这样限制的，网页没办法绕过；电脑或部分 Android 手机可以同时开。';$('tip').hidden=false};
     main.addEventListener('mute',lost,{once:true});main.addEventListener('ended',lost,{once:true});
     setTimeout(()=>{if(main.readyState==='ended'||main.muted)lost();main.removeEventListener('mute',lost);main.removeEventListener('ended',lost)},2500)}
 }
