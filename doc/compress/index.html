@@ -113,8 +113,11 @@ body.fsopen{overflow:hidden}
 #mt.err{color:var(--bad)}
 #msg{font-size:14px;margin:10px 0 0}
 #msg.err{color:var(--bad)}
-#pdfAdv .adv{display:grid;grid-template-columns:auto 1fr 1fr;gap:6px 10px;align-items:end}#pdfAdv .adv b{font-size:14px;padding-bottom:10px}
-@media(max-width:480px){#pdfAdv .adv{grid-template-columns:1fr 1fr}#pdfAdv .adv b{grid-column:1/-1;padding:6px 0 0}}
+.adv-box{margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);display:grid;gap:8px}
+.adv-box .ar{display:grid;grid-template-columns:84px 1fr;gap:8px;align-items:center}.adv-box .ar>span:first-child{font-size:13px;color:var(--mut)}
+.adv-box .seg{display:flex;flex-wrap:wrap;gap:4px;margin:0}.adv-box .seg button{font:inherit;font-size:13px;color:inherit;background:var(--pan);border:1px solid var(--line);border-radius:999px;padding:5px 11px;cursor:pointer}
+.adv-box .ar label.chk{display:inline-flex;margin-right:14px;font-size:14px}
+#pdfAdv .seg button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
 </style>
 </head>
 <body>
@@ -173,16 +176,16 @@ body.fsopen{overflow:hidden}
   <div class="lv" id="lv"></div>
   <p class="note" id="lvn"></p>
   <div class="warn" id="warn" hidden></div>
-  <details id="pdfAdv" hidden style="margin-top:10px"><summary>自己调（PDF）</summary>
-    <label class="chk" style="margin:10px 0 6px"><input type="checkbox" id="pGray">转成黑白（灰阶）：扫描件、表格更小</label>
-    <div class="adv">
-      <b>中 · 只压图片</b><label>图片最长边 px<input type="number" id="pL" min="300" max="6000" step="100" inputmode="numeric"></label><label>质量 %<input type="number" id="pQ1" min="10" max="100" step="5" inputmode="numeric"></label>
-      <b>高 · 整页转图片</b><label>dpi<input type="number" id="pD2" min="40" max="400" step="10" inputmode="numeric"></label><label>质量 %<input type="number" id="pQ2" min="10" max="100" step="5" inputmode="numeric"></label>
-      <b>极限 · 整页转图片</b><label>dpi<input type="number" id="pD3" min="40" max="400" step="10" inputmode="numeric"></label><label>质量 %<input type="number" id="pQ3" min="10" max="100" step="5" inputmode="numeric"></label>
-    </div>
-    <p class="note" style="margin:6px 0">dpi 越高越清楚、越大；A4 用 150 dpi 打印已经够清楚，细线条模糊就调高。质量 % 是 JPEG 压缩程度，60–80 一般看不出差别。</p>
+  <div id="pdfAdv" hidden class="adv-box">
+    <div class="ar"><span>从预设开始</span><span class="seg" id="pFrom"><button type="button" data-p="0">低</button><button type="button" data-p="1">中</button><button type="button" data-p="2">高</button><button type="button" data-p="3">极限</button></span></div>
+    <div class="ar"><span>怎么压</span><span class="seg" id="pMode"><button type="button" data-m="tidy">只整理</button><button type="button" data-m="img">保留文字，压图片</button><button type="button" data-m="ras">整页转图片</button></span></div>
+    <div class="ar" id="rL"><span>图片清晰度</span><span class="seg" data-k="L"><button type="button" data-v="2400">清楚</button><button type="button" data-v="1700">一般</button><button type="button" data-v="1100">小</button></span></div>
+    <div class="ar" id="rD"><span>清晰度</span><span class="seg" data-k="d"><button type="button" data-v="200">200 dpi</button><button type="button" data-v="150">150 dpi</button><button type="button" data-v="110">110 dpi</button><button type="button" data-v="80">80 dpi</button></span></div>
+    <div class="ar" id="rQ"><span>画质</span><span class="seg" data-k="q"><button type="button" data-v="0.85">好</button><button type="button" data-v="0.7">一般</button><button type="button" data-v="0.5">省</button></span></div>
+    <div class="ar" id="rX"><span>其他</span><span><label class="chk" id="rVec"><input type="checkbox" id="pVec">精简线条（表格、合约常用）</label><label class="chk"><input type="checkbox" id="pGray">转黑白</label></span></div>
+    <p class="note" id="pHint" style="margin:6px 0"></p>
     <button type="button" class="btn" id="pReset">↺ 回到预设</button>
-  </details>
+  </div>
 </div>
 
 <details class="card" id="xcrop" hidden>
@@ -240,13 +243,14 @@ body.fsopen{overflow:hidden}
 'use strict';
 const $=id=>document.getElementById(id);
 const PHONE=matchMedia('(pointer:coarse)').matches;
-const LVN=['低','中','高','极限'];
+const LVN=['低','中','高','极限'],lvNames=()=>K&&K.kind==='pdf'?[...LVN,'进阶压缩']:LVN,TAGS=['low','medium','high','max','custom'];
 const IMG_LV=[{L:4096,q:.85},{L:2560,q:.75},{L:1920,q:.62},{L:1280,q:.45}];
 // 0 = tidy only; 1 = shrink the pictures inside (text and lines stay sharp); 2, 3 = every page becomes a picture
-const PDF_DEF=[null,{img:true,L:1700,q:.7},{d:150,q:.72},{d:100,q:.5}];
-let PDF_LV=JSON.parse(JSON.stringify(PDF_DEF)),pGray=false;
-try{const o=JSON.parse(localStorage['cmp-pdf']||'null');if(o){PDF_LV=o.lv;pGray=!!o.gray}}catch(_){}
-const savePdfOpt=()=>{try{localStorage['cmp-pdf']=JSON.stringify({lv:PDF_LV,gray:pGray})}catch(_){}};
+const PDF_DEF=[null,{d:150,q:.72},{d:110,q:.6},{d:80,q:.45},{mode:'img',img:true,L:1700,q:.7,vec:true,dp:2,d:150,gray:false}];  // [4] = 进阶压缩
+const PDF_LV=JSON.parse(JSON.stringify(PDF_DEF));
+try{const o=JSON.parse(localStorage['cmp-pdf2']||'null');if(o)PDF_LV[4]={...PDF_LV[4],...o}}catch(_){}
+if(!PDF_LV[4].mode)PDF_LV[4].mode=PDF_LV[4].img?'img':'ras';
+const savePdfOpt=()=>{try{localStorage['cmp-pdf2']=JSON.stringify(PDF_LV[4])}catch(_){}};
 // black and white: same size canvas, luminance only (JPEG then spends nothing on colour)
 function grayIt(c){const x=c.getContext('2d'),d=x.getImageData(0,0,c.width,c.height),a=d.data;for(let i=0;i<a.length;i+=4){const y=a[i]*.299+a[i+1]*.587+a[i+2]*.114;a[i]=a[i+1]=a[i+2]=y}x.putImageData(d,0,0);return c}
 const VID_LV=[{S:1080,f:.7,cap:8e6},{S:720,f:.45,cap:3e6},{S:540,f:.3,cap:1.5e6},{S:360,f:.18,cap:6e5}];
@@ -258,7 +262,7 @@ const DOCOPT={useSystemFonts:false,cMapUrl:'https://cdn.jsdelivr.net/npm/pdfjs-d
 const WEBP=(()=>{try{const c=document.createElement('canvas');c.width=c.height=1;return c.toDataURL('image/webp').startsWith('data:image/webp')}catch(_){return false}})();
 
 let K=null;          // the open file and what was read from it
-let lv=Math.min(3,Math.max(0,+(localStorage['cmp-lv']??1)||0));
+let lv=Math.min(4,Math.max(0,+(localStorage['cmp-lv']??1)||0));
 let lim=+(localStorage['cmp-lim']||0)*1048576;
 let picked=false;    // the user chose a level by hand for this file
 let est=[];          // per level: {size, blob?, bytes?, approx?}
@@ -439,7 +443,7 @@ async function shrinkImages(P,idx,onp){
       }else continue;
       const s=Math.min(1,P.L/Math.max(W,H)),w=Math.max(1,Math.round(W*s)),h=Math.max(1,Math.round(H*s)),c=cv(w,h),x=c.getContext('2d');
       x.fillStyle='#fff';x.fillRect(0,0,w,h);x.imageSmoothingQuality='high';x.drawImage(bmp,0,0,w,h);bmp.close&&bmp.close();
-      if(pGray)grayIt(c);
+      if(P.gray)grayIt(c);
       const out=new Uint8Array(await (await blobOf(c,'image/jpeg',P.q)).arrayBuffer());c.width=c.height=0;
       if(out.length>=o.contents.length*.9)continue;   // not worth it
       const nd=d.clone(ctx);
@@ -448,10 +452,41 @@ async function shrinkImages(P,idx,onp){
       ctx.assign(ref,L.PDFRawStream.of(nd,out));
     }catch(_){}
   }
+  if(P.vec!==false)await slimVectors(doc,P.dp??2,onp);
   return doc.save({useObjectStreams:true});
 }
+/* page drawings (lines, shapes, text drawn as outlines) are often written with 6 decimals: round the numbers to a few
+   decimals and pack them again. Text inside ( ) or < > and pages with inline pictures are left alone. */
+function roundOps(src,dp){
+  let out='',buf='',i=0;const flush=()=>{out+=buf.replace(/-?\d*\.\d+/g,m=>{let v=(+m).toFixed(dp);if(v.includes('.'))v=v.replace(/0+$/,'').replace(/\.$/,'');return v==='-0'?'0':v});buf=''};
+  while(i<src.length){const ch=src[i];
+    if(ch==='('){flush();let d=0,j=i;for(;j<src.length;j++){const c=src[j];if(c==='\\'){j++;continue}if(c==='(')d++;else if(c===')'&&--d===0)break}out+=src.slice(i,j+1);i=j+1;continue}
+    if(ch==='<'&&src[i+1]!=='<'){flush();const j=src.indexOf('>',i);out+=src.slice(i,j<0?src.length:j+1);i=j<0?src.length:j+1;continue}
+    buf+=ch;i++}
+  flush();return out;
+}
+async function deflate(bytes){const cs=new CompressionStream('deflate');const w=cs.writable.getWriter();w.write(bytes);w.close();return new Uint8Array(await new Response(cs.readable).arrayBuffer())}
+async function slimVectors(doc,dp,onp){
+  if(!window.CompressionStream)return;
+  const L=PDFLib,N=x=>L.PDFName.of(x),ctx=doc.context,refs=new Set();
+  for(const pg of doc.getPages()){const c=pg.node.get(N('Contents'));if(c instanceof L.PDFArray)for(let i=0;i<c.size();i++)refs.add(c.get(i));else if(c)refs.add(c)}
+  for(const [r,o] of ctx.enumerateIndirectObjects())if(o instanceof L.PDFRawStream&&o.dict.get(N('Subtype'))===N('Form'))refs.add(r);
+  let k=0;const all=[...refs].filter(r=>r instanceof L.PDFRef);
+  for(const r of all){
+    if(stopReq)throw Error('stopped');k++;if(onp&&k%5===0){onp(k/all.length,`线条 ${k} / ${all.length}`);await tick()}
+    try{
+      const o=ctx.lookup(r);if(!(o instanceof L.PDFRawStream)||o.contents.length<2000)continue;
+      const f=o.dict.lookup(N('Filter'));if(f&&f!==N('FlateDecode'))continue;if(o.dict.lookup(N('DecodeParms')))continue;
+      const raw=f?L.decodePDFRawStream(o).decode():o.contents,txt=new TextDecoder('latin1').decode(raw);
+      if(/\bBI\b/.test(txt))continue;                 // inline picture: binary data, leave it
+      const slim=roundOps(txt,dp),b=new Uint8Array(slim.length);for(let i=0;i<slim.length;i++)b[i]=slim.charCodeAt(i)&255;
+      const z=await deflate(b);if(z.length>=o.contents.length)continue;
+      const nd=o.dict.clone(ctx);nd.set(N('Filter'),N('FlateDecode'));nd.delete(N('DecodeParms'));ctx.assign(r,L.PDFRawStream.of(nd,z));
+    }catch(_){}
+  }
+}
 async function pdfLevel(i,idx,onp){ // one PDF level, squeezed further when there is a size limit
-  if(i===0)return lossless(idx);
+  if(i===0||(i===4&&PDF_LV[4].mode==='tidy'))return lossless(idx);
   let P={...PDF_LV[i]},bytes;
   for(let t=0;t<4;t++){
     const say=(x,s)=>onp&&onp(x,(t?`比上限大，第 ${t+1} 次重压 · `:'')+s);
@@ -468,7 +503,7 @@ async function rasterPdf(P,idx,onp){
   for(let k=0;k<idx.length;k++){
     if(stopReq)throw Error('stopped');
     const page=await K.doc.getPage(idx[k]+1),v1=page.getViewport({scale:1});
-    const c=await renderPage(idx[k],P.d);if(pGray)grayIt(c);
+    const c=await renderPage(idx[k],P.d);if(P.gray)grayIt(c);
     const img=await o.embedJpg(new Uint8Array(await (await blobOf(c,'image/jpeg',P.q)).arrayBuffer()));
     o.addPage([v1.width,v1.height]).drawImage(img,{x:0,y:0,width:v1.width,height:v1.height});
     c.width=c.height=0;onp((k+1)/idx.length,`第 ${k+1} / ${idx.length} 页`);await tick();
@@ -532,7 +567,7 @@ async function convertVid(i,onp,force){
 }
 
 /* ---------- estimates ---------- */
-const lvDesc=i=>K.kind==='vid'&&est[i]&&est[i].fit?(()=>{const p=vidPlan(i);return`${Math.min(p.w,p.h)}p · 按上限压到 ${(p.br/1e6).toFixed(2)} Mbps`})():K.kind==='img'?`${IMG_LV[i].L}px · 质量 ${Math.round(IMG_LV[i].q*100)}%`:K.kind==='pdf'?(i===1?`只压图片（≤${PDF_LV[1].L}px），文字线条照旧`:i?`整页转图片 ${PDF_LV[i].d} dpi`:'保留文字，只整理')+(i&&pGray?' · 黑白':''):(()=>{const p=vidPlan(i);return`${Math.min(p.w,p.h)}p · ${(p.br/1e6).toFixed(p.br<1e6?2:1)} Mbps`})();
+const lvDesc=i=>K.kind==='vid'&&est[i]&&est[i].fit?(()=>{const p=vidPlan(i);return`${Math.min(p.w,p.h)}p · 按上限压到 ${(p.br/1e6).toFixed(2)} Mbps`})():K.kind==='img'?`${IMG_LV[i].L}px · 质量 ${Math.round(IMG_LV[i].q*100)}%`:K.kind==='pdf'?(i===4?(PDF_LV[4].mode==='tidy'?'只整理':PDF_LV[4].img?`保留文字 · 图片≤${PDF_LV[4].L}px${PDF_LV[4].vec?' · 精简线条':''}`:`整页转图片 ${PDF_LV[4].d} dpi`)+(PDF_LV[4].gray?' · 黑白':''):i?`转图片 ${PDF_LV[i].d} dpi`:'保留文字，只整理'):(()=>{const p=vidPlan(i);return`${Math.min(p.w,p.h)}p · ${(p.br/1e6).toFixed(p.br<1e6?2:1)} Mbps`})();
 async function estimate(){
   const g=++egen;est=[];renderLv();
   try{
@@ -544,15 +579,16 @@ async function estimate(){
       const idx=selIdx();
       if(!idx.length){for(let i=0;i<4;i++)est[i]={size:0,none:true};renderLv();return}
       const lb=await lossless(idx);if(g!==egen)return;est[0]={size:lb.length,bytes:lb};renderLv();
-      const smp=[...new Set([idx[0],idx[idx.length>>1],idx[idx.length-1]])],acc=[0,0,0,0];
+      const smp=[...new Set([idx[0],idx[idx.length>>1],idx[idx.length-1]])],acc=[0,0,0,0,0];
       for(const p of smp){
         const c=await sample150(p);if(g!==egen)return;
-        for(let i=2;i<4;i++){const s=PDF_LV[i].d/150;let d=s>1?await renderPage(p,PDF_LV[i].d):s<1?down(c,{x:0,y:0,w:c.width,h:c.height},Math.round(c.width*s),Math.round(c.height*s),true):c;if(pGray){const e=cv(d.width,d.height);e.getContext('2d').drawImage(d,0,0);d=grayIt(e)}acc[i]+=(await blobOf(d,'image/jpeg',PDF_LV[i].q)).size}
+        for(const i of[1,2,3,...(PDF_LV[4].mode==='ras'?[4]:[])]){const s=PDF_LV[i].d/150;let d=s>1?await renderPage(p,PDF_LV[i].d):s<1?down(c,{x:0,y:0,w:c.width,h:c.height},Math.round(c.width*s),Math.round(c.height*s),true):c;if(PDF_LV[i].gray){const e=cv(d.width,d.height);e.getContext('2d').drawImage(d,0,0);d=grayIt(e)}acc[i]+=(await blobOf(d,'image/jpeg',PDF_LV[i].q)).size}
         if(g!==egen)return;
       }
-      for(let i=2;i<4;i++)est[i]={size:Math.round((acc[i]/smp.length*idx.length+1500+idx.length*350)*1.1),approx:true};
+      for(const i of[1,2,3,...(PDF_LV[4].mode==='ras'?[4]:[])])est[i]={size:Math.round((acc[i]/smp.length*idx.length+1500+idx.length*350)*1.1),approx:true};
       renderLv();
-      const ib=await shrinkImages(PDF_LV[1],idx);if(g!==egen)return;est[1]={size:ib.length,bytes:ib};
+      if(PDF_LV[4].mode==='tidy')est[4]={size:lb.length,bytes:lb};
+      else if(PDF_LV[4].img){const ib=await shrinkImages(PDF_LV[4],idx);if(g!==egen)return;est[4]={size:ib.length,bytes:ib}}
     }
   }catch(e){if(g===egen)msg('估算失败：'+(e.message||e),1);return}
   if(g!==egen)return;
@@ -560,12 +596,14 @@ async function estimate(){
 }
 function autoPick(){
   if(picked||!lim||est.length<4)return;
-  const i=est.findIndex(e=>e&&(e.nat??e.size)<=lim);lv=i<0?3:i;
+  const i=est.slice(0,4).findIndex(e=>e&&(e.nat??e.size)<=lim);lv=i<0?3:i;
 }
 function renderLv(){
   if(!K)return;
   const box=$('lv');
-  box.innerHTML=LVN.map((n,i)=>{
+  if(lv>3&&K.kind!=='pdf')lv=1;
+  $('pdfAdv').hidden=!(K.kind==='pdf'&&lv===4);
+  box.innerHTML=lvNames().map((n,i)=>{
     const e=est[i];let s='计算中…',p='',b='';
     if(e&&e.none){s='—';p='没选页面'}
     else if(e){
@@ -576,7 +614,7 @@ function renderLv(){
     return`<button type="button" data-i="${i}" aria-pressed="${i===lv}"><span class="n">${n}</span><span class="d">${lvDesc(i)}</span><span class="s">${s}</span><span class="p">${p}${b?' · '+b:''}</span></button>`;
   }).join('');
   const notes={img:(K.alpha&&WEBP?'透明背景的图存成 WebP。':'存成 JPG')+(K.alpha&&!WEBP?'，透明部分会变白。':'。')+'大小是实际压出来的。'+(K.heic?' HEIC 本身就压得很小，转成 JPG 不一定更小，但到处都能打开。':''),
-    pdf:'“低”只重新整理档案；“中”只把里面的照片 / 扫描图压小，文字和表格线条照样清楚、可以选取（适合表格、合约）；高、极限把整页转成图片，最小但细线可能变淡、文字不能再选取，大小是抽几页算出来的估计。',
+    pdf:'“低”只重新整理档案，文字还能选取；中、高、极限把每页转成图片，文字不能再选取，细线可能变淡，大小是抽几页算出来的估计。“进阶压缩”可以从任何一个预设开始改，也可以选保留文字、只压图片和线条（表格、合约不会糊），或自订 dpi、质量、黑白。',
     vid:'输出 MP4（H.264）。大小是按码率估的，实际会有出入。处理速度看手机/电脑，大概是视频长度的几分之一到一倍。'};
   $('lvn').textContent=notes[K.kind];
   // near the limit: point to crop / pages / trim and open that panel
@@ -592,16 +630,31 @@ function renderLv(){
   $('go').disabled=busy||!e||!!e.none;
 }
 /* PDF fine-tuning */
-function syncPdfAdv(){$('pGray').checked=pGray;$('pL').value=PDF_LV[1].L;$('pQ1').value=Math.round(PDF_LV[1].q*100);$('pD2').value=PDF_LV[2].d;$('pQ2').value=Math.round(PDF_LV[2].q*100);$('pD3').value=PDF_LV[3].d;$('pQ3').value=Math.round(PDF_LV[3].q*100)}
-let advT=0;
+function syncPdfAdv(){const P=PDF_LV[4],m=P.mode;
+  for(const b of $('pMode').children)b.setAttribute('aria-pressed',b.dataset.m===m);
+  for(const g of $('pdfAdv').querySelectorAll('.seg[data-k]'))for(const b of g.children)b.setAttribute('aria-pressed',Math.abs(+b.dataset.v-P[g.dataset.k])<1e-6);
+  $('rL').hidden=m!=='img';$('rD').hidden=m!=='ras';$('rQ').hidden=$('rX').hidden=m==='tidy';$('rVec').hidden=m!=='img';
+  $('pVec').checked=!!P.vec;$('pGray').checked=!!P.gray;
+  $('pHint').textContent=m==='tidy'?'只重新整理档案，内容完全不变，通常小一点点。'
+    :m==='img'?'文字和表格线条照样清楚、可以选取，只把里面的照片 / 扫描图压小。“精简线条”把画线条的数字少几位小数，肉眼看不出。'
+    :'每页变成一张图：最小，但文字不能再选取、细线可能变淡。A4 打印 150 dpi 够用，看不清楚就选 200。'}
+let advT=0,advDirty=!!localStorage['cmp-pdf2'];
 function pdfAdvChanged(){
-  const v=(id,lo,hi,d)=>{const x=parseFloat($(id).value);return Number.isFinite(x)?Math.min(hi,Math.max(lo,x)):d};
-  pGray=$('pGray').checked;PDF_LV[1]={img:true,L:v('pL',300,6000,1700),q:v('pQ1',10,100,70)/100};
-  PDF_LV[2]={d:v('pD2',40,400,150),q:v('pQ2',10,100,72)/100};PDF_LV[3]={d:v('pD3',40,400,100),q:v('pQ3',10,100,50)/100};
-  savePdfOpt();clearTimeout(advT);advT=setTimeout(()=>{if(K&&K.kind==='pdf')estimate()},500);
+  advDirty=true;const P=PDF_LV[4];P.vec=$('pVec').checked;P.gray=$('pGray').checked;
+  savePdfOpt();syncPdfAdv();lv=4;picked=true;localStorage['cmp-lv']=4;
+  clearTimeout(advT);advT=setTimeout(()=>{if(K&&K.kind==='pdf')estimate()},300);
 }
-for(const id of['pGray','pL','pQ1','pD2','pQ2','pD3','pQ3'])$(id).addEventListener('input',pdfAdvChanged);
-$('pReset').onclick=()=>{PDF_LV=JSON.parse(JSON.stringify(PDF_DEF));pGray=false;syncPdfAdv();savePdfOpt();if(K&&K.kind==='pdf')estimate()};
+for(const id of['pGray','pVec'])$(id).addEventListener('input',pdfAdvChanged);
+$('pdfAdv').addEventListener('click',e=>{const b=e.target.closest('.seg[data-k] button');if(!b)return;PDF_LV[4][b.parentElement.dataset.k]=+b.dataset.v;pdfAdvChanged()});
+$('pMode').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;PDF_LV[4].mode=b.dataset.m;PDF_LV[4].img=b.dataset.m==='img';pdfAdvChanged()});
+// start from one of the presets; ask first when the current settings were changed by hand
+$('pFrom').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;const i=+b.dataset.p;
+  if(advDirty&&!confirm(`用“${LVN[i]}”的设定覆盖目前的进阶设定？`))return;
+  const P=PDF_LV[4];if(i===0){P.mode='tidy';P.img=false}else{P.mode='ras';P.img=false;P.d=PDF_DEF[i].d;P.q=PDF_DEF[i].q;P.gray=false}
+  if(![200,150,110,80].includes(P.d))P.d=150;
+  P.q=[.85,.7,.5].reduce((a,b)=>Math.abs(b-P.q)<Math.abs(a-P.q)?b:a);
+  syncPdfAdv();savePdfOpt();advDirty=false;lv=4;picked=true;localStorage['cmp-lv']=4;if(K&&K.kind==='pdf')estimate()});
+$('pReset').onclick=()=>{if(advDirty&&!confirm('把进阶设定回到预设？'))return;PDF_LV[4]=JSON.parse(JSON.stringify(PDF_DEF[4]));advDirty=false;localStorage.removeItem('cmp-pdf2');syncPdfAdv();if(K&&K.kind==='pdf')estimate()};
 syncPdfAdv();
 $('lv').addEventListener('click',ev=>{
   const b=ev.target.closest('button[data-i]');if(!b||busy)return;
@@ -637,7 +690,6 @@ function setupExtras(){
     const go=()=>{v.addEventListener('seeked',snap);v.currentTime=Math.min(.5,K.dur/2)};
     if(v.readyState>=1)go();else v.addEventListener('loadedmetadata',go,{once:true});
   }
-  $('pdfAdv').hidden=K.kind!=='pdf';
   if(K.kind==='pdf'&&K.n>1){$('xpages').hidden=false;buildPages()}
 }
 /* crop */
@@ -751,7 +803,7 @@ $('go').onclick=async()=>{
       }
       ext='mp4';
     }
-    showOut(blob,`${K.base}_${['low','medium','high','max'][i]}.${ext}`,i);
+    showOut(blob,`${K.base}_${TAGS[i]}.${ext}`,i);
     if(K.kind==='vid')estimate();  // sizes now use what this encoder really did
   }catch(err){
     const m=err&&(err.message||String(err));
@@ -895,7 +947,7 @@ async function compressOne(b,i){
   const f=b.f,kind=b.kind;if(!kind)throw Error('不支援这种档案');
   cleanup();crop=null;K={file:f,kind,size:f.size,base:(f.name.replace(/\.[^.]+$/,'')||'file').slice(0,80)};
   await ({img:loadImg,pdf:loadPdf,vid:loadVid})[kind](f);
-  const tag=['low','medium','high','max'][i];let blob,ext;
+  const tag=TAGS[i];let blob,ext;
   if(kind==='img'){blob=(await encImg(i)).blob;if(lim&&blob.size>lim)blob=await fitImg(i);ext=blob.type==='image/webp'?'webp':'jpg'}
   else if(kind==='pdf'){
     const idx=[...Array(K.n).keys()];let bytes;
@@ -980,10 +1032,11 @@ const drop=$('drop');
 for(const t of['dragenter','dragover'])document.addEventListener(t,e=>{e.preventDefault();drop.classList.add('over')});
 for(const t of['dragleave','drop'])document.addEventListener(t,e=>{e.preventDefault();if(t==='drop'||!e.relatedTarget)drop.classList.remove('over')});
 document.addEventListener('drop',e=>{const it=e.dataTransfer&&e.dataTransfer.items&&e.dataTransfer.items[0],f=e.dataTransfer&&e.dataTransfer.files[0];if(!f)return;
+  if(K&&!confirm(`换成“${f.name}”？目前的档案和设定会关掉。`)){e.preventDefault();return}
   if(e.dataTransfer.files.length>1){startBatch([...e.dataTransfer.files]);return}
   const hp=it&&it.getAsFileSystemHandle?it.getAsFileSystemHandle():null;
   if(hp)hp.then(h=>openFile(f,h&&h.kind==='file'?h:null),()=>openFile(f));else openFile(f)});
-document.addEventListener('paste',e=>{const it=[...(e.clipboardData&&e.clipboardData.items||[])].find(x=>x.kind==='file');if(!it)return;const f=it.getAsFile();if(f){e.preventDefault();openFile(f.name&&f.name!=='image.png'?f:new File([f],'paste.'+(f.type.split('/')[1]||'png'),{type:f.type}))}});
+document.addEventListener('paste',e=>{const it=[...(e.clipboardData&&e.clipboardData.items||[])].find(x=>x.kind==='file');if(!it)return;const f=it.getAsFile();if(f){e.preventDefault();if(K&&!confirm('换成刚贴上的图片？目前的档案会关掉。'))return;openFile(f.name&&f.name!=='image.png'?f:new File([f],'paste.'+(f.type.split('/')[1]||'png'),{type:f.type}))}});
 </script>
 </body>
 </html>
