@@ -70,6 +70,7 @@ details.fold>summary .fs{font-size:13px;color:var(--mut);font-weight:400}
     <label>第一期还款日<input type="date" id="start"></label>
     <label>利率 % flat（平息）<input type="number" id="flat" value="8.5" step="0.05" inputmode="decimal"></label>
     <label>等于 EIR %（实际年利率）<input type="number" id="eir" step="0.01" inputmode="decimal"></label>
+    <label>印花税 %（批准金额）<input type="number" id="sd" value="0.5" min="0" step="0.1" inputmode="decimal"></label>
   </div>
   <div class="grid" id="rbx" style="margin-top:10px">
     <label>准时还款回扣：总利息的 %<input type="number" id="rb" value="65" min="0" max="100" inputmode="decimal"></label>
@@ -211,7 +212,7 @@ details.fold>summary .fs{font-size:13px;color:var(--mut);font-weight:400}
   <p>回扣的条件、比率每年会改，申请前看银行的产品说明（PDS）。</p>
 </div>
 
-<p class="src">银行方案的数字来自 HLB Personal Financing-i 的产品说明（2023 年 1 月、2026 年）。HLB Islamic 费用表（2026 年 12 月查）：Agency fee 免、印花税为批准金额的 0.5%（这页没算进去）、提前结清通知费 N/A、迟还补偿（Ta’widh）为逾期月供每年 1%；导致贷款终止或上法庭的违约，按欠款（本金加应计利润）每年 1%。月供按 RM5 进位；回扣平均分到有回扣的那几期；后段自付变少是按 2023 年的实际还款表推算的情境，不是银行承诺。提前结清：平息用 Rule of 78，递减本金还剩下的本金。迟还罚款按每日单利算，不计复利和其他费用。一切以银行结单为准。</p>
+<p class="src">银行方案的数字来自 HLB Personal Financing-i 的产品说明（2023 年 1 月、2026 年）。HLB Islamic 费用表（2026 年 12 月查）：Agency fee 免、印花税为批准金额的 0.5%（已算进实付金额和 EIR，可改）、提前结清通知费 N/A、迟还补偿（Ta’widh）为逾期月供每年 1%；导致贷款终止或上法庭的违约，按欠款（本金加应计利润）每年 1%。月供按 RM5 进位；回扣平均分到有回扣的那几期；后段自付变少是按 2023 年的实际还款表推算的情境，不是银行承诺。提前结清：平息用 Rule of 78，递减本金还剩下的本金。迟还罚款按每日单利算，不计复利和其他费用。一切以银行结单为准。</p>
 </main>
 
 <script>
@@ -239,6 +240,9 @@ function irr(P,pays){ // monthly rate that discounts the payments to P
   let lo=sum>=P?0:-.99,hi=sum>=P?1:0;while(pv(hi)>P&&hi<1e3)hi*=2;
   for(let i=0;i<100;i++){const m=(lo+hi)/2;if(pv(m)>P)lo=m;else hi=m}return(lo+hi)/2;
 }
+const duty=P=>P*Math.max(0,num('sd',0))/100;
+// EIR of an even-instalment loan when the stamp duty is paid out of the money received
+const evenEir=(P,total,n)=>annual(irr(P-duty(P),Array(n).fill(total/n)));
 const flatToEir=(f,n)=>annual(irr(1,Array(n).fill((1+f/100*n/12)/n)));
 function eirToFlat(e,n){const r=monthly(e);if(Math.abs(r)<1e-12)return 0;const pmt=r/(-Math.expm1(-n*Math.log1p(r)));return Math.max(0,(pmt*n-1)/(n/12)*100)}
 
@@ -311,10 +315,10 @@ function calc(){
   $('o-mlab').textContent=C.kind==='hlb'&&hasRb?'每月自己付（头几年）':'每月供';
   $('o-m').textContent=rm(maxC);
   $('o-rb').textContent=hasRb?'− '+rm(L.rb):'–';$('o-rbk').hidden=!hasRb;
-  const eNet=annual(irr(L.P,R.map(r=>r.cash))),eGross=C.kind==='reducing'?annual(irr(L.P,R.map(r=>r.g))):flatToEir(C.flat,C.n);
+  const D=duty(L.P),eNet=annual(irr(L.P-D,R.map(r=>r.cash))),eGross=C.kind==='reducing'?annual(irr(L.P-D,R.map(r=>r.g))):evenEir(L.P,L.total,C.n);
   // the bank's numbers next to what is really paid with every instalment on time
   const yrs=C.n/12,fG=L.profit/L.P/yrs*100,fN=(L.profit-L.rb)/L.P/yrs*100;$('c-h2').hidden=!hasRb;
-  $('cmp').innerHTML=[['利息',rm0(L.profit),rm0(L.profit-L.rb)],['等于 flat',pct3(fG),pct3(fN)],['实际年利率 EIR',pct3(eGross),pct3(eNet)],['自己付的总额',rm0(L.total),rm0(L.cash)]]
+  $('cmp').innerHTML=[['利息',rm0(L.profit),rm0(L.profit-L.rb)],['等于 flat',pct3(fG),pct3(fN)],['实际年利率 EIR',pct3(eGross),pct3(eNet)],...(D?[['印花税（一开始付）',rm0(D),rm0(D)]]:[]),['自己付的总额'+(D?'（含印花税）':''),rm0(L.total+D),rm0(L.cash+D)]]
     .map(([k,a,b])=>`<tr><td>${k}</td><td>${a}</td>${hasRb?`<td class="g">${b}</td>`:''}</tr>`).join('');
   const T=L.P+L.profit;$('o-bar').innerHTML=`<i style="flex:${L.P};background:var(--c-p)"></i><i style="flex:${L.profit-L.rb};background:var(--c-i)"></i>`+(hasRb?`<i style="flex:${L.rb};background:var(--c-n)"></i>`:'');
   $('o-lgrb').hidden=!hasRb;
@@ -416,7 +420,7 @@ function late(re){
   LT={on,m,extra:R.map(r=>lostFor(r)+(r.n===m&&on?fee:0)),lost:R.map(r=>lostFor(r))};if($('showLate').checked)chart();
   const cash=R.map(r=>r.cash+lostFor(r));cash[m-1]+=fee;
   $('l-extra').textContent=rm(extra);$('l-lost').textContent=lost?rm(lost)+`（${R.filter(r=>lostFor(r)>0).length} 期）`:'–';$('l-lostk').hidden=!L.rb;$('lRuleL').hidden=!L.rb;
-  $('l-fee').textContent=rm(fee);$('l-eir').textContent=pct(annual(irr(L.P,cash)));
+  $('l-fee').textContent=rm(fee);$('l-eir').textContent=pct(annual(irr(L.P-duty(L.P),cash)));
   $('l-basis').textContent=(L.rb?`一次迟还，回扣通常就停了（按银行条款）：少拿的回扣要自己补，这才是大头。`:'')+`罚款 = 迟还金额 × ${rate}% ÷ 365 × ${inT} 天`+(days>inT?`（只算到贷款到期那天，之后的不计）`:'')+`。不含律师信、追讨等其他费用。`;
 }
 let sF='up';
@@ -451,7 +455,7 @@ function metrics(p){
   const span=cb.length?`<br><span style="font-size:12px;font-weight:400;color:var(--mut)">第 ${cb[0].n}–${cb[cb.length-1].n} 期</span>`:'';
   const lastN=[...R].reverse().find(x=>x.cash>0).n;
   return{b,aflat:(b.profit-b.rb)/b.P/(lastN/12)*100,first:R[0].cash,during,cbm,span,gflat:b.profit/b.P/(c.n/12)*100,net:b.profit-b.rb,nflat:(b.profit-b.rb)/b.P/(c.n/12)*100,
-    geir:c.kind==='reducing'?annual(irr(b.P,R.map(r=>r.g))):flatToEir(c.flat,c.n),neir:annual(irr(b.P,R.map(r=>r.cash))),last:[...R].reverse().find(r=>r.cash>0).n};
+    sd:duty(b.P),geir:c.kind==='reducing'?annual(irr(b.P-duty(b.P),R.map(r=>r.g))):evenEir(b.P,b.total,c.n),neir:annual(irr(b.P-duty(b.P),R.map(r=>r.cash))),last:[...R].reverse().find(r=>r.cash>0).n};
 }
 function renderCmp(){
   saveP();$('uAmt').checked=U.amt;$('uN').checked=U.n;
@@ -469,7 +473,7 @@ function cmpOut(){
   const same=ok.length===res.length&&ok.every(r=>r.p.amt===ok[0].p.amt&&r.p.n===ok[0].p.n),minNet=Math.min(...ok.map(r=>r.net)),minE=Math.min(...ok.map(r=>r.neir));
   const rows=[['#每月'],['月供（标准）',r=>rm(r.first)],['回扣期间自己付',r=>r.during+r.span],['每月回扣',r=>r.cbm],
     ['#整笔贷款'],['总金额<br><small class="sl">本金 + 银行利息</small>',r=>rm(r.b.total)],['银行利息',r=>rm(r.b.profit)],['回扣',r=>r.b.rb?'− '+rm(r.b.rb):'–'],
-    ['实际利息<br><small class="sl">银行利息 − 回扣</small>',r=>rm(r.net),'net'],['实付金额<br><small class="sl"><i>若没迟还</i></small>',r=>rm(r.b.cash),'net'],
+    ['实际利息<br><small class="sl">银行利息 − 回扣</small>',r=>rm(r.net),'net'],['印花税<br><small class="sl">批准金额的 %，一开始付</small>',r=>r.sd?rm(r.sd):'–'],['实付金额<br><small class="sl"><i>若没迟还</i>，含印花税</small>',r=>rm(r.b.cash+r.sd),'net'],
     ['#利率（每年 p.a.）<button type="button" class="msnav-i" data-info="i-rates" data-title="EIR 和 Flat 怎么算？" aria-label="EIR 和 Flat 怎么算？">i</button>'],['没回扣',r=>rate2(r.geir,r.gflat)],['有回扣（符合条款）<button type="button" class="msnav-i" data-info="i-terms" data-title="拿回扣要符合什么条款？" aria-label="拿回扣要符合什么条款？">i</button>',r=>rate2(r.neir,r.nflat),'eir'],
     ['平均 Flat（按实际还款期）<br><small class="sl">实际利息 ÷ 本金 ÷ 真正借钱的年数</small>',r=>r.b.rb?`<span class="rt"><i>Flat</i>${pct3(r.aflat)}</span><br><small class="sl">${r.last} 期 = ${(r.last/12).toFixed(2)} 年</small>`:'–'],
     ['#'],['第几期还完',r=>r.last+' / '+r.p.n]];
@@ -502,6 +506,7 @@ $('cReset').addEventListener('click',()=>{localStorage.removeItem(PK);U.amt=U.n=
 $('preset').addEventListener('change',()=>{const v=$('preset').value;if(!v)return;const [f,rb,a,b]=v.split('|');$('kind').value='hlb';
   if(num('n',60)>60||num('n',60)<24)$('n').value=60;$('flat').value=f;$('rb').value=rb;$('rb1').value=a;$('rb2').value=b;syncEir('flat');calc()});
 $('pay').addEventListener('input',()=>calc());
+$('sd').addEventListener('input',()=>calc());
 $('kind').addEventListener('change',()=>{if($('kind').value!=='hlb')$('preset').value='';calc()});
 $('flat').addEventListener('input',()=>{$('preset').value='';syncEir('flat');calc()});
 $('eir').addEventListener('input',()=>{$('preset').value='';syncEir('eir');calc()});
