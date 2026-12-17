@@ -515,8 +515,8 @@ $('cEd').addEventListener('click',e=>{const d=e.target.closest('[data-del]'),u=e
 /* the comparison as a picture (drawn from the table's text, so it works on any phone) or printed alone */
 function cmpPicture(){
   const tb=$('cRes').querySelector('table');if(!tb)return;
-  const rows=[...tb.rows].map(tr=>({grp:tr.classList.contains('grp'),head:!!tr.closest('thead'),cells:[...tr.cells].map(td=>{const c=td.cloneNode(true);c.querySelectorAll('.msnav-i,button').forEach(x=>x.remove());
-    return{t:c.innerText.replace(/\s*\n\s*/g,'\n').trim(),best:td.classList.contains('best'),span:td.colSpan}})}));
+  const rows=[...tb.rows].map(tr=>({grp:tr.classList.contains('grp'),head:!!tr.closest('thead'),cells:[...tr.cells].map(td=>{const c=td.cloneNode(true);c.querySelectorAll('.msnav-i,button').forEach(x=>x.remove());c.querySelectorAll('.rt i').forEach(x=>x.textContent+=' ');c.querySelectorAll('br').forEach(x=>x.replaceWith('\n'));
+    return{t:c.textContent.replace(/[ \t]*\n[ \t]*/g,'\n').replace(/\n+/g,'\n').trim(),best:td.classList.contains('best'),span:td.colSpan}})}));
   const S=2,c0=190,cw=190,n=Math.max(...rows.map(r=>r.cells.length)),W=c0+cw*(n-1)+24,lh=19,pad=8,font='-apple-system,"PingFang SC","Noto Sans SC",sans-serif';
   const cv=document.createElement('canvas'),x=cv.getContext('2d');
   const heights=rows.map(r=>r.grp?26:Math.max(...r.cells.map(c=>c.t.split('\n').length))*lh+pad*2);
