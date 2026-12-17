@@ -27,6 +27,7 @@ tr.past td{color:var(--mut)}tr.nx td{font-weight:700;background:color-mix(in srg
 .pl .grid{grid-template-columns:repeat(2,1fr);gap:6px 8px}.pl input,.pl select{background:var(--pan);padding:7px 9px;min-height:40px}.pl label{font-size:13px}
 #cRes thead th{color:var(--ink);font-weight:700;font-size:15px;border-bottom:2px solid var(--ink)}
 #cRes tr.grp td{background:var(--bg);color:var(--mut);font-size:12px;font-weight:600;letter-spacing:.05em;padding:4px 6px;position:static}
+#cRes .sl{font-size:12px;font-weight:400;color:var(--mut)}#cRes td.best .sl{color:var(--good)}
 #cRes .rt{white-space:nowrap}#cRes .rt i{font-style:normal;font-size:11px;font-weight:600;color:var(--mut);border:1px solid var(--line);border-radius:5px;padding:0 4px;margin-right:6px;display:inline-block;min-width:34px;text-align:center}
 #cRes td.best .rt i{color:var(--good);border-color:var(--good)}
 #cRes td.best{color:var(--good);font-weight:700}
@@ -460,7 +461,8 @@ function cmpOut(){
   const res=P.map(p=>{try{return{p,...metrics(p)}}catch(e){return{p,err:e.message}}}),ok=res.filter(r=>!r.err);
   const same=ok.length===res.length&&ok.every(r=>r.p.amt===ok[0].p.amt&&r.p.n===ok[0].p.n),minNet=Math.min(...ok.map(r=>r.net)),minE=Math.min(...ok.map(r=>r.neir));
   const rows=[['#每月'],['月供（标准）',r=>rm(r.first)],['回扣期间自己付',r=>r.during+r.span],['每月回扣',r=>r.cbm],
-    ['#整笔贷款'],['回扣共',r=>rm(r.b.rb)],['银行定的利息',r=>rm(r.b.profit)],['实际利息',r=>rm(r.net),'net'],['自己付的总额',r=>rm(r.b.cash)],
+    ['#整笔贷款'],['总金额<br><small class="sl">本金 + 银行利息</small>',r=>rm(r.b.total)],['银行利息',r=>rm(r.b.profit)],['回扣',r=>r.b.rb?'− '+rm(r.b.rb):'–'],
+    ['实付金额<br><small class="sl"><i>若没迟还</i></small>',r=>`${rm(r.b.cash)}<br><small class="sl">实际利息 ${rm(r.net)}（银行利息 − 回扣）</small>`,'net'],
     ['#利率（每年）'],['没回扣',r=>rate2(r.geir,r.gflat)],['有回扣（符合条款）<button type="button" class="msnav-i" data-info="i-terms" data-title="拿回扣要符合什么条款？" aria-label="拿回扣要符合什么条款？">i</button>',r=>rate2(r.neir,r.nflat),'eir'],
     ['#'],['第几期还完',r=>r.last+' / '+r.p.n]];
   // EIR and flat side by side, each with a small tag
