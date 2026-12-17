@@ -156,7 +156,7 @@ async function soundOn(quiet){
 }
 function err(m){const x=$('err');x.textContent=m;x.hidden=false}
 function status(m){info.textContent=m;info.classList.remove('off');clearTimeout(hide);hide=setTimeout(()=>{info.classList.add('off')},5000)}
-function showInfo(){const t=vs&&vs.getVideoTracks()[0];if(!t)return;const s=t.getSettings(),d=devicePixelRatio||1;info.textContent=`采集卡 ${v.videoWidth||s.width}×${v.videoHeight||s.height}${s.frameRate?' · '+Math.round(s.frameRate)+' fps':''} · 屏幕 ${Math.round(Math.max(screen.width,screen.height)*d)}×${Math.round(Math.min(screen.width,screen.height)*d)}`}
+function showInfo(){const t=vs&&vs.getVideoTracks()[0];if(!t)return;const s=t.getSettings(),d=devicePixelRatio||1;let cap='';try{const c=t.getCapabilities&&t.getCapabilities();if(c&&c.width&&c.height)cap=` · 卡最高 ${c.width.max}×${c.height.max}`}catch(_){}info.textContent=`采集卡 ${v.videoWidth||s.width}×${v.videoHeight||s.height}${s.frameRate?' · '+Math.round(s.frameRate)+' fps':''} · 屏幕 ${Math.round(Math.max(screen.width,screen.height)*d)}×${Math.round(Math.min(screen.width,screen.height)*d)}${cap}`}
 v.addEventListener('resize',showInfo);
 
 async function wake(){try{if('wakeLock'in navigator&&!lock){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>lock=null)}}catch(_){}}
