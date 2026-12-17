@@ -79,6 +79,7 @@ details.fold>summary .fs{font-size:13px;color:var(--mut);font-weight:400}
     <label>印花税 %（批准金额）<input type="number" id="sd" value="0.5" min="0" step="0.1" inputmode="decimal"></label>
     <label>印花税怎么付<select id="sdm"><option value="deduct">从贷款里扣（拿到的钱少一点）</option><option value="own">自己另外付</option><option value="add">加进贷款一起借</option></select></label>
   </div>
+  <label class="chk" id="hasRbL" style="margin-top:12px;font-size:15px"><input type="checkbox" id="hasRb" checked>有准时还款回扣（cashback / rebate）</label>
   <div class="grid" id="rbx" style="margin-top:10px">
     <label>准时还款回扣：总利息的 %<input type="number" id="rb" value="65" min="0" max="100" inputmode="decimal"></label>
     <label>回扣从第几期开始<input type="number" id="rb1" value="14" min="1" inputmode="numeric"></label>
@@ -300,7 +301,7 @@ function build(c){
 let L=null,C=null,LT={on:false,extra:[],lost:[]},cMode='m';
 const sdAdd=()=>$('sdm').value==='add'&&num('sd',0)>0&&num('sd',0)<100;
 const approved=a=>sdAdd()?Math.round(a/(1-num('sd',0)/100)*100)/100:a;
-function cfg(){return{pay:$('pay').value,kind:$('kind').value,amt:approved(num('amt',0)),n:Math.round(num('n',0)),start:$('start').value||monthShift(today(),1),flat:num('flat',0),rb:num('rb',0),rb1:Math.max(1,Math.round(num('rb1',1))),rb2:Math.max(0,Math.round(num('rb2',0)))}}
+function cfg(){return{pay:$('pay').value,kind:$('kind').value,amt:approved(num('amt',0)),n:Math.round(num('n',0)),start:$('start').value||monthShift(today(),1),flat:num('flat',0),rb:$('hasRb').checked&&$('kind').value!=='reducing'?num('rb',0):0,rb1:Math.max(1,Math.round(num('rb1',1))),rb2:Math.max(0,Math.round(num('rb2',0)))}}
 function syncEir(from){
   const n=Math.round(num('n',0));if(!(n>0))return;
   if(from==='eir'){const f=eirToFlat(num('eir',0),n);if(Number.isFinite(f))$('flat').value=+f.toFixed(4)}
@@ -308,9 +309,9 @@ function syncEir(from){
 }
 function showKind(){
   const k=$('kind').value,rbOn=k!=='reducing';
-  $('rbx').hidden=!rbOn;$('presetL').hidden=k!=='hlb';
+  $('hasRbL').hidden=!rbOn;$('rbx').hidden=!rbOn||!$('hasRb').checked;$('presetL').hidden=k!=='hlb';
   $('kindNote').textContent=k==='hlb'?'月供按 RM5 进位；回扣平均分到“回扣开始”到“最后几期之前”那几期，只要每期准时还。'
-    :k==='flat'?'利息 = 贷款额 × 利率 × 年数，平均分到每个月。没有回扣就把回扣 % 填 0。'
+    :k==='flat'?'利息 = 贷款额 × 利率 × 年数，平均分到每个月。'
     :'月供固定，利息按每月还剩的本金算（EIR 就是实际利率）。没有回扣。';
 }
 
@@ -543,10 +544,10 @@ $('cCur').addEventListener('click',()=>{const c=cfg();P.push({name:'现在这个
 $('cReset').addEventListener('click',()=>{localStorage.removeItem(PK);U.amt=U.n=true;P=[planDef('HLB 2023',{flat:9,rb:60,rb1:13,rb2:6}),planDef('HLB 2026',{})];renderCmp()});
 
 /* ---------- wiring ---------- */
-$('preset').addEventListener('change',()=>{const v=$('preset').value;if(!v)return;const [f,rb,a,b]=v.split('|');$('kind').value='hlb';
+$('preset').addEventListener('change',()=>{const v=$('preset').value;if(!v)return;$('hasRb').checked=true;const [f,rb,a,b]=v.split('|');$('kind').value='hlb';
   if(num('n',60)>60||num('n',60)<24)$('n').value=60;$('flat').value=f;$('rb').value=rb;$('rb1').value=a;$('rb2').value=b;syncEir('flat');calc()});
 $('pay').addEventListener('input',()=>calc());
-$('sd').addEventListener('input',()=>calc());$('sdm').addEventListener('input',()=>calc());
+$('sd').addEventListener('input',()=>calc());$('hasRb').addEventListener('change',()=>calc());$('sdm').addEventListener('input',()=>calc());
 $('kind').addEventListener('change',()=>{if($('kind').value!=='hlb')$('preset').value='';calc()});
 $('flat').addEventListener('input',()=>{$('preset').value='';syncEir('flat');calc()});
 $('eir').addEventListener('input',()=>{$('preset').value='';syncEir('eir');calc()});
