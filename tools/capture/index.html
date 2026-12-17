@@ -14,54 +14,66 @@
 html,body{width:100%;height:100%;background:#000;color:#eee;overflow:hidden;font:15px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC",sans-serif;-webkit-tap-highlight-color:transparent}
 video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000;touch-action:none;transform-origin:0 0;transition:opacity .4s}
 video.dim{opacity:0}
-#start{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;background:#000;z-index:2;transition:opacity .35s,transform .35s}
+svg.i{width:16px;height:16px;vertical-align:-3px;flex:none}
+#start{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;background:#000;z-index:2;transition:opacity .35s,transform .35s;overflow:auto}
 #start.leave{opacity:0;transform:scale(.97);pointer-events:none}
 #start.wait #go{opacity:.6}
-#start .box{max-width:460px;display:grid;gap:14px;justify-items:center}
+#start .box{max-width:480px;display:grid;gap:14px;justify-items:center}
 #start h1{font-size:24px}
 #start p{color:#aaa;font-size:14px}
 #start ol{text-align:left;color:#bbb;font-size:14px;padding-left:20px;display:grid;gap:4px}
 #start a{color:#aaa}
+#lang0{position:fixed;top:calc(12px + env(safe-area-inset-top));right:14px;font:inherit;font-size:13px;color:#ccc;background:rgba(255,255,255,.1);border:0;border-radius:999px;padding:6px 12px;cursor:pointer;z-index:3}
 #go{font:inherit;font-size:17px;font-weight:600;color:#fff;background:#c8371e;border:0;border-radius:999px;padding:12px 26px;cursor:pointer}
 #err{color:#ff8a75;font-size:14px}
-#bar{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:calc(100vw - 24px);
+#nosup{background:rgba(240,180,108,.12);border:1px solid rgba(240,180,108,.5);border-radius:12px;padding:12px 14px;color:#f0c890;font-size:14px;text-align:left;display:grid;gap:10px}
+#tryany{justify-self:start;font:inherit;font-size:14px;color:#fff;background:rgba(255,255,255,.14);border:0;border-radius:999px;padding:7px 14px;cursor:pointer}
+#bar{position:fixed;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;max-width:calc(100vw - 24px);
   background:rgba(25,25,25,.78);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);padding:8px 10px;border-radius:24px;transition:opacity .3s;z-index:5}
 #bar.off{opacity:0;pointer-events:none}
 #bar.one{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
 #bar.one::-webkit-scrollbar{display:none}
 #bar.one>*{flex:none}
-#bar #drag{cursor:grab;touch-action:none;padding:7px 8px;background:none;font-size:16px}
-#bar #pin[aria-pressed=false]{opacity:.45}
-#bar #fs[aria-pressed=true]{background:rgba(255,255,255,.32);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.7)}
 #bar.vert{flex-direction:column;flex-wrap:nowrap;max-width:none;max-height:calc(100vh - 24px);overflow:auto}
 #bar.vert select{max-width:170px}
 #bar.gap{background:rgba(40,40,40,.6)}
-#zr{position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top));z-index:5;font:inherit;font-size:14px;color:#fff;background:rgba(200,55,30,.9);border:0;border-radius:999px;padding:7px 14px;cursor:pointer}
-#bar button,#bar select{font:inherit;font-size:14px;color:#fff;background:rgba(255,255,255,.14);border:0;border-radius:16px;padding:7px 12px;min-height:34px;cursor:pointer}
+#bar button,#bar select{font:inherit;font-size:14px;color:#fff;background:rgba(255,255,255,.14);border:0;border-radius:16px;padding:7px 12px;min-height:34px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+#bar select{max-width:200px;-webkit-appearance:none;appearance:none}
+#bar button:active{background:rgba(255,255,255,.32)}
+#bar #drag{cursor:grab;touch-action:none;padding:7px 8px;background:none;font-size:16px}
 #bar .grp{display:inline-flex;background:rgba(255,255,255,.08);border-radius:16px;padding:2px;gap:2px}
 #bar .grp button{background:none;min-height:30px;padding:5px 10px;border-radius:14px}
 #bar .grp button[aria-pressed=true]{background:rgba(255,255,255,.28);font-weight:600}
 #bar.vert .grp{flex-direction:column}
-#bar select{max-width:200px;-webkit-appearance:none;appearance:none}
-#bar button:active{background:rgba(255,255,255,.32)}
-#info{position:fixed;top:calc(10px + env(safe-area-inset-top));left:12px;font-size:12px;color:#ccc;background:rgba(0,0,0,.55);padding:3px 8px;border-radius:8px;transition:opacity .3s;z-index:5}
+#bar #fs[aria-pressed=true],#bar #snd.on{background:rgba(255,255,255,.32);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.7)}
+#bar #snd.busy{opacity:.6}
+#rec.on{background:#c81e1e!important}
+#zr{position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top));z-index:5;font:inherit;font-size:14px;color:#fff;background:rgba(200,55,30,.9);border:0;border-radius:999px;padding:7px 14px;cursor:pointer}
+#info{position:fixed;top:calc(10px + env(safe-area-inset-top));left:12px;max-width:calc(100vw - 24px);font-size:12px;color:#ddd;background:rgba(0,0,0,.6);padding:3px 8px;border-radius:8px;transition:opacity .3s;z-index:5}
 #info.off{opacity:0}
+#info.msg{font-size:14px;color:#fff;background:rgba(200,55,30,.9);padding:6px 12px}
 #recd{position:fixed;top:calc(10px + env(safe-area-inset-top));right:12px;font-size:13px;font-weight:600;color:#fff;background:rgba(200,30,30,.85);padding:3px 10px;border-radius:8px;z-index:5;font-variant-numeric:tabular-nums}
-#rec.on{background:#c81e1e}
-#tip{position:fixed;left:50%;top:calc(44px + env(safe-area-inset-top));transform:translateX(-50%);width:min(520px,calc(100vw - 24px));background:rgba(25,25,25,.92);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#eee;border-radius:16px;padding:14px 16px;font-size:14px;z-index:6;display:grid;gap:10px}
-#tip b{color:#fff}#tip .tb{display:flex;justify-content:flex-end}
-#tip button{font:inherit;font-size:14px;color:#fff;background:#c8371e;border:0;border-radius:999px;padding:7px 16px;cursor:pointer}
+.sheet{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;background:rgba(25,25,25,.96);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-radius:16px;padding:14px 16px;z-index:7;display:grid;gap:10px;font-size:14px}
+.sheet .pt{font-weight:600;font-size:15px}
+.sheet .tb{display:flex;justify-content:flex-end;gap:8px}
+.sheet button{font:inherit;font-size:14px;color:#fff;background:rgba(255,255,255,.14);border:0;border-radius:12px;padding:9px 12px;text-align:left;cursor:pointer}
+.sheet .tb button{background:none;color:#aaa}
+.sheet .tb button.ok{background:#c8371e;color:#fff;border-radius:999px;padding:7px 16px}
+.sheet .note{color:#f0b46c;font-size:13px}
+.sheet .row{display:grid;gap:6px}
+.sheet .row>span{color:#aaa;font-size:13px}
+.sheet .seg{display:flex;flex-wrap:wrap;gap:4px;background:rgba(255,255,255,.06);border-radius:12px;padding:3px}
+.sheet .seg button{flex:1;text-align:center;background:none;padding:7px 8px;border-radius:9px;min-width:56px}
+.sheet .seg button[aria-pressed=true]{background:rgba(255,255,255,.26);font-weight:600}
+#tip{top:calc(44px + env(safe-area-inset-top));transform:translateX(-50%)}
+#tip b{color:#fff}
 .ov{position:fixed;z-index:3;border-radius:14px;overflow:hidden;background:#111;box-shadow:0 4px 18px rgba(0,0,0,.5);touch-action:none;cursor:grab}
 .ov.round{border-radius:50%}
 .ov video{position:static;width:100%;height:100%;object-fit:cover;pointer-events:none}
-.ov .x{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:14px;line-height:1;cursor:pointer;opacity:0;transition:opacity .2s}
-.ov .sh{position:absolute;top:6px;left:6px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:13px;line-height:1;cursor:pointer;opacity:0;transition:opacity .2s}
+.ov .x,.ov .sh{position:absolute;top:6px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:14px;line-height:1;cursor:pointer;opacity:0;transition:opacity .2s}
+.ov .x{right:6px}.ov .sh{left:6px;font-size:13px}
 .ov.act .x,.ov.act .sh{opacity:1}
 .ov.round .x{top:14%;right:14%}.ov.round .sh{top:14%;left:14%}
-#pick{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,calc(100vw - 24px));background:rgba(25,25,25,.95);border-radius:16px;padding:14px 16px;z-index:7;display:grid;gap:8px}
-#pick .pt{font-weight:600}#pick .tb{display:flex;justify-content:flex-end}
-#pick button{font:inherit;font-size:14px;color:#fff;background:rgba(255,255,255,.14);border:0;border-radius:12px;padding:9px 12px;text-align:left;cursor:pointer}
-#pick #pickx{background:none;color:#aaa}
 #more{position:fixed;right:calc(12px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));width:40px;height:40px;border-radius:50%;border:0;font-size:22px;line-height:1;color:#fff;background:rgba(40,40,40,.45);opacity:.35;z-index:4;cursor:pointer}
 [hidden]{display:none!important}
 </style>
@@ -70,94 +82,183 @@ video.dim{opacity:0}
 <video id="v" class="dim" autoplay playsinline></video>
 
 <div id="start">
+  <button id="lang0" type="button"></button>
   <div class="box">
-    <h1>采集卡屏幕</h1>
-    <p>把 iPad / 手机 / 电脑当成 HDMI 显示器：接上 USB 采集卡，就能看 Switch、相机、另一台电脑的画面和声音。画面只在你的设备上，不会上传。</p>
+    <h1 data-t="title"></h1>
+    <p data-t="intro"></p>
     <ol>
-      <li>HDMI 线接到采集卡，采集卡插进 iPad 的 USB-C（iPadOS 17 以上）。</li>
-      <li>按下面的按钮。浏览器会问能不能用“相机”：采集卡在系统里就是一个相机，所以要允许；这页只会打开采集卡，不会开 iPad 自己的镜头。</li>
-      <li>连上后<b>点一下画面</b>就会叫出选项（右下角的 ⋯ 也可以），3 秒后自动藏起来。</li>
-      <li>电脑上有两个以上镜头时，会多一个“➕ 加镜头”，把镜头或别的采集卡叠在上面（拖动移位、两指缩放、◯ 换圆形 / 长方形），录影会一起录进去。手机和 iPad 一次只能开一个镜头，所以没有这个按钮。</li>
-      <li>两指捏合放大缩小，放大后一指拖动看别的地方；点两下或按上面的“🔍 恢复”回到原大小。</li>
-      <li>画面有黑边时，选项会放在黑边上、不会挡画面；“⇄”换到上下左右，按住 ⠿ 可以拖到任何地方；📌 让它一直显示；▤ / ▭ 换多行或单行。</li>
-      <li>要听声音时才按“🔇 静音”打开声音，浏览器会再问“麦克风”；只会用采集卡的声音，找不到就保持静音，不会用 iPad 的麦克风。</li>
+      <li data-t="s1"></li>
+      <li data-t="s2"></li>
+      <li data-t="s3"></li>
+      <li data-t="s4"></li>
+      <li data-t="s5"></li>
+      <li data-t="s6"></li>
+      <li data-t="s7"></li>
     </ol>
-    <div id="nosup" hidden style="background:rgba(240,180,108,.12);border:1px solid rgba(240,180,108,.5);border-radius:12px;padding:12px 14px;color:#f0c890;font-size:14px;text-align:left;display:grid;gap:10px">
-      <div id="nosupt"></div>
-      <button id="tryany" type="button" style="justify-self:start;font:inherit;font-size:14px;color:#fff;background:rgba(255,255,255,.14);border:0;border-radius:999px;padding:7px 14px;cursor:pointer">还是试一试</button>
-    </div>
-    <button id="go" type="button">连接采集卡</button>
-    <p>想要真正全屏、没有网址列：在 Safari 按分享 → <b>加入主画面</b>，之后从主画面的图示打开。画面有黑边时：iPad Pro 13 吋是 4:3、11 吋接近 3:2，大部分采集卡默认 16:9。连上后会自动查这张卡支援哪些分辨率，选最贴近这块屏幕的，再告诉你电脑那边要设成多少。</p>
+    <div id="nosup" hidden><div id="nosupt"></div><button id="tryany" type="button" data-t="tryAny"></button></div>
+    <button id="go" type="button" data-t="connect"></button>
+    <p data-t="foot"></p>
     <div id="err" hidden></div>
-    <a href="/tools/">← 所有小工具</a>
+    <a href="/tools/" data-t="back"></a>
   </div>
 </div>
 
 <div id="info" class="off"></div>
 <div id="recd" hidden></div>
-<button id="more" type="button" hidden aria-label="选项">⋯</button>
+<button id="more" type="button" hidden aria-label="⋯">⋯</button>
 <div id="ovs"></div>
-<div id="pick" hidden><div class="pt">加哪个镜头 / 画面？</div><div id="pickl"></div><div class="tb"><button id="pickx" type="button">取消</button></div></div>
-<div id="tip" hidden><div id="tipt"></div><div class="tb"><button id="tipok" type="button">知道了</button></div></div>
+<div id="pick" class="sheet" hidden><div class="pt" id="pickt"></div><div id="pickl" style="display:grid;gap:6px"></div><div class="tb"><button id="pickx" type="button" data-t="cancel"></button></div></div>
+<div id="tip" class="sheet" hidden><div id="tipt"></div><div class="tb"><button id="tipok" class="ok" type="button" data-t="gotIt"></button></div></div>
+<div id="menu" class="sheet" hidden>
+  <div class="pt" data-t="settings"></div>
+  <div class="row"><span data-t="where"></span><div class="seg" id="m-pos"></div></div>
+  <div class="row"><span data-t="show"></span><div class="seg" id="m-pin"><button type="button" data-v="0" data-t="autoHide"></button><button type="button" data-v="1" data-t="always"></button></div></div>
+  <div class="row"><span data-t="layout"></span><div class="seg" id="m-one"><button type="button" data-v="0" data-t="wrap"></button><button type="button" data-v="1" data-t="oneLine"></button></div></div>
+  <div class="row"><span>语言 / Language</span><div class="seg" id="m-lang"><button type="button" data-v="zh">中文</button><button type="button" data-v="en">English</button></div></div>
+  <div class="tb"><button id="menux" class="ok" type="button" data-t="done"></button></div>
+</div>
 <button id="zr" type="button" hidden></button>
 <div id="bar" hidden>
-  <button id="drag" type="button" title="按住拖动，移到哪里都可以" aria-label="拖动控制区">⠿</button>
-  <select id="cam" aria-label="画面来源"></select>
-  <select id="mic" aria-label="声音来源"></select>
-  <select id="res" aria-label="解析度"></select>
-  <span id="fit" class="grp" role="group" aria-label="画面怎么放"><button type="button" data-f="0">完整</button><button type="button" data-f="1">裁切填满</button><button type="button" data-f="2">拉伸</button></span>
+  <button id="drag" type="button">⠿</button>
+  <select id="cam"></select>
+  <select id="mic"></select>
+  <select id="res"></select>
+  <span id="fit" class="grp" role="group">
+    <button type="button" data-f="0"><svg class="i" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="3" width="16" height="14" rx="2"/><rect x="2.8" y="6.5" width="14.4" height="7" fill="currentColor" stroke="none"/></svg><span data-t="fit0"></span></button>
+    <button type="button" data-f="1"><svg class="i" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="5" width="12" height="10" rx="1.5" fill="currentColor" stroke="none"/><path d="M2 7V3h4M18 7V3h-4M2 13v4h4M18 13v4h-4"/></svg><span data-t="fit1"></span></button>
+    <button type="button" data-f="2"><svg class="i" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="2" y="3" width="16" height="14" rx="2"/><path d="M5.5 10h9M5.5 10l2-2M5.5 10l2 2M14.5 10l-2-2M14.5 10l-2 2"/></svg><span data-t="fit2"></span></button>
+  </span>
   <button id="snd" type="button"></button>
-  <button id="add" type="button">➕ 加镜头</button>
-  <button id="fs" type="button">⛶ 全屏</button>
-  <button id="shot" type="button">📷 截图</button>
-  <button id="rec" type="button">⏺ 录影</button>
-  <button id="pos" type="button"></button>
-  <button id="pin" type="button" title="一直显示 / 自动藏起来">📌</button>
-  <button id="one" type="button" title="单行 / 多行"></button>
+  <button id="add" type="button" hidden></button>
+  <button id="fs" type="button"></button>
+  <button id="shot" type="button"></button>
+  <button id="rec" type="button"></button>
+  <button id="set" type="button"></button>
   <button id="home" type="button">✕</button>
 </div>
 
 <script>
 /* Show a USB (UVC) HDMI capture card full screen. Everything stays on this device.
-   Only the capture card is opened: built-in cameras are never chosen automatically, and sound is only taken from
-   the capture card (asked for when the user turns sound on). Remembers devices, fit mode and sound; keeps the screen awake;
-   screenshots and recording (MediaRecorder, saved through the share sheet / download). */
+   Only the capture card is opened (built-in cameras are refused); sound only from the card, asked for when turned on.
+   Picks the card's resolution that best fits this screen, pinch zoom, controls on the black bars, recording, Chinese / English. */
 const $=id=>document.getElementById(id),v=$('v'),bar=$('bar'),info=$('info');
-const FITS=[['contain','完整画面'],['cover','裁切填满'],['fill','拉伸填满']];
 const K='tools-capture',S=(()=>{try{return JSON.parse(localStorage.getItem(K))||{}}catch(_){return{}}})();
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(_){}};
-const builtin=/front|back|rear|facetime|前置|後置|后置|integrated|built-in|内建|內建|ultra wide|telephoto|desk view|continuity|iphone|ipad/i;
-const cardMic=/usb|capture|hdmi|cam link|elgato|uvc|video|digital|ms2109|macrosilicon/i;
+if(!S.lang)S.lang=/^zh/i.test(navigator.language||'zh')?'zh':'en';
+
+/* ---------- words ---------- */
+const T={
+zh:{title:'采集卡屏幕',intro:'把 iPad / 电脑当成 HDMI 显示器：接上 USB 采集卡，就能看电脑、Switch、相机的画面和声音。画面只在你的设备上，不会上传。',
+s1:'HDMI 线接到采集卡，采集卡插进 iPad 的 USB-C（iPadOS 17 以上）。',
+s2:'按下面的按钮。浏览器会问能不能用“相机”：采集卡在系统里就是一个相机，所以要允许；这页只会打开采集卡，不会开 iPad 自己的镜头。',
+s3:'连上后<b>点一下画面</b>叫出选项（右下角的 ⋯ 也可以）。',
+s4:'会自动找出这张卡最贴近这块屏幕的分辨率，告诉你电脑那边要设成多少。',
+s5:'两指捏合放大缩小，放大后一指拖动；点两下或按“🔍 恢复”回到原大小。',
+s6:'有黑边时选项放在黑边上不挡画面；⚙ 设定里可以换位置、常驻、单行、语言，按住 ⠿ 可以拖到任何地方。',
+s7:'要听声音时才按 🔇 打开，只用采集卡的声音，不会用 iPad 的麦克风。电脑上有两个以上镜头时，可以“➕ 加镜头”叠在画面上一起录。',
+connect:'连接采集卡',connecting:'连接中…',tryAny:'还是试一试',back:'← 所有小工具',
+foot:'想要真正全屏、没有网址列：在 Safari 按分享 → <b>加入主画面</b>，之后从主画面的图示打开。',
+cancel:'取消',gotIt:'知道了',done:'好了',settings:'设定',where:'控制区放哪里',show:'显示',autoHide:'自动藏起来',always:'一直显示',layout:'排列',wrap:'多行',oneLine:'单行',
+pos:{auto:'自动',bottom:'下',top:'上',left:'左',right:'右',free:'自己摆'},
+fit0:'完整',fit1:'裁切',fit2:'拉伸',sndOff:'静音',sndOn:'声音开',add:'加镜头',fs:'全屏',fsOn:'全屏中',shot:'截图',rec:'录影',stop:'停止',set:'设定',
+drag:'按住拖动，移到哪里都可以',fsTipOn:'再按一次离开全屏',
+noMedia:'这个浏览器不能读取采集卡。iPad 请用 Safari（iPadOS 17 以上）。',
+noCardAndroid:'没找到采集卡：系统只列出手机自己的镜头。大部分 Android 手机的系统不认 USB 采集卡，浏览器就看不到；能用采集卡的 app 是自己带驱动去读 USB，网页做不到。',
+noCard:'没找到采集卡：只看到设备自己的镜头，所以没有打开。检查采集卡插好了没（转接头要支援资料传输），再按一次。',
+denied:'没有允许使用相机。到 设定 → Safari → 相机 允许，再按一次。',cantConnect:'连不上：',
+whyIPhone:'<b>iPhone 不能用</b>：iOS 只在 iPad（iPadOS 17 以上）支援 USB 采集卡，iPhone 的系统不认，浏览器看不到。',
+whyAndroid:'<b>这部 Android 手机多半不能用</b>：大部分 Android 的系统不认 USB 采集卡（要厂商有打开，例如部分 Android 14 以上的手机），浏览器就看不到。',
+whyOldIPad:'<b>这台 iPad 的系统可能太旧</b>：USB 采集卡要 iPadOS 17 以上。',
+probing:'正在查这张卡支援哪些分辨率…',unplugged:'采集卡断开了，重新插好后在选单再选一次',
+screen:'屏幕',auto:'自动',suggest:'建议',card:'采集卡',cardMax:'卡最高',noSound:'不要声音',picture:'画面',sound:'声音',
+tipModes:n=>`这张卡给这块屏幕的画面有 ${n} 种大小，`,
+tipBest:(s,w,h)=>`最贴近这块屏幕（${s}）的是 <b>${w}（${h}）</b>，已经换好。<br><br>`,
+tipSet:(w,fits)=>`接着到<b>电脑</b>的显示设定，把这个屏幕的分辨率也设成 <b>${w}</b>，画面就${fits?'刚好填满、':'最接近填满、'}不变形。`,
+tipBars:'<br><br>还有一点黑边的话，可以换“裁切”。',tipLater:'<br><br>之后想换，点画面叫出选项，在分辨率选单选。',
+pickMic:'用哪个声音？',micNote:'选采集卡的声音（名字通常有 USB、Capture、HDMI）。不要选 iPad / 电脑自己的麦克风，喇叭会啸叫。',micNone:'没找到任何声音来源。',
+micDenied:'没有允许麦克风，保持静音',micFail:'开不了声音：',recNoSwitch:'录影中不能换声音',
+pickCam:'加哪个镜头 / 画面？',noOtherCam:'没有别的镜头了。',oneCamNote:'上次在这台设备加镜头时，采集卡停了：这台设备的浏览器一次只能开一个镜头。',
+camFail:'开不了这个镜头：',camStopped:'这个镜头停了（有些设备不能同时开两个镜头）',
+oneCam:'这台设备的浏览器<b>一次只能开一个镜头</b>：加了镜头，采集卡的画面就停了，所以已经关掉加的镜头，换回采集卡。',
+cantSwitch:'换不了：',noFs:'这个浏览器不能全屏：在 Safari 按分享 → 加入主画面，从图示打开就没有网址列',
+saved:(n,mb)=>`已存：${n}（${mb} MB）`,zoom:k=>`🔍 ${k}× · 恢复`,round:'圆形 / 长方形',close:'关掉'},
+en:{title:'Capture Screen',intro:'Use an iPad or computer as an HDMI monitor: plug in a USB capture card to see a computer, Switch or camera with sound. The picture stays on your device and is never uploaded.',
+s1:'Connect HDMI to the capture card and plug the card into the iPad’s USB-C (iPadOS 17 or later).',
+s2:'Press the button below. The browser asks for the “camera”: the capture card is a camera to the system, so allow it. Only the card is opened, never the iPad’s own cameras.',
+s3:'Once connected, <b>tap the picture</b> for the controls (or the ⋯ at the bottom right).',
+s4:'It finds the card’s resolution that best fits this screen and tells you what to set on the computer.',
+s5:'Pinch to zoom, drag with one finger when zoomed; double tap or “🔍 Reset” to go back.',
+s6:'With black bars the controls sit on them, off the picture; ⚙ Settings moves them, keeps them on, puts them on one line or changes the language; drag ⠿ to put them anywhere.',
+s7:'Tap 🔇 when you want sound: only the card’s audio is used, never the iPad microphone. On a computer with two or more cameras, “➕ Camera” overlays one and records it too.',
+connect:'Connect capture card',connecting:'Connecting…',tryAny:'Try anyway',back:'← All tools',
+foot:'For true full screen with no address bar: in Safari tap Share → <b>Add to Home Screen</b>, then open it from the icon.',
+cancel:'Cancel',gotIt:'Got it',done:'Done',settings:'Settings',where:'Controls position',show:'Show',autoHide:'Auto-hide',always:'Always',layout:'Layout',wrap:'Wrap',oneLine:'One line',
+pos:{auto:'Auto',bottom:'Bottom',top:'Top',left:'Left',right:'Right',free:'Free'},
+fit0:'Fit',fit1:'Crop',fit2:'Stretch',sndOff:'Muted',sndOn:'Sound on',add:'Camera',fs:'Full screen',fsOn:'Full screen',shot:'Photo',rec:'Record',stop:'Stop',set:'Settings',
+drag:'Hold and drag to move',fsTipOn:'Tap again to leave full screen',
+noMedia:'This browser can’t read a capture card. On iPad use Safari (iPadOS 17 or later).',
+noCardAndroid:'No capture card found: the system only lists the phone’s own cameras. Most Android phones don’t support USB capture cards, so the browser can’t see it; apps that work bring their own USB driver, which a web page can’t.',
+noCard:'No capture card found: only this device’s own cameras, so nothing was opened. Check the card is plugged in (the adapter must carry data) and try again.',
+denied:'Camera access was not allowed. Allow it in Settings → Safari → Camera and try again.',cantConnect:'Can’t connect: ',
+whyIPhone:'<b>iPhone won’t work</b>: iOS supports USB capture cards only on iPad (iPadOS 17+); the iPhone system doesn’t, so the browser can’t see it.',
+whyAndroid:'<b>This Android phone probably won’t work</b>: most Android systems don’t support USB capture cards (only some Android 14+ phones), so the browser can’t see it.',
+whyOldIPad:'<b>This iPad may be too old</b>: USB capture cards need iPadOS 17 or later.',
+probing:'Checking which resolutions this card supports…',unplugged:'The capture card was unplugged; plug it back in and pick it again',
+screen:'Screen',auto:'Auto',suggest:'suggested',card:'Card',cardMax:'card max',noSound:'No sound',picture:'Picture',sound:'Sound',
+tipModes:n=>`This card offers ${n} sizes; `,
+tipBest:(s,w,h)=>`the closest to this screen (${s}) is <b>${w} (${h})</b>, now in use.<br><br>`,
+tipSet:(w,fits)=>`Next, in the <b>computer’s</b> display settings set this screen to <b>${w}</b> too, and the picture will ${fits?'fill it exactly':'come closest to filling it'} without stretching.`,
+tipBars:'<br><br>If thin bars remain, use “Crop”.',tipLater:'<br><br>To change later, tap the picture and use the resolution menu.',
+pickMic:'Which sound?',micNote:'Pick the capture card’s audio (usually named USB, Capture or HDMI). Not the iPad / computer microphone: the speaker would howl.',micNone:'No sound sources found.',
+micDenied:'Microphone not allowed; staying muted',micFail:'Can’t turn on sound: ',recNoSwitch:'Can’t change sound while recording',
+pickCam:'Add which camera?',noOtherCam:'No other cameras.',oneCamNote:'Last time a camera was added here the capture card stopped: this browser runs one camera at a time.',
+camFail:'Can’t open this camera: ',camStopped:'This camera stopped (some devices can’t run two cameras)',
+oneCam:'This browser runs <b>one camera at a time</b>: adding a camera stopped the capture card, so the camera was closed and the card is back.',
+cantSwitch:'Can’t switch: ',noFs:'This browser can’t go full screen: in Safari use Share → Add to Home Screen and open it from the icon',
+saved:(n,mb)=>`Saved: ${n} (${mb} MB)`,zoom:k=>`🔍 ${k}× · Reset`,round:'Round / rectangle',close:'Close'}};
+const t=(k,...a)=>{const x=(T[S.lang]||T.zh)[k];return typeof x==='function'?x(...a):x};
+function applyLang(){
+  document.documentElement.lang=S.lang==='en'?'en':'zh';document.title=t('title');
+  for(const e of document.querySelectorAll('[data-t]'))e.innerHTML=t(e.dataset.t);
+  $('lang0').textContent=S.lang==='en'?'中文':'English';
+  $('drag').title=$('drag').ariaLabel=t('drag');
+  $('add').innerHTML='➕ '+t('add');$('shot').innerHTML='📷 '+t('shot');$('set').innerHTML='⚙ '+t('set');
+  $('cam').ariaLabel=t('picture');$('mic').ariaLabel=t('sound');
+  showSnd();showFs();showRec();showFit();checkSupport();
+  if(vs)fillLists().then(()=>fillRes(S.modes&&S.modes[S.cam]||[]));
+  syncMenu();layoutBar();applyZ();
+}
+
+/* ---------- basics ---------- */
+const FITS=['contain','cover','fill'];
+const builtin=/front|back|rear|facetime|前置|後置|后置|integrated|built-in|内建|內建|ultra wide|telephoto|desk view|continuity|iphone|ipad|macbook/i;
+const cardMic=/usb|capture|hdmi|cam link|elgato|uvc|video|digital|ms21|macrosilicon|uhc|hagibis/i;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let vs=null,as=null,hide=0,lock=null,rec=null,chunks=[],recT0=0,recTick=0;
+const recording=()=>rec&&rec.state==='recording';
 
+/* ---------- resolution ---------- */
 // screen in real pixels, long side first (iPad Pro 13" 2752×2064 is 4:3, 11" 2420×1668 is about 1.45)
 const scr=()=>{const d=devicePixelRatio||1;return[Math.round(Math.max(screen.width,screen.height)*d),Math.round(Math.min(screen.width,screen.height)*d)]};
 const CANDS=['3840x2160','2560x1600','2560x1440','1920x1200','1920x1080','1680x1050','1600x1200','1440x900','1280x1024','1280x960','1280x800','1280x720','1024x768'];
 const ratioName=(w,h)=>{const r=w/h;return[[16/9,'16:9'],[16/10,'16:10'],[4/3,'4:3'],[5/4,'5:4'],[3/2,'3:2']].find(([x])=>Math.abs(r-x)<.02)?.[1]||r.toFixed(2)+':1'};
-// best mode for this screen: closest shape first (so it fills without bars or stretching), then the most pixels
-function suggest(modes){
-  const [sw,sh]=scr(),sr=sw/sh;
-  return modes.map(m=>{const [w,h]=m.split('x').map(Number);return{m,w,h,d:Math.round(Math.abs(Math.log(w/h/sr))*50),a:w*h}}).sort((a,b)=>a.d-b.d||b.a-a.a)[0]?.m;
-}
-// find which sizes the card really gives (exact constraints, no browser scaling); cached per card
+const wh=m=>m.split('x').map(Number),xy=m=>m.replace('x','×');
+// closest shape to the screen first (fills without bars or stretching), then the most pixels
+function suggest(modes){const [sw,sh]=scr(),sr=sw/sh;return modes.map(m=>{const [w,h]=wh(m);return{m,d:Math.round(Math.abs(Math.log(w/h/sr))*50),a:w*h}}).sort((a,b)=>a.d-b.d||b.a-a.a)[0]?.m}
+// which sizes the card really gives (exact constraints, no browser scaling); cached per card
 async function probe(){
-  const t=vs.getVideoTracks()[0],id=t.getSettings().deviceId;S.modes=S.modes||{};
+  const tr=vs.getVideoTracks()[0],id=tr.getSettings().deviceId;S.modes=S.modes||{};
   if(S.modes[id])return S.modes[id];
-  status('正在查这张卡支援哪些分辨率…');
-  const ok=[];
-  for(const m of CANDS){const [w,h]=m.split('x').map(Number);
-    try{await t.applyConstraints({width:{exact:w},height:{exact:h},resizeMode:'none'});await new Promise(r=>setTimeout(r,120));const g=t.getSettings();if(g.width===w&&g.height===h)ok.push(m)}catch(_){}}
+  status(t('probing'));const ok=[];
+  for(const m of CANDS){const [w,h]=wh(m);
+    try{await tr.applyConstraints({width:{exact:w},height:{exact:h},resizeMode:'none'});await new Promise(r=>setTimeout(r,120));const g=tr.getSettings();if(g.width===w&&g.height===h)ok.push(m)}catch(_){}}
   S.modes[id]=ok;save();return ok;
 }
-function resWanted(){
-  const r=S.res&&S.res!=='auto'?S.res:(S.sugg||'1920x1080');const [w,h]=r.split('x').map(Number);
-  return{width:{ideal:w},height:{ideal:h}};
-}
+function resWanted(){const [w,h]=wh(S.res&&S.res!=='auto'?S.res:(S.sugg||'1920x1080'));return{width:{ideal:w},height:{ideal:h}}}
 function fillRes(modes){
-  const sg=S.sugg,list=modes&&modes.length?modes:CANDS;
-  const [sw,sh]=scr();$('res').innerHTML=`<option value="" disabled>屏幕 ${sw}×${sh}（${ratioName(sw,sh)}）</option><option value="auto">★ 自动（建议 ${sg?sg.replace('x','×')+'，'+ratioName(...sg.split('x').map(Number)):'1920×1080'}）</option>`
-    +list.map(m=>{const [w,h]=m.split('x').map(Number);return`<option value="${m}">${w}×${h}（${ratioName(w,h)}）</option>`}).join('');
+  const sg=S.sugg,list=modes&&modes.length?modes:CANDS,[sw,sh]=scr();
+  $('res').innerHTML=`<option value="" disabled>${t('screen')} ${sw}×${sh}（${ratioName(sw,sh)}）</option><option value="auto">★ ${t('auto')}（${t('suggest')} ${sg?xy(sg)+'，'+ratioName(...wh(sg)):'1920×1080'}）</option>`
+    +list.map(m=>`<option value="${m}">${xy(m)}（${ratioName(...wh(m))}）</option>`).join('');
   $('res').value=S.res&&list.includes(S.res)?S.res:'auto';
 }
 async function setupRes(){
@@ -165,50 +266,59 @@ async function setupRes(){
   const sg=suggest(modes.length?modes:['1920x1080']);S.sugg=sg;save();fillRes(modes);
   try{await vs.getVideoTracks()[0].applyConstraints({...resWanted(),frameRate:{ideal:60}})}catch(_){}
   await new Promise(r=>setTimeout(r,300));showInfo();
-  const [w,h]=sg.split('x').map(Number),fits=Math.abs(w/h-sw/sh)<.03;
+  const [w,h]=wh(sg),fits=Math.abs(w/h-sw/sh)<.03;
   if(S.tipFor!==sg+'@'+sw){
-    $('tipt').innerHTML=(modes.length?`这张卡给 iPad 的画面有 ${modes.length} 种大小，`:'')
-      +`最贴近这块屏幕（${sw}×${sh}，${ratioName(sw,sh)}）的是 <b>${w}×${h}（${ratioName(w,h)}）</b>，已经换好。<br><br>`
-      +`接着到<b>电脑</b>的显示设定，把这个屏幕的分辨率也设成 <b>${w}×${h}</b>，画面就${fits?'刚好填满、':'最接近填满、'}不变形。`
-      +(fits?'':'<br><br>还有一点黑边的话，可以在选项换“裁切填满”。')
-      +'<br><br>之后想换，点画面叫出选项，在分辨率选单选。';
+    $('tipt').innerHTML=(modes.length?t('tipModes',modes.length):'')+t('tipBest',`${sw}×${sh}，${ratioName(sw,sh)}`,xy(sg),ratioName(w,h))+t('tipSet',xy(sg),fits)+(fits?'':t('tipBars'))+t('tipLater');
     $('tip').hidden=false;S.tipFor=sg+'@'+sw;save();
   }
 }
 $('tipok').onclick=e=>{e.stopPropagation();$('tip').hidden=true};
-function showFit(){const f=FITS[S.fit||0];v.style.objectFit=f[0];for(const b of $('fit').children)b.setAttribute('aria-pressed',+b.dataset.f===(S.fit||0));if(typeof layoutBar==='function')layoutBar()}
-function showSnd(){const on=!!as;v.muted=!on;$('snd').textContent=on?'🔊 声音开':'🔇 静音'}
-showFit();
 
+/* ---------- buttons that show state ---------- */
+function showFit(){v.style.objectFit=FITS[S.fit||0];for(const b of $('fit').children)b.setAttribute('aria-pressed',+b.dataset.f===(S.fit||0));layoutBar()}
+function showSnd(){const on=!!as;v.muted=!on;$('snd').innerHTML=(on?'🔊 ':'🔇 ')+t(on?'sndOn':'sndOff');$('snd').classList.toggle('on',on)}
+function showRec(){$('rec').innerHTML=recording()?'⏹ '+t('stop'):'⏺ '+t('rec');$('rec').classList.toggle('on',recording())}
+function showFs(){const on=!!(document.fullscreenElement||document.webkitFullscreenElement);$('fs').setAttribute('aria-pressed',on);$('fs').innerHTML='⛶ '+t(on?'fsOn':'fs');$('fs').title=on?t('fsTipOn'):'';setTimeout(layoutBar,200)}
+
+/* ---------- streams ---------- */
 function attach(){const tr=[...(vs?vs.getVideoTracks():[]),...(as?as.getAudioTracks():[])];v.srcObject=tr.length?new MediaStream(tr):null;v.play().catch(()=>{});showSnd()}
 async function openVideo(id){
-  if(vs)vs.getTracks().forEach(t=>t.stop());vs=null;
+  if(vs)vs.getTracks().forEach(x=>x.stop());vs=null;
   const video={...resWanted(),frameRate:{ideal:60}};if(id)video.deviceId={exact:id};
   vs=await navigator.mediaDevices.getUserMedia({video,audio:false});
-  vs.getVideoTracks()[0].onended=()=>status('采集卡断开了，重新插好后在选单再选一次');
+  vs.getVideoTracks()[0].onended=()=>status(t('unplugged'),true);
   S.cam=vs.getVideoTracks()[0].getSettings().deviceId;save();attach();
 }
 async function openAudio(id){
-  if(as)as.getTracks().forEach(t=>t.stop());as=null;
-  if(!id){attach();return}
-  as=await navigator.mediaDevices.getUserMedia({audio:{deviceId:{exact:id},echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  if(as)as.getTracks().forEach(x=>x.stop());as=null;
+  if(id)as=await navigator.mediaDevices.getUserMedia({audio:{deviceId:{exact:id},echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
   attach();
 }
 async function devices(){const d=await navigator.mediaDevices.enumerateDevices();return{cams:d.filter(x=>x.kind==='videoinput'),mics:d.filter(x=>x.kind==='audioinput')}}
 async function fillLists(){
   const {cams,mics}=await devices();
-  $('cam').innerHTML=cams.map((d,i)=>`<option value="${d.deviceId}">${builtin.test(d.label)?'📱 ':'📺 '}${esc(d.label||'画面 '+(i+1))}</option>`).join('');
+  $('cam').innerHTML=cams.map((d,i)=>`<option value="${d.deviceId}">${builtin.test(d.label)?'📱 ':'📺 '}${esc(d.label||t('picture')+' '+(i+1))}</option>`).join('');
   $('cam').value=vs?vs.getVideoTracks()[0].getSettings().deviceId:'';
-  const named=mics.some(d=>d.label);
-  $('mic').hidden=!named; // names only show after the microphone was allowed once
-  $('mic').innerHTML='<option value="">🔇 不要声音</option>'+mics.map((d,i)=>`<option value="${d.deviceId}">${cardMic.test(d.label)&&!builtin.test(d.label)?'🎚 ':'🎙 '}${esc(d.label||'声音 '+(i+1))}</option>`).join('');
+  $('mic').hidden=!as; // the sound list only while sound is on (the 🔇 button opens a chooser otherwise)
+  $('mic').innerHTML=`<option value="">🔇 ${t('noSound')}</option>`+mics.map((d,i)=>`<option value="${d.deviceId}">${cardMic.test(d.label)&&!builtin.test(d.label)?'🎚 ':'🎙 '}${esc(d.label||t('sound')+' '+(i+1))}</option>`).join('');
   $('mic').value=as?as.getAudioTracks()[0].getSettings().deviceId:'';
   $('add').hidden=mobile||cams.length<2; // phones and iPad run one camera at a time
 }
 
+/* ---------- device support, decided before anything is opened ---------- */
+const UA=navigator.userAgent,isIPad=/iPad/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),isIPhone=/iPhone|iPod/.test(UA),isAndroid=/Android/i.test(UA);
+const mobile=isIPad||isIPhone||isAndroid;
+let tried=false;
+function checkSupport(){
+  const why=isIPhone?'whyIPhone':isAndroid?'whyAndroid':isIPad&&!/OS (1[7-9]|[2-9]\d)_/.test(UA)&&!/Version\/(1[7-9]|[2-9]\d)/.test(UA)?'whyOldIPad':'';
+  const show=!!why&&!tried;$('nosup').hidden=!show;$('go').hidden=show;if(why)$('nosupt').innerHTML=t(why);
+}
+$('tryany').onclick=()=>{tried=true;checkSupport()};
+
+/* ---------- connect ---------- */
 async function connect(){
-  $('err').hidden=true;$('start').classList.add('wait');$('go').textContent='连接中…';
-  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){err('这个浏览器不能读取采集卡。iPad 请用 Safari（iPadOS 17 以上）。');return}
+  $('err').hidden=true;$('start').classList.add('wait');$('go').textContent=t('connecting');
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){err(t('noMedia'));return}
   try{
     let {cams}=await devices();
     let pick=S.cam&&cams.find(d=>d.deviceId===S.cam);
@@ -219,50 +329,63 @@ async function connect(){
     if(curD&&builtin.test(curD.label)){ // the browser started a built-in camera: move to the card, or stop
       const ext=cams.find(d=>d.label&&!builtin.test(d.label));
       if(ext)await openVideo(ext.deviceId);
-      else{vs.getTracks().forEach(t=>t.stop());vs=null;S.cam='';save();err(/Android/i.test(navigator.userAgent)?'没找到采集卡：系统只列出手机自己的镜头。大部分 Android 手机的系统不认 USB 采集卡（要手机厂商有打开 USB 镜头支援，例如部分 Android 14 以上的手机），浏览器就看不到；那些能用采集卡的 app 是自己带驱动去读 USB，网页做不到。':'没找到采集卡：只看到设备自己的镜头，所以没有打开。检查采集卡插好了没（转接头要支援资料传输），再按一次。');return}
+      else{vs.getTracks().forEach(x=>x.stop());vs=null;S.cam='';save();err(t(isAndroid?'noCardAndroid':'noCard'));return}
     }
-    if(S.sound)await soundOn(true);
-    await fillLists();
-    await setupRes();
+    if(S.sound&&S.mic)try{await openAudio(S.mic)}catch(_){S.sound=false;save()}
+    await fillLists();await setupRes();
     const st0=$('start');st0.classList.add('leave');setTimeout(()=>{st0.hidden=true;st0.classList.remove('leave','wait')},360);
     const reveal=()=>v.classList.remove('dim');if(v.readyState>=2)reveal();else v.addEventListener('loadeddata',reveal,{once:true});
     bar.hidden=false;$('more').hidden=false;showInfo();layoutBar();poke();wake();
-  }catch(e){err(e.name==='NotAllowedError'?'没有允许使用相机。到 设定 → Safari → 相机 允许，再按一次。':'连不上：'+e.message)}
+  }catch(e){err(e.name==='NotAllowedError'?t('denied'):t('cantConnect')+e.message)}
 }
-async function soundOn(quiet){
+function err(m){const x=$('err');x.textContent=m;x.hidden=false;$('start').classList.remove('wait');$('go').textContent=t('connect')}
+let msgT=0;
+function status(m,long){info.textContent=m;info.classList.add('msg');info.classList.remove('off');clearTimeout(msgT);msgT=setTimeout(()=>{info.classList.remove('msg');info.classList.add('off');showInfo()},long?7000:4500)}
+function showInfo(){if(info.classList.contains('msg'))return;const tr=vs&&vs.getVideoTracks()[0];if(!tr)return;const s=tr.getSettings(),[sw,sh]=scr();let cap='';try{const c=tr.getCapabilities&&tr.getCapabilities();if(c&&c.width&&c.height)cap=` · ${t('cardMax')} ${c.width.max}×${c.height.max}`}catch(_){}
+  info.textContent=`${t('card')} ${v.videoWidth||s.width}×${v.videoHeight||s.height}${s.frameRate?' · '+Math.round(s.frameRate)+' fps':''} · ${t('screen')} ${sw}×${sh}${cap}`}
+v.addEventListener('resize',showInfo);
+
+/* ---------- sound: only when asked, and the capture card's own if it can be told apart; otherwise a chooser ---------- */
+async function soundOn(){
+  const b=$('snd');b.classList.add('busy');b.innerHTML='… '+t('sound');
   try{
     let {mics}=await devices();
     if(!mics.some(d=>d.label)){ // ask once for the microphone permission so the names show, then let go of it
-      const t=await navigator.mediaDevices.getUserMedia({audio:true});t.getTracks().forEach(x=>x.stop());({mics}=await devices());
+      const tmp=await navigator.mediaDevices.getUserMedia({audio:true});tmp.getTracks().forEach(x=>x.stop());({mics}=await devices());
     }
     const m=(S.mic&&mics.find(d=>d.deviceId===S.mic))||mics.find(d=>d.label&&cardMic.test(d.label)&&!builtin.test(d.label));
-    if(!m){S.sound=false;save();await openAudio('');if(!quiet)status('没找到采集卡的声音，保持静音（不会用 iPad 的麦克风）。可以在声音选单自己选');await fillLists();return}
-    await openAudio(m.deviceId);S.sound=true;S.mic=m.deviceId;save();
-  }catch(e){S.sound=false;save();if(!quiet)status(e.name==='NotAllowedError'?'没有允许麦克风，保持静音':'开不了声音：'+e.message)}
-  await fillLists();
+    if(m){await openAudio(m.deviceId);S.sound=true;S.mic=m.deviceId;save()}
+    else micPicker(mics);
+  }catch(e){S.sound=false;save();status(e.name==='NotAllowedError'?t('micDenied'):t('micFail')+e.message)}
+  b.classList.remove('busy');showSnd();await fillLists();
 }
-function err(m){const x=$('err');x.textContent=m;x.hidden=false;$('start').classList.remove('wait');$('go').textContent='连接采集卡'}
-function status(m){info.textContent=m;info.classList.remove('off');clearTimeout(hide);hide=setTimeout(()=>{info.classList.add('off')},5000)}
-function showInfo(){const t=vs&&vs.getVideoTracks()[0];if(!t)return;const s=t.getSettings(),d=devicePixelRatio||1;let cap='';try{const c=t.getCapabilities&&t.getCapabilities();if(c&&c.width&&c.height)cap=` · 卡最高 ${c.width.max}×${c.height.max}`}catch(_){}info.textContent=`采集卡 ${v.videoWidth||s.width}×${v.videoHeight||s.height}${s.frameRate?' · '+Math.round(s.frameRate)+' fps':''} · 屏幕 ${Math.round(Math.max(screen.width,screen.height)*d)}×${Math.round(Math.min(screen.width,screen.height)*d)}${cap}`}
-v.addEventListener('resize',showInfo);
+function micPicker(mics){
+  $('pickt').textContent=t('pickMic');
+  $('pickl').innerHTML=`<div class="note">${t('micNote')}</div>`+(mics.length?mics.map((d,i)=>{const own=builtin.test(d.label)||!d.label;return`<button type="button" data-mic="${d.deviceId}">${own?'⚠️ ':'🎚 '}${esc(d.label||t('sound')+' '+(i+1))}</button>`}).join(''):`<div>${t('micNone')}</div>`);
+  $('pick').hidden=false;
+}
+$('snd').onclick=async e=>{e.stopPropagation();if(recording()){status(t('recNoSwitch'));return}
+  if(as){S.sound=false;save();await openAudio('');await fillLists()}else await soundOn()};
 
+/* ---------- screen wake ---------- */
 async function wake(){try{if('wakeLock'in navigator&&!lock){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>lock=null)}}catch(_){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&vs)wake()});
 
-function poke(){bar.classList.remove('off');info.classList.remove('off');clearTimeout(hide);hide=setTimeout(()=>{if(!bar.classList.contains('gap')&&!S.pin)bar.classList.add('off');info.classList.add('off')},3000)}
-function toggleBar(){if(bar.hidden)return;if(bar.classList.contains('off'))poke();else{bar.classList.add('off');info.classList.add('off');clearTimeout(hide)}}
-// taps on the picture (black bars included) are handled by the gesture code below; anything else here
-document.addEventListener('click',e=>{if(e.target===v||e.target.closest('#bar,#tip,#more,.ov,#pick'))return;toggleBar()});
+/* ---------- controls show / hide ---------- */
+function poke(){bar.classList.remove('off');if(!info.classList.contains('msg'))info.classList.remove('off');clearTimeout(hide);hide=setTimeout(()=>{if(!bar.classList.contains('gap')&&!S.pin)bar.classList.add('off');if(!info.classList.contains('msg'))info.classList.add('off')},3000)}
+function toggleBar(){if(bar.hidden)return;if(bar.classList.contains('off'))poke();else if(!bar.classList.contains('gap')&&!S.pin){bar.classList.add('off');info.classList.add('off');clearTimeout(hide)}else poke()}
+document.addEventListener('click',e=>{if(e.target===v||e.target.closest('#bar,.sheet,#more,.ov,#start,#zr'))return;toggleBar()});
 bar.addEventListener('pointerdown',poke);bar.addEventListener('change',poke);
 
-/* ---- pinch to zoom, drag to move when zoomed, double tap to go back ---- */
+/* ---------- pinch to zoom, drag when zoomed, double tap to go back ---------- */
 let Z={k:1,x:0,y:0},gestEnd=0,lastTap=0,tapT=0;const P=new Map();let g0=null;
 function applyZ(){
   const W=innerWidth,H=innerHeight;Z.k=Math.min(8,Math.max(1,Z.k));
   Z.x=Math.min(0,Math.max(W-W*Z.k,Z.x));Z.y=Math.min(0,Math.max(H-H*Z.k,Z.y));
   v.style.transform=Z.k===1?'':`translate(${Z.x}px,${Z.y}px) scale(${Z.k})`;
-  const zr=$('zr');zr.hidden=Z.k<=1.01||bar.hidden;zr.textContent=`🔍 ${Z.k.toFixed(1)}× · 恢复`;
+  const zr=$('zr');zr.hidden=Z.k<=1.01||bar.hidden;zr.textContent=t('zoom',Z.k.toFixed(1));
 }
+const resetZ=()=>{Z={k:1,x:0,y:0};applyZ();layoutBar()};
 function gest(){const a=[...P.values()];if(a.length>=2){const[p,q]=a;return{cx:(p.x+q.x)/2,cy:(p.y+q.y)/2,d:Math.hypot(p.x-q.x,p.y-q.y)}}return{cx:a[0].x,cy:a[0].y,d:0}}
 v.addEventListener('pointerdown',e=>{P.set(e.pointerId,{x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY});g0={...gest(),Z:{...Z},n:P.size};try{v.setPointerCapture(e.pointerId)}catch(_){}});
 v.addEventListener('pointermove',e=>{
@@ -273,34 +396,32 @@ v.addEventListener('pointermove',e=>{
   else if(P.size===1&&Z.k>1&&Math.hypot(p.x-p.x0,p.y-p.y0)>6){Z.x=g0.Z.x+g.cx-g0.cx;Z.y=g0.Z.y+g.cy-g0.cy;applyZ();gestEnd=Date.now()}
 });
 const up=e=>{const p=P.get(e.pointerId);P.delete(e.pointerId);if(!P.size)layoutBar();g0=P.size?{...gest(),Z:{...Z},n:P.size}:null;
-  if(p&&!P.size&&Math.hypot(p.x-p.x0,p.y-p.y0)<8&&Date.now()-gestEnd>300){ // a tap: two quick taps reset the zoom
+  if(p&&!P.size&&Math.hypot(p.x-p.x0,p.y-p.y0)<8&&Date.now()-gestEnd>300){ // a tap; two quick taps reset the zoom
     clearTimeout(tapT);
-    if(Date.now()-lastTap<300){lastTap=0;if(Z.k>1){Z={k:1,x:0,y:0};applyZ();layoutBar();gestEnd=Date.now()}}
+    if(Date.now()-lastTap<300){lastTap=0;if(Z.k>1){resetZ();gestEnd=Date.now()}}
     else{lastTap=Date.now();tapT=setTimeout(toggleBar,280)}}};
 v.addEventListener('pointerup',up);v.addEventListener('pointercancel',up);
 v.addEventListener('wheel',e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();const k=Z.k*Math.exp(-e.deltaY/200),f=Math.min(8,Math.max(1,k))/Z.k;Z.x=e.clientX-(e.clientX-Z.x)*f;Z.y=e.clientY-(e.clientY-Z.y)*f;Z.k*=f;applyZ()},{passive:false});
 document.addEventListener('gesturestart',e=>e.preventDefault()); // keep Safari from zooming the whole page
 addEventListener('resize',applyZ);
-$('zr').onclick=e=>{e.stopPropagation();Z={k:1,x:0,y:0};applyZ();layoutBar()};
+$('zr').onclick=e=>{e.stopPropagation();resetZ()};
 
-/* ---- where the controls go: on a black bar when there is room (then they stay, covering nothing), else over the
-   picture at the bottom and fading. ⇄ cycles 自动 / 下 / 上 / 左 / 右. Uses the visible viewport, so browser bars count. ---- */
-const POS=[['auto','⇄ 自动'],['bottom','⇄ 下'],['top','⇄ 上'],['left','⇄ 左'],['right','⇄ 右']];
-function gaps(){ // black bars around the picture, in CSS px
+/* ---------- where the controls go: on a black bar when there is room (they then stay and cover nothing), else over
+   the picture at the bottom, fading. Settings: auto / bottom / top / left / right, or free after dragging ⠿. ---------- */
+const POS=['auto','bottom','top','left','right'];
+function gaps(){ // black bars around the picture, in CSS px of the visible viewport (browser bars excluded)
   const vv=window.visualViewport,W=vv?vv.width:innerWidth,H=vv?vv.height:innerHeight,vw=v.videoWidth,vh=v.videoHeight;
-  const f=v.style.objectFit||'contain';if(!vw||f!=='contain'||Z.k>1.01)return{W,H,tb:0,lr:0};
+  if(!vw||(v.style.objectFit||'contain')!=='contain'||Z.k>1.01)return{W,H,tb:0,lr:0};
   const k=Math.min(W/vw,H/vh);return{W,H,tb:(H-vh*k)/2,lr:(W-vw*k)/2};
 }
 function layoutBar(){
   if(bar.hidden)return;
-  const want=S.pos||'auto',g=gaps(),st=bar.style;
-  bar.classList.toggle('one',!!S.one);$('one').textContent=S.one?'▭ 单行':'▤ 多行';
-  $('pin').setAttribute('aria-pressed',!!S.pin);
-  const pic={l:g.lr,t:g.tb,r:g.W-g.lr,b:g.H-g.tb};
-  const H={left:'0',right:'0',margin:'0 auto',width:'max-content',height:'',transform:'none',top:'auto',bottom:'auto'},V={top:'0',bottom:'0',margin:'auto 0',height:'max-content',width:'',transform:'none',left:'auto',right:'auto'};
+  const want=S.pos||'auto',g=gaps(),st=bar.style,pic={l:g.lr,t:g.tb,r:g.W-g.lr,b:g.H-g.tb};
+  bar.classList.toggle('one',!!S.one);
+  const H={left:'0',right:'0',margin:'0 auto',width:'max-content',top:'auto',bottom:'auto'},V={top:'0',bottom:'0',margin:'auto 0',height:'max-content',left:'auto',right:'auto'};
   const put=(pos,inGap)=>{
     bar.classList.toggle('vert',pos==='left'||pos==='right');st.cssText='';
-    if(pos==='free'){const f=S.free||{x:.5,y:.9};bar.classList.remove('vert');Object.assign(st,{margin:'0',width:'max-content',transform:'none',right:'auto',bottom:'auto',top:'0',left:'0'});
+    if(pos==='free'){const f=S.free||{x:.5,y:.9};Object.assign(st,{margin:'0',width:'max-content',left:'0',top:'0'});
       const w=bar.offsetWidth,h=bar.offsetHeight;st.left=Math.max(4,Math.min(g.W-w-4,f.x*g.W-w/2))+'px';st.top=Math.max(4,Math.min(g.H-h-4,f.y*g.H-h/2))+'px';return}
     const vert=pos==='left'||pos==='right';Object.assign(st,vert?V:H);
     const size=vert?bar.offsetWidth:bar.offsetHeight,room=vert?g.lr:g.tb,edge=inGap?Math.max(4,(room-size)/2)+'px':null;
@@ -309,61 +430,63 @@ function layoutBar(){
     if(pos==='left')st.left=edge||'calc(12px + env(safe-area-inset-left))';
     if(pos==='right')st.right=edge||'calc(12px + env(safe-area-inset-right))';
   };
-  // does the bar cover the picture?
   const clear=()=>{const r=bar.getBoundingClientRect();return r.right<=pic.l+1||r.left>=pic.r-1||r.bottom<=pic.t+1||r.top>=pic.b-1};
   let pos=want;
   if(want==='auto'){pos='bottom';for(const p of['bottom','right','top','left']){put(p,true);if(clear()){pos=p;break}}}
   put(pos,true);if(!clear()&&pos!=='free')put(pos,false);
-  const gap=clear();
-  bar.classList.toggle('gap',gap);if(gap||S.pin)bar.classList.remove('off');
-  $('pos').textContent=want==='free'?'⇄ 自己摆':POS.find(p=>p[0]===want)[1]+(want==='auto'?'（'+{bottom:'下',top:'上',left:'左',right:'右'}[pos]+'）':'');
+  const gap=clear();bar.classList.toggle('gap',gap);if(gap||S.pin)bar.classList.remove('off');
   $('zr').style.top=pos==='top'?'auto':'';$('zr').style.bottom=pos==='top'?'calc(14px + env(safe-area-inset-bottom))':'';
 }
-$('pin').onclick=()=>{S.pin=!S.pin;save();layoutBar();poke()};
-$('one').onclick=()=>{S.one=!S.one;save();layoutBar();poke()};
+addEventListener('resize',layoutBar);if(window.visualViewport)visualViewport.addEventListener('resize',layoutBar);
+v.addEventListener('resize',layoutBar);
 { // drag the bar anywhere by its ⠿ handle
   let d=null;const h=$('drag');
   h.addEventListener('pointerdown',e=>{e.stopPropagation();const r=bar.getBoundingClientRect();d={dx:e.clientX-r.left,dy:e.clientY-r.top};try{h.setPointerCapture(e.pointerId)}catch(_){}clearTimeout(hide);bar.classList.remove('off')});
-  h.addEventListener('pointermove',e=>{if(!d)return;const st=bar.style;bar.classList.remove('vert');Object.assign(st,{right:'auto',bottom:'auto',margin:'0',transform:'none',width:'max-content',height:''});
+  h.addEventListener('pointermove',e=>{if(!d)return;const st=bar.style;bar.classList.remove('vert');Object.assign(st,{right:'auto',bottom:'auto',margin:'0',width:'max-content',height:''});
     st.left=Math.max(4,Math.min(innerWidth-bar.offsetWidth-4,e.clientX-d.dx))+'px';st.top=Math.max(4,Math.min(innerHeight-bar.offsetHeight-4,e.clientY-d.dy))+'px'});
-  const end=()=>{if(!d)return;d=null;const r=bar.getBoundingClientRect();S.pos='free';S.free={x:(r.left+r.width/2)/innerWidth,y:(r.top+r.height/2)/innerHeight};save();layoutBar();poke()};
+  const end=()=>{if(!d)return;d=null;const r=bar.getBoundingClientRect();S.pos='free';S.free={x:(r.left+r.width/2)/innerWidth,y:(r.top+r.height/2)/innerHeight};save();layoutBar();syncMenu();poke()};
   h.addEventListener('pointerup',end);h.addEventListener('pointercancel',end);h.addEventListener('click',e=>e.stopPropagation());
 }
-$('pos').onclick=()=>{const i=POS.findIndex(p=>p[0]===(S.pos||'auto'));S.pos=POS[(i+1)%POS.length][0];save();layoutBar();poke()};
-addEventListener('resize',layoutBar);if(window.visualViewport)visualViewport.addEventListener('resize',layoutBar);
-v.addEventListener('resize',layoutBar);
 
-/* ---- extra cameras on top (the iPad's own camera, another capture card…): drag to move, pinch to resize,
-   ◯ switches round / rectangle, ✕ closes. Some devices can't run two cameras at once: then the browser stops one. ---- */
+/* ---------- settings sheet ---------- */
+function syncMenu(){
+  const want=S.pos||'auto';
+  $('m-pos').innerHTML=[...POS,...(want==='free'?['free']:[])].map(p=>`<button type="button" data-v="${p}" aria-pressed="${p===want}">${t('pos')[p]}</button>`).join('');
+  for(const b of $('m-pin').children)b.setAttribute('aria-pressed',(b.dataset.v==='1')===!!S.pin);
+  for(const b of $('m-one').children)b.setAttribute('aria-pressed',(b.dataset.v==='1')===!!S.one);
+  for(const b of $('m-lang').children)b.setAttribute('aria-pressed',b.dataset.v===S.lang);
+}
+$('set').onclick=e=>{e.stopPropagation();syncMenu();$('menu').hidden=false;clearTimeout(hide)};
+$('menux').onclick=()=>{$('menu').hidden=true;poke()};
+$('m-pos').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;S.pos=b.dataset.v;save();syncMenu();layoutBar()};
+$('m-pin').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;S.pin=b.dataset.v==='1';save();syncMenu();layoutBar()};
+$('m-one').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;S.one=b.dataset.v==='1';save();syncMenu();layoutBar()};
+$('m-lang').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;S.lang=b.dataset.v;save();applyLang()};
+$('lang0').onclick=()=>{S.lang=S.lang==='en'?'zh':'en';save();applyLang()};
+
+/* ---------- extra cameras on top (computers): drag to move, pinch to resize, ◯ round / rectangle, ✕ close ---------- */
 const OV=[];
-// what this device is likely to manage, decided before anything is opened
-const UA=navigator.userAgent,isIPad=/iPad/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),isIPhone=/iPhone|iPod/.test(UA),isAndroid=/Android/i.test(UA);
-const mobile=isIPad||isIPhone||isAndroid;
-{const why=isIPhone?'<b>iPhone 不能用</b>：iOS 只在 iPad（iPadOS 17 以上）支援 USB 采集卡，iPhone 的系统不认，所以浏览器看不到。'
-   :isAndroid?'<b>这部 Android 手机多半不能用</b>：大部分 Android 的系统不认 USB 采集卡（要厂商有打开，例如部分 Android 14 以上的手机），浏览器就看不到。能用采集卡的 app 是自己带驱动读 USB，网页做不到。'
-   :isIPad&&!/OS (1[7-9]|[2-9]\d)_/.test(UA)&&!/Version\/(1[7-9]|[2-9]\d)/.test(UA)?'<b>这台 iPad 的系统可能太旧</b>：USB 采集卡要 iPadOS 17 以上。':'';
- if(why){$('nosupt').innerHTML=why;$('nosup').hidden=false;$('go').hidden=true}
- $('tryany').onclick=()=>{$('nosup').hidden=true;$('go').hidden=false};}
-// iPhone / iPad: every browser there is WebKit, which runs one camera at a time (a second one stops the card), so no extra cameras
-$('add').hidden=true; // shown by fillLists on computers with a second camera
 async function addPick(){
   const {cams}=await devices(),cur=vs&&vs.getVideoTracks()[0].getSettings().deviceId,used=new Set([cur,...OV.map(o=>o.id)]);
   const list=cams.filter(d=>!used.has(d.deviceId));
-  $('pickl').innerHTML=list.length?list.map((d,i)=>`<button type="button" data-id="${d.deviceId}">${builtin.test(d.label)?'📱 ':'📺 '}${esc(d.label||'镜头 '+(i+1))}</button>`).join(''):'<div style="color:#aaa;font-size:14px">没有别的镜头了。</div>';
-  if(S.oneCam)$('pickl').insertAdjacentHTML('afterbegin','<div style="color:#f0b46c;font-size:13px">上次在这台设备加镜头时，采集卡停了：iPad 的 Safari 一次只能开一个镜头。电脑或部分 Android 可以同时开。</div>');
+  $('pickt').textContent=t('pickCam');
+  $('pickl').innerHTML=(S.oneCam?`<div class="note">${t('oneCamNote')}</div>`:'')+(list.length?list.map((d,i)=>`<button type="button" data-id="${d.deviceId}">${builtin.test(d.label)?'📱 ':'📺 '}${esc(d.label||t('picture')+' '+(i+1))}</button>`).join(''):`<div style="color:#aaa">${t('noOtherCam')}</div>`);
   $('pick').hidden=false;
 }
 $('add').onclick=e=>{e.stopPropagation();addPick()};
 $('pickx').onclick=()=>$('pick').hidden=true;
-$('pickl').onclick=async e=>{const b=e.target.closest('[data-id]');if(!b)return;$('pick').hidden=true;
-  try{await addOverlay(b.dataset.id)}catch(er){status('开不了这个镜头：'+er.message)}};
+$('pickl').onclick=async e=>{
+  const c=e.target.closest('[data-id]'),m=e.target.closest('[data-mic]');if(!c&&!m)return;$('pick').hidden=true;
+  if(c){try{await addOverlay(c.dataset.id)}catch(er){status(t('camFail')+er.message)}}
+  if(m){try{await openAudio(m.dataset.mic);S.sound=true;S.mic=m.dataset.mic;save()}catch(er){status(t('micFail')+er.message)}showSnd();fillLists()}
+};
 async function addOverlay(id){
   const st=await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:id},width:{ideal:1280},height:{ideal:720}},audio:false});
   const el=document.createElement('div');el.className='ov round';
-  el.innerHTML='<video autoplay playsinline muted></video><button class="sh" type="button" title="圆形 / 长方形">◯</button><button class="x" type="button" aria-label="关掉">✕</button>';
+  el.innerHTML=`<video autoplay playsinline muted></video><button class="sh" type="button" title="${t('round')}">◯</button><button class="x" type="button" aria-label="${t('close')}">✕</button>`;
   const vv=el.firstChild;vv.srcObject=st;vv.play().catch(()=>{});
   const n=OV.length,o={id,st,el,vv,w:Math.round(Math.min(innerWidth,innerHeight)*.24),x:0,y:0,round:true};
-  { // start in the bottom-right corner of the picture itself (not on a black bar), so it is also in the recording
+  { // start in the bottom-right corner of the picture itself, so it is also in the recording
     const W=v.videoWidth||16,H=v.videoHeight||9,f=v.style.objectFit||'contain',k=f==='cover'?Math.max(innerWidth/W,innerHeight/H):Math.min(innerWidth/W,innerHeight/H);
     const r=f==='fill'?innerWidth:Math.min(innerWidth,(innerWidth+W*k)/2),b=f==='fill'?innerHeight:Math.min(innerHeight,(innerHeight+H*k)/2);
     o.w=Math.round(Math.min(o.w,(f==='fill'?innerHeight:Math.min(innerHeight,H*k))*.35));o.x=r-o.w-20-n*30;o.y=b-o.w-20-n*30}
@@ -371,8 +494,7 @@ async function addOverlay(id){
   const place=()=>{const h=o.round?o.w:Math.round(o.w*(vv.videoHeight||9)/(vv.videoWidth||16));o.h=h;
     o.x=Math.min(innerWidth-40,Math.max(40-o.w,o.x));o.y=Math.min(innerHeight-40,Math.max(40-h,o.y));
     Object.assign(el.style,{left:o.x+'px',top:o.y+'px',width:o.w+'px',height:h+'px'});el.classList.toggle('round',o.round)};
-  o.place=place;vv.addEventListener('resize',place);place();
-  $('ovs').append(el);
+  o.place=place;vv.addEventListener('resize',place);place();$('ovs').append(el);
   el.querySelector('.x').onclick=e=>{e.stopPropagation();removeOverlay(o)};
   el.querySelector('.sh').onclick=e=>{e.stopPropagation();o.round=!o.round;place()};
   const pts=new Map();let g=null,actT=0;
@@ -386,85 +508,80 @@ async function addOverlay(id){
     else{o.x=g.x+c.cx-g.cx;o.y=g.y+c.cy-g.cy}
     place();act()});
   const end=e=>{pts.delete(e.pointerId);g=pts.size?{...gg(),x:o.x,y:o.y,w:o.w,n:pts.size}:null};
-  el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
-  el.addEventListener('click',e=>e.stopPropagation());
-  st.getVideoTracks()[0].onended=()=>{removeOverlay(o);status('这个镜头停了（有些设备不能同时开两个镜头）')};
+  el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);el.addEventListener('click',e=>e.stopPropagation());
+  st.getVideoTracks()[0].onended=()=>{removeOverlay(o);status(t('camStopped'))};
   const main=vs&&vs.getVideoTracks()[0];
   if(main){let done=false;const lost=async()=>{if(done)return;done=true;removeOverlay(o);S.oneCam=true;save();
       try{await openVideo(S.cam);showInfo()}catch(_){}
-      $('tipt').innerHTML='这台设备的浏览器<b>一次只能开一个镜头</b>：加了镜头，采集卡的画面就停了，所以已经关掉加的镜头，换回采集卡。<br><br>iPad 的 Safari 是这样限制的，网页没办法绕过；电脑或部分 Android 手机可以同时开。';$('tip').hidden=false};
+      $('tipt').innerHTML=t('oneCam');$('tip').hidden=false};
     main.addEventListener('mute',lost,{once:true});main.addEventListener('ended',lost,{once:true});
     setTimeout(()=>{if(main.readyState==='ended'||main.muted)lost();main.removeEventListener('mute',lost);main.removeEventListener('ended',lost)},2500)}
 }
-function removeOverlay(o){o.st.getTracks().forEach(t=>t.stop());o.el.remove();OV.splice(OV.indexOf(o),1)}
+function removeOverlay(o){o.st.getTracks().forEach(x=>x.stop());o.el.remove();OV.splice(OV.indexOf(o),1)}
 addEventListener('resize',()=>OV.forEach(o=>o.place()));
 
 /* recording with extra cameras: draw everything into a canvas the size of the capture, as it looks on screen */
 let comp=null;
 function compStream(){
   const W=v.videoWidth,H=v.videoHeight,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
-  // where the picture sits on screen (object-fit, zoom), to map the camera windows onto the recorded frame
   const box=()=>{const f=v.style.objectFit||'contain',sw=innerWidth,sh=innerHeight;let k;
     if(f==='fill')return{ox:0,oy:0,kx:sw/W,ky:sh/H};k=f==='cover'?Math.max(sw/W,sh/H):Math.min(sw/W,sh/H);return{ox:(sw-W*k)/2,oy:(sh-H*k)/2,kx:k,ky:k}};
   let run=true;
   const draw=()=>{if(!run)return;x.drawImage(v,0,0,W,H);const b=box();
     for(const o of OV){const vw=o.vv.videoWidth,vh=o.vv.videoHeight;if(!vw)continue;
       const sx=(o.x-Z.x)/Z.k,sy=(o.y-Z.y)/Z.k,sw=o.w/Z.k,sh=o.h/Z.k,X=(sx-b.ox)/b.kx,Y=(sy-b.oy)/b.ky,w=sw/b.kx,h=sh/b.ky;
-      const s=Math.max(w/vw,h/vh),cw=w/s,ch=h/s; // object-fit: cover
+      const s=Math.max(w/vw,h/vh),cw=w/s,ch=h/s;
       x.save();x.beginPath();if(o.round)x.ellipse(X+w/2,Y+h/2,w/2,h/2,0,0,7);else x.roundRect?x.roundRect(X,Y,w,h,14/b.kx):x.rect(X,Y,w,h);x.clip();
       x.drawImage(o.vv,(vw-cw)/2,(vh-ch)/2,cw,ch,X,Y,w,h);x.restore()}
     requestAnimationFrame(draw)};
   draw();
-  const out=c.captureStream(30);if(as)as.getAudioTracks().forEach(t=>out.addTrack(t));
-  comp={stop:()=>{run=false;out.getVideoTracks().forEach(t=>t.stop())}};return out;
+  const out=c.captureStream(30);if(as)as.getAudioTracks().forEach(tr=>out.addTrack(tr));
+  comp={stop:()=>{run=false;out.getVideoTracks().forEach(tr=>tr.stop())}};return out;
 }
 
-/* ---- recording ---- */
-function recType(){for(const t of['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'])if(window.MediaRecorder&&MediaRecorder.isTypeSupported(t))return t;return''}
+/* ---------- recording ---------- */
+function recType(){for(const x of['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'])if(window.MediaRecorder&&MediaRecorder.isTypeSupported(x))return x;return''}
 if(!window.MediaRecorder)$('rec').hidden=true;
 function startRec(){
   if(!v.srcObject)return;const type=recType();chunks=[];
   const src=OV.length?compStream():v.srcObject;
   rec=new MediaRecorder(src,{mimeType:type||undefined,videoBitsPerSecond:12e6,audioBitsPerSecond:192e3});
   rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
-  rec.onstop=()=>saveRec(new Blob(chunks,{type:rec.mimeType||type||'video/mp4'}));
-  rec.start(1000);recT0=Date.now();$('rec').classList.add('on');$('rec').textContent='⏹ 停止';
-  const tick=()=>{const t=Math.floor((Date.now()-recT0)/1000);$('recd').textContent='● '+String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');$('recd').hidden=false};tick();recTick=setInterval(tick,500);
+  rec.onstop=()=>saveFile(new Blob(chunks,{type:rec.mimeType||type||'video/mp4'}),/webm/.test(rec.mimeType||type)?'webm':'mp4');
+  rec.start(1000);recT0=Date.now();showRec();
+  const tick=()=>{const s=Math.floor((Date.now()-recT0)/1000);$('recd').textContent='● '+String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');$('recd').hidden=false};tick();recTick=setInterval(tick,500);
 }
-function stopRec(){if(rec&&rec.state!=='inactive')rec.stop();if(comp){setTimeout(()=>{comp&&comp.stop();comp=null},500)}clearInterval(recTick);$('recd').hidden=true;$('rec').classList.remove('on');$('rec').textContent='⏺ 录影'}
-async function saveRec(b){
-  const ext=/webm/.test(b.type)?'webm':'mp4',name='capture-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.'+ext;
-  const f=new File([b],name,{type:b.type});
-  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError'){offerSave(b,name);return}}}
-  offerSave(b,name);
+function stopRec(){if(rec&&rec.state!=='inactive')rec.stop();if(comp)setTimeout(()=>{comp&&comp.stop();comp=null},500);clearInterval(recTick);$('recd').hidden=true;setTimeout(showRec,0)}
+async function saveFile(b,ext){
+  const name='capture-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.'+ext,f=new File([b],name,{type:b.type});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+  status(t('saved',name,(b.size/1048576).toFixed(1)));
 }
-function offerSave(b,name){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);status('录影已存：'+name+'（'+(b.size/1048576).toFixed(1)+' MB）')}
-$('rec').onclick=()=>{if(rec&&rec.state==='recording')stopRec();else startRec()};
+$('rec').onclick=()=>{if(recording())stopRec();else startRec()};
+$('shot').onclick=()=>{if(!v.videoWidth)return;const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);c.toBlob(b=>saveFile(b,'png'),'image/png')};
 
+/* ---------- the rest of the controls ---------- */
 $('go').onclick=connect;
-$('res').onchange=async()=>{S.res=$('res').value;save();$('tip').hidden=true;if(rec&&rec.state==='recording')stopRec();try{await vs.getVideoTracks()[0].applyConstraints({...resWanted(),frameRate:{ideal:60}})}catch(_){try{await openVideo(S.cam)}catch(e){status('换不了：'+e.message)}}setTimeout(()=>{showInfo();poke()},300)};
+$('res').onchange=async()=>{S.res=$('res').value;save();$('tip').hidden=true;if(recording())stopRec();
+  try{await vs.getVideoTracks()[0].applyConstraints({...resWanted(),frameRate:{ideal:60}})}catch(_){try{await openVideo(S.cam)}catch(e){status(t('cantSwitch')+e.message)}}
+  setTimeout(()=>{showInfo();layoutBar();poke()},300)};
 $('more').onclick=e=>{e.stopPropagation();poke()};
 $('fit').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;S.fit=+b.dataset.f;save();showFit()};
-$('snd').onclick=async()=>{if(rec&&rec.state==='recording'){status('录影中不能换声音');return}if(as){S.sound=false;save();await openAudio('');await fillLists()}else await soundOn(false)};
-$('cam').onchange=async()=>{if(rec&&rec.state==='recording')stopRec();try{await openVideo($('cam').value);await setupRes()}catch(e){status('换不了：'+e.message)}};
-$('mic').onchange=async()=>{if(rec&&rec.state==='recording')stopRec();try{await openAudio($('mic').value);S.mic=$('mic').value;S.sound=!!S.mic;save()}catch(e){status('换不了：'+e.message)}};
+$('cam').onchange=async()=>{if(recording())stopRec();try{await openVideo($('cam').value);await setupRes()}catch(e){status(t('cantSwitch')+e.message)}};
+$('mic').onchange=async()=>{if(recording())stopRec();try{await openAudio($('mic').value);S.mic=$('mic').value;S.sound=!!S.mic;save()}catch(e){status(t('cantSwitch')+e.message)}fillLists()};
 const fsEl=document.documentElement;
-const standalone=matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches||navigator.standalone;
-if(standalone)$('fs').hidden=true;
-const showFs=()=>{const on=!!(document.fullscreenElement||document.webkitFullscreenElement);$('fs').setAttribute('aria-pressed',on);$('fs').textContent=on?'⛶ 全屏中':'⛶ 全屏';$('fs').title=on?'再按一次离开全屏':'全屏';setTimeout(layoutBar,200)};
+if(matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches||navigator.standalone)$('fs').hidden=true;
 document.addEventListener('fullscreenchange',showFs);document.addEventListener('webkitfullscreenchange',showFs);
 $('fs').onclick=async()=>{const d=document;
   if(d.fullscreenElement||d.webkitFullscreenElement){(d.exitFullscreen||d.webkitExitFullscreen).call(d);return}
   try{if(fsEl.requestFullscreen)await fsEl.requestFullscreen();else if(fsEl.webkitRequestFullscreen)fsEl.webkitRequestFullscreen();else throw 0}
-  catch(_){if(v.webkitEnterFullscreen)v.webkitEnterFullscreen();else status('这个浏览器不能全屏：在 Safari 按分享 → 加入主画面，从图示打开就没有网址列')}};
-$('shot').onclick=()=>{
-  if(!v.videoWidth)return;const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);
-  c.toBlob(async b=>{const name='capture-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.png',f=new File([b],name,{type:'image/png'});
-    if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}}
-    offerSave(b,name)},'image/png');
-};
-$('home').onclick=()=>{stopRec();[...OV].forEach(removeOverlay);for(const x of[vs,as])if(x)x.getTracks().forEach(t=>t.stop());vs=as=null;v.srcObject=null;if(lock)lock.release();bar.hidden=true;$('more').hidden=true;info.classList.add('off');v.classList.add('dim');$('go').textContent='连接采集卡';$('start').hidden=false};
+  catch(_){if(v.webkitEnterFullscreen)v.webkitEnterFullscreen();else status(t('noFs'),true)}};
+$('home').onclick=()=>{stopRec();[...OV].forEach(removeOverlay);for(const x of[vs,as])if(x)x.getTracks().forEach(tr=>tr.stop());vs=as=null;v.srcObject=null;if(lock)lock.release();
+  bar.hidden=true;$('more').hidden=true;$('zr').hidden=true;info.classList.add('off');v.classList.add('dim');$('go').textContent=t('connect');$('start').hidden=false};
 navigator.mediaDevices&&navigator.mediaDevices.addEventListener&&navigator.mediaDevices.addEventListener('devicechange',()=>{if(vs)fillLists()});
+
+applyLang();
 </script>
 </body>
 </html>
