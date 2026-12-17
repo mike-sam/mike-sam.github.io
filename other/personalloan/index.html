@@ -23,6 +23,8 @@ tr.past td{color:var(--mut)}tr.nx td{font-weight:700}
 .pl .x{flex:none;width:40px;border:0;border-radius:8px;background:none;color:var(--mut);font-size:15px;cursor:pointer}.pl .x:disabled{opacity:.3}
 .pl .grid{grid-template-columns:repeat(2,1fr);gap:6px 8px}.pl input,.pl select{background:var(--pan);padding:7px 9px;min-height:40px}.pl label{font-size:13px}
 #cRes td.best{color:var(--good);font-weight:700}
+#lgT button{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:13px;color:var(--mut);background:none;border:0;padding:4px 2px;cursor:pointer}
+#lgT button[aria-pressed=false]{opacity:.4;text-decoration:line-through}
 .mc{position:relative}.mc svg{display:block;width:100%;height:auto;overflow:visible}
 .mtip{position:absolute;pointer-events:none;background:var(--pan);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:13px;line-height:1.5;box-shadow:0 4px 16px rgba(0,0,0,.18);white-space:nowrap;display:none;z-index:2}
 </style>
@@ -89,9 +91,9 @@ tr.past td{color:var(--mut)}tr.nx td{font-weight:700}
   <h2>每期还多少</h2>
   <div class="seg" id="cMode"><button type="button" data-m="m" aria-pressed="true">每月</button><button type="button" data-m="y" aria-pressed="false">每年</button></div>
   <label class="chk" style="margin:0 0 8px;font-size:14px"><input type="checkbox" id="showLate">叠上迟还情境（在下面“迟还的代价”设定）</label>
-  <div class="lg"><span><i style="background:var(--c-p)"></i>自己付的</span><span id="y-lglt"><i style="background:var(--bad)"></i>因迟还多付</span><span id="y-lgrb"><i style="background:var(--c-n)"></i>银行回扣</span><span><i style="width:14px;height:0;border-top:2px dashed var(--ink);border-radius:0"></i>算到的那天</span></div>
+  <div class="lg" id="lgT"><button type="button" data-s="cash" aria-pressed="true"><i style="background:var(--c-p)"></i>自己付的</button><button type="button" id="y-lglt" data-s="red" aria-pressed="true"><i style="background:var(--bad)"></i>因迟还多付</button><button type="button" id="y-lgrb" data-s="cb" aria-pressed="true"><i style="background:var(--c-n)"></i>银行回扣</button><span><i style="width:14px;height:0;border-top:2px dashed var(--ink);border-radius:0"></i>算到的那天</span></div>
   <div id="chart" class="ch"></div>
-  <p class="note">点或滑过看那一期 / 那一年的数字。回扣是银行直接存进贷款户口，帮你还掉那一期的一部分；迟还后少拿的回扣要自己补，加上罚款，就是红色那块。</p>
+  <p class="note">点上面的颜色可以藏起 / 显示那一项（刻度不变）。点或滑过看那一期 / 那一年的数字。回扣是银行直接存进贷款户口，帮你还掉那一期的一部分；迟还后少拿的回扣要自己补，加上罚款，就是红色那块。</p>
 </div>
 
 <div class="card">
@@ -167,7 +169,6 @@ tr.past td{color:var(--mut)}tr.nx td{font-weight:700}
 <p class="src">银行方案的数字来自 HLB Personal Financing-i 的产品说明（2023 年 1 月、2026 年）。月供按 RM5 进位；回扣平均分到有回扣的那几期；后段自付变少是按 2023 年的实际还款表推算的情境，不是银行承诺。提前结清：平息用 Rule of 78，递减本金还剩下的本金。迟还罚款按每日单利算，不计复利和其他费用。一切以银行结单为准。</p>
 </main>
 
-<script src="/other/lib/stackchart.js?v=4"></script>
 <script>
 /* Personal loan with an optional pay-on-time cashback (HLB Personal Financing-i style), adapted from a standalone dashboard.
    Schedule rows: {n, d (YYYY-MM-DD), cash (paid by you), cb (bank cashback into the account), g (cash + cb), left (scheduled amount still owed after this row)}.
@@ -276,44 +277,42 @@ function now(){
     +`<div class="bar"><i style="flex:${cash};background:var(--c-p)"></i><i style="flex:${cb};background:var(--c-n)"></i><i style="flex:${Math.max(0,left)};background:transparent"></i></div>`
     +`<span style="color:var(--mut);font-size:13px">已还 ${((cash+cb)/T*100).toFixed(1)}%</span>`;
 }
+const HID=new Set();
 function chart(){
   const R=L.rows,lateOn=$('showLate').checked&&LT.on&&LT.extra.length===R.length,a=$('asof').value||today();
   $('y-lgrb').hidden=!L.rb;$('y-lglt').hidden=!lateOn;
   // per month: own cash, extra because of the late payment (red), cashback still received
   const M=R.map((r,i)=>({r,cash:r.cash,red:lateOn?LT.extra[i]:0,cb:r.cb-(lateOn?LT.lost[i]:0)}));
+  let B,mark;
   if(cMode==='y'){
-    const Y={};for(const o of M){const y=o.r.d.slice(0,4);(Y[y]=Y[y]||{x:y,p:0,i:0,red:0}).p+=o.cash+o.red;Y[y].i+=o.cb;Y[y].red+=o.red}
-    const rows=Object.values(Y).filter(o=>o.p+o.i>0),yi=rows.findIndex(o=>o.x===a.slice(0,4));
-    const frac=(()=>{const [y,m,d]=a.split('-').map(Number);return(m-1+d/31)/12})();
-    StackChart.draw($('chart'),rows,{label:'每年自己付和回扣',marker:yi>=0?yi+frac:(a<rows[0].x?null:null),markerLabel:'算到这天',
-      tip:o=>`<b>${o.x} 年</b><br><span style="color:var(--c-p)">●</span> 自己付 ${rm(o.p)}`+(o.red?`<br><span style="color:var(--bad)">●</span> 其中因迟还多付 ${rm(o.red)}`:'')+(L.rb?`<br><span style="color:var(--c-n)">●</span> 回扣 ${rm(o.i)}`:'')+`<br>合计 ${rm(o.p+o.i)}`});
-    return;
+    const Y={};for(const o of M){const y=o.r.d.slice(0,4);(Y[y]=Y[y]||{lab:y,ax:y,cash:0,red:0,cb:0,n:0}).cash+=o.cash;Y[y].red+=o.red;Y[y].cb+=o.cb;Y[y].n++}
+    B=Object.values(Y).filter(o=>o.cash+o.red+o.cb>0).map(o=>({...o,title:`${o.lab} 年（${o.n} 期）`}));
+    const yi=B.findIndex(o=>o.lab===a.slice(0,4)),[,mm,dd]=a.split('-').map(Number);mark=yi<0?(a<B[0].lab?0:B.length):yi+(mm-1+dd/31)/12;
+  }else{
+    B=M.map((o,i)=>({lab:o.r.n,ax:i===0||o.r.d.slice(5,7)==='01'?o.r.d.slice(0,4):'',cash:o.cash,red:o.red,cb:o.cb,title:`第 ${o.r.n} 期 · ${dfmt(o.r.d)}`,left:o.r.left}));
+    const k=M.findIndex(o=>o.r.d>a);mark=k<0?B.length:k;
   }
-  // monthly: stacked steps (cash at the bottom, red on it, cashback on top)
-  const box=$('chart');box.innerHTML='';box.className='ch mc';
-  const W=Math.max(300,box.clientWidth||600),H=W<520?220:260,pl=44,pr=8,pt=10,pb=24,pw=W-pl-pr,ph=H-pt-pb,n=M.length;
-  const top=Math.max(...M.map(o=>o.cash+o.red+o.cb))*1.08||1,st=(()=>{const raw=top/4,m=Math.pow(10,Math.floor(Math.log10(raw))),f=raw/m;return(f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*m})(),hi=Math.ceil(top/st)*st;
-  const x=i=>pl+i/n*pw,y=v=>pt+ph-v/hi*ph,cf=new Intl.NumberFormat('zh-CN',{notation:'compact',maximumFractionDigits:1});
-  const area=(lo,up)=>{let d='';for(let i=0;i<n;i++){d+=(i?'L':'M')+x(i).toFixed(1)+','+y(up(i)).toFixed(1)+'L'+x(i+1).toFixed(1)+','+y(up(i)).toFixed(1)}
-    for(let i=n-1;i>=0;i--)d+='L'+x(i+1).toFixed(1)+','+y(lo(i)).toFixed(1)+'L'+x(i).toFixed(1)+','+y(lo(i)).toFixed(1);return d+'Z'};
+  const box=$('chart');box.className='ch mc';
+  const W=Math.max(300,box.clientWidth||600),H=W<520?220:260,pl=44,pr=8,pt=12,pb=24,pw=W-pl-pr,ph=H-pt-pb,n=B.length,slot=pw/n;
+  const top=Math.max(...B.map(o=>o.cash+o.red+o.cb))*1.08||1,st=(()=>{const raw=top/4,m=Math.pow(10,Math.floor(Math.log10(raw))),f=raw/m;return(f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*m})(),hi=Math.ceil(top/st)*st;
+  const y=v=>pt+ph-v/hi*ph,cf=new Intl.NumberFormat('zh-CN',{notation:'compact',maximumFractionDigits:1}),bw=Math.max(1,cMode==='y'?Math.min(56,slot*.6):slot-Math.max(1,slot*.18));
   let g='';for(let v=0;v<=hi+1e-9;v+=st)g+=`<line x1="${pl}" x2="${pl+pw}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${pl-6}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="var(--mut)">${v?cf.format(v):0}</text>`;
-  const yrs=[];M.forEach((o,i)=>{if(i===0||o.r.d.slice(5,7)==='01')yrs.push(i)});
-  for(const i of yrs)g+=`<text x="${x(i)+2}" y="${H-6}" font-size="11" fill="var(--mut)">${M[i].r.d.slice(0,4)}</text>`;
-  g+=`<path d="${area(()=>0,i=>M[i].cash)}" fill="var(--c-p)"/>`;
-  if(lateOn)g+=`<path d="${area(i=>M[i].cash,i=>M[i].cash+M[i].red)}" fill="var(--bad)"/>`;
-  if(L.rb)g+=`<path d="${area(i=>M[i].cash+M[i].red,i=>M[i].cash+M[i].red+M[i].cb)}" fill="var(--c-n)" opacity=".9"/>`;
-  // where the chosen date falls
-  const k=M.findIndex(o=>o.r.d>a),ax=k<0?pl+pw:k===0?pl:x(k);
-  g+=`<line x1="${ax}" x2="${ax}" y1="${pt}" y2="${pt+ph}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="4 3"/><text x="${Math.min(ax+4,W-60)}" y="${pt+10}" font-size="11" fill="var(--ink)">算到这天</text>`;
-  g+=`<line class="hl" x1="0" x2="0" y1="${pt}" y2="${pt+ph}" stroke="var(--mut)" visibility="hidden"/><rect class="hit" x="${pl}" y="${pt}" width="${pw}" height="${ph}" fill="transparent" style="cursor:crosshair"/>`;
-  box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="每月自己付和回扣">${g}</svg><div class="mtip"></div>`;
+  B.forEach((o,i)=>{const x0=pl+slot*i+(slot-bw)/2;let base=0;
+    for(const [k,c] of [['cash','var(--c-p)'],['red','var(--bad)'],['cb','var(--c-n)']]){const v=o[k];if(!v||HID.has(k))continue;
+      const y1=y(base+v),h=y(base)-y1;g+=`<rect x="${x0.toFixed(1)}" y="${y1.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0,h-(base>0?1:0)).toFixed(1)}" fill="${c}" ${cMode==='y'?'rx="2"':''}/>`;base+=v}
+    if(o.ax)g+=`<text x="${(cMode==='y'?pl+slot*(i+.5):x0).toFixed(1)}" y="${H-6}" font-size="11" fill="var(--mut)" text-anchor="${cMode==='y'?'middle':'start'}">${o.ax}</text>`});
+  const ax=pl+slot*mark;
+  g+=`<line x1="${ax}" x2="${ax}" y1="${pt}" y2="${pt+ph}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="4 3"/><text x="${Math.min(ax+4,W-56)}" y="${pt+2}" font-size="11" fill="var(--ink)">算到这天</text>`;
+  g+=`<rect class="hl" x="0" y="${pt}" width="${slot}" height="${ph}" fill="var(--ink)" opacity=".07" visibility="hidden"/><rect x="${pl}" y="${pt}" width="${pw}" height="${ph}" fill="transparent" style="cursor:crosshair"/>`;
+  box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${cMode==='y'?'每年':'每月'}自己付和回扣">${g}</svg><div class="mtip"></div>`;
   const svg=box.firstChild,tip=box.querySelector('.mtip'),hl=svg.querySelector('.hl');
-  const show=ev=>{const r=svg.getBoundingClientRect(),sx=(ev.clientX-r.left)*W/r.width,i=Math.max(0,Math.min(n-1,Math.floor((sx-pl)/pw*n))),o=M[i];
-    hl.setAttribute('x1',x(i+.5));hl.setAttribute('x2',x(i+.5));hl.setAttribute('visibility','visible');
-    tip.innerHTML=`<b>第 ${o.r.n} 期 · ${dfmt(o.r.d)}</b><br><span style="color:var(--c-p)">●</span> 自己付 ${rm(o.cash)}`+(o.red?`<br><span style="color:var(--bad)">●</span> 因迟还多付 ${rm(o.red)}`:'')+(L.rb?`<br><span style="color:var(--c-n)">●</span> 回扣 ${rm(o.cb)}`:'')+`<br>还剩 ${rm(Math.max(0,o.r.left))}`;
-    tip.style.display='block';const bx=x(i+.5)*r.width/W,tw=tip.offsetWidth;tip.style.left=Math.max(0,Math.min(r.width-tw,bx-tw/2))+'px';tip.style.top='-8px';tip.style.transform='translateY(-100%)'};
+  const show=ev=>{const r=svg.getBoundingClientRect(),sx=(ev.clientX-r.left)*W/r.width,i=Math.max(0,Math.min(n-1,Math.floor((sx-pl)/slot))),o=B[i];
+    hl.setAttribute('x',pl+slot*i);hl.setAttribute('visibility','visible');
+    tip.innerHTML=`<b>${o.title}</b><br><span style="color:var(--c-p)">●</span> 自己付 ${rm(o.cash)}`+(o.red?`<br><span style="color:var(--bad)">●</span> 因迟还多付 ${rm(o.red)}`:'')+(L.rb?`<br><span style="color:var(--c-n)">●</span> 回扣 ${rm(o.cb)}`:'')+(o.left!=null?`<br>还剩 ${rm(Math.max(0,o.left))}`:`<br>合计 ${rm(o.cash+o.red+o.cb)}`);
+    tip.style.display='block';const bx=(pl+slot*(i+.5))*r.width/W,tw=tip.offsetWidth;tip.style.left=Math.max(0,Math.min(r.width-tw,bx-tw/2))+'px';tip.style.top='-8px';tip.style.transform='translateY(-100%)'};
   svg.addEventListener('pointermove',show);svg.addEventListener('pointerdown',show);svg.addEventListener('pointerleave',()=>{tip.style.display='none';hl.setAttribute('visibility','hidden')});
 }
+$('lgT').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;const k=b.dataset.s;if(HID.has(k))HID.delete(k);else HID.add(k);b.setAttribute('aria-pressed',!HID.has(k));chart()});
 function months(sel,keep){ // a select of the paying months, kept on the chosen one (or the next one from today)
   const R=L.rows.filter(r=>r.g>0),cur=+$(sel).value,nx=(R.find(r=>r.d>today())||R[R.length-1]).n;
   $(sel).innerHTML=R.map(r=>`<option value="${r.n}">第 ${r.n} 期 · ${dfmt(r.d)}</option>`).join('');
@@ -423,7 +422,7 @@ $('tl').addEventListener('input',()=>{const k=+$('tl').value,R=L.rows;$('asof').
 $('tToday').addEventListener('click',()=>{$('asof').value=today();asofChanged()});
 $('cMode').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;cMode=b.dataset.m;for(const x of $('cMode').children)x.setAttribute('aria-pressed',x===b);$('chart').className='ch';chart()});
 $('showLate').addEventListener('change',()=>{late();chart()});
-addEventListener('resize',()=>{if(L&&cMode==='m')chart()});
+addEventListener('resize',()=>{if(L)chart()});
 for(const id of['eM','eMeth','eNot','eFee','eRule'])$(id).addEventListener('input',()=>early());
 $('lM').addEventListener('change',()=>{$('lA').value=L.rows[+$('lM').value-1].cash;late()});
 for(const id of['lD','lA','lR','lRule'])$(id).addEventListener('input',()=>late());
