@@ -23,6 +23,8 @@ tr.past td{color:var(--mut)}tr.nx td{font-weight:700}
 .pl input.lead{outline:2px solid var(--acc);outline-offset:0}.pl input[readonly]{opacity:.6}
 .pl .x{flex:none;width:30px;border:0;border-radius:8px;background:none;color:var(--mut);font-size:15px;cursor:pointer}.pl .x:disabled{opacity:.3}
 .pl .grid{grid-template-columns:repeat(2,1fr);gap:6px 8px}.pl input,.pl select{background:var(--pan);padding:7px 9px;min-height:40px}.pl label{font-size:13px}
+#cRes thead th{color:var(--ink);font-weight:700;font-size:15px;border-bottom:2px solid var(--ink)}
+#cRes tr.grp td{background:var(--bg);color:var(--mut);font-size:12px;font-weight:600;letter-spacing:.05em;padding:4px 6px;position:static}
 #cRes td.best{color:var(--good);font-weight:700}
 #lgT button{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:13px;color:var(--mut);background:none;border:0;padding:4px 2px;cursor:pointer}
 #lgT button[aria-pressed=false]{opacity:.4;text-decoration:line-through}
@@ -421,7 +423,8 @@ function metrics(p){
   const cbm=!cbv.length?'–':rm(cbReg)+(Math.abs(cbLast-cbReg)>.004?sm(`最后一期 ${rm(cbLast)}`+I('i-cbm','为什么最后一期不一样？')):'');
   const dv=cb.map(r=>r.cash),dMax=dv.length?Math.max(...dv):0,dMin=dv.length?Math.min(...dv):0;
   const during=!dv.length?'–':rm(dMax)+(dMax-dMin>.004?sm(`后段减到 ${rm(dMin)}`+I('i-dur','为什么后段付得少？')):'');
-  return{b,first:R[0].cash,during,cbm,net:b.profit-b.rb,nflat:(b.profit-b.rb)/b.P/(c.n/12)*100,
+  const span=cb.length?`<br><span style="font-size:12px;font-weight:400;color:var(--mut)">第 ${cb[0].n}–${cb[cb.length-1].n} 期</span>`:'';
+  return{b,first:R[0].cash,during,cbm,span,net:b.profit-b.rb,nflat:(b.profit-b.rb)/b.P/(c.n/12)*100,
     geir:c.kind==='reducing'?annual(irr(b.P,R.map(r=>r.g))):flatToEir(c.flat,c.n),neir:annual(irr(b.P,R.map(r=>r.cash))),last:[...R].reverse().find(r=>r.cash>0).n};
 }
 function renderCmp(){
@@ -438,10 +441,11 @@ function renderCmp(){
 function cmpOut(){
   const res=P.map(p=>{try{return{p,...metrics(p)}}catch(e){return{p,err:e.message}}}),ok=res.filter(r=>!r.err);
   const same=ok.length===res.length&&ok.every(r=>r.p.amt===ok[0].p.amt&&r.p.n===ok[0].p.n),minNet=Math.min(...ok.map(r=>r.net)),minE=Math.min(...ok.map(r=>r.neir));
-  const rows=[['每月供（开头）',r=>rm(r.first)],[$('pay').value==='net'?'有回扣时自己付':'有回扣时自己付',r=>r.during],['每月回扣',r=>r.cbm],['回扣共',r=>rm(r.b.rb)],['银行定的利息',r=>rm(r.b.profit)],
-    ['实际利息',r=>rm(r.net),'net'],['自己付的总额',r=>rm(r.b.cash)],['回扣后等于 flat',r=>pct(r.nflat)],['EIR（没回扣）',r=>pct(r.geir)],['EIR（准时还）',r=>pct(r.neir),'eir'],['第几期还完',r=>r.last+' / '+r.p.n]];
+  const rows=[['#每月'],['月供（标准）',r=>rm(r.first)],['回扣期间自己付',r=>r.during+r.span],['每月回扣',r=>r.cbm],
+    ['#整笔贷款'],['回扣共',r=>rm(r.b.rb)],['银行定的利息',r=>rm(r.b.profit)],['实际利息',r=>rm(r.net),'net'],['自己付的总额',r=>rm(r.b.cash)],
+    ['回扣后等于 flat',r=>pct(r.nflat)],['EIR（没回扣）',r=>pct(r.geir)],['EIR（准时还）',r=>pct(r.neir),'eir'],['第几期还完',r=>r.last+' / '+r.p.n]];
   $('cRes').innerHTML=`<table><thead><tr><th></th>${res.map(r=>`<th>${r.p.name.replace(/</g,'&lt;')}</th>`).join('')}</tr></thead><tbody>`
-    +rows.map(([k,g,h])=>`<tr><td>${k}</td>${res.map(r=>{if(r.err)return'<td>–</td>';const best=ok.length>1&&(h==='net'&&same&&Math.abs(r.net-minNet)<.005||h==='eir'&&Math.abs(r.neir-minE)<1e-9);return`<td class="${best?'best':''}">${g(r)}</td>`}).join('')}</tr>`).join('')+'</tbody></table>';
+    +rows.map(([k,g,h])=>k[0]==='#'?`<tr class="grp"><td colspan="${res.length+1}">${k.slice(1)}</td></tr>`:`<tr><td>${k}</td>${res.map(r=>{if(r.err)return'<td>–</td>';const best=ok.length>1&&(h==='net'&&same&&Math.abs(r.net-minNet)<.005||h==='eir'&&Math.abs(r.neir-minE)<1e-9);return`<td class="${best?'best':''}">${g(r)}</td>`}).join('')}</tr>`).join('')+'</tbody></table>';
   const bad=res.find(r=>r.err);
   $('cMsg').textContent=bad?`“${bad.p.name}”的数字有问题：${bad.err}`:!same?'贷款额或期数不一样：看 EIR 比较准，总利息不能直接比。'
     :`实际利息最少：${ok.filter(r=>Math.abs(r.net-minNet)<.005).map(r=>r.p.name).join('、')}，最多和最少差 ${rm(Math.max(...ok.map(r=>r.net))-minNet)}。`;
