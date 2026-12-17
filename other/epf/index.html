@@ -38,6 +38,7 @@
   <div class="row" style="margin-top:10px" id="help-cpf" hidden>
     <button class="btn" type="button" data-info="cpf-acc" data-title="CPF 四个户口怎么用、几时能领">📘 四个户口怎么用</button>
     <button class="btn" type="button" data-info="cpf-house" data-title="用 CPF 买房须知">🏠 用 CPF 买房须知</button>
+    <button class="btn" type="button" data-info="cpf-med" data-title="MediShield Life 和 Integrated Shield">🩺 MediShield Life 要不要加购</button>
   </div>
 </div>
 
@@ -144,7 +145,7 @@
   <ul>
     <li><b>OA 普通户口</b>：买组屋 / 私宅、付房贷、本地大学学费、投资（CPFIS）、家人保险；利息约 2.5%。</li>
     <li><b>SA 特别户口</b>：养老用，55 岁前不能拿出来；利息约 4%。<b>55 岁时关闭</b>，钱转进 RA。</li>
-    <li><b>MA 保健储蓄（MediSave）</b>：住院、手术、部分门诊、MediShield Life 和部分私人医疗保险的保费；利息约 4%。有上限（基本医疗储蓄额，2026 年约 S$79,000），超过的流进 SA / RA。</li>
+    <li><b>MA 保健储蓄（MediSave）</b>（要不要加购私人医保看“🩺 MediShield Life”）：住院、手术、部分门诊、MediShield Life 和部分私人医疗保险的保费；利息约 4%。有上限（基本医疗储蓄额，2026 年约 S$79,000），超过的流进 SA / RA。</li>
     <li><b>RA 退休户口</b>：55 岁时开，从 SA、OA 拨钱进来，存到退休存款额；65 岁起变成每月领的 CPF LIFE；利息约 4%。</li>
   </ul>
   <p><b>额外利息</b>：几个户口合计的头 S$60,000（其中 OA 最多算 S$20,000）多 1%；55 岁以上，头 S$30,000 再多 1%。</p>
@@ -153,6 +154,20 @@
   <p>利率和存款额每年调整，以 cpf.gov.sg 为准。</p>
 </div>
 <div id="cpf-house" hidden>
+  <p><b>先看要准备多少钱</b>（公民第一间房）：</p>
+  <table style="font-size:13px;margin:4px 0 8px"><thead><tr><th></th><th>HDB 贷款（只限组屋）</th><th>银行贷款（组屋或私宅）</th></tr></thead><tbody>
+    <tr><td>最多借</td><td>75%</td><td>75%</td></tr>
+    <tr><td>首期 25%</td><td>可以全用 OA，不够才付现金</td><td>至少 5% 现金，其余 20% 可用 OA</td></tr>
+    <tr><td>月供上限</td><td>月入的 30%（MSR）</td><td>所有贷款合计月入的 55%（TDSR）；组屋另加 30%（MSR）</td></tr>
+  </tbody></table>
+  <ul>
+    <li><b>例子</b>：S$500,000 的组屋。HDB 贷款：首期 S$125,000 可全用 OA，借 S$375,000。银行贷款：至少 S$25,000 现金，S$100,000 可用 OA。</li>
+    <li><b>“房价”是买价和估价取较低的</b>：买价高过估价（COV），多出来的部分全部要付现金，不能贷、也不能用 CPF。</li>
+    <li><b>银行贷款 75% 的条件</b>：年期不超过 30 年（组屋 25 年），而且年期加年龄不超过 65 岁；超过就只能借 55%，首期要 45%（现金至少 10%）。已有房贷的，第二笔起成数更低。</li>
+    <li><b>另外要付</b>：买方印花税（BSD，约房价的 1%–6% 分级，可用 OA）；律师费；买第二间起还有额外印花税（ABSD）：公民第二间 20%、第三间 30%，PR 第一间 5%、第二间 30%，外国人 60%。</li>
+    <li><b>OA 不要全部掏空</b>：留几个月的月供在 OA，失业或减薪时还能用 OA 供。</li>
+  </ul>
+  <p><b>用 CPF 的规矩</b>：</p>
   <ul>
     <li><b>组屋（HDB）</b>：OA 可以付首期和每月房贷。第一次买组屋的，可能有 CPF 购屋津贴，直接存进 OA 用来付房子。</li>
     <li><b>私宅</b>：银行贷款的首期，至少 5% 要付现金，其余可以用 OA；印花税、律师费、每月房贷也可以用 OA。</li>
@@ -161,7 +176,30 @@
     <li><b>卖房时</b>：用掉的 CPF 本金加上“应计利息”（这笔钱若一直留在 OA 会赚到的 2.5%）要退回自己的 OA。这不是罚款，是还给自己的退休金，但卖房拿到手的现金会少很多。</li>
     <li><b>不能用在</b>：马来西亚或其他国家的房子。</li>
   </ul>
-  <p>细节以 CPF 和 HDB 网站为准，买之前可以用 CPF 网站的购屋计算机算一次。</p>
+  <p>贷款成数、印花税是 2024 年 8 月起的规定，常有调整；以 HDB、MAS、IRAS 和 CPF 网站为准，买之前可以用 CPF 网站的购屋计算机算一次。</p>
+</div>
+<div id="cpf-med" hidden>
+  <p><b>MediShield Life</b>：政府的基本住院保险。</p>
+  <ul>
+    <li>所有公民和 PR 自动有，保到终老，旧病也保。</li>
+    <li>保大额住院、手术，和部分很贵的门诊（化疗、洗肾等）。</li>
+    <li>按公立医院 B2 / C 级病房设计：每年先自付一笔（deductible），之后再分摊 3%–10%（co-insurance），住更好的病房或私人医院就赔不够。</li>
+    <li>保费可以全部用 MediSave 付。</li>
+  </ul>
+  <p><b>Integrated Shield Plan（IP）</b>：私人保险公司在 MediShield Life 上面加保。</p>
+  <ul>
+    <li>加保公立医院 A / B1 级病房，或私人医院（看你买哪一级）。</li>
+    <li>保费有两部分：MediShield Life 那部分照样用 MediSave；加购的部分 MediSave 每年最多付 S$300（40 岁以下）/ S$600（41–70 岁）/ S$900（71 岁以上），超过的付现金。</li>
+    <li><b>Rider</b>：再保自付额和分摊额，只能付现金，而且越老越贵；规定近年有改，买之前看最新条款。</li>
+  </ul>
+  <p><b>要不要加购？</b>看这几点：</p>
+  <ul>
+    <li><b>想不想选病房、选医生</b>：只要公立医院 B2 / C，MediShield Life 已经够基本；想住 A / B1 或私人医院，就要 IP。</li>
+    <li><b>趁年轻健康买</b>：有了病再买，那个病多数不保，甚至买不到。</li>
+    <li><b>算得起老了的保费吗</b>：IP 和 rider 的保费到 60、70 岁会涨很多，要想清楚退休后付不付得起；不少人选“公立医院 A 级”或“B1 级”的计划来平衡。</li>
+    <li><b>公司保险</b>：离职就没了，而且那时可能已经有病，自己的 IP 最好不要等。</li>
+  </ul>
+  <p>以上是一般资讯，不是针对你的建议。各家 IP 的保费和保障可以在 MOH 网站的比较表看，或问持牌的理财顾问。</p>
 </div>
 
 <p class="src" id="src"></p>
