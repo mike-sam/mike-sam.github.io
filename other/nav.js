@@ -126,8 +126,8 @@
     const item = p => `<a href="${esc(p.url)}"${norm(p.url) === here ? ' aria-current="page"' : ''}>${esc(p.title)}</a>`;
     nav.innerHTML = `<button class="msnav-home" type="button" title="工具菜单" aria-label="工具菜单" aria-expanded="false" aria-controls="msnav-m">☰</button>`
       + `<div class="msnav-m" id="msnav-m" hidden>${DOC
-          ? `<a href="/doc/"${here === '/doc/' ? ' aria-current="page"' : ''}>全部文件工具</a><a href="/other/">速算 →</a>`
-          : `<a href="/other/"${isHub ? ' aria-current="page"' : ''}>速算清单</a><a href="/doc/">文件工具 →</a>`}<hr>${list.map(item).join('')}</div>`
+          ? `<a href="/doc/"${here === '/doc/' ? ' aria-current="page"' : ''}>全部文件工具</a><a href="/other/">速算 →</a><a href="/tools/">小工具 →</a>`
+          : `<a href="/other/"${isHub ? ' aria-current="page"' : ''}>速算清单</a><a href="/doc/">文件工具 →</a><a href="/tools/">小工具 →</a>`}<hr>${list.map(item).join('')}</div>`
       + `<div class="msnav-s">${list.map(p => `<a href="${esc(p.url)}"${norm(p.url) === here ? ' aria-current="page"' : ''}>${esc(p.title)}</a>`).join('')}</div>`
       + '<button class="msnav-th" type="button"></button>'
       + (!off && fieldsToKeep().length ? '<button class="msnav-rs" type="button" title="清除这页记住的输入，回到预设值">↺ 重填</button>' : '');
