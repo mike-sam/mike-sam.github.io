@@ -24,6 +24,10 @@ video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;backgroun
 #bar{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:calc(100vw - 24px);
   background:rgba(25,25,25,.78);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);padding:8px 10px;border-radius:24px;transition:opacity .3s;z-index:5}
 #bar.off{opacity:0;pointer-events:none}
+#bar.vert{flex-direction:column;flex-wrap:nowrap;max-width:none;max-height:calc(100vh - 24px);overflow:auto}
+#bar.vert select{max-width:170px}
+#bar.gap{background:rgba(40,40,40,.6)}
+#zr{position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top));z-index:5;font:inherit;font-size:14px;color:#fff;background:rgba(200,55,30,.9);border:0;border-radius:999px;padding:7px 14px;cursor:pointer}
 #bar button,#bar select{font:inherit;font-size:14px;color:#fff;background:rgba(255,255,255,.14);border:0;border-radius:16px;padding:7px 12px;min-height:34px;cursor:pointer}
 #bar select{max-width:200px;-webkit-appearance:none;appearance:none}
 #bar button:active{background:rgba(255,255,255,.32)}
@@ -61,7 +65,8 @@ video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;backgroun
       <li>按下面的按钮。浏览器会问能不能用“相机”：采集卡在系统里就是一个相机，所以要允许；这页只会打开采集卡，不会开 iPad 自己的镜头。</li>
       <li>连上后<b>点一下画面</b>就会叫出选项（右下角的 ⋯ 也可以），3 秒后自动藏起来。</li>
       <li>电脑上有两个以上镜头时，会多一个“➕ 加镜头”，把镜头或别的采集卡叠在上面（拖动移位、两指缩放、◯ 换圆形 / 长方形），录影会一起录进去。手机和 iPad 一次只能开一个镜头，所以没有这个按钮。</li>
-      <li>两指捏合放大缩小，放大后一指拖动看别的地方，点两下恢复。</li>
+      <li>两指捏合放大缩小，放大后一指拖动看别的地方；点两下或按上面的“🔍 恢复”回到原大小。</li>
+      <li>画面有黑边时，选项会放在黑边上、不会挡画面；“⇄”可以自己换到上下左右。</li>
       <li>要听声音时才按“🔇 静音”打开声音，浏览器会再问“麦克风”；只会用采集卡的声音，找不到就保持静音，不会用 iPad 的麦克风。</li>
     </ol>
     <div id="nosup" hidden style="background:rgba(240,180,108,.12);border:1px solid rgba(240,180,108,.5);border-radius:12px;padding:12px 14px;color:#f0c890;font-size:14px;text-align:left;display:grid;gap:10px">
@@ -81,6 +86,7 @@ video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;backgroun
 <div id="ovs"></div>
 <div id="pick" hidden><div class="pt">加哪个镜头 / 画面？</div><div id="pickl"></div><div class="tb"><button id="pickx" type="button">取消</button></div></div>
 <div id="tip" hidden><div id="tipt"></div><div class="tb"><button id="tipok" type="button">知道了</button></div></div>
+<button id="zr" type="button" hidden></button>
 <div id="bar" hidden>
   <select id="cam" aria-label="画面来源"></select>
   <select id="mic" aria-label="声音来源"></select>
@@ -91,6 +97,7 @@ video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;backgroun
   <button id="fs" type="button">⛶ 全屏</button>
   <button id="shot" type="button">📷 截图</button>
   <button id="rec" type="button">⏺ 录影</button>
+  <button id="pos" type="button"></button>
   <button id="home" type="button">✕</button>
 </div>
 
@@ -153,7 +160,7 @@ async function setupRes(){
   }
 }
 $('tipok').onclick=e=>{e.stopPropagation();$('tip').hidden=true};
-function showFit(){const f=FITS[S.fit||0];v.style.objectFit=f[0];$('fit').textContent='▣ '+f[1]}
+function showFit(){const f=FITS[S.fit||0];v.style.objectFit=f[0];$('fit').textContent='▣ '+f[1];if(typeof layoutBar==='function')layoutBar()}
 function showSnd(){const on=!!as;v.muted=!on;$('snd').textContent=on?'🔊 声音开':'🔇 静音'}
 showFit();
 
@@ -201,7 +208,7 @@ async function connect(){
     if(S.sound)await soundOn(true);
     await fillLists();
     await setupRes();
-    $('start').hidden=true;bar.hidden=false;$('more').hidden=false;showInfo();poke();wake();
+    $('start').hidden=true;bar.hidden=false;$('more').hidden=false;showInfo();layoutBar();poke();wake();
   }catch(e){err(e.name==='NotAllowedError'?'没有允许使用相机。到 设定 → Safari → 相机 允许，再按一次。':'连不上：'+e.message)}
 }
 async function soundOn(quiet){
@@ -224,7 +231,7 @@ v.addEventListener('resize',showInfo);
 async function wake(){try{if('wakeLock'in navigator&&!lock){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>lock=null)}}catch(_){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&vs)wake()});
 
-function poke(){bar.classList.remove('off');info.classList.remove('off');clearTimeout(hide);hide=setTimeout(()=>{bar.classList.add('off');info.classList.add('off')},3000)}
+function poke(){bar.classList.remove('off');info.classList.remove('off');clearTimeout(hide);hide=setTimeout(()=>{if(!bar.classList.contains('gap'))bar.classList.add('off');info.classList.add('off')},3000)}
 function toggleBar(){if(bar.hidden)return;if(bar.classList.contains('off'))poke();else{bar.classList.add('off');info.classList.add('off');clearTimeout(hide)}}
 // taps on the picture (black bars included) are handled by the gesture code below; anything else here
 document.addEventListener('click',e=>{if(e.target===v||e.target.closest('#bar,#tip,#more,.ov,#pick'))return;toggleBar()});
@@ -236,6 +243,7 @@ function applyZ(){
   const W=innerWidth,H=innerHeight;Z.k=Math.min(8,Math.max(1,Z.k));
   Z.x=Math.min(0,Math.max(W-W*Z.k,Z.x));Z.y=Math.min(0,Math.max(H-H*Z.k,Z.y));
   v.style.transform=Z.k===1?'':`translate(${Z.x}px,${Z.y}px) scale(${Z.k})`;
+  const zr=$('zr');zr.hidden=Z.k<=1.01||bar.hidden;zr.textContent=`🔍 ${Z.k.toFixed(1)}× · 恢复`;
 }
 function gest(){const a=[...P.values()];if(a.length>=2){const[p,q]=a;return{cx:(p.x+q.x)/2,cy:(p.y+q.y)/2,d:Math.hypot(p.x-q.x,p.y-q.y)}}return{cx:a[0].x,cy:a[0].y,d:0}}
 v.addEventListener('pointerdown',e=>{P.set(e.pointerId,{x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY});g0={...gest(),Z:{...Z},n:P.size};try{v.setPointerCapture(e.pointerId)}catch(_){}});
@@ -246,15 +254,51 @@ v.addEventListener('pointermove',e=>{
   if(P.size>=2&&g0.d>0){const k=g0.Z.k*g.d/g0.d,f=k/g0.Z.k;Z.k=k;Z.x=g.cx-(g0.cx-g0.Z.x)*f;Z.y=g.cy-(g0.cy-g0.Z.y)*f;applyZ();gestEnd=Date.now()}
   else if(P.size===1&&Z.k>1&&Math.hypot(p.x-p.x0,p.y-p.y0)>6){Z.x=g0.Z.x+g.cx-g0.cx;Z.y=g0.Z.y+g.cy-g0.cy;applyZ();gestEnd=Date.now()}
 });
-const up=e=>{const p=P.get(e.pointerId);P.delete(e.pointerId);g0=P.size?{...gest(),Z:{...Z},n:P.size}:null;
+const up=e=>{const p=P.get(e.pointerId);P.delete(e.pointerId);if(!P.size)layoutBar();g0=P.size?{...gest(),Z:{...Z},n:P.size}:null;
   if(p&&!P.size&&Math.hypot(p.x-p.x0,p.y-p.y0)<8&&Date.now()-gestEnd>300){ // a tap: two quick taps reset the zoom
     clearTimeout(tapT);
-    if(Date.now()-lastTap<300){lastTap=0;if(Z.k>1){Z={k:1,x:0,y:0};applyZ();gestEnd=Date.now()}}
+    if(Date.now()-lastTap<300){lastTap=0;if(Z.k>1){Z={k:1,x:0,y:0};applyZ();layoutBar();gestEnd=Date.now()}}
     else{lastTap=Date.now();tapT=setTimeout(toggleBar,280)}}};
 v.addEventListener('pointerup',up);v.addEventListener('pointercancel',up);
 v.addEventListener('wheel',e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();const k=Z.k*Math.exp(-e.deltaY/200),f=Math.min(8,Math.max(1,k))/Z.k;Z.x=e.clientX-(e.clientX-Z.x)*f;Z.y=e.clientY-(e.clientY-Z.y)*f;Z.k*=f;applyZ()},{passive:false});
 document.addEventListener('gesturestart',e=>e.preventDefault()); // keep Safari from zooming the whole page
 addEventListener('resize',applyZ);
+$('zr').onclick=e=>{e.stopPropagation();Z={k:1,x:0,y:0};applyZ();layoutBar()};
+
+/* ---- where the controls go: on a black bar when there is room (then they stay, covering nothing), else over the
+   picture at the bottom and fading. ⇄ cycles 自动 / 下 / 上 / 左 / 右. Uses the visible viewport, so browser bars count. ---- */
+const POS=[['auto','⇄ 自动'],['bottom','⇄ 下'],['top','⇄ 上'],['left','⇄ 左'],['right','⇄ 右']];
+function gaps(){ // black bars around the picture, in CSS px
+  const vv=window.visualViewport,W=vv?vv.width:innerWidth,H=vv?vv.height:innerHeight,vw=v.videoWidth,vh=v.videoHeight;
+  const f=v.style.objectFit||'contain';if(!vw||f!=='contain'||Z.k>1.01)return{W,H,tb:0,lr:0};
+  const k=Math.min(W/vw,H/vh);return{W,H,tb:(H-vh*k)/2,lr:(W-vw*k)/2};
+}
+function layoutBar(){
+  if(bar.hidden)return;
+  const want=S.pos||'auto',g=gaps();
+  bar.classList.remove('vert');bar.style.cssText='';
+  let pos=want,gap=false;
+  if(want==='auto'){
+    bar.classList.remove('vert');const h=bar.offsetHeight;
+    if(g.tb>=h+8){pos='bottom';gap=true}
+    else{bar.classList.add('vert');const w=bar.offsetWidth;if(g.lr>=w+8){pos='right';gap=true}else{bar.classList.remove('vert');pos='bottom'}}
+  }else{
+    if(pos==='left'||pos==='right')bar.classList.add('vert');
+    const sz=pos==='left'||pos==='right'?bar.offsetWidth:bar.offsetHeight;gap=(pos==='left'||pos==='right'?g.lr:g.tb)>=sz+8;
+  }
+  const st=bar.style,inset=(side,size)=>gap?`calc(${Math.max(4,(size-(side==='h'?bar.offsetHeight:bar.offsetWidth))/2)}px)`:'';
+  if(pos==='bottom'){st.left='50%';st.transform='translateX(-50%)';st.bottom=gap?inset('h',g.tb):'calc(18px + env(safe-area-inset-bottom))';st.top='auto'}
+  if(pos==='top'){st.left='50%';st.transform='translateX(-50%)';st.top=gap?inset('h',g.tb):'calc(12px + env(safe-area-inset-top))';st.bottom='auto'}
+  if(pos==='left'){st.top='50%';st.transform='translateY(-50%)';st.left=gap?inset('v',g.lr):'calc(12px + env(safe-area-inset-left))';st.right='auto';st.bottom='auto'}
+  if(pos==='right'){st.top='50%';st.transform='translateY(-50%)';st.right=gap?inset('v',g.lr):'calc(12px + env(safe-area-inset-right))';st.left='auto';st.bottom='auto'}
+  bar.classList.toggle('gap',gap);if(gap)bar.classList.remove('off');
+  $('pos').textContent=POS.find(p=>p[0]===want)[1]+(want==='auto'?'（'+{bottom:'下',top:'上',left:'左',right:'右'}[pos]+'）':'');
+  // the zoom pill goes on the other side
+  $('zr').style.top=pos==='top'?'auto':'';$('zr').style.bottom=pos==='top'?'calc(14px + env(safe-area-inset-bottom))':'';
+}
+$('pos').onclick=()=>{const i=POS.findIndex(p=>p[0]===(S.pos||'auto'));S.pos=POS[(i+1)%POS.length][0];save();layoutBar();poke()};
+addEventListener('resize',layoutBar);if(window.visualViewport)visualViewport.addEventListener('resize',layoutBar);
+v.addEventListener('resize',layoutBar);
 
 /* ---- extra cameras on top (the iPad's own camera, another capture card…): drag to move, pinch to resize,
    ◯ switches round / rectangle, ✕ closes. Some devices can't run two cameras at once: then the browser stops one. ---- */
