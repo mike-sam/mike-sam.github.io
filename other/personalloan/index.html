@@ -95,7 +95,7 @@ details.fold>summary .fs{font-size:13px;color:var(--mut);font-weight:400}
 <div class="card">
   <h2>每期还多少</h2>
   <div class="seg" id="cMode"><button type="button" data-m="m" aria-pressed="true">每月</button><button type="button" data-m="y" aria-pressed="false">每年</button><button type="button" data-m="c" aria-pressed="false">累计</button></div>
-  <label class="chk" style="margin:0 0 8px;font-size:14px"><input type="checkbox" id="showLate">叠上迟还情境</label> <a href="#lateH" id="goLate" style="font-size:13px;color:var(--mut)">在“迟还的代价”设定 ↓</a>
+  <div class="row" style="margin:0 0 8px;gap:4px 12px"><label class="chk" style="font-size:14px"><input type="checkbox" id="showLate">叠上迟还情境</label><a href="#lateH" id="goLate" hidden style="font-size:13px;color:var(--mut)">在“迟还的代价”设定 ↓</a></div>
   <div class="lg" id="lgT"><button type="button" data-s="cash" aria-pressed="true"><i style="background:var(--c-p)"></i>自己付的</button><button type="button" id="y-lglt" data-s="red" aria-pressed="true"><i style="background:var(--bad)"></i>因迟还多付</button><button type="button" id="y-lgrb" data-s="cb" aria-pressed="true"><i style="background:var(--c-n)"></i>银行回扣</button><button type="button" id="y-lgbal" data-s="bal" aria-pressed="true" hidden><i style="background:var(--line)"></i>还剩</button><span><i style="width:14px;height:0;border-top:2px dashed var(--ink);border-radius:0"></i>算到的那天</span></div>
   <div id="chart" class="ch"></div>
   <p class="note">点上面的颜色可以藏起 / 显示那一项（刻度不变）。点或滑过看那一期 / 那一年的数字。回扣是银行直接存进贷款户口，帮你还掉那一期的一部分；迟还后少拿的回扣要自己补，加上罚款，就是红色那块。</p>
@@ -433,10 +433,10 @@ $('asof').addEventListener('input',asofChanged);
 $('tl').addEventListener('input',()=>{const k=+$('tl').value,R=L.rows;$('asof').value=k===0?monthShift(R[0].d,-1):R[k-1].d;asofChanged()});
 $('tToday').addEventListener('click',()=>{$('asof').value=today();asofChanged()});
 $('cMode').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;cMode=b.dataset.m;for(const x of $('cMode').children)x.setAttribute('aria-pressed',x===b);$('chart').className='ch';chart()});
-$('showLate').addEventListener('change',()=>{late();chart()});
+$('showLate').addEventListener('change',()=>{$('goLate').hidden=!$('showLate').checked;late();chart()});
 addEventListener('resize',()=>{if(L)chart()});
 for(const id of['eM','eMeth','eNot','eFee','eRule'])$(id).addEventListener('input',()=>early());
-$('lM').addEventListener('change',()=>{const m=+$('lM').value;$('lA').value=m?L.rows[m-1].cash:'';if(m&&!$('showLate').checked)$('showLate').checked=true;late();chart()});
+$('lM').addEventListener('change',()=>{const m=+$('lM').value;$('lA').value=m?L.rows[m-1].cash:'';if(m&&!$('showLate').checked){$('showLate').checked=true;$('goLate').hidden=false}late();chart()});
 for(const id of['lD','lA','lR','lRule'])$(id).addEventListener('input',()=>late());
 /* the longer sections start folded; each one remembers whether it was left open */
 const FK='personalloan:open',FO=(()=>{try{return JSON.parse(localStorage.getItem(FK))||{}}catch(_){return{}}})();
