@@ -155,14 +155,28 @@
   <p>利率和存款额每年调整，以 cpf.gov.sg 为准。</p>
 </div>
 <div id="cpf-house" hidden>
-  <p><b>先看要准备多少钱</b>（公民第一间房）：</p>
+  <p><b>先算算要准备多少钱</b>（公民第一间房；没填的用例子的数字）：</p>
+  <div class="hcalc">
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px">
+      <label>买什么、跟谁借<select data-h="type"><option value="hdb">组屋 · HDB 贷款</option><option value="hbank">组屋 · 银行贷款</option><option value="pbank">私宅 / 共管 · 银行贷款</option></select></label>
+      <label>买价 S$<input type="number" data-h="price" placeholder="500000" inputmode="decimal"></label>
+      <label>估价 S$（不知道就留空）<input type="number" data-h="val" placeholder="同买价" inputmode="decimal"></label>
+      <label>OA 现在有 S$<input type="number" data-h="oa" placeholder="125000" inputmode="decimal"></label>
+      <label>年龄（买家平均）<input type="number" data-h="age" placeholder="30" inputmode="numeric"></label>
+      <label>贷款年期<input type="number" data-h="yrs" placeholder="25" inputmode="numeric"></label>
+      <label>利率 %<input type="number" data-h="rate" placeholder="2.6" step="0.05" inputmode="decimal"></label>
+    </div>
+    <div class="out hout" style="margin-top:10px"></div>
+    <p class="note hnote"></p>
+  </div>
+  <p style="margin-top:12px"><b>规则一览</b>：</p>
   <table class="wrapt" style="font-size:13px;margin:4px 0 8px"><thead><tr><th></th><th>HDB 贷款（只限组屋）</th><th>银行贷款（组屋或私宅）</th></tr></thead><tbody>
     <tr><td>最多借</td><td>75%</td><td>75%</td></tr>
     <tr><td>首期 25%</td><td>可以全用 OA，不够才付现金</td><td>至少 5% 现金，其余 20% 可用 OA</td></tr>
     <tr><td>月供上限</td><td>月入的 30%（MSR）</td><td>所有贷款合计月入的 55%（TDSR）；组屋另加 30%（MSR）</td></tr>
   </tbody></table>
   <ul>
-    <li><b>例子</b>：S$500,000 的组屋。HDB 贷款：首期 S$125,000 可全用 OA，借 S$375,000。银行贷款：至少 S$25,000 现金，S$100,000 可用 OA。</li>
+    <li><b>例子</b>（上面没填时用的数字）：S$500,000 的组屋。HDB 贷款：首期 S$125,000 可全用 OA，借 S$375,000。银行贷款：至少 S$25,000 现金，S$100,000 可用 OA。</li>
     <li><b>“房价”是买价和估价取较低的</b>：买价高过估价（COV），多出来的部分全部要付现金，不能贷、也不能用 CPF。</li>
     <li><b>银行贷款 75% 的条件</b>：年期不超过 30 年（组屋 25 年），而且年期加年龄不超过 65 岁；超过就只能借 55%，首期要 45%（现金至少 10%）。已有房贷的，第二笔起成数更低。</li>
     <li><b>另外要付</b>：买方印花税（BSD，约房价的 1%–6% 分级，可用 OA）；律师费；买第二间起还有额外印花税（ABSD）：公民第二间 20%、第三间 30%，PR 第一间 5%、第二间 30%，外国人 60%。</li>
@@ -177,7 +191,7 @@
     <li><b>卖房时</b>：用掉的 CPF 本金加上“应计利息”（这笔钱若一直留在 OA 会赚到的 2.5%）要退回自己的 OA。这不是罚款，是还给自己的退休金，但卖房拿到手的现金会少很多。</li>
     <li><b>不能用在</b>：马来西亚或其他国家的房子。</li>
   </ul>
-  <p>贷款成数、印花税是 2024 年 8 月起的规定，常有调整；以 HDB、MAS、IRAS 和 CPF 网站为准，买之前可以用 CPF 网站的购屋计算机算一次。</p>
+  <p>查于 2026 年 12 月：HDB 贷款最多 75%（2024 年 8 月 20 日起）；银行贷款成数与 TDSR / MSR 按 MAS；BSD 分级（2023 年 2 月 15 日起）、ABSD（2023 年 4 月 27 日起）按 IRAS。常有调整，以 HDB、MAS、IRAS 和 CPF 网站为准。</p>
 </div>
 <div id="cpf-med" hidden>
   <p><b>MediShield Life</b>：政府的基本住院保险。</p>
@@ -190,8 +204,8 @@
   <p><b>Integrated Shield Plan（IP）</b>：私人保险公司在 MediShield Life 上面加保。</p>
   <ul>
     <li>加保公立医院 A / B1 级病房，或私人医院（看你买哪一级）。</li>
-    <li>保费有两部分：MediShield Life 那部分照样用 MediSave；加购的部分 MediSave 每年最多付 S$300（40 岁以下）/ S$600（41–70 岁）/ S$900（71 岁以上），超过的付现金。</li>
-    <li><b>Rider</b>：再保自付额和分摊额，只能付现金，而且越老越贵；规定近年有改，买之前看最新条款。</li>
+    <li>保费有两部分：MediShield Life 那部分照样用 MediSave；加购的部分 MediSave 每年最多付 S$300（下次生日 40 岁或以下）/ S$600（41–70 岁）/ S$900（71 岁以上），超过的付现金。</li>
+    <li><b>Rider</b>：再保自付额和分摊额，只能付现金，而且越老越贵。2026 年 4 月 1 日起新卖的 rider 不能再保 MOH 定的最低自付额（A 级 / 私人医院 S$3,500、B1 S$2,500），自付分摊每年最多 S$6,000（原本 S$3,000）；之前买的最迟在 2028 年 4 月后第一次续保时转过去。</li>
   </ul>
   <p><b>要不要加购？</b>看这几点：</p>
   <ul>
@@ -228,7 +242,44 @@ function donut(parts,centre,fmt){
 const cmp=v=>new Intl.NumberFormat('zh-CN',{notation:'compact',maximumFractionDigits:1}).format(v);
 const DC={OA:'var(--c-p)',SA:'var(--c-i)',MA:'var(--c-n)'};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-dnm]');if(!b)return;b.closest('.dnsw').dataset.m=b.dataset.dnm});
+/* house money calculator inside the 买房须知 sheet. The sheet is a copy of the hidden #cpf-house, so the inputs are
+   handled by delegation, and the hidden original is kept in step so the next opening shows the same numbers. */
+const HK='cpf-house',HD={type:'hdb',price:500000,val:0,oa:125000,age:30,yrs:25,rate:2.6};
+let H=(()=>{try{return JSON.parse(localStorage.getItem(HK))||{}}catch(_){return{}}})();
+const bsd=v=>{let left=v,t=0;for(const [band,r] of [[180000,.01],[180000,.02],[640000,.03],[500000,.04],[1500000,.05],[Infinity,.06]]){const x=Math.min(left,band);t+=x*r;left-=x;if(left<=0)break}return t};
+function hcalc(box){
+  const g=k=>{const e=box.querySelector(`[data-h="${k}"]`);return e.tagName==='SELECT'?e.value:(e.value===''?HD[k]:+e.value)};
+  const type=g('type'),price=g('price'),V=Math.min(price,g('val')||price),cov=Math.max(0,price-V),oa=Math.max(0,g('oa')),age=g('age'),flat=type!=='pbank';
+  let yrs=Math.max(1,g('yrs')),rate=g('rate'),note=[];
+  if(type==='hdb'){const mx=Math.min(25,65-age);if(yrs>mx){note.push(`HDB 贷款最长 25 年、而且不能超过 65 岁，所以按 ${Math.max(1,mx)} 年算。`);yrs=Math.max(1,mx)}}
+  else{const mx=flat?30:35;if(yrs>mx){note.push(`银行贷款最长 ${mx} 年，按 ${mx} 年算。`);yrs=mx}}
+  const low=type!=='hdb'&&(yrs>(flat?25:30)||age+yrs>65);
+  const ltv=type==='hdb'?.75:low?.55:.75,minCash=type==='hdb'?0:(low?.10:.05)*V;
+  const loan=V*ltv,down=V-loan,oaDown=Math.min(oa,down-minCash),cashDown=down-oaDown,duty=bsd(Math.max(price,V)),oaLeft=oa-oaDown,dutyCash=Math.max(0,duty-oaLeft);
+  const r=rate/1200,n=yrs*12,pay=r?loan*r/(1-Math.pow(1+r,-n)):loan/n;
+  const S=x=>'S$'+Math.round(x).toLocaleString('en-US');
+  box.querySelector('.hout').innerHTML=[
+    ['借',S(loan)+`（${ltv*100}%）`,''],['首期',S(down),''],['首期用 OA',S(oaDown),''],['首期付现金',S(cashDown)+(minCash?`（至少 ${S(minCash)}）`:''),'hi'],
+    ...(cov?[['超出估价的部分（全付现金）',S(cov),'hi']]:[]),['买方印花税 BSD',S(duty)+(dutyCash?`（OA 不够，现金 ${S(dutyCash)}）`:'（OA 够付）'),''],
+    ['每月供（'+yrs+' 年、'+rate+'%）',S(pay),''],[flat?'月入至少（MSR 30%）':'月入至少（TDSR 55%，没有别的债）',S(pay/(flat?.30:.55)),'']
+  ].map(([k,v,c])=>`<div class="kv ${c}"><span>${k}</span><b style="font-size:17px">${v}</b></div>`).join('');
+  if(low)note.push(`年期超过 ${flat?25:30} 年或供到超过 65 岁，银行只借 55%，首期 45%（现金至少 10%）。`);
+  if(type==='hdb'&&rate===HD.rate)note.push('HDB 贷款利率是 CPF OA 利率加 0.1%，现在是 2.6%。');
+  if(type!=='hdb'&&rate===HD.rate)note.push('银行利率按你拿到的报价填。');
+  note.push(`付完首期和印花税，OA 还剩 ${S(Math.max(0,oaLeft-duty))}；律师费另算。`);
+  box.querySelector('.hnote').textContent=note.join(' ');
+}
+function hsync(){ // put the saved numbers into the hidden original, so a newly opened sheet starts from them
+  const src=document.querySelector('#cpf-house .hcalc');if(!src)return;
+  for(const e of src.querySelectorAll('[data-h]')){const k=e.dataset.h,v=H[k];if(e.tagName==='SELECT'){for(const o of e.options)o.toggleAttribute('selected',o.value===(v||HD.type))}else if(v!=null&&v!=='')e.setAttribute('value',v);else e.removeAttribute('value')}
+  hcalc(src);
+}
+document.addEventListener('input',e=>{const el=e.target.closest('[data-h]'),box=el&&el.closest('.hcalc');if(!box)return;
+  H[el.dataset.h]=el.value;try{localStorage.setItem(HK,JSON.stringify(H))}catch(_){}
+  if(el.dataset.h==='type'){const y=box.querySelector('[data-h="yrs"]');y.placeholder=el.value==='hdb'?'25':el.value==='hbank'?'25':'30'}
+  hcalc(box);hsync()});
 function fillSheets(){
+  hsync();
   document.querySelector('[data-dn=epf]').innerHTML=donut([{name:'Persaraan 退休',v:75,color:'var(--c-i)'},{name:'Sejahtera 生活',v:15,color:'var(--c-p)'},{name:'Fleksibel 灵活',v:10,color:'var(--c-n)'}],['每月供款','100%']);
   const a=CPF.alloc[0];
   const band=['35 岁以下','35–45','45–50','50–55','55–60','60–65','65–70','70 以上'];
