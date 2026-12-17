@@ -449,7 +449,8 @@ function metrics(p){
   const dv=cb.map(r=>r.cash),dMax=dv.length?Math.max(...dv):0,dMin=dv.length?Math.min(...dv):0;
   const during=!dv.length?'–':rm(dMax)+(dMax-dMin>.004?sm(`后段减到 ${rm(dMin)}`+I('i-dur','为什么后段付得少？')):'');
   const span=cb.length?`<br><span style="font-size:12px;font-weight:400;color:var(--mut)">第 ${cb[0].n}–${cb[cb.length-1].n} 期</span>`:'';
-  return{b,first:R[0].cash,during,cbm,span,gflat:b.profit/b.P/(c.n/12)*100,net:b.profit-b.rb,nflat:(b.profit-b.rb)/b.P/(c.n/12)*100,
+  const lastN=[...R].reverse().find(x=>x.cash>0).n;
+  return{b,aflat:(b.profit-b.rb)/b.P/(lastN/12)*100,first:R[0].cash,during,cbm,span,gflat:b.profit/b.P/(c.n/12)*100,net:b.profit-b.rb,nflat:(b.profit-b.rb)/b.P/(c.n/12)*100,
     geir:c.kind==='reducing'?annual(irr(b.P,R.map(r=>r.g))):flatToEir(c.flat,c.n),neir:annual(irr(b.P,R.map(r=>r.cash))),last:[...R].reverse().find(r=>r.cash>0).n};
 }
 function renderCmp(){
@@ -470,6 +471,7 @@ function cmpOut(){
     ['#整笔贷款'],['总金额<br><small class="sl">本金 + 银行利息</small>',r=>rm(r.b.total)],['银行利息',r=>rm(r.b.profit)],['回扣',r=>r.b.rb?'− '+rm(r.b.rb):'–'],
     ['实际利息<br><small class="sl">银行利息 − 回扣</small>',r=>rm(r.net),'net'],['实付金额<br><small class="sl"><i>若没迟还</i></small>',r=>rm(r.b.cash),'net'],
     ['#利率（每年 p.a.）<button type="button" class="msnav-i" data-info="i-rates" data-title="EIR 和 Flat 怎么算？" aria-label="EIR 和 Flat 怎么算？">i</button>'],['没回扣',r=>rate2(r.geir,r.gflat)],['有回扣（符合条款）<button type="button" class="msnav-i" data-info="i-terms" data-title="拿回扣要符合什么条款？" aria-label="拿回扣要符合什么条款？">i</button>',r=>rate2(r.neir,r.nflat),'eir'],
+    ['平均 Flat（按实际还款期）<br><small class="sl">实际利息 ÷ 本金 ÷ 真正借钱的年数</small>',r=>r.b.rb?`<span class="rt"><i>Flat</i>${pct3(r.aflat)}</span><br><small class="sl">${r.last} 期 = ${(r.last/12).toFixed(2)} 年</small>`:'–'],
     ['#'],['第几期还完',r=>r.last+' / '+r.p.n]];
   // EIR and flat side by side, each with a small tag
   function rate2(e,f){return`<span class="rt"><i>EIR</i>${pct3(e)}</span><br><span class="rt"><i>Flat</i>${pct3(f)}</span>`}
