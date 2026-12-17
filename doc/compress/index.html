@@ -113,6 +113,8 @@ body.fsopen{overflow:hidden}
 #mt.err{color:var(--bad)}
 #msg{font-size:14px;margin:10px 0 0}
 #msg.err{color:var(--bad)}
+#pdfAdv .adv{display:grid;grid-template-columns:auto 1fr 1fr;gap:6px 10px;align-items:end}#pdfAdv .adv b{font-size:14px;padding-bottom:10px}
+@media(max-width:480px){#pdfAdv .adv{grid-template-columns:1fr 1fr}#pdfAdv .adv b{grid-column:1/-1;padding:6px 0 0}}
 </style>
 </head>
 <body>
@@ -171,6 +173,16 @@ body.fsopen{overflow:hidden}
   <div class="lv" id="lv"></div>
   <p class="note" id="lvn"></p>
   <div class="warn" id="warn" hidden></div>
+  <details id="pdfAdv" hidden style="margin-top:10px"><summary>自己调（PDF）</summary>
+    <label class="chk" style="margin:10px 0 6px"><input type="checkbox" id="pGray">转成黑白（灰阶）：扫描件、表格更小</label>
+    <div class="adv">
+      <b>中 · 只压图片</b><label>图片最长边 px<input type="number" id="pL" min="300" max="6000" step="100" inputmode="numeric"></label><label>质量 %<input type="number" id="pQ1" min="10" max="100" step="5" inputmode="numeric"></label>
+      <b>高 · 整页转图片</b><label>dpi<input type="number" id="pD2" min="40" max="400" step="10" inputmode="numeric"></label><label>质量 %<input type="number" id="pQ2" min="10" max="100" step="5" inputmode="numeric"></label>
+      <b>极限 · 整页转图片</b><label>dpi<input type="number" id="pD3" min="40" max="400" step="10" inputmode="numeric"></label><label>质量 %<input type="number" id="pQ3" min="10" max="100" step="5" inputmode="numeric"></label>
+    </div>
+    <p class="note" style="margin:6px 0">dpi 越高越清楚、越大；A4 用 150 dpi 打印已经够清楚，细线条模糊就调高。质量 % 是 JPEG 压缩程度，60–80 一般看不出差别。</p>
+    <button type="button" class="btn" id="pReset">↺ 回到预设</button>
+  </details>
 </div>
 
 <details class="card" id="xcrop" hidden>
@@ -231,7 +243,12 @@ const PHONE=matchMedia('(pointer:coarse)').matches;
 const LVN=['低','中','高','极限'];
 const IMG_LV=[{L:4096,q:.85},{L:2560,q:.75},{L:1920,q:.62},{L:1280,q:.45}];
 // 0 = tidy only; 1 = shrink the pictures inside (text and lines stay sharp); 2, 3 = every page becomes a picture
-const PDF_LV=[null,{img:true,L:1700,q:.7},{d:150,q:.72},{d:100,q:.5}];
+const PDF_DEF=[null,{img:true,L:1700,q:.7},{d:150,q:.72},{d:100,q:.5}];
+let PDF_LV=JSON.parse(JSON.stringify(PDF_DEF)),pGray=false;
+try{const o=JSON.parse(localStorage['cmp-pdf']||'null');if(o){PDF_LV=o.lv;pGray=!!o.gray}}catch(_){}
+const savePdfOpt=()=>{try{localStorage['cmp-pdf']=JSON.stringify({lv:PDF_LV,gray:pGray})}catch(_){}};
+// black and white: same size canvas, luminance only (JPEG then spends nothing on colour)
+function grayIt(c){const x=c.getContext('2d'),d=x.getImageData(0,0,c.width,c.height),a=d.data;for(let i=0;i<a.length;i+=4){const y=a[i]*.299+a[i+1]*.587+a[i+2]*.114;a[i]=a[i+1]=a[i+2]=y}x.putImageData(d,0,0);return c}
 const VID_LV=[{S:1080,f:.7,cap:8e6},{S:720,f:.45,cap:3e6},{S:540,f:.3,cap:1.5e6},{S:360,f:.18,cap:6e5}];
 const MB_URL='https://cdn.jsdelivr.net/npm/mediabunny@1.66.8/dist/bundles/mediabunny.min.mjs';
 const HEIC_URL='https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js';
@@ -422,6 +439,7 @@ async function shrinkImages(P,idx,onp){
       }else continue;
       const s=Math.min(1,P.L/Math.max(W,H)),w=Math.max(1,Math.round(W*s)),h=Math.max(1,Math.round(H*s)),c=cv(w,h),x=c.getContext('2d');
       x.fillStyle='#fff';x.fillRect(0,0,w,h);x.imageSmoothingQuality='high';x.drawImage(bmp,0,0,w,h);bmp.close&&bmp.close();
+      if(pGray)grayIt(c);
       const out=new Uint8Array(await (await blobOf(c,'image/jpeg',P.q)).arrayBuffer());c.width=c.height=0;
       if(out.length>=o.contents.length*.9)continue;   // not worth it
       const nd=d.clone(ctx);
@@ -450,7 +468,7 @@ async function rasterPdf(P,idx,onp){
   for(let k=0;k<idx.length;k++){
     if(stopReq)throw Error('stopped');
     const page=await K.doc.getPage(idx[k]+1),v1=page.getViewport({scale:1});
-    const c=await renderPage(idx[k],P.d);
+    const c=await renderPage(idx[k],P.d);if(pGray)grayIt(c);
     const img=await o.embedJpg(new Uint8Array(await (await blobOf(c,'image/jpeg',P.q)).arrayBuffer()));
     o.addPage([v1.width,v1.height]).drawImage(img,{x:0,y:0,width:v1.width,height:v1.height});
     c.width=c.height=0;onp((k+1)/idx.length,`第 ${k+1} / ${idx.length} 页`);await tick();
@@ -514,7 +532,7 @@ async function convertVid(i,onp,force){
 }
 
 /* ---------- estimates ---------- */
-const lvDesc=i=>K.kind==='vid'&&est[i]&&est[i].fit?(()=>{const p=vidPlan(i);return`${Math.min(p.w,p.h)}p · 按上限压到 ${(p.br/1e6).toFixed(2)} Mbps`})():K.kind==='img'?`${IMG_LV[i].L}px · 质量 ${Math.round(IMG_LV[i].q*100)}%`:K.kind==='pdf'?(i===1?'只压里面的图片，文字线条照旧':i?`整页转图片 ${PDF_LV[i].d} dpi`:'保留文字，只整理'):(()=>{const p=vidPlan(i);return`${Math.min(p.w,p.h)}p · ${(p.br/1e6).toFixed(p.br<1e6?2:1)} Mbps`})();
+const lvDesc=i=>K.kind==='vid'&&est[i]&&est[i].fit?(()=>{const p=vidPlan(i);return`${Math.min(p.w,p.h)}p · 按上限压到 ${(p.br/1e6).toFixed(2)} Mbps`})():K.kind==='img'?`${IMG_LV[i].L}px · 质量 ${Math.round(IMG_LV[i].q*100)}%`:K.kind==='pdf'?(i===1?`只压图片（≤${PDF_LV[1].L}px），文字线条照旧`:i?`整页转图片 ${PDF_LV[i].d} dpi`:'保留文字，只整理')+(i&&pGray?' · 黑白':''):(()=>{const p=vidPlan(i);return`${Math.min(p.w,p.h)}p · ${(p.br/1e6).toFixed(p.br<1e6?2:1)} Mbps`})();
 async function estimate(){
   const g=++egen;est=[];renderLv();
   try{
@@ -529,7 +547,7 @@ async function estimate(){
       const smp=[...new Set([idx[0],idx[idx.length>>1],idx[idx.length-1]])],acc=[0,0,0,0];
       for(const p of smp){
         const c=await sample150(p);if(g!==egen)return;
-        for(let i=2;i<4;i++){const s=PDF_LV[i].d/150;const d=s<1?down(c,{x:0,y:0,w:c.width,h:c.height},Math.round(c.width*s),Math.round(c.height*s),true):c;acc[i]+=(await blobOf(d,'image/jpeg',PDF_LV[i].q)).size}
+        for(let i=2;i<4;i++){const s=PDF_LV[i].d/150;let d=s>1?await renderPage(p,PDF_LV[i].d):s<1?down(c,{x:0,y:0,w:c.width,h:c.height},Math.round(c.width*s),Math.round(c.height*s),true):c;if(pGray){const e=cv(d.width,d.height);e.getContext('2d').drawImage(d,0,0);d=grayIt(e)}acc[i]+=(await blobOf(d,'image/jpeg',PDF_LV[i].q)).size}
         if(g!==egen)return;
       }
       for(let i=2;i<4;i++)est[i]={size:Math.round((acc[i]/smp.length*idx.length+1500+idx.length*350)*1.1),approx:true};
@@ -573,6 +591,18 @@ function renderLv(){
   }else w.hidden=true;
   $('go').disabled=busy||!e||!!e.none;
 }
+/* PDF fine-tuning */
+function syncPdfAdv(){$('pGray').checked=pGray;$('pL').value=PDF_LV[1].L;$('pQ1').value=Math.round(PDF_LV[1].q*100);$('pD2').value=PDF_LV[2].d;$('pQ2').value=Math.round(PDF_LV[2].q*100);$('pD3').value=PDF_LV[3].d;$('pQ3').value=Math.round(PDF_LV[3].q*100)}
+let advT=0;
+function pdfAdvChanged(){
+  const v=(id,lo,hi,d)=>{const x=parseFloat($(id).value);return Number.isFinite(x)?Math.min(hi,Math.max(lo,x)):d};
+  pGray=$('pGray').checked;PDF_LV[1]={img:true,L:v('pL',300,6000,1700),q:v('pQ1',10,100,70)/100};
+  PDF_LV[2]={d:v('pD2',40,400,150),q:v('pQ2',10,100,72)/100};PDF_LV[3]={d:v('pD3',40,400,100),q:v('pQ3',10,100,50)/100};
+  savePdfOpt();clearTimeout(advT);advT=setTimeout(()=>{if(K&&K.kind==='pdf')estimate()},500);
+}
+for(const id of['pGray','pL','pQ1','pD2','pQ2','pD3','pQ3'])$(id).addEventListener('input',pdfAdvChanged);
+$('pReset').onclick=()=>{PDF_LV=JSON.parse(JSON.stringify(PDF_DEF));pGray=false;syncPdfAdv();savePdfOpt();if(K&&K.kind==='pdf')estimate()};
+syncPdfAdv();
 $('lv').addEventListener('click',ev=>{
   const b=ev.target.closest('button[data-i]');if(!b||busy)return;
   lv=+b.dataset.i;picked=true;localStorage['cmp-lv']=lv;renderLv();
@@ -607,6 +637,7 @@ function setupExtras(){
     const go=()=>{v.addEventListener('seeked',snap);v.currentTime=Math.min(.5,K.dur/2)};
     if(v.readyState>=1)go();else v.addEventListener('loadedmetadata',go,{once:true});
   }
+  $('pdfAdv').hidden=K.kind!=='pdf';
   if(K.kind==='pdf'&&K.n>1){$('xpages').hidden=false;buildPages()}
 }
 /* crop */
