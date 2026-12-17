@@ -27,6 +27,11 @@ video.dim{opacity:0}
 #bar{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:calc(100vw - 24px);
   background:rgba(25,25,25,.78);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);padding:8px 10px;border-radius:24px;transition:opacity .3s;z-index:5}
 #bar.off{opacity:0;pointer-events:none}
+#bar.one{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+#bar.one::-webkit-scrollbar{display:none}
+#bar.one>*{flex:none}
+#bar #drag{cursor:grab;touch-action:none;padding:7px 8px;background:none;font-size:16px}
+#bar #pin[aria-pressed=false]{opacity:.45}
 #bar.vert{flex-direction:column;flex-wrap:nowrap;max-width:none;max-height:calc(100vh - 24px);overflow:auto}
 #bar.vert select{max-width:170px}
 #bar.gap{background:rgba(40,40,40,.6)}
@@ -73,7 +78,7 @@ video.dim{opacity:0}
       <li>连上后<b>点一下画面</b>就会叫出选项（右下角的 ⋯ 也可以），3 秒后自动藏起来。</li>
       <li>电脑上有两个以上镜头时，会多一个“➕ 加镜头”，把镜头或别的采集卡叠在上面（拖动移位、两指缩放、◯ 换圆形 / 长方形），录影会一起录进去。手机和 iPad 一次只能开一个镜头，所以没有这个按钮。</li>
       <li>两指捏合放大缩小，放大后一指拖动看别的地方；点两下或按上面的“🔍 恢复”回到原大小。</li>
-      <li>画面有黑边时，选项会放在黑边上、不会挡画面；“⇄”可以自己换到上下左右。</li>
+      <li>画面有黑边时，选项会放在黑边上、不会挡画面；“⇄”换到上下左右，按住 ⠿ 可以拖到任何地方；📌 让它一直显示；▤ / ▭ 换多行或单行。</li>
       <li>要听声音时才按“🔇 静音”打开声音，浏览器会再问“麦克风”；只会用采集卡的声音，找不到就保持静音，不会用 iPad 的麦克风。</li>
     </ol>
     <div id="nosup" hidden style="background:rgba(240,180,108,.12);border:1px solid rgba(240,180,108,.5);border-radius:12px;padding:12px 14px;color:#f0c890;font-size:14px;text-align:left;display:grid;gap:10px">
@@ -95,6 +100,7 @@ video.dim{opacity:0}
 <div id="tip" hidden><div id="tipt"></div><div class="tb"><button id="tipok" type="button">知道了</button></div></div>
 <button id="zr" type="button" hidden></button>
 <div id="bar" hidden>
+  <button id="drag" type="button" title="按住拖动，移到哪里都可以" aria-label="拖动控制区">⠿</button>
   <select id="cam" aria-label="画面来源"></select>
   <select id="mic" aria-label="声音来源"></select>
   <select id="res" aria-label="解析度"></select>
@@ -105,6 +111,8 @@ video.dim{opacity:0}
   <button id="shot" type="button">📷 截图</button>
   <button id="rec" type="button">⏺ 录影</button>
   <button id="pos" type="button"></button>
+  <button id="pin" type="button" title="一直显示 / 自动藏起来">📌</button>
+  <button id="one" type="button" title="单行 / 多行"></button>
   <button id="home" type="button">✕</button>
 </div>
 
@@ -240,7 +248,7 @@ v.addEventListener('resize',showInfo);
 async function wake(){try{if('wakeLock'in navigator&&!lock){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>lock=null)}}catch(_){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&vs)wake()});
 
-function poke(){bar.classList.remove('off');info.classList.remove('off');clearTimeout(hide);hide=setTimeout(()=>{if(!bar.classList.contains('gap'))bar.classList.add('off');info.classList.add('off')},3000)}
+function poke(){bar.classList.remove('off');info.classList.remove('off');clearTimeout(hide);hide=setTimeout(()=>{if(!bar.classList.contains('gap')&&!S.pin)bar.classList.add('off');info.classList.add('off')},3000)}
 function toggleBar(){if(bar.hidden)return;if(bar.classList.contains('off'))poke();else{bar.classList.add('off');info.classList.add('off');clearTimeout(hide)}}
 // taps on the picture (black bars included) are handled by the gesture code below; anything else here
 document.addEventListener('click',e=>{if(e.target===v||e.target.closest('#bar,#tip,#more,.ov,#pick'))return;toggleBar()});
@@ -284,27 +292,41 @@ function gaps(){ // black bars around the picture, in CSS px
 }
 function layoutBar(){
   if(bar.hidden)return;
-  const want=S.pos||'auto',g=gaps();
-  bar.classList.remove('vert');bar.style.cssText='left:0;right:0;margin:0 auto;width:max-content;transform:none';
-  let pos=want,gap=false;
-  if(want==='auto'){
-    bar.classList.remove('vert');const h=bar.offsetHeight;
-    if(g.tb>=h+8){pos='bottom';gap=true}
-    else{bar.classList.add('vert');const w=bar.offsetWidth;if(g.lr>=w+8){pos='right';gap=true}else{bar.classList.remove('vert');pos='bottom'}}
-  }else{
-    if(pos==='left'||pos==='right')bar.classList.add('vert');
-    const sz=pos==='left'||pos==='right'?bar.offsetWidth:bar.offsetHeight;gap=(pos==='left'||pos==='right'?g.lr:g.tb)>=sz+8;
-  }
-  const st=bar.style,inset=(side,size)=>gap?`calc(${Math.max(4,(size-(side==='h'?bar.offsetHeight:bar.offsetWidth))/2)}px)`:'';
-  const H={left:'0',right:'0',margin:'0 auto',width:'max-content',transform:'none'},V={top:'0',bottom:'0',margin:'auto 0',height:'max-content',transform:'none'};
-  if(pos==='bottom')Object.assign(st,H,{bottom:gap?inset('h',g.tb):'calc(18px + env(safe-area-inset-bottom))',top:'auto'});
-  if(pos==='top')Object.assign(st,H,{top:gap?inset('h',g.tb):'calc(12px + env(safe-area-inset-top))',bottom:'auto'});
-  if(pos==='left')Object.assign(st,V,{left:gap?inset('v',g.lr):'calc(12px + env(safe-area-inset-left))',right:'auto'});
-  if(pos==='right')Object.assign(st,V,{right:gap?inset('v',g.lr):'calc(12px + env(safe-area-inset-right))',left:'auto'});
-  bar.classList.toggle('gap',gap);if(gap)bar.classList.remove('off');
-  $('pos').textContent=POS.find(p=>p[0]===want)[1]+(want==='auto'?'（'+{bottom:'下',top:'上',left:'左',right:'右'}[pos]+'）':'');
-  // the zoom pill goes on the other side
+  const want=S.pos||'auto',g=gaps(),st=bar.style;
+  bar.classList.toggle('one',!!S.one);$('one').textContent=S.one?'▭ 单行':'▤ 多行';
+  $('pin').setAttribute('aria-pressed',!!S.pin);
+  const pic={l:g.lr,t:g.tb,r:g.W-g.lr,b:g.H-g.tb};
+  const H={left:'0',right:'0',margin:'0 auto',width:'max-content',height:'',transform:'none',top:'auto',bottom:'auto'},V={top:'0',bottom:'0',margin:'auto 0',height:'max-content',width:'',transform:'none',left:'auto',right:'auto'};
+  const put=(pos,inGap)=>{
+    bar.classList.toggle('vert',pos==='left'||pos==='right');st.cssText='';
+    if(pos==='free'){const f=S.free||{x:.5,y:.9};bar.classList.remove('vert');Object.assign(st,{margin:'0',width:'max-content',transform:'none'});
+      const w=bar.offsetWidth,h=bar.offsetHeight;st.left=Math.max(4,Math.min(g.W-w-4,f.x*g.W-w/2))+'px';st.top=Math.max(4,Math.min(g.H-h-4,f.y*g.H-h/2))+'px';return}
+    const vert=pos==='left'||pos==='right';Object.assign(st,vert?V:H);
+    const size=vert?bar.offsetWidth:bar.offsetHeight,room=vert?g.lr:g.tb,edge=inGap?Math.max(4,(room-size)/2)+'px':null;
+    if(pos==='bottom')st.bottom=edge||'calc(18px + env(safe-area-inset-bottom))';
+    if(pos==='top')st.top=edge||'calc(12px + env(safe-area-inset-top))';
+    if(pos==='left')st.left=edge||'calc(12px + env(safe-area-inset-left))';
+    if(pos==='right')st.right=edge||'calc(12px + env(safe-area-inset-right))';
+  };
+  // does the bar cover the picture?
+  const clear=()=>{const r=bar.getBoundingClientRect();return r.right<=pic.l+1||r.left>=pic.r-1||r.bottom<=pic.t+1||r.top>=pic.b-1};
+  let pos=want;
+  if(want==='auto'){pos='bottom';for(const p of['bottom','right','top','left']){put(p,true);if(clear()){pos=p;break}}}
+  put(pos,true);if(!clear()&&pos!=='free')put(pos,false);
+  const gap=clear();
+  bar.classList.toggle('gap',gap);if(gap||S.pin)bar.classList.remove('off');
+  $('pos').textContent=want==='free'?'⇄ 自己摆':POS.find(p=>p[0]===want)[1]+(want==='auto'?'（'+{bottom:'下',top:'上',left:'左',right:'右'}[pos]+'）':'');
   $('zr').style.top=pos==='top'?'auto':'';$('zr').style.bottom=pos==='top'?'calc(14px + env(safe-area-inset-bottom))':'';
+}
+$('pin').onclick=()=>{S.pin=!S.pin;save();layoutBar();poke()};
+$('one').onclick=()=>{S.one=!S.one;save();layoutBar();poke()};
+{ // drag the bar anywhere by its ⠿ handle
+  let d=null;const h=$('drag');
+  h.addEventListener('pointerdown',e=>{e.stopPropagation();const r=bar.getBoundingClientRect();d={dx:e.clientX-r.left,dy:e.clientY-r.top};try{h.setPointerCapture(e.pointerId)}catch(_){}clearTimeout(hide);bar.classList.remove('off')});
+  h.addEventListener('pointermove',e=>{if(!d)return;const st=bar.style;bar.classList.remove('vert');Object.assign(st,{right:'auto',bottom:'auto',margin:'0',transform:'none',width:'max-content',height:''});
+    st.left=Math.max(4,Math.min(innerWidth-bar.offsetWidth-4,e.clientX-d.dx))+'px';st.top=Math.max(4,Math.min(innerHeight-bar.offsetHeight-4,e.clientY-d.dy))+'px'});
+  const end=()=>{if(!d)return;d=null;const r=bar.getBoundingClientRect();S.pos='free';S.free={x:(r.left+r.width/2)/innerWidth,y:(r.top+r.height/2)/innerHeight};save();layoutBar();poke()};
+  h.addEventListener('pointerup',end);h.addEventListener('pointercancel',end);h.addEventListener('click',e=>e.stopPropagation());
 }
 $('pos').onclick=()=>{const i=POS.findIndex(p=>p[0]===(S.pos||'auto'));S.pos=POS[(i+1)%POS.length][0];save();layoutBar();poke()};
 addEventListener('resize',layoutBar);if(window.visualViewport)visualViewport.addEventListener('resize',layoutBar);
