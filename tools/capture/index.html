@@ -6,6 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#000">
+<link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22%E9%87%87%E9%9B%86%E5%8D%A1%E5%B1%8F%E5%B9%95%22%2C%22display%22%3A%22fullscreen%22%2C%22start_url%22%3A%22https%3A%2F%2Fmike-sam.github.io%2Ftools%2Fcapture%2F%22%2C%22background_color%22%3A%22%23000%22%7D">
 <title>采集卡屏幕</title>
 <meta name="description" content="iPad / 手机 / 电脑接上 USB HDMI 采集卡，就把 Switch、相机、电脑的画面和声音放大显示。画面只在你的设备上，不会上传。">
 <style>
@@ -30,6 +31,7 @@ video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;backgroun
 #info.off{opacity:0}
 #recd{position:fixed;top:calc(10px + env(safe-area-inset-top));right:12px;font-size:13px;font-weight:600;color:#fff;background:rgba(200,30,30,.85);padding:3px 10px;border-radius:8px;z-index:5;font-variant-numeric:tabular-nums}
 #rec.on{background:#c81e1e}
+#more{position:fixed;right:calc(12px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));width:40px;height:40px;border-radius:50%;border:0;font-size:22px;line-height:1;color:#fff;background:rgba(40,40,40,.45);opacity:.35;z-index:4;cursor:pointer}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -43,10 +45,11 @@ video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;backgroun
     <ol>
       <li>HDMI 线接到采集卡，采集卡插进 iPad 的 USB-C（iPadOS 17 以上）。</li>
       <li>按下面的按钮。浏览器会问能不能用“相机”：采集卡在系统里就是一个相机，所以要允许；这页只会打开采集卡，不会开 iPad 自己的镜头。</li>
+      <li>连上后<b>点一下画面</b>就会叫出选项（右下角的 ⋯ 也可以），3 秒后自动藏起来。</li>
       <li>要听声音时才按“🔇 静音”打开声音，浏览器会再问“麦克风”；只会用采集卡的声音，找不到就保持静音，不会用 iPad 的麦克风。</li>
     </ol>
     <button id="go" type="button">连接采集卡</button>
-    <p>想要真正全屏、没有网址列：在 Safari 按分享 → <b>加入主画面</b>，之后从主画面的图示打开。电脑那边把这个屏幕设成“延伸”，解析度设 1920×1080，字最清楚。</p>
+    <p>想要真正全屏、没有网址列：在 Safari 按分享 → <b>加入主画面</b>，之后从主画面的图示打开。画面有黑边时：iPad Pro 13 吋是 4:3、11 吋接近 3:2，大部分采集卡默认 16:9。点画面叫出选项，在解析度选单试 1600×1200（4:3）或 1920×1200，再到电脑的显示设定把这个屏幕的解析度改成一样的；采集卡不支援的话就用“裁切填满”或“拉伸填满”。</p>
     <div id="err" hidden></div>
     <a href="/tools/">← 所有小工具</a>
   </div>
@@ -54,9 +57,11 @@ video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;backgroun
 
 <div id="info" class="off"></div>
 <div id="recd" hidden></div>
+<button id="more" type="button" hidden aria-label="选项">⋯</button>
 <div id="bar" hidden>
   <select id="cam" aria-label="画面来源"></select>
   <select id="mic" aria-label="声音来源"></select>
+  <select id="res" aria-label="解析度"></select>
   <button id="fit" type="button"></button>
   <button id="snd" type="button"></button>
   <button id="fs" type="button">⛶ 全屏</button>
@@ -71,6 +76,7 @@ video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;backgroun
    the capture card (asked for when the user turns sound on). Remembers devices, fit mode and sound; keeps the screen awake;
    screenshots and recording (MediaRecorder, saved through the share sheet / download). */
 const $=id=>document.getElementById(id),v=$('v'),bar=$('bar'),info=$('info');
+const RES=[['auto','配合这块屏幕'],['1920x1080','1920×1080（16:9）'],['1920x1200','1920×1200（16:10）'],['2560x1600','2560×1600（16:10）'],['1600x1200','1600×1200（4:3）'],['1280x960','1280×960（4:3）'],['2560x1440','2560×1440（16:9）'],['3840x2160','3840×2160（4K）']];
 const FITS=[['contain','完整画面'],['cover','裁切填满'],['fill','拉伸填满']];
 const K='tools-capture',S=(()=>{try{return JSON.parse(localStorage.getItem(K))||{}}catch(_){return{}}})();
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(_){}};
@@ -79,6 +85,14 @@ const cardMic=/usb|capture|hdmi|cam link|elgato|uvc|video|digital|ms2109|macrosi
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let vs=null,as=null,hide=0,lock=null,rec=null,chunks=[],recT0=0,recTick=0;
 
+// screen in real pixels, long side first (iPad Pro 13" 2752×2064 is 4:3, 11" 2420×1668 is about 1.45)
+function resWanted(){
+  const r=S.res||'auto';let w,h;
+  if(r==='auto'){const d=devicePixelRatio||1;w=Math.round(Math.max(screen.width,screen.height)*d);h=Math.round(Math.min(screen.width,screen.height)*d)}
+  else [w,h]=r.split('x').map(Number);
+  return{width:{ideal:w},height:{ideal:h}};
+}
+$('res').innerHTML=RES.map(([k,t])=>`<option value="${k}">${t}</option>`).join('');$('res').value=S.res||'auto';
 function showFit(){const f=FITS[S.fit||0];v.style.objectFit=f[0];$('fit').textContent='▣ '+f[1]}
 function showSnd(){const on=!!as;v.muted=!on;$('snd').textContent=on?'🔊 声音开':'🔇 静音'}
 showFit();
@@ -86,7 +100,7 @@ showFit();
 function attach(){const tr=[...(vs?vs.getVideoTracks():[]),...(as?as.getAudioTracks():[])];v.srcObject=tr.length?new MediaStream(tr):null;v.play().catch(()=>{});showSnd()}
 async function openVideo(id){
   if(vs)vs.getTracks().forEach(t=>t.stop());vs=null;
-  const video={width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:60}};if(id)video.deviceId={exact:id};
+  const video={...resWanted(),frameRate:{ideal:60}};if(id)video.deviceId={exact:id};
   vs=await navigator.mediaDevices.getUserMedia({video,audio:false});
   vs.getVideoTracks()[0].onended=()=>status('采集卡断开了，重新插好后在选单再选一次');
   S.cam=vs.getVideoTracks()[0].getSettings().deviceId;save();attach();
@@ -125,7 +139,7 @@ async function connect(){
     }
     if(S.sound)await soundOn(true);
     await fillLists();
-    $('start').hidden=true;bar.hidden=false;showInfo();poke();wake();
+    $('start').hidden=true;bar.hidden=false;$('more').hidden=false;showInfo();poke();wake();
   }catch(e){err(e.name==='NotAllowedError'?'没有允许使用相机。到 设定 → Safari → 相机 允许，再按一次。':'连不上：'+e.message)}
 }
 async function soundOn(quiet){
@@ -142,7 +156,7 @@ async function soundOn(quiet){
 }
 function err(m){const x=$('err');x.textContent=m;x.hidden=false}
 function status(m){info.textContent=m;info.classList.remove('off');clearTimeout(hide);hide=setTimeout(()=>{info.classList.add('off')},5000)}
-function showInfo(){const t=vs&&vs.getVideoTracks()[0];if(!t)return;const s=t.getSettings();info.textContent=`${s.width||v.videoWidth}×${s.height||v.videoHeight}${s.frameRate?' · '+Math.round(s.frameRate)+' fps':''}`}
+function showInfo(){const t=vs&&vs.getVideoTracks()[0];if(!t)return;const s=t.getSettings(),d=devicePixelRatio||1;info.textContent=`采集卡 ${v.videoWidth||s.width}×${v.videoHeight||s.height}${s.frameRate?' · '+Math.round(s.frameRate)+' fps':''} · 屏幕 ${Math.round(Math.max(screen.width,screen.height)*d)}×${Math.round(Math.min(screen.width,screen.height)*d)}`}
 v.addEventListener('resize',showInfo);
 
 async function wake(){try{if('wakeLock'in navigator&&!lock){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>lock=null)}}catch(_){}}
@@ -174,20 +188,26 @@ function offerSave(b,name){const a=document.createElement('a');a.href=URL.create
 $('rec').onclick=()=>{if(rec&&rec.state==='recording')stopRec();else startRec()};
 
 $('go').onclick=connect;
+$('res').onchange=async()=>{S.res=$('res').value;save();if(rec&&rec.state==='recording')stopRec();try{await vs.getVideoTracks()[0].applyConstraints({...resWanted(),frameRate:{ideal:60}})}catch(_){try{await openVideo(S.cam)}catch(e){status('换不了：'+e.message)}}setTimeout(()=>{showInfo();poke()},300)};
+$('more').onclick=e=>{e.stopPropagation();poke()};
 $('fit').onclick=()=>{S.fit=((S.fit||0)+1)%FITS.length;save();showFit()};
 $('snd').onclick=async()=>{if(rec&&rec.state==='recording'){status('录影中不能换声音');return}if(as){S.sound=false;save();await openAudio('');await fillLists()}else await soundOn(false)};
 $('cam').onchange=async()=>{if(rec&&rec.state==='recording')stopRec();try{await openVideo($('cam').value);showInfo()}catch(e){status('换不了：'+e.message)}};
 $('mic').onchange=async()=>{if(rec&&rec.state==='recording')stopRec();try{await openAudio($('mic').value);S.mic=$('mic').value;S.sound=!!S.mic;save()}catch(e){status('换不了：'+e.message)}};
 const fsEl=document.documentElement;
-if(!(fsEl.requestFullscreen||fsEl.webkitRequestFullscreen))$('fs').hidden=true;
-$('fs').onclick=()=>{const d=document;if(d.fullscreenElement||d.webkitFullscreenElement)(d.exitFullscreen||d.webkitExitFullscreen).call(d);else(fsEl.requestFullscreen||fsEl.webkitRequestFullscreen).call(fsEl)};
+const standalone=matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches||navigator.standalone;
+if(standalone)$('fs').hidden=true;
+$('fs').onclick=async()=>{const d=document;
+  if(d.fullscreenElement||d.webkitFullscreenElement){(d.exitFullscreen||d.webkitExitFullscreen).call(d);return}
+  try{if(fsEl.requestFullscreen)await fsEl.requestFullscreen();else if(fsEl.webkitRequestFullscreen)fsEl.webkitRequestFullscreen();else throw 0}
+  catch(_){if(v.webkitEnterFullscreen)v.webkitEnterFullscreen();else status('这个浏览器不能全屏：在 Safari 按分享 → 加入主画面，从图示打开就没有网址列')}};
 $('shot').onclick=()=>{
   if(!v.videoWidth)return;const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);
   c.toBlob(async b=>{const name='capture-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.png',f=new File([b],name,{type:'image/png'});
     if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}}
     offerSave(b,name)},'image/png');
 };
-$('home').onclick=()=>{stopRec();for(const x of[vs,as])if(x)x.getTracks().forEach(t=>t.stop());vs=as=null;v.srcObject=null;if(lock)lock.release();bar.hidden=true;info.classList.add('off');$('start').hidden=false};
+$('home').onclick=()=>{stopRec();for(const x of[vs,as])if(x)x.getTracks().forEach(t=>t.stop());vs=as=null;v.srcObject=null;if(lock)lock.release();bar.hidden=true;$('more').hidden=true;info.classList.add('off');$('start').hidden=false};
 navigator.mediaDevices&&navigator.mediaDevices.addEventListener&&navigator.mediaDevices.addEventListener('devicechange',()=>{if(vs)fillLists()});
 </script>
 </body>
