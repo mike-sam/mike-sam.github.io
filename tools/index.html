@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>小工具</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#151311);--pan:light-dark(#fff,#211e1b);--line:light-dark(#cdc7be,#38332e);--ink:light-dark(#151412,#ece8e2);--mut:light-dark(#625d56,#a39d94);--acc:#c8371e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif}
+main{max-width:960px;margin:0 auto;padding:20px max(3vw,14px) 40px}
+h1{font-size:26px;margin:0 0 16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.tool{display:grid;gap:4px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--pan);color:inherit;text-decoration:none}
+.tool:hover{border-color:var(--acc)}
+.tool b{font-size:17px}.tool span{font-size:14px;color:var(--mut)}
+.more{margin-top:22px;font-size:14px;color:var(--mut)}.more a{color:inherit;margin-right:14px}
+</style>
+<script>try{const t=localStorage.getItem("theme");if(t)document.documentElement.style.colorScheme=t}catch(_){}</script>
+</head>
+<body>
+<main>
+<h1>小工具</h1>
+<div class="grid">
+  <a class="tool" href="/tools/capture/"><b>📺 采集卡屏幕</b><span>iPad / 手机 / 电脑接上 USB HDMI 采集卡，当显示器看 Switch、相机、电脑的画面和声音。</span></a>
+</div>
+<p class="more"><a href="/other/">速算 →</a><a href="/doc/">文件工具 →</a></p>
+</main>
+</body>
+</html>

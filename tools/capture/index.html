@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#000">
+<title>采集卡屏幕</title>
+<meta name="description" content="iPad / 手机 / 电脑接上 USB HDMI 采集卡，就把 Switch、相机、电脑的画面和声音放大显示。画面只在你的设备上，不会上传。">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;background:#000;color:#eee;overflow:hidden;font:15px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC",sans-serif;-webkit-tap-highlight-color:transparent}
+video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+#start{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center}
+#start .box{max-width:460px;display:grid;gap:14px;justify-items:center}
+#start h1{font-size:24px}
+#start p{color:#aaa;font-size:14px}
+#start ol{text-align:left;color:#bbb;font-size:14px;padding-left:20px;display:grid;gap:4px}
+#start a{color:#aaa}
+#go{font:inherit;font-size:17px;font-weight:600;color:#fff;background:#c8371e;border:0;border-radius:999px;padding:12px 26px;cursor:pointer}
+#err{color:#ff8a75;font-size:14px}
+#bar{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:calc(100vw - 24px);
+  background:rgba(25,25,25,.78);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);padding:8px 10px;border-radius:24px;transition:opacity .3s;z-index:5}
+#bar.off{opacity:0;pointer-events:none}
+#bar button,#bar select{font:inherit;font-size:14px;color:#fff;background:rgba(255,255,255,.14);border:0;border-radius:16px;padding:7px 12px;min-height:34px;cursor:pointer}
+#bar select{max-width:200px;-webkit-appearance:none;appearance:none}
+#bar button:active{background:rgba(255,255,255,.32)}
+#info{position:fixed;top:calc(10px + env(safe-area-inset-top));left:12px;font-size:12px;color:#ccc;background:rgba(0,0,0,.55);padding:3px 8px;border-radius:8px;transition:opacity .3s;z-index:5}
+#info.off{opacity:0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<video id="v" autoplay playsinline></video>
+
+<div id="start">
+  <div class="box">
+    <h1>采集卡屏幕</h1>
+    <p>把 iPad / 手机 / 电脑当成 HDMI 显示器：接上 USB 采集卡，就能看 Switch、相机、另一台电脑的画面和声音。画面只在你的设备上，不会上传。</p>
+    <ol>
+      <li>HDMI 线接到采集卡，采集卡插进 iPad 的 USB-C（iPadOS 17 以上）。</li>
+      <li>按下面的按钮，允许使用“相机”和“麦克风”。</li>
+      <li>画面不对的话，在下面的选单换成采集卡（通常叫 USB Video、Capture、Cam Link 之类）。</li>
+    </ol>
+    <button id="go" type="button">连接采集卡</button>
+    <div id="err" hidden></div>
+    <a href="/tools/">← 所有小工具</a>
+  </div>
+</div>
+
+<div id="info" class="off"></div>
+<div id="bar" hidden>
+  <select id="cam" aria-label="画面来源"></select>
+  <select id="mic" aria-label="声音来源"></select>
+  <button id="fit" type="button"></button>
+  <button id="snd" type="button"></button>
+  <button id="fs" type="button">⛶ 全屏</button>
+  <button id="shot" type="button">📷 截图</button>
+  <button id="home" type="button">✕</button>
+</div>
+
+<script>
+/* Show a USB (UVC) HDMI capture card full screen. Everything stays on this device.
+   Picks the external camera over built-in ones, remembers the chosen devices, fit mode and sound; keeps the screen awake. */
+const $=id=>document.getElementById(id),v=$('v'),bar=$('bar'),info=$('info');
+const FITS=[['contain','完整画面'],['cover','裁切填满'],['fill','拉伸填满']];
+const K='tools-capture',S=(()=>{try{return JSON.parse(localStorage.getItem(K))||{}}catch(_){return{}}})();
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(_){}};
+let stream=null,hide=0,lock=null;
+const builtin=/front|back|rear|facetime|前置|後置|后置|integrated|built-in|内建|內建|ultra wide|telephoto|desk view|continuity/i;
+
+function showFit(){const f=FITS[S.fit||0];v.style.objectFit=f[0];$('fit').textContent='▣ '+f[1]}
+function showSnd(){v.muted=!S.sound;$('snd').textContent=S.sound?'🔊 声音开':'🔇 静音'}
+showFit();showSnd();
+
+async function open(camId,micId,anyMic){ // micId '' = no sound, unless anyMic (first open, to get permission and device names)
+  if(stream)stream.getTracks().forEach(t=>t.stop());
+  const video={width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:60}};
+  if(camId)video.deviceId={exact:camId};
+  let audio={echoCancellation:false,noiseSuppression:false,autoGainControl:false};
+  if(micId)audio.deviceId={exact:micId};else if(!anyMic)audio=false;
+  try{stream=await navigator.mediaDevices.getUserMedia({video,audio})}
+  catch(e){ if(e.name==='NotFoundError'||e.name==='OverconstrainedError'){stream=await navigator.mediaDevices.getUserMedia({video,audio:false})} else throw e }
+  v.srcObject=stream;await v.play().catch(()=>{});
+  await listDevices();
+  stream.getVideoTracks()[0].onended=()=>status('采集卡断开了，重新插好后再选一次');
+  wake();
+}
+
+async function listDevices(){
+  const ds=await navigator.mediaDevices.enumerateDevices();
+  const cams=ds.filter(d=>d.kind==='videoinput'),mics=ds.filter(d=>d.kind==='audioinput');
+  const vt=stream&&stream.getVideoTracks()[0],at=stream&&stream.getAudioTracks()[0];
+  const cur=t=>t&&t.getSettings().deviceId;
+  $('cam').innerHTML=cams.map((d,i)=>`<option value="${d.deviceId}">${esc(d.label||'画面 '+(i+1))}</option>`).join('');
+  $('cam').value=cur(vt)||'';
+  $('mic').innerHTML='<option value="">🔇 不要声音</option>'+mics.map((d,i)=>`<option value="${d.deviceId}">🎙 ${esc(d.label||'声音 '+(i+1))}</option>`).join('');
+  $('mic').value=at?cur(at)||'':'';
+  return{cams,mics};
+}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+async function connect(){
+  $('err').hidden=true;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){err('这个浏览器不能读取相机 / 采集卡。iPad 请用 Safari（iPadOS 17 以上）。');return}
+  try{
+    await open(S.cam,S.mic,true);         // first open: the remembered device, or whatever the browser gives
+    const {cams,mics}=await listDevices();
+    // the browser often starts with a built-in camera: switch to an external one if there is one
+    const curCam=stream.getVideoTracks()[0].getSettings().deviceId;
+    const ext=cams.find(d=>d.label&&!builtin.test(d.label));
+    // sound only from the capture card: the device's own microphone played through its speaker would howl
+    let micId=S.mic&&mics.some(d=>d.deviceId===S.mic)?S.mic:'';
+    if(!micId){const m=mics.find(d=>d.label&&/usb|capture|hdmi|cam link|elgato|uvc|video|digital/i.test(d.label)&&!builtin.test(d.label));if(m)micId=m.deviceId}
+    await open(ext&&!S.cam?ext.deviceId:curCam,micId);
+    S.cam=stream.getVideoTracks()[0].getSettings().deviceId;const at=stream.getAudioTracks()[0];S.mic=at?at.getSettings().deviceId:'';save();
+    $('start').hidden=true;bar.hidden=false;showInfo();poke();
+  }catch(e){err(e.name==='NotAllowedError'?'没有允许使用相机。到浏览器 / 系统设定里允许这个网站使用相机和麦克风，再按一次。':'连不上：'+e.message)}
+}
+function err(m){const x=$('err');x.textContent=m;x.hidden=false}
+function status(m){info.textContent=m;info.classList.remove('off')}
+function showInfo(){
+  const t=stream&&stream.getVideoTracks()[0];if(!t)return;const s=t.getSettings();
+  info.textContent=`${s.width||v.videoWidth}×${s.height||v.videoHeight}${s.frameRate?' · '+Math.round(s.frameRate)+' fps':''}`;
+}
+v.addEventListener('resize',showInfo);
+
+async function wake(){try{if('wakeLock'in navigator&&!lock){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>lock=null)}}catch(_){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&stream)wake()});
+
+// controls appear on a tap and fade after 3 s
+function poke(){bar.classList.remove('off');info.classList.remove('off');clearTimeout(hide);hide=setTimeout(()=>{bar.classList.add('off');info.classList.add('off')},3000)}
+document.addEventListener('click',e=>{if(bar.hidden||e.target.closest('#bar'))return;if(bar.classList.contains('off'))poke();else{bar.classList.add('off');info.classList.add('off');clearTimeout(hide)}});
+bar.addEventListener('pointerdown',poke);bar.addEventListener('change',poke);
+
+$('go').onclick=connect;
+$('fit').onclick=()=>{S.fit=((S.fit||0)+1)%FITS.length;save();showFit()};
+$('snd').onclick=()=>{S.sound=!S.sound;save();showSnd();if(S.sound)v.play().catch(()=>{})};
+$('cam').onchange=async()=>{S.cam=$('cam').value;save();try{await open(S.cam,$('mic').value);showInfo()}catch(e){status('换不了：'+e.message)}};
+$('mic').onchange=async()=>{S.mic=$('mic').value;save();try{await open($('cam').value,S.mic)}catch(e){status('换不了：'+e.message)}};
+const fsEl=document.documentElement;
+if(!(fsEl.requestFullscreen||fsEl.webkitRequestFullscreen))$('fs').hidden=true;
+$('fs').onclick=()=>{const d=document;if(d.fullscreenElement||d.webkitFullscreenElement)(d.exitFullscreen||d.webkitExitFullscreen).call(d);else(fsEl.requestFullscreen||fsEl.webkitRequestFullscreen).call(fsEl)};
+$('shot').onclick=()=>{
+  if(!v.videoWidth)return;const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);
+  c.toBlob(async b=>{const name='capture-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.png',f=new File([b],name,{type:'image/png'});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}}
+    const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)},'image/png');
+};
+$('home').onclick=()=>{if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;v.srcObject=null;if(lock)lock.release();bar.hidden=true;info.classList.add('off');$('start').hidden=false};
+navigator.mediaDevices&&navigator.mediaDevices.addEventListener&&navigator.mediaDevices.addEventListener('devicechange',()=>{if(stream)listDevices()});
+</script>
+</body>
+</html>
