@@ -25,20 +25,25 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
 .tgt[hidden]{display:none}
 .hint{font-size:13px;color:var(--mut);margin:8px 0 0}
 .note{font-size:13px;color:var(--mut);margin:10px 0 0}
+.q4{display:flex;flex-wrap:wrap;gap:2px 16px;margin:4px 0}.q4 span{font-size:14px;color:var(--mut)}.q4 b{font-size:19px}
 .big{font-size:15px;line-height:1.7}.big b{font-size:20px;color:var(--acc);font-variant-numeric:tabular-nums}
 .out{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px}
 .kv{border-left:3px solid var(--line);padding:2px 0 2px 10px}.kv b{display:block;font-size:19px;font-variant-numeric:tabular-nums}.kv span{font-size:13px;color:var(--mut)}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}@media(max-width:480px){.grid4{grid-template-columns:repeat(2,1fr)}}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
 .hh{font-size:15px;margin:14px 0 6px}.hh small{font-weight:400;color:var(--mut);font-size:12px}
-.hv{display:grid;grid-template-columns:1.2fr 1fr 1fr .7fr 32px;gap:6px;align-items:end;margin-bottom:6px}
-.hv label{font-size:12px}.hv input{padding:7px 8px}.hv .x{border:0;background:none;color:var(--mut);font-size:15px;height:38px;cursor:pointer}
-@media(max-width:560px){.hv{grid-template-columns:1fr 1fr 32px}.hv label.n{grid-column:1/3}.hv .x{grid-row:1;grid-column:3}}
+.hv{border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:8px 10px;margin-bottom:8px}
+.hv .ht{display:flex;align-items:center;gap:6px;margin-bottom:6px}.hv .ht input{flex:1;font-weight:700;background:transparent;border-color:transparent;padding:4px 6px}.hv .ht input:focus{background:var(--pan)}
+.hv .hg{display:grid;grid-template-columns:1fr 1fr .8fr;gap:8px}.hv label{font-size:12px}.hv .hg input{padding:7px 8px;background:var(--pan)}
+.hv .x{border:0;background:none;color:var(--mut);font-size:15px;width:32px;height:32px;cursor:pointer}
 .addh{font:inherit;font-size:14px;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:6px 14px;cursor:pointer}
 /* climb */
 #climb svg{display:block;width:100%;height:auto;overflow:visible}
 #climb .who{animation:bob var(--sp,1s) ease-in-out infinite alternate;transform-box:fill-box;transform-origin:50% 100%}
 @keyframes bob{to{transform:translateY(-1.5px)}}
 @media (prefers-reduced-motion:reduce){#climb .who{animation:none}}
-.climbl{display:grid;gap:6px;margin-top:10px}
+.climbl{display:grid;gap:6px;margin-top:10px}.climbl div{cursor:pointer;border:2px solid transparent}.climbl div.sel{border-color:var(--acc)}
+.csum{margin-top:10px;padding:10px 12px;border-radius:12px;border-left:4px solid var(--acc);background:var(--bg);font-size:14px;line-height:1.8}.csum b{font-variant-numeric:tabular-nums}.csum .q{display:grid;grid-template-columns:repeat(4,auto);gap:2px 14px;justify-content:start}.csum .q span{color:var(--mut);font-size:12px}
 .climbl div{display:flex;gap:10px;align-items:center;font-size:14px;padding:8px 10px;border-radius:10px;background:var(--bg)}
 .climbl .pill{flex:none;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;color:var(--ink)}
 .climbl .a{flex:none;width:56px;font-weight:600;line-height:1.2}.climbl .a small{font-weight:400;color:var(--mut);font-size:11px}.climbl .m{flex:1;font-variant-numeric:tabular-nums}.climbl .m small{color:var(--mut)}
@@ -109,31 +114,39 @@ thead th{position:sticky;top:0;background:var(--pan);color:var(--mut);font-weigh
 
 <div class="card">
   <h2>养老储蓄爬坡图</h2>
-  <p class="hint" style="margin:0 0 8px">如果从不同年龄<b>开始存</b>、每天存一样多、一直存到退休，各要存多少。开始得越晚，坡越陡。</p>
+  <p class="hint" style="margin:0 0 8px">如果从不同年龄<b>开始存</b>、每天存一样多、一直存到退休，各要存多少。开始得越晚，坡越陡。点下面任何一行看那一档的总结。</p>
   <div id="climb"></div>
   <div class="climbl" id="climbl"></div>
+  <div class="csum" id="csum"></div>
   <p class="note" id="lvNote"></p>
 </div>
 
 <div class="card">
   <h2>存几年就停</h2>
-  <div class="grid">
-    <label>存几年<input type="number" id="fixedYears" value="10" min="1" inputmode="numeric"></label>
-    <label>多久存一次<select id="contributionFrequency"><option value="12">每月</option><option value="4">每季</option><option value="1">每年</option></select></label>
-    <label>我打算每次存<input type="number" id="customContribution" value="5000" min="0" inputmode="decimal"></label>
-    <label class="chk" style="align-self:end;padding-bottom:10px"><input type="checkbox" id="includeInterest" checked>计入利息</label>
-  </div>
+  <p class="hint" style="margin:0 0 8px" id="s-intro"></p>
+  <div class="grid"><label>存几年<input type="number" id="fixedYears" value="10" min="1" inputmode="numeric"></label></div>
   <div class="big" id="s-need" style="margin-top:12px"></div>
+  <h3 class="hh">我打算存多少 <small>（填一格，其他自动算）</small></h3>
+  <div class="grid4">
+    <label>每日<input type="number" data-pp="365" min="0" inputmode="decimal" data-noremember></label>
+    <label>每月<input type="number" data-pp="12" min="0" inputmode="decimal" data-noremember></label>
+    <label>每季<input type="number" data-pp="4" min="0" inputmode="decimal" data-noremember></label>
+    <label>每年<input type="number" data-pp="1" min="0" inputmode="decimal" data-noremember></label>
+    <input type="hidden" id="planYear" value="60000">
+  </div>
   <div class="out">
-    <div class="kv"><span>照我打算的存，退休时有</span><b id="s-mine"></b></div>
+    <div class="kv"><span><i class="sw" style="background:var(--c-p)"></i>照我打算的存，自己存入的本金</span><b id="s-p"></b></div>
+    <div class="kv"><span><i class="sw" style="background:var(--c-i)"></i>加上利息，退休时有</span><b id="s-mine"></b></div>
     <div class="kv"><span>和目标相差</span><b id="s-diff"></b></div>
   </div>
 </div>
 
 <div class="card">
+  <h2>“存几年就停”每年怎么长大</h2>
+  <p class="hint" style="margin:0 0 8px">这张图是上面“存几年就停”那一块：存那几年，之后放着滚到退休。“算出来的”是刚好到目标的金额；“我打算的”是你在每日 / 每月 / 每季 / 每年填的。爬坡图是一直存到退休，跟这里不同。</p>
   <div class="tabs" role="tablist">
-    <button type="button" role="tab" aria-selected="true" data-t="need">算出来的金额</button>
-    <button type="button" role="tab" aria-selected="false" data-t="mine">我打算存的金额</button>
+    <button type="button" role="tab" aria-selected="true" data-t="need">照算出来的金额存</button>
+    <button type="button" role="tab" aria-selected="false" data-t="mine">照我打算的金额存</button>
   </div>
   <div class="lg"><span><i style="background:var(--c-n)"></i>当年存入</span><span><i style="background:var(--c-p)"></i>之前存的本金</span><span><i style="background:var(--c-i)"></i>利息</span><span><i class="tl"></i>目标</span></div>
   <div class="vm" id="vm" role="group" aria-label="显示方式"><button type="button" data-v="amt" aria-pressed="true">金额</button><button type="button" data-v="pct" aria-pressed="false">比例</button></div>
@@ -154,7 +167,7 @@ const money=v=>Math.round(v).toLocaleString('en-US');
 const m2=v=>v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const num=(id,d)=>{const v=parseFloat($(id).value);return isFinite(v)?v:d};
 const FREQ={12:'每月',4:'每季',1:'每年'};
-let tab='need',plans={},S={};
+let tab='need',plans={},S={},selStart=null;
 
 /* money you already have: each grows at its own rate until retirement, with an optional monthly top-up */
 const HK='retire:have',HDEF=[{n:'储蓄',a:0,m:0,r:2.5},{n:'EPF / CPF',a:0,m:0,r:5.5}];
@@ -162,11 +175,10 @@ let HV=(()=>{try{const x=JSON.parse(localStorage.getItem(HK));if(Array.isArray(x
 const saveHV=()=>{try{localStorage.setItem(HK,JSON.stringify(HV))}catch(_){}};
 function renderHave(){
   const esc=t=>String(t).replace(/[&"<]/g,c=>({'&':'&amp;','"':'&quot;','<':'&lt;'}[c]));
-  $('have').innerHTML=HV.map((h,i)=>`<div class="hv"><label class="n">名称<input type="text" data-h="${i}" data-k="n" value="${esc(h.n)}" maxlength="20" data-noremember></label>`
+  $('have').innerHTML=HV.map((h,i)=>`<div class="hv"><div class="ht"><input type="text" data-h="${i}" data-k="n" value="${esc(h.n)}" placeholder="名称（例如定存、股票）" maxlength="20" aria-label="名称" data-noremember><button type="button" class="x" data-del="${i}" aria-label="删掉">✕</button></div><div class="hg">`
     +`<label>现在有<input type="number" data-h="${i}" data-k="a" value="${h.a||''}" placeholder="0" min="0" inputmode="decimal" data-noremember></label>`
     +`<label>每月还存入<input type="number" data-h="${i}" data-k="m" value="${h.m||''}" placeholder="0" min="0" inputmode="decimal" data-noremember></label>`
-    +`<label>年回报 %<input type="number" data-h="${i}" data-k="r" value="${h.r}" step="0.1" inputmode="decimal" data-noremember></label>`
-    +`<button type="button" class="x" data-del="${i}" aria-label="删掉">✕</button></div>`).join('');
+    +`<label>年回报 %<input type="number" data-h="${i}" data-k="r" value="${h.r}" step="0.1" inputmode="decimal" data-noremember></label></div></div>`).join('');
 }
 function haveAt(n){ // value at retirement, n years from now
   let v=0;for(const h of HV){const r=(+h.r||0)/100,a=+h.a||0,y=(+h.m||0)*12;v+=a*Math.pow(1+r,n)+(r?y*(Math.pow(1+r,n)-1)/r:y*n)}return v;
@@ -198,13 +210,16 @@ function calc(){
   $('g-note').textContent=$('goalMode').value==='pay'?`退休时要有 ${money(T)}，才够每月领 ${money(num('monthlyPayout',0))}、领 ${num('payoutYears',20)} 年（剩下的钱继续按 ${num('postRate',0)}% 生息）。`:'';
   S={T,T0,H,cur,R,r,total,inc:num('monthlyIncome',0)};
   climb();
-  const freq=+$('contributionFrequency').value,years=Math.min(Math.max(1,Math.round(num('fixedYears',10))),Math.max(1,total)),withInt=$('includeInterest').checked;
-  if(!total){$('s-need').textContent='退休年龄要大于现在的年龄。';$('s-mine').textContent=$('s-diff').textContent='–';plans={};draw();return}
-  const need=solve(T,freq,years,total,r,withInt),mine=num('customContribution',0);
-  plans.need=simulate(need,freq,years,total,r,withInt);plans.mine=simulate(mine,freq,years,total,r,withInt);plans.years=years;
-  $('s-need').innerHTML=`从 ${cur} 岁开始，${FREQ[freq]}存 <b>${money(need)}</b>，存 ${years} 年（到 ${cur+years} 岁）就停，${withInt?`放着按 ${(r*100).toFixed(2).replace(/\.?0+$/,'')}% 滚`:'不算利息'}到 ${R} 岁刚好 ${money(T)}。<br>等于每年 ${money(need*freq)}，自己一共存入 ${money(need*freq*years)}。`;
+  // yearly amounts throughout: saved at the end of each year, interest once a year (same as the climb)
+  const years=Math.min(Math.max(1,Math.round(num('fixedYears',10))),Math.max(1,total));
+  $('s-intro').textContent=`从现在（${cur} 岁）开始存，存几年就停，之后不再存，放着让利息滚到 ${R} 岁。`;
+  if(!total){$('s-need').textContent='退休年龄要大于现在的年龄。';$('s-mine').textContent=$('s-diff').textContent=$('s-p').textContent='–';plans={};draw();return}
+  const need=solve(T,1,years,total,r,true),mine=Math.max(0,num('planYear',0));
+  plans.need=simulate(need,1,years,total,r,true);plans.mine=simulate(mine,1,years,total,r,true);plans.years=years;
+  const rp=(r*100).toFixed(2).replace(/\.?0+$/,'');
+  $('s-need').innerHTML=`要刚好在 ${R} 岁存到 ${money(T)}：从 ${cur} 岁开始存 ${years} 年（到 ${cur+years} 岁）就停，按 ${rp}% 滚。每次要存：<div class="q4"><span>每日 <b>${money(need/365)}</b></span><span>每月 <b>${money(need/12)}</b></span><span>每季 <b>${money(need/4)}</b></span><span>每年 <b>${money(need)}</b></span></div><small>自己一共存入 ${money(need*years)}，利息帮你 ${money(Math.max(0,T-need*years))}。</small>`;
   const got=plans.mine[plans.mine.length-1].t,diff=got-T;
-  $('s-mine').textContent=money(got);
+  $('s-p').textContent=money(mine*years);$('s-mine').textContent=money(got);
   $('s-diff').textContent=(diff>=0?'多 ':'差 ')+money(Math.abs(diff));$('s-diff').style.color=diff>=0?'':'var(--c-i)';
   draw();
 }
@@ -287,16 +302,24 @@ function climb(){
   });
   $('climb').innerHTML=s+'</svg>';
   if(typeof syncMini==='function')syncMini();
-  $('climbl').innerHTML=pts.map(p=>`<div><span class="a">${p.lump?`${p.a} 岁<br><small>才存</small>`:`${p.a} 岁<br><small>开始存</small>`}</span><span class="m">${p.lump?`退休那年一次存入 <b>${money(T)}</b>`:`每天 <b>${money(p.day)}</b> <small>· 每月 ${money(p.month)}${p.pct!=null?`（月收入的 ${Math.round(p.pct*100)}%）`:''} · 存到 ${R} 岁共 ${p.n} 年，共存 ${money(p.paid)}${p.paid<T?`，利息帮你 ${money(T-p.paid)}`:''}</small>`}</span><span class="pill" style="background:var(${LV[p.lv][1]})">${LV[p.lv][0]}</span></div>`).join('');
+  const sel=pts.find(p=>p.a===selStart)||pts[0];S.sel=sel;
+  $('climbl').innerHTML=pts.map(p=>`<div data-a="${p.a}" class="${p===sel?'sel':''}"><span class="a">${p.lump?`${p.a} 岁<br><small>才存</small>`:`${p.a} 岁<br><small>开始存</small>`}</span><span class="m">${p.lump?`退休那年一次存入 <b>${money(T)}</b>`:`每天 <b>${money(p.day)}</b> <small>· 每月 ${money(p.month)}${p.pct!=null?`（月收入的 ${Math.round(p.pct*100)}%）`:''} · 存到 ${R} 岁共 ${p.n} 年，共存 ${money(p.paid)}${p.paid<T?`，利息帮你 ${money(T-p.paid)}`:''}</small>`}</span><span class="pill" style="background:var(${LV[p.lv][1]})">${LV[p.lv][0]}</span></div>`).join('');
+  const q=(lab,v)=>`<div><span>${lab}</span><br><b>${money(v)}</b></div>`;
+  $('csum').innerHTML=sel.lump?`<b>${sel.a} 岁才存</b>：退休那年要一次拿出 <b>${money(T)}</b>。`
+    :`<b>从 ${sel.a} 岁开始存，存到 ${R} 岁（${sel.n} 年）</b>，每次存：<div class="q">${q('每日',sel.day)}${q('每月',sel.month)}${q('每季',sel.year/4)}${q('每年',sel.year)}</div>一共自己存 ${money(sel.paid)}，利息帮你 ${money(Math.max(0,T-sel.paid))}${sel.pct!=null?`；每月占收入 ${Math.round(sel.pct*100)}%`:''} · <b>${LV[sel.lv][0]}</b>`;
 }
 
 $('mode').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;$('goalMode').value=b.dataset.m;syncMode();calc()});
 function syncMode(){const m=$('goalMode').value;for(const b of $('mode').children)b.setAttribute('aria-pressed',b.dataset.m===m);$('g-amt').hidden=m!=='amt';for(const id of['g-pay','g-yrs','g-pr'])$(id).hidden=m!=='pay'}
+const PP=[...document.querySelectorAll('[data-pp]')];
+function fillPP(except){const y=Math.max(0,num('planYear',0));for(const e of PP)if(e!==except){const v=y/+e.dataset.pp;e.value=v?(Math.round(v*100)/100):''}}
+for(const e of PP)e.addEventListener('input',()=>{const v=parseFloat(e.value);$('planYear').value=isFinite(v)?v*+e.dataset.pp:0;fillPP(e);calc()});
+$('climbl').addEventListener('click',e=>{const d=e.target.closest('[data-a]');if(!d)return;selStart=+d.dataset.a;climb()});
 document.querySelector('.tabs').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;tab=b.dataset.t;for(const x of b.parentNode.children)x.setAttribute('aria-selected',x===b);draw()});
 for(const e of document.querySelectorAll('main input,main select'))if(!e.closest('#have'))e.addEventListener('input',calc);
 $('have').addEventListener('input',e=>{const t=e.target;if(t.dataset.h==null)return;const h=HV[+t.dataset.h];h[t.dataset.k]=t.dataset.k==='n'?t.value:+t.value||0;saveHV();calc()});
 $('have').addEventListener('click',e=>{const d=e.target.closest('[data-del]');if(!d)return;HV.splice(+d.dataset.del,1);saveHV();renderHave();calc()});
-$('addHave').onclick=()=>{HV.push({n:'',a:0,m:0,r:3});saveHV();renderHave();$('have').querySelector('.hv:last-child input').focus()};
+$('addHave').onclick=()=>{HV.push({n:'',a:0,m:0,r:3});saveHV();renderHave();$('have').querySelector('.hv:last-child .ht input').focus()};
 // age and birth year fill each other (whichever was typed last wins)
 const YR=new Date().getFullYear();
 $('currentAge').addEventListener('input',()=>{const a=parseFloat($('currentAge').value);$('birthYear').value=isFinite(a)?YR-Math.round(a):''});
@@ -320,9 +343,9 @@ function syncVm(){for(const b of $('vm').children)b.setAttribute('aria-pressed',
 $('vm').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;VM=b.dataset.v;localStorage['calc-vm']=VM;syncVm();draw()});
 syncVm();
 let rw=0;addEventListener('resize',()=>{const w=$('chart').clientWidth;if(w!==rw){rw=w;climb();draw()}});
-addEventListener('remember-reset',()=>setTimeout(()=>{HV=JSON.parse(JSON.stringify(HDEF));saveHV();renderHave();syncBY();syncMode();calc()},0));
-addEventListener('load',()=>{syncBY();syncMode();calc()});
-syncBY();syncMode();calc();
+addEventListener('remember-reset',()=>setTimeout(()=>{fillPP();HV=JSON.parse(JSON.stringify(HDEF));saveHV();renderHave();syncBY();syncMode();calc()},0));
+addEventListener('load',()=>{syncBY();fillPP();syncMode();calc()});
+syncBY();fillPP();syncMode();calc();
 </script>
 </body>
 </html>

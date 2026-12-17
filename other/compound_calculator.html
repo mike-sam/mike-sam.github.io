@@ -6,6 +6,7 @@
 <title>简易复利计算机</title>
 <meta name="nav-title" content="复利">
 <style>
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.seg button{font:inherit;font-size:14px;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer}.seg button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
 :root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#151412,#ece8e2);--mut:light-dark(#625d56,#a8a198);--pan:light-dark(#fff,#24211e);--line:light-dark(#cdc7be,#3b3631);--acc:#c8371e;--c-p:light-dark(#2f72c4,#5b7ff0);--c-n:light-dark(#16a3a3,#26b0a8);--c-i:light-dark(#d0462a,#e8684c)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;-webkit-text-size-adjust:100%}
@@ -61,13 +62,15 @@ tr.stop td{border-bottom:2px dashed var(--mut)}
 </div>
 <main>
 <h1>简易复利计算机</h1>
-<p class="sub">每年存一笔，存几年后停下来，让它继续按年复利滚到最后。</p>
+<p class="sub">每年（或每月）存一笔，存几年后停下来，让它继续复利滚到最后。</p>
 
 <div class="card">
+  <div class="seg" id="perSeg" role="group" aria-label="多久存一次"><button type="button" data-p="y" aria-pressed="true">每年存一次</button><button type="button" data-p="m" aria-pressed="false">每月存</button></div>
+  <input type="hidden" id="per" value="y">
   <div class="grid" id="inputs">
-    <label>每年存入<input type="number" id="annualContribution" value="1000" min="0" inputmode="decimal"></label>
+    <label><span id="cl">每年存入</span><input type="number" id="annualContribution" value="1000" min="0" inputmode="decimal"></label>
     <label>存几年<input type="number" id="fixedYears" value="10" min="0" inputmode="numeric"></label>
-    <label>总共放几年<input type="number" id="totalYears" value="30" min="1" max="100" inputmode="numeric"></label>
+    <label>总共放几年<input type="number" id="totalYears" value="30" min="1" max="100" inputmode="numeric" placeholder="不填 = 存几年"></label>
     <label>年利率 %<input type="number" id="interestRate" value="4" step="0.01" inputmode="decimal"></label>
   </div>
 </div>
@@ -111,20 +114,23 @@ const m2=v=>v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDig
 let rows=[],stopAt=0;
 function calc(){
   const A=Math.max(0,parseFloat($('annualContribution').value)||0);
-  const T=Math.min(100,Math.max(1,parseInt($('totalYears').value,10)||1));
-  const F=Math.min(T,Math.max(0,parseInt($('fixedYears').value,10)||0));
-  const r=(parseFloat($('interestRate').value)||0)/100;
-  // same model as before: contributions at the end of each year, interest on last year's total
+  const F0=Math.max(0,parseInt($('fixedYears').value,10)||0);
+  const T=Math.min(100,Math.max(1,parseInt($('totalYears').value,10)||F0||1));   // empty: as long as you save
+  const F=Math.min(T,F0);
+  const r=(parseFloat($('interestRate').value)||0)/100,mon=$('per').value==='m';
+  // yearly: paid at the end of each year, interest on last year's total; monthly: paid each month end, interest r/12 a month
   let total=0,P=0,I=0;rows=[];
   for(let y=1;y<=T;y++){
-    const c=y<=F?A:0,int=total*r;P+=c;I+=int;total+=c+int;
-    rows.push({x:y,y,c,n:c,int,p:P,i:I,t:total});
+    let c=0,int=0;
+    if(mon){for(let k=0;k<12;k++){const it=total*r/12;const add=y<=F?A:0;int+=it;c+=add;total+=it+add}}
+    else{c=y<=F?A:0;int=total*r;total+=c+int}
+    P+=c;I+=int;rows.push({x:y,y,c,n:c,int,p:P,i:I,t:total});
   }
   stopAt=F;
   $('o-total').textContent=money(total);$('o-p').textContent=money(P);$('o-i').textContent=money(I);
   const s=$('o-split').children,pp=total?P/total*100:0;s[0].style.flex=pp;s[1].style.flex=100-pp;
   const pc=v=>v>0&&v<1?(v<.1?'不到 0.1':v.toFixed(1)):v>99&&v<100?(v>99.9?'超过 99.9':v.toFixed(1)):v.toFixed(0);
-  $('o-note').textContent=total?`本金占 ${pc(pp)}%，利息占 ${pc(100-pp)}%。`+(P?` 每存 1 块，最后变成 ${(total/P).toFixed(2)} 块。`:''):'';
+  $('o-note').textContent=total?`本金占 ${pc(pp)}%，利息占 ${pc(100-pp)}%。`+(P?` 每存 1 块，最后变成 ${(total/P).toFixed(2)} 块。`:'')+($('per').value==='m'?` 每月存入、利息每月滚一次（年利率 ÷ 12）。`:` 每年年底存入、利息每年滚一次。`):'';
   draw();syncMini();
   $('tb').innerHTML=rows.map(o=>`<tr${o.y===F&&F<T?' class="stop"':''}><td>${o.y}</td><td>${o.c?m2(o.c):'–'}</td><td>${m2(o.p)}</td><td>${m2(o.int)}</td><td>${m2(o.i)}</td><td>${m2(o.t)}</td></tr>`).join('');
 }
@@ -133,6 +139,9 @@ function draw(){
     tip:o=>`<b>第 ${o.y} 年</b><br><span style="color:var(--c-p)">■</span> 本金 ${money(o.p)}${o.n?`（<span style="color:var(--c-n)">■</span> 当年存入 ${money(o.n)}）`:''}<br><span style="color:var(--c-i)">■</span> 利息 ${money(o.i)}<br>合计 <b>${money(o.t)}</b>`});
 }
 for(const id of['annualContribution','fixedYears','totalYears','interestRate'])$(id).addEventListener('input',calc);
+function syncPer(){const m=$('per').value==='m';for(const b of $('perSeg').children)b.setAttribute('aria-pressed',(b.dataset.p==='m')===m);$('cl').textContent=m?'每月存入':'每年存入'}
+$('perSeg').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;$('per').value=b.dataset.p;syncPer();calc()});
+addEventListener('load',syncPer);syncPer();
 /* the pinned copy: typing there types into the real field (so calc and nav.js's memory see it) */
 const minis=[...document.querySelectorAll('#mini input')];
 function syncMini(){for(const m of minis)if(document.activeElement!==m)m.value=$(m.dataset.for).value;$('m-total').textContent=$('o-total').textContent;$('m-int').textContent=$('o-i').textContent}
