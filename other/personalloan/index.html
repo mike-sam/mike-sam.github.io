@@ -162,6 +162,14 @@ details.fold>summary .fs{font-size:13px;color:var(--mut);font-weight:400}
   <div class="tw"><table><thead><tr><th>期</th><th>日期</th><th>自己付</th><th id="s-cbh">回扣</th><th>还剩（含利息）</th></tr></thead><tbody id="rows"></tbody></table></div>
 </div>
 
+<div id="i-cbm" hidden>
+  <p>银行把回扣总额平均分到有回扣的每一期，每期取整到 RM1（HLB 的做法），算剩的零头全部放进最后一期，所以最后一期会多一点或少一点。</p>
+  <p>所以“每月回扣”显示的是一般每期的金额，最后一期另外列出来；全部加起来就是“回扣共”。</p>
+</div>
+<div id="i-dur" hidden>
+  <p>HLB 的月供是固定的，回扣存进贷款户口后，贷款会比合约早还完。这页按 2023 年的实际还款表推算：前四分之三的期数照付原本的月供，之后把剩下要付的平均分到预计还完那期为止，所以后段每期自己付得比较少。</p>
+  <p>这是推算的情境，实际金额看银行每月的结单。</p>
+</div>
 <div id="pl-about" hidden>
   <p>有些个人贷款（例如 HLB Personal Financing-i）有<b>准时还款回扣</b>：每期都准时还，银行就把一部分利息退回来，直接存进贷款户口，帮你还掉那一期的一部分。</p>
   <ul>
@@ -386,7 +394,13 @@ const saveP=()=>{if(U.amt)P.forEach(p=>p.amt=P[0].amt);if(U.n)P.forEach(p=>p.n=P
 function metrics(p){
   const c={...p,start:C?C.start:monthShift(today(),1)};if(c.kind==='reducing')c.rb=0;const b=build(c),R=b.rows;
   const cb=R.filter(r=>r.cb>0),cash=R.filter(r=>r.cash>0),rng=xs=>xs.length?(Math.min(...xs)===Math.max(...xs)?rm(xs[0]):rm(Math.min(...xs))+'–'+rm(Math.max(...xs)).slice(3)):'–';
-  return{b,first:R[0].cash,during:rng(cb.map(r=>r.cash)),cbm:rng(cb.map(r=>r.cb)),net:b.profit-b.rb,nflat:(b.profit-b.rb)/b.P/(c.n/12)*100,
+  // cashback: the same every month, the rounding left over goes into the last one; cash: fixed, then smaller towards the end
+  const I=(id,t)=>`<button type="button" class="msnav-i" data-info="${id}" data-title="${t}" aria-label="${t}">i</button>`,sm=x=>`<br><span style="font-size:12px;font-weight:400;color:var(--mut)">${x}</span>`;
+  const cbv=cb.map(r=>r.cb),cbReg=cbv.length?cbv[0]:0,cbLast=cbv.length?cbv[cbv.length-1]:0;
+  const cbm=!cbv.length?'–':rm(cbReg)+(Math.abs(cbLast-cbReg)>.004?sm(`最后一期 ${rm(cbLast)}`+I('i-cbm','为什么最后一期不一样？')):'');
+  const dv=cb.map(r=>r.cash),dMax=dv.length?Math.max(...dv):0,dMin=dv.length?Math.min(...dv):0;
+  const during=!dv.length?'–':rm(dMax)+(dMax-dMin>.004?sm(`后段减到 ${rm(dMin)}`+I('i-dur','为什么后段付得少？')):'');
+  return{b,first:R[0].cash,during,cbm,net:b.profit-b.rb,nflat:(b.profit-b.rb)/b.P/(c.n/12)*100,
     geir:c.kind==='reducing'?annual(irr(b.P,R.map(r=>r.g))):flatToEir(c.flat,c.n),neir:annual(irr(b.P,R.map(r=>r.cash))),last:[...R].reverse().find(r=>r.cash>0).n};
 }
 function renderCmp(){
