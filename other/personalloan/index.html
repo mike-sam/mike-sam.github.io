@@ -148,7 +148,7 @@ tr.past td{color:var(--mut)}tr.nx td{font-weight:700}
 <div class="card">
   <h2>还款明细 <span id="s-sub" style="font-size:13px;font-weight:400;color:var(--mut)"></span></h2>
   <div class="row" style="margin-bottom:6px">
-    <div class="seg" id="sF" style="margin:0"><button type="button" data-f="up" aria-pressed="true">还没付的</button><button type="button" data-f="past" aria-pressed="false">已付的</button><button type="button" data-f="all" aria-pressed="false">全部</button></div>
+    <div class="seg" id="sF" style="margin:0"><button type="button" data-f="all" aria-pressed="false">全部</button><button type="button" data-f="past" aria-pressed="false">已付的</button><button type="button" data-f="up" aria-pressed="true">还没付的</button></div>
     <select id="sY" style="width:auto;min-height:36px;padding:5px 10px" aria-label="年份" data-noremember></select>
   </div>
   <p class="note" id="s-tot" style="margin:0 0 4px"></p>
@@ -337,8 +337,9 @@ function early(re){
     :meth==='prin'?'递减本金：结清那天还剩下的本金就是要付的，之后的利息都不用付。':'按银行实际的结清信为准。';
 }
 function late(re){
-  if(re){months('lM',true);$('lA').value=L.rows[+$('lM').value-1].cash}
-  const R=L.rows,m=+$('lM').value||1,row=R[m-1],days=Math.max(0,Math.min(3650,Math.round(num('lD',0)))),amt=Math.max(0,num('lA',0)),rate=Math.max(0,num('lR',0)),rule=$('lRule').value,on=days>0&&amt>0;
+  if(re){const cur=$('lM').value;months('lM',true);$('lM').insertAdjacentHTML('afterbegin','<option value="0">不迟还</option>');if(cur==='0'||cur==='')$('lM').value='0';$('lA').value=+$('lM').value?L.rows[+$('lM').value-1].cash:''}
+  const none=$('lM').value==='0';for(const id of['lD','lA','lR','lRule'])$(id).disabled=none;
+  const R=L.rows,m=+$('lM').value||1,row=R[m-1],days=none?0:Math.max(0,Math.min(3650,Math.round(num('lD',0)))),amt=Math.max(0,num('lA',0)),rate=Math.max(0,num('lR',0)),rule=$('lRule').value,on=days>0&&amt>0;
   const lostFor=r=>!on||rule==='keep'?0:rule==='from'&&r.n>=m||rule==='next'&&r.n>m||rule==='one'&&r.n===m?r.cb:0;
   // simple daily charge, each day over the days of its own year, only up to the end of the loan
   let fee=0;const due=new Date(row.d+'T00:00:00Z'),end=new Date(R[R.length-1].d+'T00:00:00Z'),inT=Math.min(days,Math.max(0,Math.round((end-due)/864e5)));
@@ -355,10 +356,11 @@ function table(){
   const a=$('asof').value||today(),R=L.rows,nx=R.find(r=>r.d>a&&r.g>0);$('s-cbh').hidden=!L.rb;
   const ys=[...new Set(R.map(r=>r.d.slice(0,4)))],cy=$('sY').value;
   $('sY').innerHTML='<option value="">全部年份</option>'+ys.map(y=>`<option${y===cy?' selected':''}>${y}</option>`).join('');
-  const vis=R.filter(r=>(!$('sY').value||r.d.startsWith($('sY').value))&&(sF==='all'||(sF==='past'?r.d<=a:r.d>a&&r.g>0)));
-  $('s-sub').textContent=`${vis.length} / ${R.length} 期`;
+  const inY=r=>!$('sY').value||r.d.startsWith($('sY').value),vis=R.filter(r=>inY(r)&&(sF==='all'||(sF==='past'?r.d<=a:r.d>a)));
+  const zero=R.filter(r=>r.g===0);
+  $('s-sub').textContent=`${vis.length} / ${R.length} 期`+(zero.length?` · 第 ${zero[0].n}–${zero.at(-1).n} 期不用付（提早还完）`:'');
   $('s-tot').textContent=vis.length?`这些期数合计：自己付 ${rm(vis.reduce((t,r)=>t+r.cash,0))}`+(L.rb?`，回扣 ${rm(vis.reduce((t,r)=>t+r.cb,0))}`:''):'没有符合的期数。';
-  $('rows').innerHTML=vis.map(r=>`<tr class="${r.d<=a?'past':''}${nx&&r.n===nx.n?' nx':''}"><td>${r.n}${nx&&r.n===nx.n?' ▸':''}</td><td>${r.d}</td><td>${rm(r.cash)}</td>${L.rb?`<td>${r.cb?rm(r.cb):'–'}</td>`:''}<td>${rm(Math.max(0,r.left))}</td></tr>`).join('');
+  $('rows').innerHTML=vis.map(r=>`<tr class="${r.d<=a?'past':''}${nx&&r.n===nx.n?' nx':''}"><td>${r.n}${nx&&r.n===nx.n?' ▸':''}</td><td>${r.d}</td><td>${r.g?rm(r.cash):'不用付'}</td>${L.rb?`<td>${r.cb?rm(r.cb):'–'}</td>`:''}<td>${rm(Math.max(0,r.left))}</td></tr>`).join('');
 }
 $('sF').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;sF=b.dataset.f;for(const x of $('sF').children)x.setAttribute('aria-pressed',x===b);table()});
 $('sY').addEventListener('change',table);
@@ -424,7 +426,7 @@ $('cMode').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(
 $('showLate').addEventListener('change',()=>{late();chart()});
 addEventListener('resize',()=>{if(L)chart()});
 for(const id of['eM','eMeth','eNot','eFee','eRule'])$(id).addEventListener('input',()=>early());
-$('lM').addEventListener('change',()=>{$('lA').value=L.rows[+$('lM').value-1].cash;late()});
+$('lM').addEventListener('change',()=>{const m=+$('lM').value;$('lA').value=m?L.rows[m-1].cash:'';if(m&&!$('showLate').checked)$('showLate').checked=true;late();chart()});
 for(const id of['lD','lA','lR','lRule'])$(id).addEventListener('input',()=>late());
 function init(){renderCmp();if(!$('start').value)$('start').value=monthShift(today(),1);if(!$('asof').value)$('asof').value=today();syncEir('flat');calc()}
 addEventListener('remember-reset',()=>setTimeout(()=>{$('start').value='';init()},0));
