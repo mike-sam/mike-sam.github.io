@@ -17,6 +17,7 @@
 .dnsw .seg button{border:0;background:none;color:var(--mut);font:inherit;font-size:13px;padding:6px 12px;border-radius:999px;cursor:pointer}
 .dnsw[data-m=c] [data-dnm=c],.dnsw[data-m=w] [data-dnm=w]{background:var(--acc,#c8371e);color:#fff}
 .dnsw[data-m=c] .m-w,.dnsw[data-m=w] .m-c{display:none}
+.wrapt td,.wrapt th{white-space:normal;text-align:left;vertical-align:top;position:static}
 .dnt{width:100%;border-collapse:collapse;font-size:13px;margin:6px 0 4px;font-variant-numeric:tabular-nums}
 .dnt th,.dnt td{padding:4px 6px;border-bottom:1px solid var(--line);text-align:right}
 .dnt th:first-child,.dnt td:first-child{text-align:left}
@@ -155,7 +156,7 @@
 </div>
 <div id="cpf-house" hidden>
   <p><b>先看要准备多少钱</b>（公民第一间房）：</p>
-  <table style="font-size:13px;margin:4px 0 8px"><thead><tr><th></th><th>HDB 贷款（只限组屋）</th><th>银行贷款（组屋或私宅）</th></tr></thead><tbody>
+  <table class="wrapt" style="font-size:13px;margin:4px 0 8px"><thead><tr><th></th><th>HDB 贷款（只限组屋）</th><th>银行贷款（组屋或私宅）</th></tr></thead><tbody>
     <tr><td>最多借</td><td>75%</td><td>75%</td></tr>
     <tr><td>首期 25%</td><td>可以全用 OA，不够才付现金</td><td>至少 5% 现金，其余 20% 可用 OA</td></tr>
     <tr><td>月供上限</td><td>月入的 30%（MSR）</td><td>所有贷款合计月入的 55%（TDSR）；组屋另加 30%（MSR）</td></tr>
