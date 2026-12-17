@@ -156,12 +156,12 @@ s3:'连上后<b>点一下画面</b>叫出选项（右下角的 ⋯ 也可以）�
 s4:'会自动找出这张卡最贴近这块屏幕的分辨率，告诉你电脑那边要设成多少。',
 s5:'两指捏合放大缩小，放大后一指拖动，右上角的小地图显示你在看哪里（点小地图直接跳过去）；点两下或按“🔍 恢复”回到原大小。',
 s6:'有黑边时选项放在黑边上不挡画面；⚙ 设定里可以换位置、常驻、单行、语言，按住 ⠿ 可以拖到任何地方。',
-s7:'要听声音时才按 🔇 打开，只用采集卡的声音，不会用 iPad 的麦克风。电脑上有两个以上镜头时，可以“➕ 加镜头”叠在画面上一起录。',
+s7:'要听电脑那边的声音时，按“声音关”打开，用 iPad 的喇叭播放采集卡传来的声音（不是麦克风，不会收你的声音）。电脑上有两个以上镜头时，可以“➕ 加镜头”叠在画面上一起录。',
 connect:'连接采集卡',connecting:'连接中…',tryAny:'还是试一试',back:'← 所有小工具',
 foot:'想要真正全屏、没有网址列：在 Safari 按分享 → <b>加入主画面</b>，之后从主画面的图示打开。',
 cancel:'取消',gotIt:'知道了',done:'好了',settings:'设定',where:'控制区放哪里',show:'显示',autoHide:'自动藏起来',always:'一直显示',layout:'排列',wrap:'多行',oneLine:'单行',
 pos:{auto:'自动',bottom:'下',top:'上',left:'左',right:'右',free:'自己摆'},
-fit0:'完整',fit1:'裁切',fit2:'拉伸',sndOff:'静音',sndOn:'声音开',add:'加镜头',fs:'全屏',fsOn:'全屏中',shot:'截图',rec:'录影',stop:'停止',set:'设定',
+fit0:'完整',fit1:'裁切',fit2:'拉伸',sndOff:'声音关',sndOn:'声音开',sndTip:'用这台设备的喇叭播放采集卡传来的声音',add:'加镜头',fs:'全屏',fsOn:'全屏中',shot:'截图',rec:'录影',stop:'停止',set:'设定',
 drag:'按住拖动，移到哪里都可以',fsTipOn:'再按一次离开全屏',
 noMedia:'这个浏览器不能读取采集卡。iPad 请用 Safari（iPadOS 17 以上）。',
 noCardAndroid:'没找到采集卡：系统只列出手机自己的镜头。大部分 Android 手机的系统不认 USB 采集卡，浏览器就看不到；能用采集卡的 app 是自己带驱动去读 USB，网页做不到。',
@@ -190,12 +190,12 @@ s3:'Once connected, <b>tap the picture</b> for the controls (or the ⋯ at the b
 s4:'It finds the card’s resolution that best fits this screen and tells you what to set on the computer.',
 s5:'Pinch to zoom and drag with one finger; the minimap at the top right shows where you are (tap it to jump); double tap or “🔍 Reset” to go back.',
 s6:'With black bars the controls sit on them, off the picture; ⚙ Settings moves them, keeps them on, puts them on one line or changes the language; drag ⠿ to put them anywhere.',
-s7:'Tap 🔇 when you want sound: only the card’s audio is used, never the iPad microphone. On a computer with two or more cameras, “➕ Camera” overlays one and records it too.',
+s7:'To hear the computer, tap “Sound off” to turn it on: the card’s audio plays on the iPad speaker (not a microphone; your voice isn’t picked up). On a computer with two or more cameras, “➕ Camera” overlays one and records it too.',
 connect:'Connect capture card',connecting:'Connecting…',tryAny:'Try anyway',back:'← All tools',
 foot:'For true full screen with no address bar: in Safari tap Share → <b>Add to Home Screen</b>, then open it from the icon.',
 cancel:'Cancel',gotIt:'Got it',done:'Done',settings:'Settings',where:'Controls position',show:'Show',autoHide:'Auto-hide',always:'Always',layout:'Layout',wrap:'Wrap',oneLine:'One line',
 pos:{auto:'Auto',bottom:'Bottom',top:'Top',left:'Left',right:'Right',free:'Free'},
-fit0:'Fit',fit1:'Crop',fit2:'Stretch',sndOff:'Muted',sndOn:'Sound on',add:'Camera',fs:'Full screen',fsOn:'Full screen',shot:'Photo',rec:'Record',stop:'Stop',set:'Settings',
+fit0:'Fit',fit1:'Crop',fit2:'Stretch',sndOff:'Sound off',sndOn:'Sound on',sndTip:'Play the capture card’s audio on this device’s speaker',add:'Camera',fs:'Full screen',fsOn:'Full screen',shot:'Photo',rec:'Record',stop:'Stop',set:'Settings',
 drag:'Hold and drag to move',fsTipOn:'Tap again to leave full screen',
 noMedia:'This browser can’t read a capture card. On iPad use Safari (iPadOS 17 or later).',
 noCardAndroid:'No capture card found: the system only lists the phone’s own cameras. Most Android phones don’t support USB capture cards, so the browser can’t see it; apps that work bring their own USB driver, which a web page can’t.',
@@ -277,7 +277,10 @@ $('tipok').onclick=e=>{e.stopPropagation();$('tip').hidden=true};
 
 /* ---------- buttons that show state ---------- */
 function showFit(){v.style.objectFit=FITS[S.fit||0];for(const b of $('fit').children)b.setAttribute('aria-pressed',+b.dataset.f===(S.fit||0));layoutBar()}
-function showSnd(){const on=!!as;v.muted=!on;$('snd').innerHTML=(on?'🔊 ':'🔇 ')+t(on?'sndOn':'sndOff');$('snd').classList.toggle('on',on)}
+// speaker icons: this button plays the card's sound through this device's speaker (it is not a microphone)
+const SPK='<svg class="i" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M3 8h3l4-3.5v11L6 12H3z" fill="currentColor"/>';
+const SPK_ON=SPK+'<path d="M13 7.5a3.5 3.5 0 0 1 0 5M15.2 5.3a6.6 6.6 0 0 1 0 9.4"/></svg>',SPK_OFF=SPK+'<path d="M13.5 7.5l4 5M17.5 7.5l-4 5"/></svg>';
+function showSnd(){const on=!!as;v.muted=!on;$('snd').innerHTML=(on?SPK_ON:SPK_OFF)+t(on?'sndOn':'sndOff');$('snd').title=t('sndTip');$('snd').classList.toggle('on',on)}
 function showRec(){$('rec').innerHTML=recording()?'⏹ '+t('stop'):'⏺ '+t('rec');$('rec').classList.toggle('on',recording())}
 function showFs(){const on=!!(document.fullscreenElement||document.webkitFullscreenElement);$('fs').setAttribute('aria-pressed',on);$('fs').innerHTML='⛶ '+t(on?'fsOn':'fs');$('fs').title=on?t('fsTipOn'):'';setTimeout(layoutBar,200)}
 
