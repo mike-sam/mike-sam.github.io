@@ -368,7 +368,8 @@ function moveTo(e){
     if(o.t==='dim'){const n=dimGeo(o).n,d=dx*n[0]+dy*n[1],al=Math.hypot(dx-n[0]*d,dy-n[1]*d);if(al<12/V.s||al<Math.abs(d)*.35){dx=n[0]*d;dy=n[1]*d}} // keep facing what it measures
     shift(o,dx,dy);list()[i]=o;g.o=o;liveFrame();return}
   g.q=p;let at=null;
-  if(tool==='fill'||tool==='door')g.box=[g.p,p,tool==='fill'?SET.hi:'#1769e0'];
+  if(tool==='fill'&&SET.fillMode==='pour'){}
+  else if(tool==='fill'||tool==='door')g.box=[g.p,p,tool==='fill'?SET.hi:'#1769e0'];
   else if(tool==='dim'){at=SET.dimMode==='one'?snapEnd(g.p,p):p;g.pre=[g.p,at];g.box=SET.dimMode==='chain'&&!ortho(g.p,p,12)?[g.p,p]:null}
   else if(tool==='zoom')g.zo=newZoom(g.p,p);
   else if(tool==='line'){g.pre=straight(g.p,p);at=g.pre[1]}
@@ -396,6 +397,28 @@ st.addEventListener('wheel',e=>{e.preventDefault();if(!vp)return;const r=st.getB
   if(e.ctrlKey||e.metaKey||(!e.shiftKey&&Math.abs(e.deltaY)>=50&&!e.deltaX)){const s=Math.max(.15,Math.min(12,V.s*Math.exp(-e.deltaY*(e.ctrlKey&&Math.abs(e.deltaY)<50?.01:.0016)))),k=s/V.s;V={s,x:x-(x-V.x)*k,y:y-(y-V.y)*k}}else{V.x-=e.deltaX||(e.shiftKey?e.deltaY:0);V.y-=e.shiftKey?0:e.deltaY}clampV();place()},{passive:false});
 
 const paintFill=rings=>add({t:'fill',rings:rings.map(r=>r.map(p=>p.map(r2))),col:SET.hi});
+// 填色, the paint bucket: the closed area round a point, with the user's own lines counting as edges too
+let bucketD={};
+function bucket(p){
+  const M=list().filter(o=>vis(o)&&o.t!=='fill'&&o.t!=='zoom'&&o.t!=='dim').flatMap(o=>prims(o)).filter(q=>q.k==='l'),sig=cur+JSON.stringify(M);
+  if(bucketD.sig!==sig||bucketD.base!==base)bucketD={sig,base,d:{}};
+  let got=null;for(const gap of [0,1.2,3]){
+    if(got&&(!M.length||gap>1.2))break; // a ring with a small gap inside a closed door: the ring is meant, not the door
+    if(!bucketD.d[gap]){const S=Math.min(base.S,2.5),c=document.createElement('canvas');c.width=Math.round(vp.width*S);c.height=Math.round(vp.height*S);const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(base.c,0,0,c.width,c.height);
+      x.setTransform(S,0,0,S,0,0);x.lineCap=x.lineJoin='round';for(const q of M)paintP(x,{...q,P:null,col:'#000',w:Math.max(q.w,1)});bucketD.d[gap]=Detect.make(c,S,gap)}
+    const D=bucketD.d[gap],l=D.region(...p);if(l){const R=D.rings(l);if(!got||areaR(R)<areaR(got)*.6)got=R}}
+  return got}
+const areaR=R=>Math.abs(R.reduce((n,q)=>{let a=0;for(let i=0;i<q.length;i++){const b=q[(i+1)%q.length];a+=q[i][0]*b[1]-b[0]*q[i][1]}return n+a/2},0));
+function pour(p){
+  if(!base)return tip('还在分析图纸，请稍等一下');const R=bucket(p);if(!R||!R.length)return tip('这里没有闭合，会漏出去。把缺口画起来，或用「方框」「荧光笔」');
+  const A=areaR(R),same=live().filter(o=>o.t==='fill'&&inRings(o.rings,...p)).reverse().find(o=>Math.abs(areaR(o.rings)-A)<A*.12);
+  if(same){if(same.col===SET.hi)remove(same);else same.col=SET.hi;sel=null;commit();return panel()}
+  const n=paintFill(R),b=bbox(n);for(const o of live())if(o!==n&&o.t==='fill'){const q=bbox(o);if(q.x0<b.x1&&q.x1>b.x0&&q.y0<b.y1&&q.y1>b.y0){const k=cutOut(o.rings,n.rings);if(k.length)o.rings=k;else remove(o)}} // paint replaces what was there
+  sel=null;commit()}
+function cutOut(rings,by){
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const p of rings.flat()){x0=Math.min(x0,p[0]);y0=Math.min(y0,p[1]);x1=Math.max(x1,p[0]);y1=Math.max(y1,p[1])}x0-=1;y0-=1;x1+=1;y1+=1;
+  const S=Math.min(4,Math.sqrt(9e6/((x1-x0)*(y1-y0)))),c=document.createElement('canvas');c.width=Math.ceil((x1-x0)*S);c.height=Math.ceil((y1-y0)*S);const x=c.getContext('2d',{willReadFrequently:true}),P=q=>new Path2D(q.map(a=>dstr(a,1)).join(''));
+  x.setTransform(S,0,0,S,-x0*S,-y0*S);x.fill(P(rings),'evenodd');x.globalCompositeOperation='destination-out';x.fill(P(by),'evenodd');return Detect.outline(c,S,x0,y0).map(q=>q.map(p=>p.map(r2)))}
 const brushing=()=>tool==='fill'&&SET.fillMode==='pen';
 // repaint an area at 4 pixels a point, let f change it, and take its outline again
 function redo(rings,pts,w,f){
@@ -433,6 +456,7 @@ function inked(G){ // strokes written close together and soon after each other b
 }
 function tapped(p){
   const h=hit(p,true);
+  if(tool==='fill'&&SET.fillMode==='pour')return pour(p);
   if(tool==='fill'){
     const f=live().reverse().find(o=>o.t==='fill'&&inRings(o.rings,...p));
     if(f){if(f.col===SET.hi)remove(f);else f.col=SET.hi;sel=null;commit();panel();return}
@@ -464,6 +488,7 @@ function tapped(p){
 function dragged(G){
   const sl=slack();
   const a=G.p,b=G.q||a,x0=Math.min(a[0],b[0]),x1=Math.max(a[0],b[0]),y0=Math.min(a[1],b[1]),y1=Math.max(a[1],b[1]);
+  if(tool==='fill'&&SET.fillMode==='pour')return pour(G.p);
   if(tool==='fill'){
     const L=SET.fillMode==='auto'&&det?det.regionsIn(x0-sl,y0-sl,x1+sl,y1+sl):[];
     if(L.length){const key=o=>JSON.stringify(o.rings[0]),have=new Map(list().filter(o=>o.t==='fill').map(o=>[key(o),o]));
@@ -490,7 +515,7 @@ function dragged(G){
 /* ---------- bottom panel ---------- */
 const TOOLS=[['sel','选择','<path d="M5 3l6 16 2.5-6.5L20 10z"/>'],['fill','涂色','<path d="M4 20h16M7 16l-1-4 9-9 4 4-9 9z"/><path d="M13 5l4 4"/>'],['dim','尺寸','<path d="M3 12h18M3 7v10M21 7v10M14 9v6"/>'],['rub','橡皮','<path d="M8 20l-5-5L14 4l6 6-10 10zM8 20h12M8 9l7 7"/>'],['door','开门','<rect x="5" y="3" width="14" height="18"/><path d="M19 3L5 12l14 9"/>'],['ink','手写','<path d="M3 17c3-9 6-12 7-10s-4 9-2 10 4-6 6-6-1 6 1 6 3-2 6-4"/>'],['text','文字','<path d="M5 6V4h14v2M12 4v16M9 20h6"/>'],['leg','板材','<rect x="13" y="7" width="8" height="10" fill="currentColor" fill-opacity=".3"/><path d="M4 5c3 0 2 7 5 7-3 0-2 7-5 7"/>'],['zoom','放大','<circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6M10 7.5v5M7.5 10h5"/>'],['line','线','<path d="M5 19L19 5M12 5h7v7"/>']];
 function pal(kind,val,none){const P=kind==='hi'?HI:PEN,any=kind==='hi'?'anyHi':'anyPen',b=c=>`<button class="c" data-c="${kind}" data-v="${c}" style="background:${c}" aria-pressed="${val===c}" aria-label="颜色 ${c}"></button>`;
-  return (none?`<button class="b" data-c="${kind}" data-v="" aria-pressed="${!val}">无底色</button>`:'')+P.map(b).join('')+(P.includes(SET[any])?'':b(SET[any]))+(val&&!P.includes(val)&&val!==SET[any]?b(val):'')+`<span class="c any" title="自选颜色"><input type="color" data-any="${kind}" value="${val||SET[any]}" aria-label="自选颜色"></span>`}
+  return (none?`<button class="b" data-c="${kind}" data-v="" aria-pressed="${!val}">无底色</button>`:'')+P.map(b).join('')+(P.includes(SET[any])?'':b(SET[any]))+(val&&!P.includes(val)&&val!==SET[any]?b(val):'')+`<button class="c any" data-any="${kind}" data-v="${val||SET[any]}" title="自选颜色" aria-label="自选颜色"></button>`}
 const B=(a,t,on,cls='')=>`<button class="b ${cls}" data-a="${a}"${on===undefined?'':` aria-pressed="${!!on}"`}>${t}</button>`,R=(...x)=>`<div class="r">${x.join('')}</div>`;
 const sizer=o=>B('z-','A−')+B('z+','A＋')+`<span class="l">${o.size} pt</span>`;
 const edit=()=>B('dup','复制')+(pageN>1?B('send','到别页'):'')+B('del','删除',undefined,'del');
@@ -503,7 +528,7 @@ function panel(){
   if($('pan').parentNode!==home){if(home===$('pop'))home.append($('pan'));else home.insertBefore($('pan'),$('bar'))}
   if(!o){
     if(tool==='sel')h=R('<span class="l">点一个标注来改；空白处拖动移动画面，双指放大。</span>',clip?B('paste','贴上'):'');
-    if(tool==='fill')h=R(pal('hi',SET.hi))+R(B('f-auto','整格',SET.fillMode==='auto'),B('f-box','方框',SET.fillMode==='box'),B('f-pen','荧光笔',SET.fillMode==='pen'),brushing()?wid('h',SET.hiW):'')+`<div class="l">${{auto:'点一格就涂，再点取消；拉框一次涂多格',box:'框多大就涂多大，边会贴到附近的线',pen:'像荧光笔那样划；横竖会自动拉直'}[SET.fillMode]}。涂多了用「橡皮」擦</div>`;
+    if(tool==='fill')h=R(pal('hi',SET.hi))+R(B('f-auto','整格',SET.fillMode==='auto'),B('f-pour','填色',SET.fillMode==='pour'),B('f-box','方框',SET.fillMode==='box'),B('f-pen','荧光笔',SET.fillMode==='pen'),brushing()?wid('h',SET.hiW):'')+`<div class="l">${{auto:'点一格就涂，再点取消；拉框一次涂多格',pour:'像油漆桶：点一下填满闭合的范围，你自己画的线和圈也算边；再点取消',box:'框多大就涂多大，边会贴到附近的线',pen:'像荧光笔那样划；横竖会自动拉直'}[SET.fillMode]}。涂多了用「橡皮」擦</div>`;
     if(tool==='dim')h=R(B('d-chain','自动分段',SET.dimMode==='chain'),B('d-one','单段 ↔',SET.dimMode==='one'),SET.dimMode==='chain'?B('thin','薄板也分',!!SET.thin):'')+R(pal('pen',pen()))+`<div class="l">${SET.dimMode==='chain'?'横着或竖着划过柜子；斜拉一个框住整个柜子，宽和高一次标好':'从一边拉到另一边，两头会贴到线上'}</div>`;
     if(tool==='door')h=R(pal('pen',pen()))+'<div class="l">点一扇门画开门线，再点换方向（左→右→上→下→取消）；拉框选几扇，自动两扇一对</div>';
     if(tool==='ink')h=R(pal('pen',pen()),B('i-','细'),B('i+','粗'),`<span class="l">${SET.inkW}</span>`,lev())+'<div class="l">直接在图上写。双指移动和放大；用触控笔时，单指就能移动画面</div>';
@@ -537,6 +562,7 @@ const P=$('pan');
 P.addEventListener('pointerdown',e=>{if(e.target.closest('button')&&/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName))e.preventDefault()}); // keep the keyboard up
 P.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;if(b.dataset.c)return setCol(b.dataset.c,b.dataset.v);
+  if(b.dataset.any){const k=b.dataset.any;return colorPick(b.dataset.v,c=>{SET[k==='hi'?'anyHi':'anyPen']=c;setCol(k,c)})}
   const a=b.dataset.a,o=selO(),i=+b.dataset.i;if(!a)return;
   if(a.startsWith('f-'))SET.fillMode=a.slice(2);else if(a.startsWith('d-')&&a!=='del')SET.dimMode=a.slice(2);else if(a.startsWith('l-'))SET.lineSt=a.slice(2);
   else if(/^[hr]w[-+]$/.test(a)){const k=a[0]==='h'?'hiW':'rubW';SET[k]=Math.max(2,Math.min(60,SET[k]+(a[2]==='+'?1:-1)*(SET[k]>=12?4:2)))}
@@ -574,13 +600,12 @@ function reveal(){const o=selO();if(!o||!vp)return;let q;if(o.t==='dim'){const g
 function recolor(from){ // pick a colour, then every fill and label of this one changes
   P.innerHTML=R('<span class="l">把所有页的</span>',`<span class="c" style="background:${from}"></span>`,'<span class="l">换成：</span>')+R(pal('hi','').replace(/data-c="hi"/g,'data-to="1"').replace('data-any="hi"','data-anyto="1"'),B('x','取消'));
   const go=c=>{let n=0;for(const L of objs)for(const o of L||[]){if(o.t==='fill'&&o.col===from){o.col=c;n++}if(o.bg===from){o.bg=c;n++}}commit();panel();tip('换了 '+n+' 处')};
-  P.querySelectorAll('[data-to]').forEach(b=>b.onclick=e=>{e.stopPropagation();go(b.dataset.v)});P.querySelector('[data-anyto]').onchange=e=>{e.stopPropagation();go(e.target.value)};
+  P.querySelectorAll('[data-to]').forEach(b=>b.onclick=e=>{e.stopPropagation();go(b.dataset.v)});P.querySelector('[data-anyto]').onclick=e=>{e.stopPropagation();colorPick(from,go)};
 }
 const glass=()=>$('app').style.setProperty('--pa',SET.pa+'%');glass();
-P.addEventListener('input',e=>{const t=e.target,o=selO();if(t.type==='color'||!o)return;
+P.addEventListener('input',e=>{const t=e.target,o=selO();if(!o)return;
   if(t.dataset.i)o.vals[+t.dataset.i]=t.value;else if(t.id==='tx')o.s=t.value;else if(t.id==='lx'){o.left=t.value;SET.legL=t.value;keep()}draw();sum()});
-P.addEventListener('change',e=>{const t=e.target,k=t.dataset.any;if(k){SET[k==='hi'?'anyHi':'anyPen']=t.value;return setCol(k,t.value)}
-  if(t.id==='tx'&&t.value.trim()){SET.recent=[t.value.trim(),...SET.recent.filter(s=>s!==t.value.trim())].slice(0,12);keep()}if(!t.dataset.anyto)commit()});
+P.addEventListener('change',e=>{const t=e.target;if(t.id==='tx'&&t.value.trim()){SET.recent=[t.value.trim(),...SET.recent.filter(s=>s!==t.value.trim())].slice(0,12);keep()}commit()});
 P.addEventListener('focusin',e=>{if(e.target.dataset.i&&e.target.tagName==='INPUT'){segI=+e.target.dataset.i;drawSel()}});
 P.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.i){e.preventDefault();const o=selO();if(segI<o.vals.length-1)foc(segI+1);else e.target.blur()}if(e.key==='Escape')e.target.blur()});
 $('bar').innerHTML='<button class="u" data-u="-1" aria-label="撤销">↶</button><button class="u" data-u="1" aria-label="重做">↷</button>'+TOOLS.map(([k,t,s])=>`<button data-t="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${s}</svg>${t}</button>`).join('');
@@ -726,6 +751,24 @@ async function sendTo(L,n,move){
   const z=(await doc.getPage(n+1)).getViewport({scale:1}),C=L.map(o=>{const c=cp(o);c.id=nid();{const b=bbox(c),dx=Math.min(0,z.width-b.x1),dy=Math.min(0,z.height-b.y1);if(dx||dy)shift(c,Math.max(dx,-b.x0),Math.max(dy,-b.y0))}return c}); // onto a smaller page: kept inside
   (objs[n]||(objs[n]=[])).push(...C);if(move)objs[cur]=list().filter(o=>!L.includes(o));sel=null;lastInk=null;commit();await goPage(n);
   if(C.length===1){tool='sel';select(C[0])}tip((move?'移':'复制')+'到第 '+(n+1)+' 页了'+(pname(n)?'：'+pname(n):''))}
+/* ---------- colour wheel ---------- */
+const hsv=c=>{const [r,g,b]=[1,3,5].map(i=>parseInt(c.substr(i,2),16)/255),m=Math.max(r,g,b),d=m-Math.min(r,g,b);let h=0;if(d)h=m===r?((g-b)/d+6)%6:m===g?(b-r)/d+2:(r-g)/d+4;return [h*60,m?d/m:0,m]};
+const rgbOf=(h,s,v)=>{const f=n=>{const k=(n+h/60)%6;return Math.round(255*(v-v*s*Math.max(0,Math.min(k,4-k,1))))};return [f(5),f(3),f(1)]},hexOf=a=>'#'+a.map(x=>x.toString(16).padStart(2,'0')).join('');
+function colorPick(from,done){
+  let [h,s,v]=hsv(/^#[0-9a-f]{6}$/i.test(from)?from:'#ffd500');const R=SET.cols||[],D=Math.min(2,devicePixelRatio||1),W=236;
+  dlg(`<h2>选颜色</h2><div class="cw"><canvas id="cw" width="${W*D}" height="${W*D}" role="img" aria-label="色盘，拖动来选"></canvas><label>深浅<input type="range" id="cvv" min="5" max="100" value="${Math.round(v*100)}"></label>
+    ${R.length?`<div class="r" style="justify-content:center;margin:0">${R.map(c=>`<button class="c" data-k="${c}" style="background:${c}" aria-label="用过的颜色 ${c}"></button>`).join('')}</div>`:''}<div class="cs"><i style="background:${from}"></i><span>→</span><i id="cn"></i><b id="ch"></b></div></div>
+    <div class="r"><button class="btn" id="sx">取消</button><button class="btn pri" id="cok">用这个颜色</button></div>`);
+  const c=$('cw'),x=c.getContext('2d'),N=W*D,C=N/2,rad=C-9*D,im=x.createImageData(N,N); // hue round the wheel, stronger towards the edge
+  for(let j=0;j<N;j++)for(let i=0;i<N;i++){const dx=i-C,dy=j-C,q=Math.hypot(dx,dy);if(q>rad+1)continue;const a=rgbOf((Math.atan2(dy,dx)*180/Math.PI+360)%360,Math.min(1,q/rad),1),k=(j*N+i)*4;im.data[k]=a[0];im.data[k+1]=a[1];im.data[k+2]=a[2];im.data[k+3]=255*Math.max(0,Math.min(1,rad+1-q))}
+  const show=()=>{const col=hexOf(rgbOf(h,s,v));x.putImageData(im,0,0);x.fillStyle=`rgba(0,0,0,${1-v})`;x.beginPath();x.arc(C,C,rad+1,0,7);x.fill();
+    const a=h*Math.PI/180,px=C+Math.cos(a)*s*rad,py=C+Math.sin(a)*s*rad;x.beginPath();x.arc(px,py,9*D,0,7);x.fillStyle=col;x.fill();x.lineWidth=3*D;x.strokeStyle='#fff';x.stroke();x.lineWidth=D;x.strokeStyle='#000';x.beginPath();x.arc(px,py,10.5*D,0,7);x.stroke();
+    $('cn').style.background=col;$('ch').textContent=col;return col};
+  const at=e=>{const r=c.getBoundingClientRect(),dx=(e.clientX-r.left)/r.width*N-C,dy=(e.clientY-r.top)/r.height*N-C;h=(Math.atan2(dy,dx)*180/Math.PI+360)%360;s=Math.min(1,Math.hypot(dx,dy)/rad);if(v<.15){v=1;$('cvv').value=100}show()};let on=false;
+  c.onpointerdown=e=>{e.preventDefault();on=true;try{c.setPointerCapture(e.pointerId)}catch(_){}at(e)};c.onpointermove=e=>{if(on)at(e)};c.onpointerup=c.onpointercancel=()=>on=false;
+  $('cvv').oninput=e=>{v=e.target.value/100;show()};$('dlg').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{[h,s,v]=hsv(b.dataset.k);$('cvv').value=Math.round(v*100);show()});
+  $('sx').onclick=()=>$('dlg').hidden=true;$('cok').onclick=()=>{const col=show();SET.cols=[col,...R.filter(q=>q!==col)].slice(0,7);keep();$('dlg').hidden=true;done(col)};show();
+}
 /* ---------- pictures and pages ---------- */
 $('ins').onclick=()=>{
   dlg(`<h2>插入</h2><div class="menu"><button class="btn" data-k="cam">拍照</button><button class="btn" data-k="pic">图片<small>从相册或档案选，可以选几张</small></button><button class="btn" data-k="blank">空白页<small>加在第 ${cur+1} 页后面，大小一样</small></button>${pageN>1?`<button class="btn" data-k="rm" style="color:light-dark(#b3261e,#ef7d6c)">删除第 ${cur+1} 页</button>`:''}</div><div class="r"><button class="btn" id="sx">取消</button></div>`);

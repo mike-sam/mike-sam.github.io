@@ -59,7 +59,7 @@ h1{font-size:22px;margin:6px 0 2px}h2{font-size:17px;margin:20px 0 8px}
 #pan .l{font-size:13px;color:var(--mut)}
 .c{width:34px;height:34px;border-radius:50%;border:1px solid rgba(128,128,128,.6);padding:0;flex:none;position:relative}
 .c[aria-pressed=true]{outline:3px solid var(--sel);outline-offset:2px}
-.c.any{background:conic-gradient(red,#ff0,lime,cyan,blue,#f0f,red);overflow:hidden}.c.any input{position:absolute;inset:-10px;width:60px;height:60px;opacity:0;cursor:pointer;padding:0}
+.c.any{background:conic-gradient(red,#ff0,lime,cyan,blue,#f0f,red)}
 #pan input[type=text],#pan textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 9px;user-select:text;-webkit-user-select:text}
 #pan textarea{width:100%;resize:vertical;min-height:44px}
 #pan input:focus,#pan textarea:focus{outline:2px solid var(--sel);outline-offset:0}
@@ -97,6 +97,7 @@ h1{font-size:22px;margin:6px 0 2px}h2{font-size:17px;margin:20px 0 8px}
 #dlg h2{margin-top:0}#dlg input[type=text]{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px}
 #dlg label.k{display:flex;gap:10px;align-items:flex-start;margin:12px 0}#dlg label.k input{width:20px;height:20px;accent-color:var(--acc);flex:none;margin-top:2px}#dlg small{color:var(--mut);display:block}
 .menu{display:grid;gap:8px}.menu .btn{text-align:left;padding:12px 16px;border-radius:12px;font-size:16px;white-space:normal}.menu small{margin-top:2px}
+.cw{display:grid;gap:14px;justify-items:center}.cw canvas{width:236px;height:236px;touch-action:none;cursor:crosshair}.cw label{display:grid;gap:2px;width:100%;max-width:280px;font-size:14px;color:var(--mut)}.cs{display:flex;gap:10px;align-items:center}.cs i{width:46px;height:32px;border-radius:9px;border:1px solid rgba(128,128,128,.6)}.cs b{font:14px ui-monospace,monospace;color:var(--mut);min-width:70px}
 #dlg.wide>div{width:min(860px,100%);max-height:88dvh;display:flex;flex-direction:column;padding:14px}
 .ph{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}.ph h2{margin:0}.ph .btn{padding:7px 12px;font-size:14px}.ph .btn[aria-pressed=true]{background:var(--ink);color:var(--pan)}
 #dlg .sd{justify-content:flex-start;margin:0 0 10px}.sd .btn[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}.sd .l{font-size:14px;color:var(--mut)}.pt:disabled{opacity:.35;cursor:default}
@@ -138,7 +139,7 @@ h1{font-size:22px;margin:6px 0 2px}h2{font-size:17px;margin:20px 0 8px}
 <input type="file" id="cam" accept="image/*" capture="environment" hidden><input type="file" id="pic" accept="image/*" multiple hidden>
 <button id="upd" hidden></button>
 
-<script src="detect.js?v=2"></script>
-<script src="app.js?v=12"></script>
+<script src="detect.js?v=3"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>

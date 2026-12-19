@@ -39,12 +39,15 @@ const Detect=(()=>{
     for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++)if(d[(y*w+x)*4+3]>127)m[y*w+x]=1;
     return trace(m,w,h).map(r=>simplify(r,.9).map(([x,y])=>[x/S+x0,y/S+y0])).filter(r=>r.length>2&&Math.abs(areaOf(r))>1.5);
   }
-function make(cv,S){
+function make(cv,S,grow=0){ // grow: lines thickened by so many points first, which closes small gaps
   const W=cv.width,H=cv.height,N=W*H,px=cv.getContext('2d',{willReadFrequently:true}).getImageData(0,0,W,H).data;
   const ink=new Uint8Array(N);
   for(let i=0,j=0;i<N;i++,j+=4){const r=px[j],g=px[j+1],b=px[j+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b);
     // SketchUp's coloured axis lines are not part of the drawing
     if(mx-mn<45&&(r+g+b)<630)ink[i]=1}
+  const gr=Math.round(grow*S);if(gr){const t=new Uint8Array(N); // a square brush, sideways then up and down
+    for(let y=0;y<H;y++){let k=-1e9;for(let x=0;x<W;x++){if(ink[y*W+x])k=x;if(x-k<=gr)t[y*W+x]=1}k=1e9;for(let x=W-1;x>=0;x--){if(ink[y*W+x])k=x;if(k-x<=gr)t[y*W+x]=1}}
+    for(let x=0;x<W;x++){let k=-1e9;for(let y=0;y<H;y++){if(t[y*W+x])k=y;if(y-k<=gr)ink[y*W+x]=1}k=1e9;for(let y=H-1;y>=0;y--){if(t[y*W+x])k=y;if(k-y<=gr)ink[y*W+x]=1}}}
   /* ---- areas ---- */
   let lab=null,info=null;
   function label(){
@@ -62,7 +65,7 @@ function make(cv,S){
   }
   const MIN=S*S*3;
   function region(x,y){
-    label();const cx=Math.round(x*S),cy=Math.round(y*S),R=Math.round(3*S);let best=0,bd=1e9;
+    label();const cx=Math.round(x*S),cy=Math.round(y*S),R=Math.round(3*S)+gr;let best=0,bd=1e9;
     for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){const X=cx+dx,Y=cy+dy,d=dx*dx+dy*dy;if(d>=bd||X<0||Y<0||X>=W||Y>=H)continue;
       const l=lab[Y*W+X];if(l&&info[l].area>=MIN){bd=d;best=l}}
     return best&&!info[best].open?best:0;
@@ -74,13 +77,13 @@ function make(cv,S){
   }
   const box=l=>{const r=info[l];return {x0:r.x0/S,y0:r.y0/S,x1:(r.x1+1)/S,y1:(r.y1+1)/S,area:r.area/S/S}};
   function rings(labels){
-    label();const set=new Set([].concat(labels)),G=Math.max(2,Math.round(.7*S));
+    label();const set=new Set([].concat(labels)),G=Math.max(2,Math.round(.7*S))+gr;
     let x0=W,y0=H,x1=0,y1=0;for(const l of set){const r=info[l];x0=Math.min(x0,r.x0);y0=Math.min(y0,r.y0);x1=Math.max(x1,r.x1);y1=Math.max(y1,r.y1)}
     x0-=G+1;y0-=G+1;x1+=G+1;y1+=G+1;
     const w=x1-x0+1,h=y1-y0+1;let m=new Uint8Array(w*h);
     for(let y=Math.max(0,y0);y<=Math.min(H-1,y1);y++)for(let x=Math.max(0,x0);x<=Math.min(W-1,x1);x++)if(set.has(lab[y*W+x]))m[(y-y0)*w+x-x0]=1;
     // grow over the lines around it, so no white gap is left beside them
-    for(let k=0;k<G;k++){const n=m.slice();for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const p=y*w+x;if(!m[p]&&(m[p-1]||m[p+1]||m[p-w]||m[p+w]))n[p]=1}m=n}
+    for(let k=0;k<G;k++){const n=m.slice();for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const p=y*w+x;if(!m[p]&&(m[p-1]||m[p+1]||m[p-w]||m[p+w]||(k<gr&&(m[p-w-1]||m[p-w+1]||m[p+w-1]||m[p+w+1]))))n[p]=1}m=n}
     return trace(m,w,h).map(r=>simplify(r,1.3).map(([x,y])=>[(x+x0)/S,(y+y0)/S])).filter(r=>r.length>2&&Math.abs(areaOf(r))>4);
   }
   /* ---- lines ---- */
