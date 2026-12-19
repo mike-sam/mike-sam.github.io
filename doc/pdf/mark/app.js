@@ -315,7 +315,9 @@ st.addEventListener('pointermove',e=>{
 });
 // a pencil reports faster than the screen draws: only the newest position is worked out, once per picture
 let later=null,ticking=false;
-function soon(f){later=f;if(ticking)return;ticking=true;requestAnimationFrame(()=>{ticking=false;flush()})}
+function soon(f){later=f;if(ticking)return;ticking=true;requestAnimationFrame(()=>{ticking=false;const t=performance.now();if(perf.last)perf.gap.push(t-perf.last);perf.last=t;flush();perf.work.push(performance.now()-t)})}
+let perf={last:0,gap:[],work:[]},speed=''; // how the last drag went, shown in 设定
+function perfEnd(){const a=x=>x.reduce((p,c)=>p+c,0)/x.length;if(perf.gap.length>2)speed=Math.round(1000/a(perf.gap))+' fps，每格计算 '+a(perf.work).toFixed(1)+' ms，最慢一格 '+Math.round(Math.max(...perf.gap))+' ms';perf={last:0,gap:[],work:[]}}
 function flush(){const f=later;later=null;if(f)f()}
 function pinchTo(){
   if(!pinch||ptr.size<2)return;const [a,b]=[...ptr.values()],r=st.getBoundingClientRect(),m=[(a[0]+b[0])/2,(a[1]+b[1])/2],s=Math.max(.15,Math.min(12,pinch.v.s*Math.hypot(a[0]-b[0],a[1]-b[1])/pinch.d)),k=s/pinch.v.s;
@@ -337,7 +339,7 @@ function moveTo(e){
 }
 function up(e){
   if(e.pointerId===penDown)penDown=null;if(!ptr.has(e.pointerId))return;flush();ptr.delete(e.pointerId);if(pinch){if(!ptr.size){pinch=null;place()}return}
-  const G=g;g=null;$('loupe').hidden=true;if(!G)return;liveEnd();if(e.type==='pointercancel'&&!(G.live&&G.mv)){if(G.undo)G.undo();draw();return}
+  perfEnd();const G=g;g=null;$('loupe').hidden=true;if(!G)return;liveEnd();if(e.type==='pointercancel'&&!(G.live&&G.mv)){if(G.undo)G.undo();draw();return}
   if(G.hid)draw();
   if(G.pan){if(!G.mv&&tool==='sel')select(null);return}
   if(tool==='ink')return inked(G);if(tool==='rub')return rub(G);if(brushing())return brush(G);
@@ -584,7 +586,7 @@ $('lay').onclick=()=>{
     $('dlg').querySelectorAll('[data-h],[data-l]').forEach(b=>b.onclick=()=>{const w=b.dataset.h?'hide':'lock',k=b.dataset.h||b.dataset.l;if(lay[w][k])delete lay[w][k];else lay[w][k]=1;sel=null;layBtn();draw();panel();autosave();show()})};
   show()};
 $('set').onclick=()=>{
-  dlg(`<h2>设定</h2><label>工具栏透明度 <b id="pav">${100-SET.pa}%</b><input type="range" id="pa" min="0" max="80" step="5" value="${100-SET.pa}"></label><div class="r"><button class="btn" id="dkb">工具栏放回下方</button><button class="btn pri" id="sx">好</button></div>`);
+  dlg(`<h2>设定</h2><label>工具栏透明度 <b id="pav">${100-SET.pa}%</b><input type="range" id="pa" min="0" max="80" step="5" value="${100-SET.pa}"></label><p class="note" style="margin:8px 0 0">版本 ${VER}${speed?'<br>上一次拖动：'+speed:''}</p><div class="r"><button class="btn" id="dkb">工具栏放回下方</button><button class="btn pri" id="sx">好</button></div>`);
   $('dlg').classList.add('clear'); // no dimming, to see the effect
   $('pa').oninput=e=>{SET.pa=100-e.target.value;$('pav').textContent=e.target.value+'%';glass();keep()};
   $('dkb').onclick=()=>{DK.x=.5;DK.y=1;DK.mini=false;keep();dock()};$('sx').onclick=()=>$('dlg').hidden=true};
@@ -715,3 +717,11 @@ const take=async f=>{if(f)openDoc(await f.arrayBuffer(),f.name)};
 $('file').onchange=e=>{take(e.target.files[0]);e.target.value=''};
 const dz=$('drop');for(const t of ['dragover','dragleave','drop'])addEventListener(t,e=>{e.preventDefault();dz.classList.toggle('over',t==='dragover');if(t==='drop'&&$('app').hidden)take(e.dataTransfer.files[0])});
 recent();
+
+/* GitHub Pages lets the browser keep a page for 10 minutes: look past that for a newer version and offer it */
+const VER=+(((document.querySelector('script[src*="app.js"]')||{}).src||'').match(/v=(\d+)/)||[])[1]||0;$('ver').textContent='版本 '+VER;
+async function newer(){
+  try{const t=await (await fetch(location.pathname,{cache:'no-store'})).text(),n=+(t.match(/app\.js\?v=(\d+)/)||[])[1]||0;if(n<=VER)return;
+    const b=$('upd');b.textContent='有新版 '+n+'，点这里更新';b.hidden=false;b.onclick=async()=>{b.textContent='更新中…';await store();try{await fetch(location.pathname,{cache:'reload'})}catch(_){}location.reload()}}catch(_){}
+}
+newer();addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
