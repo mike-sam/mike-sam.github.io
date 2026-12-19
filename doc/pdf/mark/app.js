@@ -164,13 +164,15 @@ function drawSel(){
   if(!o&&$('pan').parentNode===$('pop'))panel();else pop();
 }
 let shown=1; // the zoom #pg is laid out for; while pinching it is only stretched
+let fitS=1; // the zoom that shows the whole page: 100%
+function zoomBtn(){const b=$('fit'),t=Math.round(V.s/fitS*100)+'%'+(fitted?'':' ↺');if(b.textContent!==t)b.textContent=t;b.classList.toggle('on',!fitted)}
 function place(){
-  const p=$('pg');if(pinch){p.style.transform=`translate(${V.x}px,${V.y}px) scale(${V.s/shown})`;return}
+  zoomBtn();  const p=$('pg');if(pinch){p.style.transform=`translate(${V.x}px,${V.y}px) scale(${V.s/shown})`;return}
   const z=V.s!==shown||p.style.width!==vp.width*V.s+'px';if(z){shown=V.s;p.style.width=vp.width*V.s+'px';p.style.height=vp.height*V.s+'px'}
   p.style.transform=`translate(${V.x}px,${V.y}px)`;if(z)drawSel();else pop();clearTimeout(place.t);place.t=setTimeout(paint,220)}
 function clampV(){fitted=false;const r=$('stage').getBoundingClientRect(),w=vp.width*V.s,h=vp.height*V.s,m=60;V.x=Math.min(r.width-m,Math.max(m-w,V.x));V.y=Math.min(r.height-m,Math.max(m-h,V.y))}
 let fitted=false;
-function fit(){fitted=true;const r=$('stage').getBoundingClientRect();V.s=Math.max(.15,Math.min((r.width-16)/vp.width,(r.height-16)/vp.height));V.x=(r.width-vp.width*V.s)/2;V.y=(r.height-vp.height*V.s)/2;place()}
+function fit(){fitted=true;const r=$('stage').getBoundingClientRect();V.s=Math.max(.15,Math.min((r.width-16)/vp.width,(r.height-16)/vp.height));fitS=V.s;V.x=(r.width-vp.width*V.s)/2;V.y=(r.height-vp.height*V.s)/2;place()}
 let pjob=0,painted=0;
 async function render(n,scale){const p=await doc.getPage(n+1),v=p.getViewport({scale}),c=document.createElement('canvas');c.width=Math.round(v.width);c.height=Math.round(v.height);const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await p.render({canvasContext:x,viewport:v,intent:'print'}).promise;return c}
 async function paint(){
@@ -702,6 +704,7 @@ function pickPage(send){ // send: the marks to put on the page chosen; without i
 };
 
 function layBtn(){$('lay').classList.toggle('on',LAY.some(l=>lay.hide[l[0]]||lay.lock[l[0]]))}
+const icon=k=>k==='img'?'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="M4 18l5.5-5.5 4 4 3-3L21 17"/></svg>':`<svg viewBox="0 0 24 24" aria-hidden="true">${(TOOLS.find(t=>t[0]===(k==='note'?'text':k))||[])[2]||''}</svg>`;
 const kindOf=o=>{const v=(o.vals||[]).filter(x=>String(x).trim());return {fill:()=>'涂色',dim:()=>'尺寸 '+(v.length?v.join(' / '):o.vals.length+' 段，没填数字'),door:()=>'开门线',text:()=>o.s.replace(/\n/g,' ')||'文字',leg:()=>(o.left+' → '+o.s).replace(/\n/g,' '),line:()=>o.st==='plain'?'直线':'箭头',ink:()=>'手写 '+o.strokes.length+' 笔',img:()=>'图片',zoom:()=>'放大 '+o.k+'×'}[o.t]()};
 /* The layer sheet doesn't block the drawing: with a list open its marks carry the list's numbers, and a tap on the drawing
    picks them (again at the same place = the next one underneath). LP is there while the sheet is open. */
@@ -741,7 +744,7 @@ $('lay').onclick=()=>{
     const top=$('lb')?$('lb').scrollTop:0;for(const id of [...pick])if(!list().some(o=>o.id===id))pick.delete(id);
     dlg(`<div id="lg"><i></i><div><b>图层</b><button class="btn" id="mg" hidden>合并</button><button class="btn" id="sn2" hidden>移 / 复制</button><button class="btn x" id="dk" hidden></button><button class="btn" id="lm" aria-label="缩小或展开"></button><button class="btn" id="sx" aria-label="关闭">✕</button></div></div><div id="lb">`
       +(open?`<p class="note" style="margin:0 0 6px">直接在图上点也可以选；重叠的，同一个地方再点一次就选下一个。</p>`:'')
-      +LAY.map(([k,n])=>{const M=mine(k),A=has(k),lk=lay.lock[k];return `<div class="ly"><b>${n}</b><small>${M.length} 个</small><button class="btn" data-h="${k}" aria-pressed="${!lay.hide[k]}">${lay.hide[k]?'已隐藏':'显示'}</button><button class="btn" data-l="${k}" aria-pressed="${!!lk}">${lk?'已锁定':'锁定'}</button><button class="btn" data-o="${k}" aria-expanded="${open===k}"${A?'':' disabled'}>清单 ${open===k?'▴':'▾'}</button></div>`
+      +LAY.map(([k,n])=>{const M=mine(k),A=has(k),lk=lay.lock[k];return `<div class="ly">${icon(k)}<b>${n}</b><small>${M.length}</small><button class="btn" data-h="${k}" aria-pressed="${!lay.hide[k]}">${lay.hide[k]?'已隐藏':'显示'}</button><button class="btn" data-l="${k}" aria-pressed="${!!lk}">${lk?'已锁定':'锁定'}</button><button class="btn" data-o="${k}" aria-expanded="${open===k}"${A?'':' disabled'}>清单 ${open===k?'▴':'▾'}</button></div>`
       +(open===k&&A?`<div class="lys">${M.map((o,i)=>`<label><input type="checkbox" data-id="${o.id}"${lk?' disabled':''}><em>${i+1}</em>${thumb(o)}<span>${esc(kindOf(o))}</span></label>`).join('')||'<small>这一页没有</small>'}
         ${lk?'<small>锁定了，先解锁才能删除</small>':`<div class="r">${M.length>1?`<button class="btn" id="al">全选</button>`:''}${M.length?`<button class="btn x" id="dp">删这页整层（${M.length}）</button>`:''}${A>M.length?`<button class="btn x" id="da">删所有页（${A}）</button>`:''}</div>`}</div>`:'')}).join('')
       +'<p class="note" style="margin:10px 0 0">隐藏和锁定对所有页有效。隐藏的不会印进扁平版；锁定的不会被选到、移动或擦掉。</p></div>');

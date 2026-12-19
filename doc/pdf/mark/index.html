@@ -42,8 +42,9 @@ h1{font-size:22px;margin:6px 0 2px}h2{font-size:17px;margin:20px 0 8px}
 #loupe{position:absolute;left:0;top:0;width:132px;height:132px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 14px rgba(0,0,0,.5);pointer-events:none;z-index:3;background:#fff}
 #nav{position:absolute;right:8px;top:8px;display:flex;gap:4px}
 #nav button{height:36px;min-width:36px;border:1px solid var(--line);background:var(--pan);border-radius:10px;font-size:14px;padding:0 10px}
+#nav svg,.ly>svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-4px;flex:none}#nav svg{margin-right:5px}.ly>svg{color:var(--mut)}.ly small{white-space:nowrap}#fit.on{background:var(--acc)!important;color:#fff!important}#fit{font-variant-numeric:tabular-nums;min-width:58px!important}
 #nav button.on{border-color:var(--acc);color:var(--acc)}
-.ly{display:flex;align-items:center;gap:8px;margin:8px 0}.ly small{flex:1}.ly b{flex:none;max-width:84px}.ly .btn{padding:8px 11px;font-size:14px}.lys{border-left:3px solid var(--line);margin:0 0 12px 4px;padding-left:10px}.lys label{display:flex;gap:10px;align-items:center;min-height:40px}.lys label span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lys input{width:20px;height:20px;accent-color:var(--acc);flex:none}.lys i{width:16px;height:16px;border-radius:4px;border:1px solid rgba(128,128,128,.6);flex:none}.lys .r{justify-content:flex-start!important;margin-top:8px!important}.lys .btn.x{color:light-dark(#b3261e,#ef7d6c)}
+.ly{display:flex;align-items:center;gap:8px;margin:8px 0}.ly small{flex:1}.ly b{flex:none}.ly .btn{padding:8px 11px;font-size:14px}.lys{border-left:3px solid var(--line);margin:0 0 12px 4px;padding-left:10px}.lys label{display:flex;gap:10px;align-items:center;min-height:40px}.lys label span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lys input{width:20px;height:20px;accent-color:var(--acc);flex:none}.lys i{width:16px;height:16px;border-radius:4px;border:1px solid rgba(128,128,128,.6);flex:none}.lys .r{justify-content:flex-start!important;margin-top:8px!important}.lys .btn.x{color:light-dark(#b3261e,#ef7d6c)}
 #dlg.side{background:none;pointer-events:none;display:block;padding:0}
 #dlg.side>div{pointer-events:auto;position:absolute;left:12px;top:60px;width:min(390px,calc(100% - 24px));max-height:calc(100dvh - 80px);display:flex;flex-direction:column;padding:0;box-shadow:0 6px 30px rgba(0,0,0,.5);border:1px solid var(--line);overflow:hidden}
 #lg{touch-action:none;cursor:grab;padding:6px 14px 8px;border-bottom:1px solid var(--line);flex:none;user-select:none;-webkit-user-select:none}#lg>i{display:block;width:44px;height:5px;border-radius:3px;background:var(--mut);opacity:.6;margin:2px auto 6px}#lg>div{display:flex;gap:8px;align-items:center}#lg [hidden]{display:none}#lg b{flex:1;font-size:17px}#lg .btn{padding:8px 12px;font-size:14px}#lg.has b{font-size:0}#lg>div{gap:6px!important}#lg .x{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
@@ -130,7 +131,7 @@ h1{font-size:22px;margin:6px 0 2px}h2{font-size:17px;margin:20px 0 8px}
     <button id="ins" aria-label="插入图片或空白页">＋</button><button id="set" aria-label="设定">⚙</button><button id="undo" aria-label="撤销">↶</button><button id="redo" aria-label="重做">↷</button><button id="save">储存</button>
   </div>
   <div id="stage"><div id="pg"><canvas id="cv"></canvas><svg id="sp"></svg><svg id="sf"></svg><svg id="si"></svg><svg id="sh"></svg></div><canvas id="live"></canvas>
-    <div id="nav"><button id="lay">图层</button><button id="prev" aria-label="上一页">‹</button><button id="pno" aria-label="选页"></button><button id="next" aria-label="下一页">›</button><button id="fit">适合</button></div>
+    <div id="nav"><button id="lay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 12.5l9 5 9-5M3 17l9 5 9-5"/></svg>图层</button><button id="prev" aria-label="上一页">‹</button><button id="pno" aria-label="选页"></button><button id="next" aria-label="下一页">›</button><button id="fit" title="还原成整页大小">100%</button></div>
     <canvas id="loupe" hidden></canvas><div id="tip" hidden></div></div>
   <div id="dock"><div id="grip" role="button" tabindex="0" aria-label="移动或收起工具栏"><i></i></div><div id="pan"></div><div id="bar"></div></div>
   <div id="pop" hidden></div>
@@ -142,6 +143,6 @@ h1{font-size:22px;margin:6px 0 2px}h2{font-size:17px;margin:20px 0 8px}
 <button id="upd" hidden></button>
 
 <script src="detect.js?v=3"></script>
-<script src="app.js?v=14"></script>
+<script src="app.js?v=15"></script>
 </body>
 </html>
