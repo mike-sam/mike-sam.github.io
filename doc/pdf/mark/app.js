@@ -186,13 +186,29 @@ async function paint(){
   while(c.width>W*2)to(Math.ceil(c.width/2),Math.ceil(c.height/2));if(c.width!==W)to(W,H);
   painted=want;const t=$('cv');t.width=c.width;t.height=c.height;t.getContext('2d').drawImage(c,0,0);
 }
+async function analyse(){ // find lines and areas on the page shown
+  const my=cur,d=doc,S=Math.min(3,Math.sqrt(5e6/(vp.width*vp.height))),c=await render(my,S);if(cur!==my||doc!==d)return;
+  det=Detect.make(c,S);const q=document.createElement('canvas');q.width=c.width;q.height=c.height;q.getContext('2d').drawImage(c,0,0);c.width=0;base={c:q,S}} // the copy lives on the graphics chip, for the magnifier
+const calm=matchMedia('(prefers-reduced-motion:reduce)');
+function leaving(){ // a still picture of the page being left, to slide away
+  const o=$('pg'),k=o.cloneNode(true),c=k.querySelector('canvas'),a=$('cv');c.width=a.width;c.height=a.height;if(a.width&&a.height)c.getContext('2d').drawImage(a,0,0);
+  for(const e of k.children)e.removeAttribute('id');k.id='';k.className='pgo';k.lastElementChild.remove();k.children[2].style.mixBlendMode='multiply';o.after(k);return k}
 async function goPage(n){
-  cur=Math.max(0,Math.min(pageN-1,n));sel=null;pend=null;det=base=null;painted=0;pjob++;lastInk=null;const my=cur,d=doc;
-  const v=(await doc.getPage(cur+1)).getViewport({scale:1});if(cur!==my||doc!==d)return;vp=v;
+  const was=cur,had=vp&&doc,to=Math.max(0,Math.min(pageN-1,n)),my=to,d=doc;
+  const v=(await doc.getPage(to+1)).getViewport({scale:1});if(doc!==d)return;
+  const dir=had&&goPage.doc===d&&to!==was&&!calm.matches?Math.sign(to-was):0,W=st.clientWidth,x0=V.x,old=dir?leaving():null;goPage.doc=d;
+  document.querySelectorAll('.pgo').forEach(e=>{if(e!==old)e.remove()});
+  cur=to;sel=null;pend=null;det=base=null;painted=0;pjob++;lastInk=null;vp=v;
   for(const s of ['sp','sf','si','sh'])$(s).setAttribute('viewBox',`0 0 ${vp.width} ${vp.height}`);
   here();if(view)viewBar();$('pno').textContent=cur+1+' / '+pageN;$('prev').disabled=!cur;$('next').disabled=cur>=pageN-1;
-  $('cv').width=$('cv').width;draw();panel();fit();if(LP)LP.show();clearTimeout(place.t);await paint();
-  const S=Math.min(3,Math.sqrt(5e6/(vp.width*vp.height))),c=await render(my,S);if(cur===my&&doc===d){det=Detect.make(c,S);const q=document.createElement('canvas');q.width=c.width;q.height=c.height;q.getContext('2d').drawImage(c,0,0);c.width=0;base={c:q,S}} // the copy lives on the graphics chip, for the magnifier
+  const cv=$('cv'),t=tbase[cur];if(t){cv.width=t.c.width;cv.height=t.c.height;cv.getContext('2d').drawImage(t.c,0,0)}else cv.width=cv.width; // the small picture until the sharp one is ready
+  draw();panel();fit();if(LP)LP.show();clearTimeout(place.t);
+  if(dir){ // both pages move together, from where the finger left them
+    const T=$('pg').style.transform,o={duration:280,easing:'cubic-bezier(.22,.8,.25,1)'},lag=x0-V.x;
+    old.animate([{transform:old.style.transform},{transform:`translate(${x0-dir*W-lag}px,${old.style.transform.match(/,\s*(-?[\d.]+)px/)?.[1]||0}px)`}],{...o,fill:'forwards'}).finished.then(()=>old.remove(),()=>old.remove());
+    const a=$('pg').animate([{transform:`translate(${V.x+dir*W+lag}px,${V.y}px)`},{transform:T}],o);
+    if(t)await Promise.race([a.finished.catch(()=>{}),new Promise(r=>setTimeout(r,400))]);if(cur!==my||doc!==d)return}
+  await paint();if(cur===my&&doc===d&&!view)await analyse();
 }
 
 /* ---------- magnifier (touch): the page and its marks around point q, shown above the finger ---------- */
@@ -391,7 +407,7 @@ function up(e){
   perfEnd();const G=g;g=null;$('loupe').hidden=true;if(!G)return;liveEnd();if(e.type==='pointercancel'&&!(G.live&&G.mv)){if(G.undo)G.undo();draw();return}
   if(G.hid)draw();
   if(G.vw){const dx=e.clientX-G.c[0],dy=e.clientY-G.c[1];if(!G.mv){$('vw').classList.toggle('off');return}
-    if(G.fit){const t=Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.4?cur-Math.sign(dx):cur;if(t!==cur&&t>=0&&t<pageN)goPage(t);else fit()}return}
+    if(G.fit){const t=Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.4?cur-Math.sign(dx):cur;if(t!==cur&&t>=0&&t<pageN)goPage(t);else{const f=$('pg').style.transform;fit();if(!calm.matches)$('pg').animate([{transform:f},{transform:$('pg').style.transform}],{duration:200,easing:'ease-out'})}}return}
   if(G.lp){if(!G.mv&&LP&&e.type!=='pointercancel')LP.tap(G.p);return}
   if(G.pan){if(!G.mv&&tool==='sel')select(null);return}
   if(tool==='ink')return inked(G);if(tool==='rub')return rub(G);if(brushing())return brush(G);
@@ -712,7 +728,7 @@ new ResizeObserver(()=>dock()).observe($('dock'));new ResizeObserver(()=>dock())
 $('ask').onclick=e=>{const b=e.target.closest('button');if(!b||!pend)return;if(b.dataset.y){const q=pend,was=SET.rubMode;SET.rubMode='lasso';rub({mv:true,pen:q,p:q[0],sure:true});SET.rubMode=was}else unpend()};
 
 /* ---------- top bar and keys ---------- */
-$('full').onclick=()=>viewOn(true);$('vx').onclick=()=>viewOn(false);$('vp').onclick=()=>goPage(cur-1);$('vn').onclick=()=>goPage(cur+1);$('vt').onclick=()=>{SET.strip=SET.strip===false;keep();viewBar()};$('vs').onclick=e=>{const b=e.target.closest('button');if(b)goPage(+b.dataset.p)};
+$('full').onclick=()=>viewOn(true);$('vf').onclick=()=>{SET.fs=SET.fs===false;keep();fsBtn();if(SET.fs)goFull();else if(document.fullscreenElement){fsKeep=true;document.exitFullscreen().catch(()=>{fsKeep=false})}};$('vx').onclick=()=>viewOn(false);$('vp').onclick=()=>goPage(cur-1);$('vn').onclick=()=>goPage(cur+1);$('vt').onclick=()=>{SET.strip=SET.strip===false;keep();viewBar()};$('vs').onclick=e=>{const b=e.target.closest('button');if(b)goPage(+b.dataset.p)};
 $('undo').onclick=()=>step(-1);$('redo').onclick=()=>step(1);$('prev').onclick=()=>goPage(cur-1);$('next').onclick=()=>goPage(cur+1);$('fit').onclick=fit;
 /* pages by picture, list or number. A page's name is the user's (pnames) or comes from its own heading (ptitles);
    pages without one follow the page before: Kitchen, Kitchen (2)… */
@@ -721,11 +737,15 @@ let pnames=[],ptitles=[],tbase=[];
 var view=false;
 function viewOn(on){
   if(on===view||(on&&!vp))return;if(on){if(LP)LP.close();$('pick').hidden=true;pend=null;select(null);tidy()}view=on;document.body.classList.toggle('view',on);$('vw').hidden=!on;$('vw').classList.remove('off');draw.sp=null;draw();
-  const el=document.documentElement;try{if(on&&el.requestFullscreen&&!document.fullscreenElement)el.requestFullscreen().catch(()=>{});if(!on&&document.fullscreenElement)document.exitFullscreen().catch(()=>{})}catch(_){}
-  if(on)viewBar();else dock();for(const t of [0,250,700])setTimeout(()=>{if(vp&&(on?view&&!g:!view))fit()},t)}
-document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&view)viewOn(false)});
+  const el=document.documentElement;try{if(on&&SET.fs!==false&&el.requestFullscreen&&!document.fullscreenElement)goFull();if(!on&&document.fullscreenElement)document.exitFullscreen().catch(()=>{})}catch(_){}
+  if(on)viewBar();else{dock();if(!det&&vp)analyse()}for(const t of [0,250,700])setTimeout(()=>{if(vp&&(on?view&&!g:!view))fit()},t)}
+// Chrome on Android shows its own "how to leave" note at the bottom for some seconds; a page can't shorten it, only keep clear of it
+function goFull(){document.documentElement.requestFullscreen().then(()=>{if(PHONE){$('vw').classList.add('note');clearTimeout(goFull.t);goFull.t=setTimeout(()=>$('vw').classList.remove('note'),6000)}}).catch(()=>{})}
+const fsBtn=()=>{const b=$('vf'),can=!!document.documentElement.requestFullscreen;b.hidden=!can;b.setAttribute('aria-pressed',SET.fs!==false);b.title=b.ariaLabel=SET.fs!==false?'改成只收起工具':'改成浏览器全屏'};
+let fsKeep=false;document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&view&&!fsKeep)viewOn(false);fsKeep=false});
 async function viewBar(){
-  if(!view)return;$('vt').textContent=cur+1+' / '+pageN+(pname(cur)?'  '+pname(cur):'');$('vp').disabled=!cur;$('vn').disabled=cur>=pageN-1;const s=$('vs');s.hidden=SET.strip===false;if(s.hidden)return;
+  if(!view)return;$('vt').textContent=cur+1+' / '+pageN+(pname(cur)?'  '+pname(cur):'');$('vp').disabled=!cur;$('vn').disabled=cur>=pageN-1;fsBtn();const s=$('vs');s.hidden=SET.strip===false;
+  if(s.hidden){for(const i of [cur+1,cur-1])if(i>=0&&i<pageN)await thumbOf(i).catch(()=>{});return} // the next pages ready for the slide
   if(s.childElementCount!==pageN||s.doc!==doc){s.doc=doc;s.innerHTML=Array.from({length:pageN},(_,i)=>`<button data-p="${i}" aria-label="第 ${i+1} 页"><span></span><small>${i+1}</small></button>`).join('')}
   s.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-current',i===cur));const c=s.children[cur];if(c)s.scrollTo({left:c.offsetLeft-s.clientWidth/2+c.offsetWidth/2,behavior:'smooth'});
   const my=s.job=(s.job||0)+1;for(const i of Array.from({length:pageN},(_,i)=>i).sort((a,b)=>Math.abs(a-cur)-Math.abs(b-cur))){const q=await thumbOf(i).catch(()=>null);if(s.job!==my||!view)return;const b=s.children[i];if(q&&b)b.firstElementChild.replaceChildren(q)}}
@@ -968,7 +988,7 @@ async function openDoc(bytes,nm,o){
     doc=await pdfjsLib.getDocument({data:src.slice(),...DOCOPT}).promise;
   }catch(e){console.error(e);$('err').textContent=/encrypt|password/i.test((e.message||'')+e.name)?'这个 PDF 有密码保护，要先解除才能标注。':'打不开这个文件。';return}
   $('err').textContent='';name=nm.replace(/\.(pdf|jpe?g|png)$/i,'');pageN=doc.numPages;objs=Array.from({length:pageN},(_,i)=>(o.objs||[])[i]||[]);lay={hide:{},lock:{},op:{},...cp(o.lay||{})};imgs={...(o.imgs||{})};for(const k in pics)delete pics[k];Object.keys(imgs).forEach(picOf);draw.sp=null;kept=0;layBtn();if(!recId)recId=Date.now();
-  hist=[JSON.stringify(objs)];hp=0;pnames=(o.pnames||[]).slice();ptitles=[];tbase=[];here();readTitles();$('home').hidden=true;$('app').hidden=false;tool=objs.some(l=>l.length)?'sel':'fill';sel=null;await goPage(0);store();
+  hist=[JSON.stringify(objs)];hp=0;pnames=(o.pnames||[]).slice();ptitles=[];tbase=[];here();readTitles();$('home').hidden=true;$('app').hidden=false;tool=objs.some(l=>l.length)?'sel':'fill';sel=null;cur=0;await goPage(0);store();
 }
 const db=()=>new Promise((ok,no)=>{const r=indexedDB.open('doc-mark',2);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('docs'))d.createObjectStore('docs',{keyPath:'id'});if(!d.objectStoreNames.contains('pdf'))d.createObjectStore('pdf',{keyPath:'id'})};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const tx=async(m,f,n='docs')=>{const d=await db();return new Promise((ok,no)=>{const t=d.transaction(n,m),r=f(t.objectStore(n));t.oncomplete=()=>{d.close();ok(r&&r.result)};t.onabort=t.onerror=()=>{d.close();no(t.error)}})};
