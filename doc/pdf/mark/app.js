@@ -575,7 +575,7 @@ function pal(kind,val,none){const F=kind==='hi'?HI:PEN,M=own(kind),b=(c,m)=>`<bu
   return '<div class="pal"><div class="ps">'+(none?`<button class="b" data-c="${kind}" data-v="" aria-pressed="${!val}">无底色</button>`:'')+F.map(c=>b(c)).join('')+(M.length||(val&&!F.includes(val))?'<i></i>':'')+(val&&!F.includes(val)&&!M.includes(val)?b(val):'')+M.map(c=>b(c,1)).join('')+`</div><button class="c any" data-any="${kind}" data-v="${val||(M[0]||F[0])}" title="自选颜色" aria-label="自选颜色"></button></div>`}
 const B=(a,t,on,cls='')=>`<button class="b ${cls}" data-a="${a}"${on===undefined?'':` aria-pressed="${!!on}"`}>${t}</button>`,R=(...x)=>`<div class="r">${x.join('')}</div>`;
 const sizer=o=>B('z-','A−')+B('z+','A＋')+`<span class="l">${o.size} pt</span>`;
-const edit=()=>B('dup','复制')+(pageN>1?B('send','到别页'):'')+tools2()+B('del','删除',undefined,'del'),tools2=()=>B('m-ord','层次 '+(more2==='ord'?'▴':'▾'))+B('lock','锁定');
+const edit=()=>B('dup','复制')+(pageN>1?B('send','到别页'):'')+ordB()+B('del','删除',undefined,'del')+lockB(),ordB=()=>B('m-ord','层次 '+(more2==='ord'?'▴':'▾')),lockB=()=>B('lock','锁定'),tools2=()=>ordB()+lockB();
 const opVal=()=>{const o=selO();return Math.round((o?o.op??1:dop(tool))*100)};
 const lev=()=>B('level','自动拉直',SET.level!==false);
 const wid=(k,v)=>B(k+'w-','−')+`<span class="l">${v}</span>`+B(k+'w+','＋');
@@ -689,7 +689,7 @@ P.addEventListener('click',e=>{
   else if(a==='thin')SET.thin=!SET.thin;
   else if(a==='i-'||a==='i+')SET.inkW=Math.max(.4,Math.min(8,r2(SET.inkW+(a==='i+'?.4:-.4))));
   else if(a==='abc'){SET.abc=!SET.abc;keep();panel();return foc(segI)}
-  else if(a==='m-op'||a==='m-ord')more2=more2===a.slice(2)?'':a.slice(2);
+  else if(a==='m-op'||a==='m-ord'){more2=more2===a.slice(2)?'':a.slice(2);if(more2)setTimeout(()=>$('pan').scrollTop=1e4)}
   else if(a==='more')SET.more=!SET.more;
   else if(a==='nx')return foc((segI+1)%o.vals.length);
   else if(a==='paste'&&clip){const n=add(cp(clip),1);commit();select(n);return}
@@ -911,17 +911,30 @@ async function pageImage(n){ // page n with its marks, as one picture
   const L=[q];while(L.length<5&&L[L.length-1].width>260){const a=L[L.length-1],b=document.createElement('canvas');b.width=Math.round(a.width*.62);b.height=Math.round(a.height*.62);const y=b.getContext('2d');y.imageSmoothingQuality='high';y.drawImage(a,0,0,b.width,b.height);L.push(b)} // smaller ones made smoothly: shrunk on the fly, hairlines break up
   return {L,c:q,w:w.width,h:w.height}}
 function refToggle(){if(REF)return refClose();if(pageN<2)return tip('只有一页，没有别的页可以参照');REF={n:cur?cur-1:1,v:{s:1,x:0,y:0},fit:1,fitted:true,job:0,sync:false};$('ref').hidden=false;refMode();refShow(REF.n)}
-function refClose(){if(!REF)return;REF=null;$('ref').hidden=true;$('rb').replaceChildren();refMode()}
+function refClose(){if(!REF)return;REF=null;$('ref').hidden=$('rm').hidden=true;$('rb').replaceChildren();refMode()}
 function refMode(){ // window or half a screen
   document.body.classList.toggle('split',!!REF&&view);$('vc').setAttribute('aria-pressed',!!REF);$('refb').classList.toggle('on',!!REF);if(!REF){if(vp&&view)setTimeout(()=>view&&fit(),60);return}
-  const e=$('ref').style;if(view)e.left=e.top=e.width=e.height='';else{const a=$('app'),W=a.clientWidth,H=a.clientHeight,f=SET.ref||(floats()?{x:.01,y:.14,w:.34,h:.6}:{x:.02,y:.14,w:.62,h:.4}),w=Math.max(170,Math.min(W-16,f.w*W)),h=Math.max(170,Math.min(H-70,f.h*H));e.width=w+'px';e.height=h+'px';e.left=Math.max(4,Math.min(W-w-4,f.x*W))+'px';e.top=Math.max(56,Math.min(H-60,f.y*H))+'px'}
+  $('ref').hidden=!!REF.min&&!view;$('rm').hidden=!REF.min||view;if(!$('rm').hidden)return refChip();
+  const e=$('ref').style;if(view)e.left=e.top=e.width=e.height='';else{const a=$('app'),W=a.clientWidth,H=a.clientHeight,f=SET.ref||(floats()?{x:.01,y:.14,w:.34,h:.6}:{x:.02,y:.14,w:.7,h:.42}),w=Math.max(170,Math.min(W-16,f.w*W)),h=Math.max(170,Math.min(H-70,f.h*H));e.width=w+'px';e.height=h+'px';e.left=Math.max(4,Math.min(W-w-4,f.x*W))+'px';e.top=Math.max(56,Math.min(H-60,f.y*H))+'px'}
   setTimeout(()=>{if(!REF)return;refFit();if(view)fit()},60)}
 async function refShow(n){
   if(!REF)return;const R=REF,job=++R.job;R.n=Math.max(0,Math.min(pageN-1,n));$('rt').innerHTML=R.n+1+' '+esc(pname(R.n));$('rp').disabled=!R.n;$('rn').disabled=R.n>=pageN-1;
-  const i=await pageImage(R.n).catch(()=>null);if(!i||REF!==R||R.job!==job)return;const same=R.img&&R.img.w===i.w&&R.shown===R.n;R.img=i;R.shown=R.n;if(same)refPlace();else refFit()}
+  const i=await pageImage(R.n).catch(()=>null);if(!i||REF!==R||R.job!==job)return;const same=R.img&&R.img.w===i.w&&R.shown===R.n;R.img=i;R.shown=R.n;if(R.min&&!view)refChip();if(same)refPlace();else refFit()}
+// made small: a thumbnail at the side, out of the way of the drawing; a tap brings the window back as it was
+function refChip(){
+  const m=$('rm'),a=$('app'),q=SET.refm||{r:1,y:.3};if(REF.img){const c=document.createElement('canvas'),L=REF.img.L[REF.img.L.length-1];c.width=L.width;c.height=L.height;c.getContext('2d').drawImage(L,0,0);m.firstElementChild.replaceChildren(c)}
+  m.lastElementChild.textContent=REF.n+1;m.style.left=(q.r?a.clientWidth-m.offsetWidth-6:6)+'px';m.style.top=Math.max(104,Math.min(a.clientHeight-m.offsetHeight-8,q.y*a.clientHeight))+'px'}
+function refMin(on){
+  if(!REF||view||!!REF.min===on)return;const A=on?$('ref'):$('rm'),B=on?$('rm'):$('ref'),a=A.getBoundingClientRect(),keepV={...REF.v},f=REF.fitted;REF.min=on;refMode();
+  if(!on)setTimeout(()=>{if(REF&&!f){REF.v=keepV;REF.fitted=false;refPlace(true)}},70); // refMode fits the page; put the zoom back
+  if(calm.matches)return;const b=B.getBoundingClientRect();if(b.width)B.animate([{transformOrigin:'0 0',transform:`translate(${a.left-b.left}px,${a.top-b.top}px) scale(${a.width/b.width},${a.height/b.height})`,opacity:.4},{transformOrigin:'0 0',transform:'none',opacity:1}],{duration:220,easing:'cubic-bezier(.2,.8,.2,1)'})}
+{const m=$('rm');let q=null;m.addEventListener('pointerdown',e=>{e.preventDefault();const r=m.getBoundingClientRect(),a=$('app').getBoundingClientRect();try{m.setPointerCapture(e.pointerId)}catch(_){}q={x:e.clientX,y:e.clientY,l:r.left-a.left,t:r.top-a.top,W:a.width,H:a.height,w:r.width,h:r.height,mv:false}});
+  m.addEventListener('pointermove',e=>{if(!q)return;const dx=e.clientX-q.x,dy=e.clientY-q.y;if(!q.mv&&Math.hypot(dx,dy)<7)return;q.mv=true;m.style.left=q.l+dx+'px';m.style.top=Math.max(60,Math.min(q.H-q.h-4,q.t+dy))+'px'});
+  const up=e=>{if(!q)return;const Q=q;q=null;if(!Q.mv){if(e.type==='pointerup')refMin(false);return}SET.refm={r:Q.l+e.clientX-Q.x+Q.w/2>Q.W/2?1:0,y:(Q.t+e.clientY-Q.y)/Q.H};keep();refChip()};m.addEventListener('pointerup',up);m.addEventListener('pointercancel',up);
+  m.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();refMin(false)}})}
 let refT;function refDirty(){if(!REF||REF.n!==cur)return;clearTimeout(refT);refT=setTimeout(()=>REF&&refShow(REF.n),700)} // the page shown is the one being edited
 function refPlace(quiet){if(!REF||!REF.img)return;const v=REF.v,i=REF.img,need=i.w*v.s*(devicePixelRatio||1)*.95,c=[...i.L].reverse().find(q=>q.width>=need)||i.L[0];if(c!==i.c||!c.parentNode){i.c=c;$('rb').replaceChildren(c)}i.c.style.transform=`translate(${v.x}px,${v.y}px) scale(${v.s*i.w/i.c.width})`;if(!quiet)refSync(false)}
-function refFit(){if(!REF||!REF.img)return;const b=$('rb'),i=REF.img,s=Math.min((b.clientWidth-8)/i.w,(b.clientHeight-8)/i.h);if(s<=0)return;REF.fit=s;REF.fitted=true;REF.v={s,x:(b.clientWidth-i.w*s)/2,y:(b.clientHeight-i.h*s)/2};refPlace(true)}
+function refFit(){if(!REF||!REF.img||!$('rb').clientWidth)return;const b=$('rb'),i=REF.img,s=Math.min((b.clientWidth-8)/i.w,(b.clientHeight-8)/i.h);if(s<=0)return;REF.fit=s;REF.fitted=true;REF.v={s,x:(b.clientWidth-i.w*s)/2,y:(b.clientHeight-i.h*s)/2};refPlace(true)}
 let syncing=false;function refSync(main){ // same zoom and same spot in both, measured against each one's whole-page view
   if(!REF||!REF.sync||!REF.img||!vp||syncing)return;syncing=true;const b=$('rb'),i=REF.img,A=[st.clientWidth,st.clientHeight],B=[b.clientWidth,b.clientHeight];
   if(main){const s=V.s/fitS*REF.fit;REF.v={s,x:B[0]/2-(A[0]/2-V.x)/V.s/vp.width*i.w*s,y:B[1]/2-(A[1]/2-V.y)/V.s/vp.height*i.h*s};REF.fitted=fitted;refPlace(true)}
@@ -945,7 +958,7 @@ let syncing=false;function refSync(main){ // same zoom and same spot in both, me
   for(const id of ['rh','rz']){const h=$(id);let q=null;h.addEventListener('pointerdown',e=>{if(view||e.target.closest('button'))return;e.preventDefault();const r=$('ref').getBoundingClientRect(),a=$('app').getBoundingClientRect();try{h.setPointerCapture(e.pointerId)}catch(_){}q={x:e.clientX,y:e.clientY,l:r.left-a.left,t:r.top-a.top,w:r.width,h:r.height,W:a.width,H:a.height}});
     h.addEventListener('pointermove',e=>{if(!q)return;const dx=e.clientX-q.x,dy=e.clientY-q.y,E=$('ref').style;if(id==='rh'){E.left=Math.max(4,Math.min(q.W-q.w-4,q.l+dx))+'px';E.top=Math.max(56,Math.min(q.H-60,q.t+dy))+'px'}else{E.width=Math.max(170,Math.min(q.W-q.l-4,q.w+dx))+'px';E.height=Math.max(170,Math.min(q.H-q.t-4,q.h+dy))+'px';if(REF&&REF.fitted)refFit()}});
     const done=()=>{if(!q)return;const r=$('ref').getBoundingClientRect(),a=$('app').getBoundingClientRect();q=null;SET.ref={x:(r.left-a.left)/a.width,y:(r.top-a.top)/a.height,w:r.width/a.width,h:r.height/a.height};keep()};h.addEventListener('pointerup',done);h.addEventListener('pointercancel',done)}}
-$('refb').onclick=$('vc').onclick=refToggle;$('rx').onclick=refClose;$('rp').onclick=()=>refShow(REF.n-1);$('rn').onclick=()=>refShow(REF.n+1);$('rt').onclick=()=>pickPage(n=>refShow(n));
+$('refb').onclick=$('vc').onclick=refToggle;$('rx').onclick=refClose;$('ri').onclick=()=>refMin(true);$('rp').onclick=()=>refShow(REF.n-1);$('rn').onclick=()=>refShow(REF.n+1);$('rt').onclick=()=>pickPage(n=>refShow(n));
 $('rs').onclick=()=>{const a=REF.n,b=cur;if(a===b)return;goPage(a);refShow(b)};$('rl').onclick=()=>{REF.sync=!REF.sync;$('rl').setAttribute('aria-pressed',REF.sync);if(REF.sync)refSync(true)};
 addEventListener('resize',()=>{if(REF)setTimeout(refMode,200)});
 /* ---------- colour wheel ---------- */
