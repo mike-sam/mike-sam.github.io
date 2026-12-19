@@ -493,7 +493,7 @@ function pal(kind,val,none){const P=kind==='hi'?HI:PEN,any=kind==='hi'?'anyHi':'
   return (none?`<button class="b" data-c="${kind}" data-v="" aria-pressed="${!val}">无底色</button>`:'')+P.map(b).join('')+(P.includes(SET[any])?'':b(SET[any]))+(val&&!P.includes(val)&&val!==SET[any]?b(val):'')+`<span class="c any" title="自选颜色"><input type="color" data-any="${kind}" value="${val||SET[any]}" aria-label="自选颜色"></span>`}
 const B=(a,t,on,cls='')=>`<button class="b ${cls}" data-a="${a}"${on===undefined?'':` aria-pressed="${!!on}"`}>${t}</button>`,R=(...x)=>`<div class="r">${x.join('')}</div>`;
 const sizer=o=>B('z-','A−')+B('z+','A＋')+`<span class="l">${o.size} pt</span>`;
-const edit=()=>B('dup','复制')+B('del','删除',undefined,'del');
+const edit=()=>B('dup','复制')+(pageN>1?B('send','到别页'):'')+B('del','删除',undefined,'del');
 const lev=()=>B('level','自动拉直',SET.level!==false);
 const wid=(k,v)=>B(k+'w-','−')+`<span class="l">${v}</span>`+B(k+'w+','＋');
 const num=v=>/^\s*\d+(\.\d+)?\s*$/.test(v)?parseFloat(v):NaN;
@@ -515,7 +515,7 @@ function panel(){
   }else if(o.t==='dim'){
     const g=dimGeo(o);
     h=`<div class="seg">${o.vals.map((v,i)=>`<div><input type="text" inputmode="${SET.abc?'text':'decimal'}" enterkeyhint="next" autocomplete="off" data-i="${i}" value="${esc(v)}" aria-label="第 ${i+1} 段">${i<o.vals.length-1?`<button data-a="join" data-i="${i}">并下一段</button>`:''}</div>`).join('')}</div>`
-      +R(B('nx','下一格 →'),B('abc',SET.abc?'123':'Abc'),B('split','＋断点'),o.vals.length>1?B('tot','总长线',!!o.tot):'',B('del','删除',undefined,'del'),B('more','更多',!!SET.more),'<span class="l" id="sum"></span>')
+      +R(B('nx','下一格 →'),B('abc',SET.abc?'123':'Abc'),B('split','＋断点'),o.vals.length>1?B('tot','总长线',!!o.tot):'',pageN>1?B('send','到别页'):'',B('del','删除',undefined,'del'),B('more','更多',!!SET.more),'<span class="l" id="sum"></span>')
       +`<div class="sty"${SET.more?'':' hidden'}>`+R(B('side','数字换边'),B('tick','工字 ⊢⊣',o.st==='tick'),B('arrow','箭头 ↔',o.st==='arrow'),sizer(o),B('dup','复制'))+R(pal('pen',o.col))+'</div>';
   }else if(o.t==='fill')h=R(pal('hi',o.col))+R(B('all','这一色全部换（所有页）'),edit())+'<div class="l">拖圆点改形状</div>';
   else if(o.t==='text')h=`<div class="r"><textarea id="tx" rows="2" placeholder="打字…">${esc(o.s)}</textarea></div>`+recents()+R('<span class="l">字</span>',pal('pen',o.col))+R('<span class="l">底</span>',pal('hi',o.bg,1))+R(sizer(o),edit());
@@ -553,6 +553,7 @@ P.addEventListener('click',e=>{
     if(a==='rot')return rotate(o);
     if(a==='wide'){const k=Math.min((vp.width-40)/o.w,(vp.height-40)/o.h);o.w*=k;o.h*=k;o.x=(vp.width-o.w)/2;o.y=(vp.height-o.h)/2}
     if(a==='dup'){clip=cp(o);const n=cp(o);shift(n,12,12);add(n);commit();select(n);return tip('已复制；换到别页后，在「选择」里可以贴上')}
+    if(a==='send')return pickPage([o]);
     if(a==='join')dropCut(o,i);
     if(a==='split'){const T=[0,...o.cuts,1];addCut(o,(T[segI]+T[segI+1])/2);tip('加了断点，拖圆点到要的位置')}
     if(a==='side')o.side*=-1;if(a==='tot')SET.tot=o.tot=!o.tot;if(a==='tick'||a==='arrow')o.st=a;
@@ -639,14 +640,17 @@ async function readTitles(){
 async function thumbOf(n){ // the page small, with its marks
   const d=doc;if(!tbase[n]){const w=(await d.getPage(n+1)).getViewport({scale:1}).width;let c=await render(n,Math.max(1,400/w));if(doc!==d)return null;const k=300/c.width,q=document.createElement('canvas');q.width=300;q.height=Math.round(c.height*k);const x=q.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(c,0,0,q.width,q.height);tbase[n]={c:q,s:300/w}}
   const b=tbase[n],c=document.createElement('canvas');c.width=b.c.width;c.height=b.c.height;const x=c.getContext('2d');x.drawImage(b.c,0,0);x.setTransform(b.s,0,0,b.s,0,0);x.lineCap=x.lineJoin='round';paintAll(x,(objs[n]||[]).filter(vis).flatMap(o=>prims(o)).filter(p=>p.k!=='z'));return c}
-$('pno').onclick=()=>{
+$('pno').onclick=()=>pickPage();
+function pickPage(send){ // send: the marks to put on the page chosen; without it, go to that page
   const V3=[['pic','缩略图'],['list','清单'],['num','页码']],v=SET.pv||'pic',N=Array.from({length:pageN},(_,i)=>i),cnt=i=>(objs[i]||[]).length;
-  const nm=i=>`<span class="pn"><b>${i+1}</b> <span>${esc(pname(i))}</span></span>`,ed=i=>`<button class="pe" data-e="${i}" aria-label="改第 ${i+1} 页的名字">✎</button>`;
-  dlg(`<div class="ph"><h2>页面</h2><div class="r" style="margin:0">${V3.map(([k,t])=>`<button class="btn" data-v="${k}" aria-pressed="${v===k}">${t}</button>`).join('')}</div></div><div class="pg-${v}" id="pgs">${N.map(i=>v==='num'?`<button class="btn${i===cur?' pri':''}" data-p="${i}">${i+1}${cnt(i)?'•':''}</button>`
-    :`<div class="pc${i===cur?' on':''}"><button class="pt" data-p="${i}" data-t="${i}" aria-label="第 ${i+1} 页"></button><div class="pl">${nm(i)}${ed(i)}</div>${v==='list'?`<small>${cnt(i)?cnt(i)+' 个标注':'还没标注'}</small>`:cnt(i)?'<i title="有标注"></i>':''}</div>`).join('')}</div><p class="note" style="margin:10px 0 0">${v==='num'?'有 • 的页已经有标注。':'点 ✎ 可以改名字。'+(v==='pic'?'有红点的页已经有标注。':'')}</p>`);
+  const nm=i=>`<span class="pn"><b>${i+1}</b> <span>${esc(pname(i))}</span></span>`,ed=i=>send?(i===cur?'<small>这一页</small>':''):`<button class="pe" data-e="${i}" aria-label="改第 ${i+1} 页的名字">✎</button>`;
+  if(send&&!send.length)return;const mv=SET.sendMove!==false;
+  dlg(`<div class="ph"><h2>${send?'放到哪一页？':'页面'}</h2><div class="r" style="margin:0">${V3.map(([k,t])=>`<button class="btn" data-v="${k}" aria-pressed="${v===k}">${t}</button>`).join('')}</div></div>${send?`<div class="r sd"><button class="btn" data-m="1" aria-pressed="${mv}">移动</button><button class="btn" data-m="" aria-pressed="${!mv}">复制</button><span class="l">${send.length} 个标注，点一页就放过去</span></div>`:''}<div class="pg-${v}" id="pgs">${N.map(i=>v==='num'?`<button class="btn${i===cur?' pri':''}" data-p="${i}"${send&&i===cur?' disabled':''}>${i+1}${cnt(i)?'•':''}</button>`
+    :`<div class="pc${i===cur?' on':''}"><button class="pt" data-p="${i}" data-t="${i}"${send&&i===cur?' disabled':''} aria-label="第 ${i+1} 页"></button><div class="pl">${nm(i)}${ed(i)}</div>${v==='list'?`<small>${cnt(i)?cnt(i)+' 个标注':'还没标注'}</small>`:cnt(i)?'<i title="有标注"></i>':''}</div>`).join('')}</div><p class="note" style="margin:10px 0 0">${send?'放过去后会跳到那一页，位置不变。可以撤销。':v==='num'?'有 • 的页已经有标注。':'点 ✎ 可以改名字。'+(v==='pic'?'有红点的页已经有标注。':'')}</p>`);
   const D=$('dlg');D.classList.add('wide');const open=D.firstElementChild;
-  D.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{SET.pv=b.dataset.v;keep();$('pno').onclick()});
-  D.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{D.hidden=true;goPage(+b.dataset.p)});
+  D.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{SET.pv=b.dataset.v;keep();pickPage(send)});
+  D.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{SET.sendMove=!!b.dataset.m;keep();D.querySelectorAll('[data-m]').forEach(q=>q.setAttribute('aria-pressed',q===b))});
+  D.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{D.hidden=true;if(send)sendTo(send,+b.dataset.p,SET.sendMove!==false);else goPage(+b.dataset.p)});
   D.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{const i=+b.dataset.e,l=b.parentNode,f=document.createElement('input');f.type='text';f.value=pname(i);f.maxLength=40;f.setAttribute('aria-label','名字');l.replaceChildren(f);f.focus();f.select();
     let done=false;const ok=s=>{if(done)return;done=true;if(s){const t=f.value.trim();pnames[i]=t===ptitles[i]?'':t;here();autosave()}D.querySelectorAll('.pl').forEach((q,k)=>{const z=q.querySelector('.pn');if(z)z.outerHTML=nm(k)});l.innerHTML=nm(i);l.append(b)};
     f.onblur=()=>ok(true);f.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')ok(true);if(e.key==='Escape')ok(false)}});
@@ -685,14 +689,14 @@ $('lay').onclick=()=>{
   const size=()=>{const d=$('dlg').firstElementChild,b=$('lb');b.hidden=small;$('lm').textContent=small?'▴':'▾';
     if(floats()){d.style.height='';d.style.left=d.style.top='';if(LS.x!==null){d.style.left=Math.max(0,Math.min(innerWidth-120,LS.x))+'px';d.style.top=Math.max(0,Math.min(innerHeight-60,LS.y))+'px'}}
     else{d.style.left=d.style.top='';d.style.height=small?'':(LS.h||Math.round(innerHeight*.45))+'px'}};
-  const cnt=()=>{$('dk').hidden=!pick.size;$('mg').hidden=pick.size<2||!(open==='fill'||open==='ink');$('dk').textContent='删除 '+pick.size+' 个';$('dlg').querySelectorAll('[data-id]').forEach(c=>c.checked=pick.has(c.dataset.id));drawSel()};
+  const cnt=()=>{$('dk').hidden=!pick.size;$('sn2').hidden=!pick.size||pageN<2;$('lg').classList.toggle('has',!!pick.size);$('mg').hidden=pick.size<2||!(open==='fill'||open==='ink');$('dk').textContent='删除 '+pick.size;$('dlg').querySelectorAll('[data-id]').forEach(c=>c.checked=pick.has(c.dataset.id));drawSel()};
   const seen=o=>{ // move the drawing when the sheet covers the mark just ticked
     const d=$('dlg').firstElementChild.getBoundingClientRect(),q=st.getBoundingClientRect(),b=bbox(o),x=q.left+V.x+(b.x0+b.x1)/2*V.s,y=q.top+V.y+(b.y0+b.y1)/2*V.s,f=floats();
     const L=f&&d.left<q.width/3?d.right:q.left,B=f?q.bottom-90:Math.min(q.bottom,d.top);let dx=0,dy=0;if(x<L+20)dx=L+60-x;if(x>q.right-20)dx=q.right-60-x;if(y<q.top+60)dy=q.top+90-y;if(y>B-20)dy=Math.max(q.top+70,B-50)-y;
     if(dx||dy){V.x+=dx;V.y+=dy;clampV();place()}};
   const show=()=>{
     const top=$('lb')?$('lb').scrollTop:0;for(const id of [...pick])if(!list().some(o=>o.id===id))pick.delete(id);
-    dlg(`<div id="lg"><i></i><div><b>图层</b><button class="btn" id="mg" hidden>合并</button><button class="btn x" id="dk" hidden></button><button class="btn" id="lm" aria-label="缩小或展开"></button><button class="btn" id="sx" aria-label="关闭">✕</button></div></div><div id="lb">`
+    dlg(`<div id="lg"><i></i><div><b>图层</b><button class="btn" id="mg" hidden>合并</button><button class="btn" id="sn2" hidden>移 / 复制</button><button class="btn x" id="dk" hidden></button><button class="btn" id="lm" aria-label="缩小或展开"></button><button class="btn" id="sx" aria-label="关闭">✕</button></div></div><div id="lb">`
       +(open?`<p class="note" style="margin:0 0 6px">直接在图上点也可以选；重叠的，同一个地方再点一次就选下一个。</p>`:'')
       +LAY.map(([k,n])=>{const M=mine(k),A=has(k),lk=lay.lock[k];return `<div class="ly"><b>${n}</b><small>${M.length} 个</small><button class="btn" data-h="${k}" aria-pressed="${!lay.hide[k]}">${lay.hide[k]?'已隐藏':'显示'}</button><button class="btn" data-l="${k}" aria-pressed="${!!lk}">${lk?'已锁定':'锁定'}</button><button class="btn" data-o="${k}" aria-expanded="${open===k}"${A?'':' disabled'}>清单 ${open===k?'▴':'▾'}</button></div>`
       +(open===k&&A?`<div class="lys">${M.map((o,i)=>`<label><input type="checkbox" data-id="${o.id}"${lk?' disabled':''}><em>${i+1}</em>${thumb(o)}<span>${esc(kindOf(o))}</span></label>`).join('')||'<small>这一页没有</small>'}
@@ -702,9 +706,9 @@ $('lay').onclick=()=>{
     const on=(q,f)=>$('dlg').querySelectorAll(q).forEach(b=>b.onclick=()=>f(b));
     $('sx').onclick=me.close;$('lm').onclick=()=>{small=!small;size()};
     on('[data-h],[data-l]',b=>{const w=b.dataset.h?'hide':'lock',k=b.dataset.h||b.dataset.l;if(lay[w][k])delete lay[w][k];else lay[w][k]=1;if(lay.lock[k])pick.clear();sel=null;layBtn();draw();panel();autosave();show()});
-    on('[data-o]',b=>{open=open===b.dataset.o?'':b.dataset.o;pick.clear();show()});
+    on('[data-o]',b=>{open=open===b.dataset.o?'':b.dataset.o;pick.clear();show();const q=$('dlg').querySelector('.lys');if(q)$('lb').scrollTop+=q.previousElementSibling.getBoundingClientRect().top-$('lb').getBoundingClientRect().top-6});
     $('dlg').querySelectorAll('[data-id]').forEach(c=>c.onchange=()=>{if(c.checked){pick.add(c.dataset.id);seen(list().find(o=>o.id===c.dataset.id))}else pick.delete(c.dataset.id);cnt()});
-    on('#mg',merge);on('#al',()=>{const M=mine(open),all=M.every(o=>pick.has(o.id));M.forEach(o=>all?pick.delete(o.id):pick.add(o.id));cnt()});
+    on('#mg',merge);on('#sn2',()=>pickPage(list().filter(o=>pick.has(o.id))));on('#al',()=>{const M=mine(open),all=M.every(o=>pick.has(o.id));M.forEach(o=>all?pick.delete(o.id):pick.add(o.id));cnt()});
     on('#dk',()=>kill((o,i)=>i===cur&&pick.has(o.id)));on('#dp',()=>kill((o,i)=>i===cur&&layOf(o.t)===open));on('#da',()=>kill(o=>layOf(o.t)===open));
     const g=$('lg');let s=null;
     g.onpointerdown=e=>{if(e.target.closest('button'))return;e.preventDefault();const d=$('dlg').firstElementChild.getBoundingClientRect();try{g.setPointerCapture(e.pointerId)}catch(_){}s={x:e.clientX,y:e.clientY,l:d.left,t:d.top,h:d.height,mv:false}};
@@ -718,6 +722,10 @@ $('lay').onclick=()=>{
       const A=at.filter(o=>layOf(o.t)===open),n=A.find(o=>!pick.has(o.id));if(n)pick.add(n.id);else A.forEach(o=>pick.delete(o.id));cnt();
       const c=n&&$('dlg').querySelector(`[data-id="${n.id}"]`);if(c&&!small)c.scrollIntoView({block:'nearest'})}};
   show()};
+async function sendTo(L,n,move){
+  const z=(await doc.getPage(n+1)).getViewport({scale:1}),C=L.map(o=>{const c=cp(o);c.id=nid();{const b=bbox(c),dx=Math.min(0,z.width-b.x1),dy=Math.min(0,z.height-b.y1);if(dx||dy)shift(c,Math.max(dx,-b.x0),Math.max(dy,-b.y0))}return c}); // onto a smaller page: kept inside
+  (objs[n]||(objs[n]=[])).push(...C);if(move)objs[cur]=list().filter(o=>!L.includes(o));sel=null;lastInk=null;commit();await goPage(n);
+  if(C.length===1){tool='sel';select(C[0])}tip((move?'移':'复制')+'到第 '+(n+1)+' 页了'+(pname(n)?'：'+pname(n):''))}
 /* ---------- pictures and pages ---------- */
 $('ins').onclick=()=>{
   dlg(`<h2>插入</h2><div class="menu"><button class="btn" data-k="cam">拍照</button><button class="btn" data-k="pic">图片<small>从相册或档案选，可以选几张</small></button><button class="btn" data-k="blank">空白页<small>加在第 ${cur+1} 页后面，大小一样</small></button>${pageN>1?`<button class="btn" data-k="rm" style="color:light-dark(#b3261e,#ef7d6c)">删除第 ${cur+1} 页</button>`:''}</div><div class="r"><button class="btn" id="sx">取消</button></div>`);
