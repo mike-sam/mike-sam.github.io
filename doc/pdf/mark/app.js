@@ -442,6 +442,16 @@ st.addEventListener('contextmenu',e=>e.preventDefault());
 st.addEventListener('wheel',e=>{e.preventDefault();if(!vp)return;const r=st.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
   if(e.ctrlKey||e.metaKey||(!e.shiftKey&&Math.abs(e.deltaY)>=50&&!e.deltaX)){const s=Math.max(.15,Math.min(12,V.s*Math.exp(-e.deltaY*(e.ctrlKey&&Math.abs(e.deltaY)<50?.01:.0016)))),k=s/V.s;V={s,x:x-(x-V.x)*k,y:y-(y-V.y)*k}}else{V.x-=e.deltaX||(e.shiftKey?e.deltaY:0);V.y-=e.shiftKey?0:e.deltaY}clampV();place()},{passive:false});
 
+/* Two fingers tapped = undo, three = redo. Only a real tap counts: down together, up again at once, hardly moved, no palm
+   (wide contact, or a pen just used). The tiny zoom it may have caused is put back. */
+{let q=null,penT=-1e9;const on=new Map();
+  st.addEventListener('pointerdown',e=>{if(e.target.closest('#nav'))return;const t=performance.now();if(e.pointerType==='pen'){penT=t;q=null;return}if(e.pointerType!=='touch'||view||SET.taps===false)return;
+    if(!on.size)q={t,n:0,ok:t-penT>900,V:{...V},fit:fitted};on.set(e.pointerId,[e.clientX,e.clientY]);if(!q)return;q.n++;if(t-q.t>220||q.n>3||e.width>70||e.height>70||penDown!==null)q.ok=false;
+    for(const p of on.values())if(Math.hypot(p[0]-e.clientX,p[1]-e.clientY)>420)q.ok=false});
+  st.addEventListener('pointermove',e=>{if(e.pointerType==='pen')penT=performance.now();const p=on.get(e.pointerId);if(p&&q&&Math.hypot(p[0]-e.clientX,p[1]-e.clientY)>12)q.ok=false});
+  const end=e=>{if(!on.delete(e.pointerId)||on.size)return;const Q=q;q=null;if(!Q||!Q.ok||Q.n<2||e.type==='pointercancel'||performance.now()-Q.t>420)return;
+    later=null;V=Q.V;fitted=Q.fit;place();const d=Q.n===2?-1:1;if(hp+d<0||hp+d>=hist.length)return tip(d<0?'没有可以撤销的了':'没有可以重做的了',1500);step(d);tip(d<0?'↶ 撤销':'↷ 重做',1200)};
+  st.addEventListener('pointerup',end);st.addEventListener('pointercancel',end)}
 const paintFill=rings=>add({t:'fill',rings:rings.map(r=>r.map(p=>p.map(r2))),col:SET.hi});
 // 填色, the paint bucket: the closed area round a point, with the user's own lines counting as edges too
 let bucketD={};
@@ -1198,7 +1208,7 @@ const helpOf=e=>{const b=e.target.closest&&e.target.closest('button');return b?{
   A.addEventListener('click',e=>{const {k}=helpOf(e);if(!k||HELP[k][2]||(k==='refb'&&!REF)||(k==='vc'&&!REF))return;const S=SET.seen=SET.seen||{};if(S[k])return;S[k]=(S[k]||0)+1;keep();say(k)})}
 $('info').onclick=()=>helpAll();
 function helpAll(){
-  dlg(`<h2>按钮说明</h2><div class="hl">${Object.entries(HELP).map(([k,h])=>{const b=$(k),g=b&&b.querySelector('svg');return `<div><i>${g?g.outerHTML:k==='q-more'?'⋯':k==='m-op'?'◐':k==='rs'?'⇄':k==='ri'?'–':k==='fit'?'%':''}</i><p><b>${h[0]}</b>${h[1]}</p></div>`}).join('')}</div><p class="note" style="margin:10px 0 0">平时长按这些按钮，也会出现说明。</p><div class="r"><button class="btn pri" id="sx">好</button></div>`);$('dlg').classList.add('wide');$('sx').onclick=()=>$('dlg').hidden=true}
+  dlg(`<h2>手势和按钮说明</h2><div class="hs"><div class="gs">${[['两指点一下','撤销'],['三指点一下','重做'],['双指张合 / 拖动','放大缩小、移动画面'],['长按特别的按钮','看它的说明'],['用触控笔时，单指','移动画面，不会误画'],['全屏里点两下','放大，再点两下还原'],['长按自选的颜色','把它拿掉']].map(x=>`<span>${x[0]}</span><b>${x[1]}</b>`).join('')}</div><label class="k" style="margin:8px 0 14px"><input type="checkbox" id="tp"${SET.taps===false?'':' checked'}><span>用两指 / 三指撤销和重做<small>容易误触的话可以关掉</small></span></label><div class="hl">${Object.entries(HELP).map(([k,h])=>{const b=$(k),g=b&&b.querySelector('svg');return `<div><i>${g?g.outerHTML:k==='q-more'?'⋯':k==='m-op'?'◐':k==='rs'?'⇄':k==='ri'?'–':k==='fit'?'%':''}</i><p><b>${h[0]}</b>${h[1]}</p></div>`}).join('')}</div></div><div class="r"><button class="btn pri" id="sx">好</button></div>`);$('dlg').classList.add('wide');$('sx').onclick=()=>$('dlg').hidden=true;$('tp').onchange=e=>{SET.taps=e.target.checked;keep()}}
 
 /* GitHub Pages lets the browser keep a page for 10 minutes: look past that for a newer version and offer it */
 const VER=+(((document.querySelector('script[src*="app.js"]')||{}).src||'').match(/v=(\d+)/)||[])[1]||0;$('ver').textContent='版本 '+VER;
