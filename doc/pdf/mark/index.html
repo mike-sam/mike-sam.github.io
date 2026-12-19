@@ -115,6 +115,7 @@ body.view #top,body.view #dock,body.view #mini,body.view #pop,body.view #nav,bod
 #pop.short{border-radius:16px}#pop.short #pan{padding:3px!important;overflow:visible}.qk{display:flex}.q{width:42px;height:38px;border:0;background:none;border-radius:12px;display:grid;place-items:center;padding:0}.q:active,.q[aria-pressed=true]{background:var(--bg)}.q svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.q i{width:22px;height:22px;border-radius:50%;border:2px solid rgba(160,160,160,.9)}.qd{color:light-dark(#b3261e,#ef7d6c)}#pop.short .r{margin:4px 3px 5px!important}#pop.short .pal{max-width:300px;flex-basis:260px}#pop.short .c{width:30px;height:30px}
 .hl{overflow:auto;display:grid;gap:4px 18px}@media (min-width:700px){.hl{grid-template-columns:1fr 1fr}}.hl div{display:flex;gap:12px;padding:8px 2px;border-bottom:1px solid var(--line)}.hl i{font-style:normal;flex:none;width:26px;text-align:center;color:var(--acc);font-size:18px}.hl svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.hl p{margin:0;font-size:14px;color:var(--mut)}.hl b{display:block;color:var(--ink);font-size:15px}
 @media (max-width:420px){#nav{gap:3px;right:6px}#nav button{padding:0 7px;min-width:33px;font-size:13px}#nav #lay svg{margin-right:3px}#nav #fit{min-width:50px!important}}
+#tip.long{display:flex;gap:10px;align-items:center;text-align:left;padding:8px 6px 8px 14px;pointer-events:auto;cursor:pointer}#tip.long[hidden]{display:none}#tip button{flex:none;width:34px;height:34px;border:0;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;font-size:14px;padding:0}
 #ro{position:absolute;left:8px;bottom:8px;background:rgba(30,27,24,.75);color:#fff;font-size:12px;padding:2px 9px;border-radius:999px;pointer-events:none}body.split #ro{display:none}
 #rz{position:absolute;right:0;bottom:0;width:34px;height:34px;touch-action:none;cursor:nwse-resize;background:linear-gradient(135deg,transparent 55%,var(--acc) 56%);border-radius:0 0 13px 0;opacity:.85}
 body.split #ref{z-index:6;border-radius:0;border:0;flex-direction:column-reverse;background:#1e1b18;color:#fff}body.split #rz,body.split #vs{display:none}body.split #rh{justify-content:center;cursor:default}body.split #rh #rl{margin-left:0}body.split #rs{display:none}
@@ -187,6 +188,6 @@ body.split-v #stage{left:0;right:0;top:var(--tb);bottom:calc(var(--hh) + var(--b
 <button id="upd" hidden></button>
 
 <script src="detect.js?v=3"></script>
-<script src="app.js?v=29"></script>
+<script src="app.js?v=30"></script>
 </body>
 </html>

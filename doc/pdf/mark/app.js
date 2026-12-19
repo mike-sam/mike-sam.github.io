@@ -262,7 +262,10 @@ function add(o,copy){if(!copy&&o.op===undefined&&dop(o.t)<1)o.op=dop(o.t);o.id=n
 function remove(o){objs[cur]=list().filter(x=>x!==o);if(sel===o.id)sel=null}
 let full=false,qcol=false,autoFold=false; // beside a mark: all its options or only the short strip; its colour row; palette opened just for this mark
 function select(o,seg){if(!o||o.id!==sel)full=qcol=false;if(!o&&autoFold){autoFold=false;setTimeout(()=>{if(!selO())fold(true)})}sel=o?o.id:null;segI=Math.max(0,seg||0);drawSel();panel()}
-let tipT;function tip(s,ms=2800){$('tip').textContent=s;$('tip').hidden=!s;clearTimeout(tipT);if(s&&ms)tipT=setTimeout(()=>$('tip').hidden=true,ms)}
+let tipT;function tip(s,ms=2800){ // the ones that stay long can be closed: a tap anywhere on them
+  const t=$('tip'),long=ms>=4000;t.textContent=s;t.hidden=!s;t.classList.toggle('long',long);if(long){const b=document.createElement('button');b.textContent='✕';b.setAttribute('aria-label','关掉提示');t.append(b)}
+  clearTimeout(tipT);if(s&&ms)tipT=setTimeout(()=>t.hidden=true,ms)}
+$('tip').onclick=()=>{clearTimeout(tipT);$('tip').hidden=true};
 
 /* ---------- snapping ---------- */
 function ortho(a,b,deg=10){const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.tan(deg*Math.PI/180);return Math.abs(dy)<=Math.abs(dx)*t?'h':Math.abs(dx)<=Math.abs(dy)*t?'v':''}
