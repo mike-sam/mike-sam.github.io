@@ -912,13 +912,16 @@ async function pageImage(n){ // page n with its marks, as one picture
   return {L,c:q,w:w.width,h:w.height}}
 function refToggle(){if(REF)return refClose();if(pageN<2)return tip('只有一页，没有别的页可以参照');REF={n:cur?cur-1:1,v:{s:1,x:0,y:0},fit:1,fitted:true,job:0,sync:false};$('ref').hidden=false;refMode();refShow(REF.n)}
 function refClose(){if(!REF)return;REF=null;$('ref').hidden=$('rm').hidden=true;$('rb').replaceChildren();refMode()}
+// split left | right or above | below: chosen for each way of holding the screen, else along its long side
+const tall=()=>innerHeight>innerWidth,sideBySide=()=>(SET.split||{})[tall()?'p':'l']??!tall();
 function refMode(){ // window or half a screen
-  document.body.classList.toggle('split',!!REF&&view);$('vc').setAttribute('aria-pressed',!!REF);$('refb').classList.toggle('on',!!REF);if(!REF){if(vp&&view)setTimeout(()=>view&&fit(),60);return}
+  {const on=!!REF&&view,h=sideBySide(),c=document.body.classList;c.toggle('split',on);c.toggle('split-h',on&&h);c.toggle('split-v',on&&!h);
+    $('rd').innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="${h?'M3 12h18':'M12 4v16'}"/></svg>`;$('rd').title=$('rd').ariaLabel=h?'改成上下分屏':'改成左右分屏'}$('vc').setAttribute('aria-pressed',!!REF);$('refb').classList.toggle('on',!!REF);if(!REF){if(vp&&view)setTimeout(()=>view&&fit(),60);return}
   $('ref').hidden=!!REF.min&&!view;$('rm').hidden=!REF.min||view;if(!$('rm').hidden)return refChip();
   const e=$('ref').style;if(view)e.left=e.top=e.width=e.height='';else{const a=$('app'),W=a.clientWidth,H=a.clientHeight,f=SET.ref||(floats()?{x:.01,y:.14,w:.34,h:.6}:{x:.02,y:.14,w:.7,h:.42}),w=Math.max(170,Math.min(W-16,f.w*W)),h=Math.max(170,Math.min(H-70,f.h*H));e.width=w+'px';e.height=h+'px';e.left=Math.max(4,Math.min(W-w-4,f.x*W))+'px';e.top=Math.max(56,Math.min(H-60,f.y*H))+'px'}
   setTimeout(()=>{if(!REF)return;refFit();if(view)fit()},60)}
 async function refShow(n){
-  if(!REF)return;const R=REF,job=++R.job;R.n=Math.max(0,Math.min(pageN-1,n));$('rt').innerHTML=R.n+1+' '+esc(pname(R.n));$('rp').disabled=!R.n;$('rn').disabled=R.n>=pageN-1;
+  if(!REF)return;const R=REF,job=++R.job;R.n=Math.max(0,Math.min(pageN-1,n));$('rt').innerHTML=R.n+1+`<span> ${esc(pname(R.n))}</span>`;$('rp').disabled=!R.n;$('rn').disabled=R.n>=pageN-1;
   const i=await pageImage(R.n).catch(()=>null);if(!i||REF!==R||R.job!==job)return;const same=R.img&&R.img.w===i.w&&R.shown===R.n;R.img=i;R.shown=R.n;if(R.min&&!view)refChip();if(same)refPlace();else refFit()}
 // made small: a thumbnail at the side, out of the way of the drawing; a tap brings the window back as it was
 function refChip(){
@@ -958,7 +961,7 @@ let syncing=false;function refSync(main){ // same zoom and same spot in both, me
   for(const id of ['rh','rz']){const h=$(id);let q=null;h.addEventListener('pointerdown',e=>{if(view||e.target.closest('button'))return;e.preventDefault();const r=$('ref').getBoundingClientRect(),a=$('app').getBoundingClientRect();try{h.setPointerCapture(e.pointerId)}catch(_){}q={x:e.clientX,y:e.clientY,l:r.left-a.left,t:r.top-a.top,w:r.width,h:r.height,W:a.width,H:a.height}});
     h.addEventListener('pointermove',e=>{if(!q)return;const dx=e.clientX-q.x,dy=e.clientY-q.y,E=$('ref').style;if(id==='rh'){E.left=Math.max(4,Math.min(q.W-q.w-4,q.l+dx))+'px';E.top=Math.max(56,Math.min(q.H-60,q.t+dy))+'px'}else{E.width=Math.max(170,Math.min(q.W-q.l-4,q.w+dx))+'px';E.height=Math.max(170,Math.min(q.H-q.t-4,q.h+dy))+'px';if(REF&&REF.fitted)refFit()}});
     const done=()=>{if(!q)return;const r=$('ref').getBoundingClientRect(),a=$('app').getBoundingClientRect();q=null;SET.ref={x:(r.left-a.left)/a.width,y:(r.top-a.top)/a.height,w:r.width/a.width,h:r.height/a.height};keep()};h.addEventListener('pointerup',done);h.addEventListener('pointercancel',done)}}
-$('refb').onclick=$('vc').onclick=refToggle;$('rx').onclick=refClose;$('ri').onclick=()=>refMin(true);$('rp').onclick=()=>refShow(REF.n-1);$('rn').onclick=()=>refShow(REF.n+1);$('rt').onclick=()=>pickPage(n=>refShow(n));
+$('refb').onclick=$('vc').onclick=refToggle;$('rx').onclick=refClose;$('ri').onclick=()=>refMin(true);$('rd').onclick=()=>{(SET.split=SET.split||{})[tall()?'p':'l']=!sideBySide();keep();refMode()};$('rp').onclick=()=>refShow(REF.n-1);$('rn').onclick=()=>refShow(REF.n+1);$('rt').onclick=()=>pickPage(n=>refShow(n));
 $('rs').onclick=()=>{const a=REF.n,b=cur;if(a===b)return;goPage(a);refShow(b)};$('rl').onclick=()=>{REF.sync=!REF.sync;$('rl').setAttribute('aria-pressed',REF.sync);if(REF.sync)refSync(true)};
 addEventListener('resize',()=>{if(REF)setTimeout(refMode,200)});
 /* ---------- colour wheel ---------- */
