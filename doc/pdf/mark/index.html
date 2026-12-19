@@ -116,9 +116,9 @@ body.view #top,body.view #dock,body.view #mini,body.view #pop,body.view #nav,bod
 .hl{overflow:auto;display:grid;gap:4px 18px}@media (min-width:700px){.hl{grid-template-columns:1fr 1fr}}.hl div{display:flex;gap:12px;padding:8px 2px;border-bottom:1px solid var(--line)}.hl i{font-style:normal;flex:none;width:26px;text-align:center;color:var(--acc);font-size:18px}.hl svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.hl p{margin:0;font-size:14px;color:var(--mut)}.hl b{display:block;color:var(--ink);font-size:15px}
 @media (max-width:420px){#nav{gap:3px;right:6px}#nav button{padding:0 7px;min-width:33px;font-size:13px}#nav #lay svg{margin-right:3px}#nav #fit{min-width:50px!important}}
 #tip.long{display:flex;gap:10px;align-items:center;text-align:left;padding:8px 6px 8px 14px;pointer-events:auto;cursor:pointer}#tip.long[hidden]{display:none}#tip button{flex:none;width:34px;height:34px;border:0;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;font-size:14px;padding:0}
-#ref{container-type:inline-size} /* a narrow window keeps every button: – and ✕ stay in the first row, the others go to a second */
+#ref{container-type:inline-size} /* always one row with – and ✕ at its right end: when narrow the name goes first, then 同步, then 对调 */
 @container (max-width:268px){body:not(.split) #rh #rt span{display:none}}
-@container (max-width:246px){body:not(.split) #rh{flex-wrap:wrap}body:not(.split) #rl,body:not(.split) #rs{order:2;flex:1 1 40%!important}}
+@container (max-width:248px){body:not(.split) #rl{display:none}}@container (max-width:216px){body:not(.split) #rs{display:none}}
 #ro{position:absolute;left:8px;bottom:8px;background:rgba(30,27,24,.75);color:#fff;font-size:12px;padding:2px 9px;border-radius:999px;pointer-events:none}body.split #ro{display:none}
 #rz{position:absolute;right:0;bottom:0;width:34px;height:34px;touch-action:none;cursor:nwse-resize;background:linear-gradient(135deg,transparent 55%,var(--acc) 56%);border-radius:0 0 13px 0;opacity:.85}
 body.split #ref{z-index:6;border-radius:0;border:0;flex-direction:column-reverse;background:#1e1b18;color:#fff}body.split #rz,body.split #vs{display:none}body.split #rh{justify-content:center;cursor:default}body.split #rs{display:none}
@@ -191,6 +191,6 @@ body.split-v #stage{left:0;right:0;top:var(--tb);bottom:calc(var(--hh) + var(--b
 <button id="upd" hidden></button>
 
 <script src="detect.js?v=3"></script>
-<script src="app.js?v=32"></script>
+<script src="app.js?v=33"></script>
 </body>
 </html>
