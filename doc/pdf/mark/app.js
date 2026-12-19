@@ -144,8 +144,9 @@ function drawSel(){
   $('sh').innerHTML=h;
 }
 function place(){const p=$('pg');p.style.width=vp.width*V.s+'px';p.style.height=vp.height*V.s+'px';p.style.transform=`translate(${V.x}px,${V.y}px)`;drawSel();clearTimeout(place.t);place.t=setTimeout(paint,220)}
-function clampV(){const r=$('stage').getBoundingClientRect(),w=vp.width*V.s,h=vp.height*V.s,m=60;V.x=Math.min(r.width-m,Math.max(m-w,V.x));V.y=Math.min(r.height-m,Math.max(m-h,V.y))}
-function fit(){const r=$('stage').getBoundingClientRect();V.s=Math.max(.15,Math.min((r.width-16)/vp.width,(r.height-16)/vp.height));V.x=(r.width-vp.width*V.s)/2;V.y=(r.height-vp.height*V.s)/2;place()}
+function clampV(){fitted=false;const r=$('stage').getBoundingClientRect(),w=vp.width*V.s,h=vp.height*V.s,m=60;V.x=Math.min(r.width-m,Math.max(m-w,V.x));V.y=Math.min(r.height-m,Math.max(m-h,V.y))}
+let fitted=false;
+function fit(){fitted=true;const r=$('stage').getBoundingClientRect();V.s=Math.max(.15,Math.min((r.width-16)/vp.width,(r.height-16)/vp.height));V.x=(r.width-vp.width*V.s)/2;V.y=(r.height-vp.height*V.s)/2;place()}
 let pjob=0,painted=0;
 async function render(n,scale){const p=await doc.getPage(n+1),v=p.getViewport({scale}),c=document.createElement('canvas');c.width=Math.round(v.width);c.height=Math.round(v.height);const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await p.render({canvasContext:x,viewport:v,intent:'print'}).promise;return c}
 async function paint(){
@@ -415,7 +416,7 @@ function panel(){
   else if(o.t==='text')h=`<div class="r"><textarea id="tx" rows="2" placeholder="打字…">${esc(o.s)}</textarea></div>`+recents()+R('<span class="l">字</span>',pal('pen',o.col))+R('<span class="l">底</span>',pal('hi',o.bg,1))+R(sizer(o),edit());
   else if(o.t==='leg')h=`<div class="r" style="flex-wrap:nowrap"><textarea id="lx" rows="3" aria-label="部件" placeholder="部件">${esc(o.left)}</textarea><textarea id="tx" rows="3" aria-label="板材" placeholder="板材编号">${esc(o.s)}</textarea></div>`+recents()+R('<span class="l">底色</span>',pal('hi',o.bg))+R(sizer(o),edit());
   else h=R(pal('pen',o.col))+R(o.t==='door'?B('turn','换方向'):'',B('w-','细'),B('w+','粗'),edit());
-  $('pan').innerHTML=h;sum();
+  $('pan').innerHTML=h;sum();sizeSoon(); // the box being typed in may just have gone, without a focusout
 }
 const recents=()=>SET.recent.length?`<div class="seg" style="align-items:center">${SET.recent.map((s,i)=>`<button class="b" style="color:inherit;background:var(--bg);border:1px solid var(--line);font-size:14px;flex:none" data-a="rec" data-i="${i}">${esc(s.replace(/\n/g,' '))}</button>`).join('')}</div>`:'';
 // total so far, and an estimate for the empty ones from the proportions on the drawing (grey, never saved)
@@ -493,9 +494,20 @@ addEventListener('keydown',e=>{
   else if(k==='pagedown')goPage(cur+1);else if(k==='pageup')goPage(cur-1);
   else if(o&&k.startsWith('arrow')){e.preventDefault();const d=e.shiftKey?5:.5;shift(o,k==='arrowleft'?-d:k==='arrowright'?d:0,k==='arrowup'?-d:k==='arrowdown'?d:0);commit()}
 });
-// keep the panel above the phone keyboard
-const vv=window.visualViewport;if(vv){const f=()=>{const a=$('app');if(vv.scale>1.01)return;a.style.height=vv.height+'px';a.style.top=vv.offsetTop+'px'};vv.addEventListener('resize',f);vv.addEventListener('scroll',f)}
-let rw=innerWidth;addEventListener('resize',()=>{if(vp&&innerWidth!==rw){rw=innerWidth;setTimeout(()=>vp&&fit(),150)}});
+// The app fills the window (CSS: fixed, inset 0). Only while something is being typed is it shortened to stay above the
+// keyboard: iPadOS can keep reporting the short height after the keyboard is gone, which left half the screen empty.
+const typing=()=>{const a=document.activeElement;return !!a&&(a.tagName==='TEXTAREA'||(a.tagName==='INPUT'&&a.type==='text'))};
+function size(){
+  const a=$('app'),v=window.visualViewport,kb=v&&typing()&&v.scale<1.01&&innerHeight-v.height>100;
+  a.style.height=kb?v.height+'px':'';a.style.bottom=kb?'auto':'';a.style.top=kb?v.offsetTop+'px':'';
+  if(!kb&&!typing()&&(scrollY||(v&&v.offsetTop)))scrollTo(0,0);
+}
+const sizeSoon=()=>{size();setTimeout(size,120);setTimeout(size,500)};
+if(window.visualViewport){visualViewport.addEventListener('resize',size);visualViewport.addEventListener('scroll',size)}
+for(const t of ['resize','orientationchange','pageshow'])addEventListener(t,sizeSoon);
+for(const t of ['focusin','focusout'])document.addEventListener(t,sizeSoon);
+// a page shown whole stays whole when the space changes (turning the tablet, split view)
+let box=[0,0];new ResizeObserver(()=>{const r=st.getBoundingClientRect();if(!r.width||typing())return;const was=box;box=[r.width,r.height];if(vp&&was[0]&&(Math.abs(r.width-was[0])>30||(fitted&&Math.abs(r.height-was[1])>120)))fit()}).observe(st);
 
 /* ---------- PDF: marks in, marks out ---------- */
 const hex=c=>[1,3,5].map(i=>(parseInt(c.substr(i,2),16)/255).toFixed(3)).join(' ');
