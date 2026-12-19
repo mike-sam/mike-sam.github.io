@@ -155,6 +155,7 @@ function undoBtns(){
 }
 function drawSel(){
   if(LP){$('sh').innerHTML=LP.frame();return}
+  if(pend){$('sh').innerHTML=`<path d="${dstr(pend,1)}" fill="#e0241b" fill-opacity=".22" stroke="#e0241b" stroke-width="${2/V.s}" stroke-dasharray="${6/V.s} ${4/V.s}"/>`;return ask()}$('ask').hidden=true;
   let h='';const o=selO(),k=1/V.s;
   if(o){const b=bbox(o),m=4*k;h+=`<rect x="${b.x0-m}" y="${b.y0-m}" width="${b.x1-b.x0+2*m}" height="${b.y1-b.y0+2*m}" fill="none" stroke="#1769e0" stroke-width="${1.3*k}" stroke-dasharray="${5*k} ${4*k}"/>`;
     if(o.t==='dim'){const g=dimGeo(o),a=g.at(g.T[segI]??0),e=g.at(g.T[segI+1]??1);h+=`<path d="${dstr([a,e])}" stroke="#1769e0" stroke-width="${5*k}" opacity=".45"/>`}
@@ -181,7 +182,7 @@ async function paint(){
   painted=want;const t=$('cv');t.width=c.width;t.height=c.height;t.getContext('2d').drawImage(c,0,0);
 }
 async function goPage(n){
-  cur=Math.max(0,Math.min(pageN-1,n));sel=null;det=base=null;painted=0;pjob++;lastInk=null;const my=cur,d=doc;
+  cur=Math.max(0,Math.min(pageN-1,n));sel=null;pend=null;det=base=null;painted=0;pjob++;lastInk=null;const my=cur,d=doc;
   const v=(await doc.getPage(cur+1)).getViewport({scale:1});if(cur!==my||doc!==d)return;vp=v;
   for(const s of ['sp','sf','si','sh'])$(s).setAttribute('viewBox',`0 0 ${vp.width} ${vp.height}`);
   here();$('pno').textContent=cur+1+' / '+pageN;$('prev').disabled=!cur;$('next').disabled=cur>=pageN-1;
@@ -229,7 +230,7 @@ function loupe(q,e){
 }
 /* ---------- history ---------- */
 function commit(light){const s=JSON.stringify(objs);if(s===hist[hp])return;hist=hist.slice(0,hp+1);hist.push(s);if(hist.length>80)hist.shift();hp=hist.length-1;if(light)undoBtns();else draw();autosave()}
-function step(d){if(hp+d<0||hp+d>=hist.length)return;hp+=d;objs=JSON.parse(hist[hp]);lastInk=null;if(!selO())sel=null;segI=0;draw();panel();if(LP)LP.show();autosave()}
+function step(d){if(hp+d<0||hp+d>=hist.length)return;pend=null;hp+=d;objs=JSON.parse(hist[hp]);lastInk=null;if(!selO())sel=null;segI=0;draw();panel();if(LP)LP.show();autosave()}
 function add(o){o.id=nid();list().push(o);return o}
 function remove(o){objs[cur]=list().filter(x=>x!==o);if(sel===o.id)sel=null}
 function select(o,seg){sel=o?o.id:null;segI=Math.max(0,seg||0);drawSel();panel()}
@@ -299,7 +300,7 @@ function liveClear(){
 }
 function liveStart(p){
   liveClear();const ink=tool==='ink',rb=tool==='rub';
-  lx.strokeStyle=ink?pen():rb?'#8a8580':SET.hi;lx.lineWidth=ink?SET.inkW:rb?SET.rubW:SET.hiW;liveC.style.opacity=ink?1:.55;liveTo(p,p);
+  lx.strokeStyle=ink?pen():rb?'#8a8580':SET.hi;lx.lineWidth=ink?SET.inkW:rb?SET.rubW:SET.hiW;liveC.style.opacity=ink?1:.55;if(rb&&SET.rubMode==='lasso'){lx.strokeStyle='#e0241b';lx.lineWidth=2.5/V.s;liveC.style.opacity=1}liveTo(p,p);
 }
 // one picture of a drag: the mark being moved (its own drawing is hidden meanwhile) or the shape being drawn
 function liveFrame(){
@@ -330,7 +331,7 @@ st.addEventListener('pointerdown',e=>{
   const p=pt(e),sr=st.getBoundingClientRect();g={p,c:[e.clientX,e.clientY],mv:false,pen:[p],r:[sr.left,sr.top,sr.width]};
   if(e.button===1||e.button===2||((tool==='ink'||tool==='rub'||brushing())&&penSeen&&e.pointerType==='touch')){g.pan={...V};return}
   if(LP){g.pan={...V};g.lp=true;return}
-  if(tool==='ink'||tool==='rub'||brushing()){g.live=true;if(sel)select(null);liveStart(p);return}
+  if(tool==='ink'||(tool==='rub'&&SET.rubMode!=='box')||brushing()){g.live=true;$('ask').hidden=true;if(sel)select(null);liveStart(p);return}
   const o=selO();
   if(o){const R=(PHONE?20:9)/V.s;let b=null,bd=R,bi=0;handles(o).forEach((h,i)=>{const d=Math.hypot(h[0]-p[0],h[1]-p[1]);if(d<bd){bd=d;b=h;bi=i}});
     if(b){const s=cp(o);g.h=b[2];g.ci=b[3];g.s=s;g.o=o;g.undo=()=>Object.assign(o,s);g.hi=bi;g.off=[b[0]-p[0],b[1]-p[1]];loupe(b,e);return}} // the point keeps its distance from the finger
@@ -362,13 +363,14 @@ function pinchTo(){
 function moveTo(e){
   if(!g)return;
   if(g.pan){V.x=g.pan.x+e.clientX-g.c[0];V.y=g.pan.y+e.clientY-g.c[1];clampV();place();return}
-  const p=[(e.clientX-g.r[0]-V.x)/V.s,(e.clientY-g.r[1]-V.y)/V.s];$('pop').hidden=true;
+  const p=[(e.clientX-g.r[0]-V.x)/V.s,(e.clientY-g.r[1]-V.y)/V.s];$('pop').hidden=$('ask').hidden=true;
   if(g.h){g.h([p[0]+g.off[0],p[1]+g.off[1]],g.s);liveFrame();loupe(handles(g.o)[g.hi],e);return}
   if(g.move){const i=list().indexOf(g.o),o=cp(g.s);let dx=p[0]-g.p[0],dy=p[1]-g.p[1];
     if(o.t==='dim'){const n=dimGeo(o).n,d=dx*n[0]+dy*n[1],al=Math.hypot(dx-n[0]*d,dy-n[1]*d);if(al<12/V.s||al<Math.abs(d)*.35){dx=n[0]*d;dy=n[1]*d}} // keep facing what it measures
     shift(o,dx,dy);list()[i]=o;g.o=o;liveFrame();return}
   g.q=p;let at=null;
-  if(tool==='fill'&&SET.fillMode==='pour'){}
+  if(tool==='rub')g.box=[g.p,p,'#e0241b'];
+  else if(tool==='fill'&&SET.fillMode==='pour'){}
   else if(tool==='fill'||tool==='door')g.box=[g.p,p,tool==='fill'?SET.hi:'#1769e0'];
   else if(tool==='dim'){at=SET.dimMode==='one'?snapEnd(g.p,p):p;g.pre=[g.p,at];g.box=SET.dimMode==='chain'&&!ortho(g.p,p,12)?[g.p,p]:null}
   else if(tool==='zoom')g.zo=newZoom(g.p,p);
@@ -432,17 +434,30 @@ function brush(G){ // the highlighter pen; a stroke meant to be level comes out 
   let p=G.pen;const a=p[0],b=p[p.length-1],d=ortho(a,b,10),i=d==='h'?1:0;if(d&&Math.hypot(b[0]-a[0],b[1]-a[1])>15&&p.every(q=>sd(q,a,b)<4)){const m=p.reduce((t,q)=>t+q[i],0)/p.length;p=[[...a],[...b]];p[0][i]=p[1][i]=m}
   const R=redo(null,p,SET.hiW,'source-over');if(R.length)add({t:'fill',rings:R,col:SET.hi});commit();drawSel();
 }
+let pend=null; // an area marked for rubbing, waiting for 擦掉
+function unpend(){if(pend){pend=null;drawSel()}}
+function ask(){ // the two buttons beside it
+  const e=$('ask');e.hidden=!pend||!vp||!!pinch||!!(g&&g.mv);if(e.hidden)return;const a=$('app').getBoundingClientRect(),r=st.getBoundingClientRect(),X=pend.map(q=>q[0]*V.s+V.x+r.left-a.left),Y=pend.map(q=>q[1]*V.s+V.y+r.top-a.top),w=e.offsetWidth,h=e.offsetHeight,t=Math.min(...Y),b=Math.max(...Y),lo=$('top').offsetHeight+52,d=$('dock').hidden?null:$('dock').getBoundingClientRect(),hi=(d&&!$('dock').classList.contains('up')?d.top-a.top:a.height)-h-8;
+  e.style.left=Math.max(8,Math.min(a.width-w-8,(Math.min(...X)+Math.max(...X))/2-w/2))+'px';e.style.top=Math.max(lo,Math.min(hi,b+14<=hi?b+14:t-h-14))+'px'}
 function rub(G){
+  if(pend&&!G.mv&&!G.sure)return unpend();
   if(!G.mv){const h=hit(G.p,true);if(h&&h.o.t!=='ink'){remove(h.o);commit();panel();return tip('删掉了（可以撤销）')}}
-  const p=G.pen,R=SET.rubW/2,near=q=>{for(let i=0;i<p.length;i++)if(sd(q,p[Math.max(0,i-1)],p[i])<R)return true;return false},rx=p.map(q=>q[0]),ry=p.map(q=>q[1]),X0=Math.min(...rx)-R,X1=Math.max(...rx)+R,Y0=Math.min(...ry)-R,Y1=Math.max(...ry)+R;let n=0;
+  const how=SET.rubMode||'pen';let poly=null;
+  if(how==='box'){if(!G.mv||!G.q)return;const a=G.p,b=G.q;poly=[a,[b[0],a[1]],b,[a[0],b[1]]]}else if(how==='lasso'){poly=G.pen;if(poly.length<4)return}
+  const p=poly||G.pen,R=poly?4:SET.rubW/2,near=poly?q=>inRings([poly],...q):q=>{for(let i=0;i<p.length;i++)if(sd(q,p[Math.max(0,i-1)],p[i])<R)return true;return false},rx=p.map(q=>q[0]),ry=p.map(q=>q[1]),X0=Math.min(...rx)-R,X1=Math.max(...rx)+R,Y0=Math.min(...ry)-R,Y1=Math.max(...ry)+R;let n=0,gone=0;
+  if(poly&&areaR([poly])<4)return;
+  if(poly&&SET.rubAsk!==false&&!G.sure){pend=poly;return drawSel()}
+  pend=null;
   for(const o of live()){
-    if(o.t!=='fill'&&o.t!=='ink')continue;const b=bbox(o);if(b.x1<X0||b.x0>X1||b.y1<Y0||b.y0>Y1)continue;
-    if(o.t==='fill'){const r=redo(o.rings,p,SET.rubW,'destination-out');n++;if(r.length)o.rings=r;else remove(o)}
+    const b=bbox(o);if(o.t!=='fill'&&o.t!=='ink'){ // the rest can't be cut: it goes when it lies in the area
+      if(poly&&[[b.x0,b.y0],[b.x1,b.y0],[b.x1,b.y1],[b.x0,b.y1],[(b.x0+b.x1)/2,(b.y0+b.y1)/2]].filter(near).length>=4){remove(o);gone++}continue}
+    if(b.x1<X0||b.x0>X1||b.y1<Y0||b.y0>Y1)continue;
+    if(o.t==='fill'){const r=poly?cutOut(o.rings,[poly]):redo(o.rings,p,SET.rubW,'destination-out');n++;if(r.length)o.rings=r;else remove(o)}
     else{const out=[],cs=[];for(let si=0;si<o.strokes.length;si++){const s=o.strokes[si],put=q=>{out.push(q);if(o.cs)cs.push(o.cs[si])}; // cut the handwriting where the rubber passed
         const f=[s[0]];for(let i=1;i<s.length;i++){const k=Math.ceil(Math.hypot(s[i][0]-s[i-1][0],s[i][1]-s[i-1][1])/(R/2));for(let j=1;j<=k;j++)f.push([r2(s[i-1][0]+(s[i][0]-s[i-1][0])*j/k),r2(s[i-1][1]+(s[i][1]-s[i-1][1])*j/k)])}
         if(!f.some(near)){put(s);continue}n++;let c=[];for(const q of f){if(near(q)){if(c.length>1)put(c);c=[]}else c.push(q)}if(c.length>1)put(c)}
       if(out.length){o.strokes=out;if(o.cs)o.cs=cs}else remove(o)}}
-  sel=null;commit();draw();
+  sel=null;commit();draw();if(poly)tip(n||gone?'擦掉了（可以撤销）':'这一块没有可以擦的标注');
 }
 function inked(G){ // strokes written close together and soon after each other become one mark
   const o=[G.pen[0]];for(const p of G.pen)if(Math.hypot(p[0]-o[o.length-1][0],p[1]-o[o.length-1][1])>.8/V.s)o.push(p);if(o.length<2)o.push([o[0][0]+.1,o[0][1]]);
@@ -533,7 +548,7 @@ function panel(){
     if(tool==='door')h=R(pal('pen',pen()))+'<div class="l">点一扇门画开门线，再点换方向（左→右→上→下→取消）；拉框选几扇，自动两扇一对</div>';
     if(tool==='ink')h=R(pal('pen',pen()),B('i-','细'),B('i+','粗'),`<span class="l">${SET.inkW}</span>`,lev())+'<div class="l">直接在图上写。双指移动和放大；用触控笔时，单指就能移动画面</div>';
     if(tool==='zoom')h=R(...[2,3,4,6].map(k=>B('k-'+k,k+'×',SET.zk===k)),pal('pen',pen()))+'<div class="l">按住要放大的地方，拖到空白处放手；或点一下自动放旁边</div>';
-    if(tool==='rub')h=R('<span class="l">大小</span>',wid('r',SET.rubW))+'<div class="l">划过去擦掉涂色和手写；点一下尺寸、文字或开门线，删掉那一个</div>';
+    if(tool==='rub'){const m=SET.rubMode||'pen';h=R(B('r-pen','涂擦',m==='pen'),B('r-box','拉框',m==='box'),B('r-lasso','圈选',m==='lasso'),m==='pen'?'<span class="l">大小</span>'+wid('r',SET.rubW):B('ask','先确认',SET.rubAsk!==false))+`<div class="l">${{pen:'来回涂，擦掉碰到的涂色和手写',box:'拉一个框，擦掉框里的',lasso:'随手圈一块，擦掉圈里的'}[m]}${m==='pen'?'':'；尺寸、文字这类整个在里面才会删'}。点一下也能删掉一个标注</div>`}
     if(tool==='text')h=R(pal('pen',pen()))+'<div class="l">点图上的位置，然后打字</div>';
     if(tool==='leg')h=R('<span class="l">底色</span>',pal('hi',SET.hi))+'<div class="l">点空白处，加一个「部件 → 板材编号」图例</div>';
     if(tool==='line')h=R(...[['plain','直线'],['a1','箭头 →'],['a2','双箭头 ↔']].map(([k,t])=>B('l-'+k,t,SET.lineSt===k)),lev())+R(pal('pen',pen()))+'<div class="l">可以连续画很多条；接近横或竖就自动变成全直，两头贴到图上的线。点一条线，就能拖两端</div>';
@@ -564,7 +579,7 @@ P.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;if(b.dataset.c)return setCol(b.dataset.c,b.dataset.v);
   if(b.dataset.any){const k=b.dataset.any;return colorPick(b.dataset.v,c=>{SET[k==='hi'?'anyHi':'anyPen']=c;setCol(k,c)})}
   const a=b.dataset.a,o=selO(),i=+b.dataset.i;if(!a)return;
-  if(a.startsWith('f-'))SET.fillMode=a.slice(2);else if(a.startsWith('d-')&&a!=='del')SET.dimMode=a.slice(2);else if(a.startsWith('l-'))SET.lineSt=a.slice(2);
+  if(a.startsWith('f-'))SET.fillMode=a.slice(2);else if(a.startsWith('r-')){SET.rubMode=a.slice(2);unpend()}else if(a==='ask'){SET.rubAsk=SET.rubAsk===false;unpend()}else if(a.startsWith('d-')&&a!=='del')SET.dimMode=a.slice(2);else if(a.startsWith('l-'))SET.lineSt=a.slice(2);
   else if(/^[hr]w[-+]$/.test(a)){const k=a[0]==='h'?'hiW':'rubW';SET[k]=Math.max(2,Math.min(60,SET[k]+(a[2]==='+'?1:-1)*(SET[k]>=12?4:2)))}
   else if(a==='level')SET.level=SET.level===false;
   else if(a.startsWith('k-')){SET.zk=+a.slice(2);if(o){o.k=SET.zk;commit()}}
@@ -609,7 +624,7 @@ P.addEventListener('change',e=>{const t=e.target;if(t.id==='tx'&&t.value.trim())
 P.addEventListener('focusin',e=>{if(e.target.dataset.i&&e.target.tagName==='INPUT'){segI=+e.target.dataset.i;drawSel()}});
 P.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.i){e.preventDefault();const o=selO();if(segI<o.vals.length-1)foc(segI+1);else e.target.blur()}if(e.key==='Escape')e.target.blur()});
 $('bar').innerHTML='<button class="u" data-u="-1" aria-label="撤销">↶</button><button class="u" data-u="1" aria-label="重做">↷</button>'+TOOLS.map(([k,t,s])=>`<button data-t="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${s}</svg>${t}</button>`).join('');
-$('bar').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.u)return step(+b.dataset.u);if(b&&LP)LP.close();if(b){tool=b.dataset.t;sel=null;{const k=layOf(tool),n=(LAY.find(l=>l[0]===k)||[])[1];if(n&&(lay.hide[k]||lay.lock[k])){delete lay.hide[k];delete lay.lock[k];layBtn();tip('「'+n+'」图层已打开')}}lastInk=null;tidy();draw();panel()}};
+$('bar').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.u)return step(+b.dataset.u);if(b&&LP)LP.close();if(b){pend=null;tool=b.dataset.t;sel=null;{const k=layOf(tool),n=(LAY.find(l=>l[0]===k)||[])[1];if(n&&(lay.hide[k]||lay.lock[k])){delete lay.hide[k];delete lay.lock[k];layBtn();tip('「'+n+'」图层已打开')}}lastInk=null;tidy();draw();panel()}};
 function tidy(){objs=objs.map(L=>(L||[]).filter(o=>!(o.t==='text'&&!o.s.trim())))} // text boxes left empty
 
 /* ---------- the palette: moved by its grip, folded into a round button in a corner ---------- */
@@ -624,6 +639,7 @@ function dock(){
 }
 // the chosen mark's options sit beside it: above if there is room, else below, right, left; away while it is being moved
 function pop(){
+  if(pend)ask();
   const e=$('pop'),o=vp&&selO(),on=o&&$('pan').parentNode===e&&!(g&&g.mv)&&!pinch;e.hidden=!on;if(!on)return;
   const a=$('app').getBoundingClientRect(),r=st.getBoundingClientRect(),A=area(),b=bbox(o),X=r.left-a.left+V.x,Y=r.top-a.top+V.y,w=e.offsetWidth,h=e.offsetHeight,G=PHONE?20:14,M=8,top=$('top').offsetHeight+M;
   const lim=(v,lo,hi)=>Math.max(lo,Math.min(Math.max(lo,hi),v)),R={l:X+b.x0*V.s,r:X+b.x1*V.s,t:Y+b.y0*V.s,b:Y+b.y1*V.s},cx=(R.l+R.r)/2,cy=(R.t+R.b)/2;
@@ -650,6 +666,8 @@ for(const id of ['grip','mini']){
   el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fold(id==='grip')}});
 }
 new ResizeObserver(()=>dock()).observe($('dock'));new ResizeObserver(()=>dock()).observe($('app'));
+
+$('ask').onclick=e=>{const b=e.target.closest('button');if(!b||!pend)return;if(b.dataset.y){const q=pend,was=SET.rubMode;SET.rubMode='lasso';rub({mv:true,pen:q,p:q[0],sure:true});SET.rubMode=was}else unpend()};
 
 /* ---------- top bar and keys ---------- */
 $('undo').onclick=()=>step(-1);$('redo').onclick=()=>step(1);$('prev').onclick=()=>goPage(cur-1);$('next').onclick=()=>goPage(cur+1);$('fit').onclick=fit;
@@ -689,7 +707,7 @@ const kindOf=o=>{const v=(o.vals||[]).filter(x=>String(x).trim());return {fill:(
    picks them (again at the same place = the next one underneath). LP is there while the sheet is open. */
 let LP=null;const LS={h:0,x:null,y:null}; // height on phones, place on tablets
 $('lay').onclick=()=>{
-  if(LP)return LP.close();
+  if(LP)return LP.close();pend=null;
   let open='',small=false;const pick=new Set();select(null);
   const mine=k=>list().filter(o=>layOf(o.t)===k),has=k=>objs.reduce((n,L)=>n+(L||[]).filter(o=>layOf(o.t)===k).length,0);
   const frame=()=>{ // numbers and red shapes over the drawing
@@ -807,7 +825,7 @@ addEventListener('keydown',e=>{
   if($('app').hidden)return;if(!$('dlg').hidden){if(e.key==='Escape'){LP=null;$('dlg').hidden=true;drawSel()}return}if(/^(INPUT|TEXTAREA)$/.test(e.target.tagName))return;const c=e.ctrlKey||e.metaKey,k=e.key.toLowerCase(),o=selO();
   if(c&&k==='z'){e.preventDefault();step(e.shiftKey?1:-1)}else if(c&&k==='y'){e.preventDefault();step(1)}else if(c&&k==='s'){e.preventDefault();saveDlg()}
   else if(c&&k==='c'&&o)clip=cp(o);else if(c&&k==='v'&&clip){const n=cp(clip);if(list().some(x=>JSON.stringify({...x,id:0})===JSON.stringify({...n,id:0})))shift(n,12,12);add(n);commit();select(n)}
-  else if((k==='delete'||k==='backspace')&&o){remove(o);commit();panel()}else if(k==='escape')select(null);
+  else if((k==='delete'||k==='backspace')&&o){remove(o);commit();panel()}else if(k==='enter'&&pend)$('ask').firstElementChild.click();else if(k==='escape'){if(pend)unpend();else select(null)}
   else if(k==='pagedown')goPage(cur+1);else if(k==='pageup')goPage(cur-1);
   else if(o&&k.startsWith('arrow')){e.preventDefault();const d=e.shiftKey?5:.5;shift(o,k==='arrowleft'?-d:k==='arrowright'?d:0,k==='arrowup'?-d:k==='arrowdown'?d:0);commit()}
 });
