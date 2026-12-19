@@ -37,7 +37,7 @@ function dimGeo(o){
   return {L,u,n,T,at:t=>[o.a[0]+u[0]*L*t,o.a[1]+u[1]*L*t]};
 }
 function prims(o,screen){
-  const P=[],ln=(pts,w=o.w||.9,close)=>P.push({k:'l',pts,col:o.col,w,close});
+  const P=[],ln=(pts,w=o.w||.9,close)=>P.push({k:'l',pts,col:o.col,w,close,sm:o.t==='ink'&&pts.length>2});
   if(o.t==='fill')P.push({k:'f',rings:o.rings,col:o.col});
   else if(o.t==='dim'){
     const g=dimGeo(o),{u,n,T,L,at}=g,ticks=o.st==='tick';ln([at(0),at(1)]);
@@ -81,8 +81,10 @@ function prims(o,screen){
   return P;
 }
 const dstr=(pts,close)=>pts.map((p,i)=>(i?'L':'M')+r2(p[0])+' '+r2(p[1])).join('')+(close?'Z':'');
+// handwriting: a curve through the middles of its points
+const mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2],lstr=p=>!p.sm?dstr(p.pts,p.close):p.pts.map((q,i,A)=>!i?'M'+r2(q[0])+' '+r2(q[1]):i===A.length-1?'L'+r2(q[0])+' '+r2(q[1]):'Q'+[...q,...mid(q,A[i+1])].map(r2).join(' ')).join('');
 const svgOf=p=>p.k==='f'?`<path d="${p.rings.map(r=>dstr(r,1)).join('')}" fill="${p.col}" fill-rule="evenodd"/>`
-  :p.k==='l'?`<path d="${dstr(p.pts,p.close)}" fill="none" stroke="${p.col}" stroke-width="${p.w}" stroke-linecap="round" stroke-linejoin="round"/>`
+  :p.k==='l'?`<path d="${lstr(p)}" fill="none" stroke="${p.col}" stroke-width="${p.w}" stroke-linecap="round" stroke-linejoin="round"/>`
   :`<text x="${r2(p.x)}" y="${r2(p.y)}" font-size="${p.z}" fill="${p.col}" font-family='${FONT}' xml:space="preserve">${esc(p.s)}</text>`;
 function bbox(o){
   let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;const a=(x,y)=>{x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y)};
@@ -134,6 +136,9 @@ function draw(){
   if(!vp)return;const F=[],I=[];
   for(const o of list())if(vis(o))for(const p of prims(o,1))(p.k==='f'?F:I).push(svgOf(p));
   $('sf').innerHTML=F.join('');$('si').innerHTML=I.join('');drawSel();
+  undoBtns();
+}
+function undoBtns(){
   $('undo').disabled=hp<=0;$('redo').disabled=hp>=hist.length-1;{const [a,b]=document.querySelectorAll('#bar .u');a.disabled=$('undo').disabled;b.disabled=$('redo').disabled}
 }
 function drawSel(){
@@ -178,12 +183,12 @@ function loupe(q,e){
   x.imageSmoothingQuality='high';x.drawImage(base.c,0,0,base.c.width/base.S,base.c.height/base.S);x.lineCap=x.lineJoin='round';
   const A=list().filter(vis).flatMap(o=>prims(o,1));
   x.globalCompositeOperation='multiply';for(const p of A)if(p.k==='f'){x.fillStyle=p.col;x.fill(new Path2D(p.rings.map(a=>dstr(a,1)).join('')),'evenodd')}
-  x.globalCompositeOperation='source-over';for(const p of A){if(p.k==='l'){x.strokeStyle=p.col;x.lineWidth=p.w;x.stroke(new Path2D(dstr(p.pts,p.close)))}if(p.k==='t'){x.font=p.z+'px '+FONT;x.fillStyle=p.col;x.fillText(p.s,p.x,p.y)}}
+  x.globalCompositeOperation='source-over';for(const p of A){if(p.k==='l'){x.strokeStyle=p.col;x.lineWidth=p.w;x.stroke(new Path2D(lstr(p)))}if(p.k==='t'){x.font=p.z+'px '+FONT;x.fillStyle=p.col;x.fillText(p.s,p.x,p.y)}}
   if(g&&g.pre){x.strokeStyle='#1769e0';x.lineWidth=1.6/z;x.stroke(new Path2D(dstr(g.pre)))}
   x.strokeStyle='#e0241b';x.lineWidth=1.2/z;x.beginPath();const a=14/z,b=4/z;for(const [i,j] of [[1,0],[-1,0],[0,1],[0,-1]]){x.moveTo(q[0]+i*b,q[1]+j*b);x.lineTo(q[0]+i*a,q[1]+j*a)}x.stroke();
 }
 /* ---------- history ---------- */
-function commit(){const s=JSON.stringify(objs);if(s===hist[hp])return;hist=hist.slice(0,hp+1);hist.push(s);if(hist.length>80)hist.shift();hp=hist.length-1;draw();autosave()}
+function commit(light){const s=JSON.stringify(objs);if(s===hist[hp])return;hist=hist.slice(0,hp+1);hist.push(s);if(hist.length>80)hist.shift();hp=hist.length-1;if(light)undoBtns();else draw();autosave()}
 function step(d){if(hp+d<0||hp+d>=hist.length)return;hp+=d;objs=JSON.parse(hist[hp]);lastInk=null;if(!selO())sel=null;segI=0;draw();panel();autosave()}
 function add(o){o.id=nid();list().push(o);return o}
 function remove(o){objs[cur]=list().filter(x=>x!==o);if(sel===o.id)sel=null}
@@ -244,16 +249,30 @@ const inQ=(o,p)=>inRings([o.q],...p);
 /* ---------- pointer ---------- */
 const st=$('stage'),pt=e=>{const r=st.getBoundingClientRect();return [(e.clientX-r.left-V.x)/V.s,(e.clientY-r.top-V.y)/V.s]};
 const ptr=new Map();let g=null,pinch=null;
+/* Writing, highlighting and rubbing are painted piece by piece on a canvas over the stage while the pen is down:
+   redrawing the whole stroke (or the marks) for every move could not keep up with a pencil. */
+const liveC=$('live'),lx=liveC.getContext('2d');let liveOn=false;
+function liveStart(p){
+  const D=devicePixelRatio||1,w=Math.round(st.clientWidth*D),h=Math.round(st.clientHeight*D);if(liveC.width!==w||liveC.height!==h){liveC.width=w;liveC.height=h}else if(liveOn){lx.setTransform(1,0,0,1,0,0);lx.clearRect(0,0,w,h)}
+  lx.setTransform(V.s*D,0,0,V.s*D,V.x*D,V.y*D);lx.lineCap=lx.lineJoin='round';const ink=tool==='ink',rb=tool==='rub';
+  lx.strokeStyle=ink?pen():rb?'#8a8580':SET.hi;lx.lineWidth=ink?SET.inkW:rb?SET.rubW:SET.hiW;liveC.style.opacity=ink?1:.55;liveOn=true;liveTo(p,p);
+}
+function liveTo(a,b){lx.beginPath();lx.moveTo(a[0],a[1]);lx.lineTo(b[0]+(a===b?.01:0),b[1]);lx.stroke()}
+function liveEnd(){requestAnimationFrame(()=>{if(g||!liveOn)return;lx.setTransform(1,0,0,1,0,0);lx.clearRect(0,0,liveC.width,liveC.height);liveOn=false})}
+// Safari otherwise holds back or drops quick pencil strokes while it waits for its own gestures
+for(const t of ['touchstart','touchmove'])st.addEventListener(t,e=>{if(!e.target.closest('#nav')&&e.cancelable)e.preventDefault()},{passive:false});
+let penDown=null;
 st.addEventListener('pointerdown',e=>{
   if(e.target.closest('#nav')||!vp)return;e.preventDefault();
+  if(penDown!==null&&e.pointerType==='touch')return; // the palm, while the pen is writing
   if(/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName))document.activeElement.blur();
-  if(e.pointerType==='pen'){penSeen=true;for(const k of ptr.keys())ptr.delete(k);pinch=null} // the palm was there first
+  if(e.pointerType==='pen'){penSeen=true;penDown=e.pointerId;g=null;for(const k of ptr.keys())ptr.delete(k);pinch=null} // the palm was there first
   try{st.setPointerCapture(e.pointerId)}catch(_){}ptr.set(e.pointerId,[e.clientX,e.clientY]);
-  if(ptr.size===2){$('loupe').hidden=true;if(g&&g.undo)g.undo();g=null;ghost=null;draw();const [a,b]=[...ptr.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,m:[(a[0]+b[0])/2,(a[1]+b[1])/2],v:{...V}};return}
+  if(ptr.size===2){$('loupe').hidden=true;if(g&&g.live){g=null;liveEnd()}if(g&&g.undo)g.undo();g=null;ghost=null;draw();const [a,b]=[...ptr.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,m:[(a[0]+b[0])/2,(a[1]+b[1])/2],v:{...V}};return}
   if(ptr.size>2||pinch)return;
   const p=pt(e);g={p,c:[e.clientX,e.clientY],mv:false,pen:[p]};
   if(e.button===1||e.button===2||((tool==='ink'||tool==='rub'||brushing())&&penSeen&&e.pointerType==='touch')){g.pan={...V};return}
-  if(tool==='ink'||tool==='rub'||brushing())return;
+  if(tool==='ink'||tool==='rub'||brushing()){const b=st.getBoundingClientRect();g.r=[b.left,b.top];g.live=true;if(sel)select(null);liveStart(p);return}
   const o=selO();
   if(o){const R=(PHONE?20:9)/V.s;let b=null,bd=R,bi=0;handles(o).forEach((h,i)=>{const d=Math.hypot(h[0]-p[0],h[1]-p[1]);if(d<bd){bd=d;b=h;bi=i}});
     if(b){const s=cp(o);g.h=b[2];g.ci=b[3];g.s=s;g.o=o;g.undo=()=>Object.assign(o,s);g.hi=bi;g.off=[b[0]-p[0],b[1]-p[1]];loupe(b,e);return}} // the point keeps its distance from the finger
@@ -266,8 +285,11 @@ st.addEventListener('pointermove',e=>{
   if(pinch&&ptr.size>=2){const [a,b]=[...ptr.values()],r=st.getBoundingClientRect(),m=[(a[0]+b[0])/2,(a[1]+b[1])/2];const s=Math.max(.15,Math.min(12,pinch.v.s*Math.hypot(a[0]-b[0],a[1]-b[1])/pinch.d)),k=s/pinch.v.s;
     V={s,x:m[0]-r.left-(pinch.m[0]-r.left-pinch.v.x)*k,y:m[1]-r.top-(pinch.m[1]-r.top-pinch.v.y)*k};clampV();place();return}
   if(!g)return;
-  const inking=(tool==='ink'||tool==='rub'||brushing())&&!g.pan;
-  if(!g.mv&&!inking&&Math.hypot(e.clientX-g.c[0],e.clientY-g.c[1])<(PHONE?8:4))return;g.mv=true;
+  if(g.live){ // the fast way: no layout reads, no redraw
+    const E=e.getCoalescedEvents?e.getCoalescedEvents():[],P=g.pen;g.mv=true;
+    for(const c of E.length?E:[e]){const q=[(c.clientX-g.r[0]-V.x)/V.s,(c.clientY-g.r[1]-V.y)/V.s],l=P[P.length-1];if(q[0]===l[0]&&q[1]===l[1])continue;liveTo(l,q);P.push(q)}
+    return}
+  if(!g.mv&&Math.hypot(e.clientX-g.c[0],e.clientY-g.c[1])<(PHONE?8:4))return;g.mv=true;
   const p=pt(e);
   if(g.pan){V.x=g.pan.x+e.clientX-g.c[0];V.y=g.pan.y+e.clientY-g.c[1];clampV();place();return}
   $('pop').hidden=true;
@@ -279,13 +301,12 @@ st.addEventListener('pointermove',e=>{
     line=(a,b)=>`<path d="${dstr([a,b])}" stroke="#1769e0" stroke-width="${2*k}"/>`;
   if((tool==='fill'&&!brushing())||tool==='door')ghost=box(tool==='fill'?SET.hi:'#1769e0');
   else if(tool==='dim'){const q=SET.dimMode==='one'?snapEnd(g.p,p):p;g.pre=[g.p,q];ghost=SET.dimMode==='chain'&&!ortho(g.p,p,12)?box('none')+line(g.p,p):line(g.p,q);loupe(q,e)}
-  else if(inking){for(const c of (e.getCoalescedEvents?e.getCoalescedEvents():[e]))g.pen.push(pt(c));g.pen.push(p);ghost=`<path d="${dstr(g.pen)}" fill="none" stroke="${tool==='ink'?pen():tool==='rub'?'#8a8580':SET.hi}" stroke-opacity="${tool==='ink'?1:.55}" stroke-width="${tool==='ink'?SET.inkW:tool==='rub'?SET.rubW:SET.hiW}" stroke-linecap="round" stroke-linejoin="round"/>`}
   else if(tool==='line'){g.pre=straight(g.p,p);ghost=line(...g.pre);loupe(g.pre[1],e)}
   drawSel();
 });
 function up(e){
-  if(!ptr.has(e.pointerId))return;ptr.delete(e.pointerId);if(pinch){if(!ptr.size)pinch=null;return}
-  const G=g;g=null;ghost=null;$('loupe').hidden=true;if(!G)return;if(e.type==='pointercancel'){if(G.undo)G.undo();draw();return}
+  if(e.pointerId===penDown)penDown=null;if(!ptr.has(e.pointerId))return;ptr.delete(e.pointerId);if(pinch){if(!ptr.size)pinch=null;return}
+  const G=g;g=null;ghost=null;$('loupe').hidden=true;if(!G)return;if(G.live)liveEnd();if(e.type==='pointercancel'&&!(G.live&&G.mv)){if(G.undo)G.undo();draw();return}
   if(G.pan){if(!G.mv&&tool==='sel')select(null);return}
   if(tool==='ink')return inked(G);if(tool==='rub')return rub(G);if(brushing())return brush(G);
   if(G.h){if(G.mv)return commit();
@@ -330,11 +351,13 @@ function rub(G){
 }
 function inked(G){ // strokes written close together and soon after each other become one mark
   const o=[G.pen[0]];for(const p of G.pen)if(Math.hypot(p[0]-o[o.length-1][0],p[1]-o[o.length-1][1])>.8/V.s)o.push(p);if(o.length<2)o.push([o[0][0]+.1,o[0][1]]);
-  let z=o;const A=o[0],E=o[o.length-1],len=Math.hypot(E[0]-A[0],E[1]-A[1]);if(SET.level!==false&&len>22&&o.every(p=>sd(p,A,E)<Math.max(1.2,len*.06)))z=straight(A,E); // a long stroke meant as a line
+  let z=o;const A=o[0],E=o[o.length-1],len=Math.hypot(E[0]-A[0],E[1]-A[1]);if(SET.level!==false&&len>70&&o.every(p=>sd(p,A,E)<len*.035))z=straight(A,E); // a long stroke meant as a line
   const s=z.map(p=>p.map(r2));let k=lastInk&&Date.now()-lastInk.t<1500&&list().find(x=>x.id===lastInk.id);
   if(k){const b=bbox(k),m=25;if(k.col!==pen()||!s.some(p=>p[0]>b.x0-m&&p[0]<b.x1+m&&p[1]>b.y0-m&&p[1]<b.y1+m))k=null}
   if(k)k.strokes.push(s);else k=add({t:'ink',strokes:[s],col:pen(),w:SET.inkW});
-  lastInk={id:k.id,t:Date.now()};commit();
+  lastInk={id:k.id,t:Date.now()};
+  if(vis(k))$('si').insertAdjacentHTML('beforeend',svgOf({k:'l',pts:s,col:k.col,w:k.w,sm:s.length>2})); // only the new stroke, not everything again
+  commit(true);
 }
 function tapped(p){
   const h=hit(p,true);
@@ -569,10 +592,11 @@ async function build(editable){
     // everything below is written in screen coordinates (y down); this matrix undoes pdf.js's page → screen one
     const ops=['q',[d/D,-b/D,-c/D,a/D,(c*f-d*e)/D,(b*e-a*f)/D].map(v=>+v.toFixed(6)).join(' ')+' cm 1 J 1 j'],A=O.flatMap(o=>prims(o));
     const path=(p,cl)=>p.map((q,j)=>n(q[0])+' '+n(q[1])+(j?' l':' m')).join(' ')+(cl?' h':'');
+    const curve=p=>{let c=p[0],o=n(c[0])+' '+n(c[1])+' m';for(let j=1;j<p.length-1;j++){const q=p[j],e=mid(q,p[j+1]);o+=' '+[c[0]+(q[0]-c[0])*2/3,c[1]+(q[1]-c[1])*2/3,e[0]+(q[0]-e[0])*2/3,e[1]+(q[1]-e[1])*2/3,e[0],e[1]].map(n).join(' ')+' c';c=e}const z=p[p.length-1];return o+' '+n(z[0])+' '+n(z[1])+' l'};
     const fills=A.filter(p=>p.k==='f');
     if(fills.length){node.setExtGState(N('MsMgs'),X.register(X.obj({Type:'ExtGState',BM:'Multiply'})));ops.push('q /MsMgs gs');for(const p of fills)ops.push(hex(p.col)+' rg '+p.rings.map(r=>path(r,1)).join(' ')+' f*');ops.push('Q')}
     for(const p of A){
-      if(p.k==='l')ops.push(hex(p.col)+' RG '+n(p.w)+' w '+path(p.pts,p.close)+' S');
+      if(p.k==='l')ops.push(hex(p.col)+' RG '+n(p.w)+' w '+(p.sm?curve(p.pts):path(p.pts,p.close))+' S');
       if(p.k==='t'&&p.s.trim()){
         let h=null;if(!font)font=await pdf.embedFont(L.StandardFonts.Helvetica);try{h=font.encodeText(p.s)}catch(_){}
         if(h){node.setFontDictionary(N('MsMf'),font.ref);ops.push(`BT /MsMf ${n(p.z)} Tf ${hex(p.col)} rg 1 0 0 -1 ${n(p.x)} ${n(p.y)} Tm ${h} Tj ET`)}
@@ -615,23 +639,25 @@ async function openDoc(bytes,nm,o){
   $('err').textContent='';name=nm.replace(/\.(pdf|jpe?g|png)$/i,'');pageN=doc.numPages;objs=Array.from({length:pageN},(_,i)=>(o.objs||[])[i]||[]);lay={hide:{},lock:{},...cp(o.lay||{})};layBtn();if(!recId)recId=Date.now();
   hist=[JSON.stringify(objs)];hp=0;$('fn').textContent=name;$('home').hidden=true;$('app').hidden=false;tool=objs.some(l=>l.length)?'sel':'fill';sel=null;await goPage(0);store();
 }
-const db=()=>new Promise((ok,no)=>{const r=indexedDB.open('doc-mark',1);r.onupgradeneeded=()=>r.result.createObjectStore('docs',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
-const tx=async(m,f)=>{const d=await db();return new Promise((ok,no)=>{const t=d.transaction('docs',m),r=f(t.objectStore('docs'));t.oncomplete=()=>{d.close();ok(r&&r.result)};t.onabort=t.onerror=()=>{d.close();no(t.error)}})};
-let thumb=null,autoT;function autosave(){clearTimeout(autoT);autoT=setTimeout(store,900)}
+const db=()=>new Promise((ok,no)=>{const r=indexedDB.open('doc-mark',2);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('docs'))d.createObjectStore('docs',{keyPath:'id'});if(!d.objectStoreNames.contains('pdf'))d.createObjectStore('pdf',{keyPath:'id'})};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const tx=async(m,f,n='docs')=>{const d=await db();return new Promise((ok,no)=>{const t=d.transaction(n,m),r=f(t.objectStore(n));t.oncomplete=()=>{d.close();ok(r&&r.result)};t.onabort=t.onerror=()=>{d.close();no(t.error)}})};
+let thumb=null,autoT,kept=0; /* kept: the document whose PDF is already in the 'pdf' store */ function autosave(){clearTimeout(autoT);autoT=setTimeout(()=>g||ptr.size?autosave():store(),1800)}
 async function store(){
   clearTimeout(autoT);if(!doc)return;try{
-    const rec={id:recId,name,src,objs:cp(objs),lay:cp(lay),ts:Date.now()};
+    const rec={id:recId,name,objs:cp(objs),lay:cp(lay),ts:Date.now()};
     if(!thumb||thumb.id!==recId){const w=(await doc.getPage(1)).getViewport({scale:1}).width,c=await render(0,96/w);thumb={id:rec.id,u:c.toDataURL('image/jpeg',.7)}}
-    rec.thumb=thumb.u;await tx('readwrite',s=>s.put(rec));
-    const all=(await tx('readonly',s=>s.getAll())).sort((a,b)=>b.ts-a.ts);for(const r of all.slice(10))await tx('readwrite',s=>s.delete(r.id));
+    rec.thumb=thumb.u;const first=kept!==rec.id;if(first){const b=src;await tx('readwrite',s=>s.put({id:rec.id,src:b}),'pdf');kept=rec.id}
+    await tx('readwrite',s=>s.put(rec));if(!first)return;
+    const all=(await tx('readonly',s=>s.getAll())).sort((a,b)=>b.ts-a.ts);for(const r of all.slice(10))await drop(r.id);
   }catch(e){console.warn(e);tip('这个浏览器没能自动保存，离开前请先储存')}
 }
 addEventListener('visibilitychange',()=>{if(document.hidden)store()});
+const drop=async id=>{await tx('readwrite',s=>s.delete(id));await tx('readwrite',s=>s.delete(id),'pdf')};
 async function recent(){
   let a=[];try{a=(await tx('readonly',s=>s.getAll())).sort((x,y)=>y.ts-x.ts)}catch(_){}
   $('recent').innerHTML=a.length?'<h2>最近编辑</h2>'+a.map((r,i)=>`<div class="rec"><img src="${r.thumb}" alt=""><button class="o" data-i="${i}"><b>${esc(r.name)}</b><small>${new Date(r.ts).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})} · ${r.objs.reduce((n,l)=>n+(l||[]).length,0)} 个标注</small></button><button class="btn" data-x="${i}" aria-label="从列表拿掉">✕</button></div>`).join('')+'<p class="note">只存在这台设备的浏览器里。</p>':'';
-  $('recent').querySelectorAll('.o').forEach(b=>b.onclick=()=>{const r=a[b.dataset.i];recId=r.id;openDoc(r.src,r.name,r)});
-  $('recent').querySelectorAll('[data-x]').forEach(b=>b.onclick=async()=>{const r=a[b.dataset.x];if(confirm('从列表拿掉「'+r.name+'」？没有储存的标注会不见。')){await tx('readwrite',s=>s.delete(r.id));recent()}});
+  $('recent').querySelectorAll('.o').forEach(b=>b.onclick=async()=>{const r=a[b.dataset.i],f=r.src||((await tx('readonly',s=>s.get(r.id),'pdf'))||{}).src;if(!f){$('err').textContent='这份图纸的原档不在了，请重新打开 PDF。';return}recId=r.id;openDoc(f,r.name,r)});
+  $('recent').querySelectorAll('[data-x]').forEach(b=>b.onclick=async()=>{const r=a[b.dataset.x];if(confirm('从列表拿掉「'+r.name+'」？没有储存的标注会不见。')){await drop(r.id);recent()}});
 }
 function saveDlg(){
   if(document.activeElement)document.activeElement.blur();sel=null;tidy();draw();panel();
