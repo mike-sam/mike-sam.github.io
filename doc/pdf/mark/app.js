@@ -416,7 +416,7 @@ function up(e){
     const dx=e.clientX-G.c[0],dy=e.clientY-G.c[1],W=st.clientWidth,H=st.clientHeight;
     if(!G.mv){ // one tap: the bar; two: closer, or the whole page again
       const t=performance.now(),b=G.c;if(viewTap&&t-viewTap.t<320&&Math.hypot(b[0]-viewTap.x,b[1]-viewTap.y)<40){clearTimeout(viewTap.id);viewTap=null;return glide(()=>fitted?zoomAt(b[0]-G.r[0],b[1]-G.r[1],fitS*2.5):fit())}
-      viewTap={t,x:b[0],y:b[1],id:setTimeout(()=>{viewTap=null;$('vw').classList.toggle('off')},330)};return}
+      viewTap={t,x:b[0],y:b[1],id:setTimeout(()=>{viewTap=null;if(!REF)$('vw').classList.toggle('off')},330)};return}
     const pw=vp.width*V.s,ph=vp.height*V.s,ok=t=>t>=0&&t<pageN;
     if(G.fit){const t=Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.4?cur-Math.sign(dx):cur;if(t!==cur&&ok(t))goPage(t);else glide(fit);return}
     const R=W-(V.x+pw),L=V.x,side=Math.abs(dx)>Math.abs(dy);if(side&&dx<0&&R>70&&ok(cur+1))return void goPage(cur+1);if(side&&dx>0&&L>70&&ok(cur-1))return void goPage(cur-1); // pulled on past the edge
@@ -793,7 +793,7 @@ new ResizeObserver(()=>dock()).observe($('dock'));new ResizeObserver(()=>dock())
 $('ask').onclick=e=>{const b=e.target.closest('button');if(!b||!pend)return;if(b.dataset.y){const q=pend,was=SET.rubMode;SET.rubMode='lasso';rub({mv:true,pen:q,p:q[0],sure:true});SET.rubMode=was}else unpend()};
 
 /* ---------- top bar and keys ---------- */
-$('full').onclick=()=>viewOn(true);$('vf').onclick=()=>{SET.fs=SET.fs===false;keep();fsBtn();if(SET.fs)goFull();else if(document.fullscreenElement){fsKeep=true;document.exitFullscreen().catch(()=>{fsKeep=false})}};$('vx').onclick=()=>viewOn(false);$('vz').onclick=()=>glide(fit);$('vp').onclick=()=>goPage(cur-1);$('vn').onclick=()=>goPage(cur+1);$('vt').onclick=()=>{SET.strip=SET.strip===false;keep();viewBar()};$('vs').onclick=e=>{const b=e.target.closest('button');if(b)goPage(+b.dataset.p)};
+$('full').onclick=()=>viewOn(true);$('vf').onclick=()=>{SET.fs=SET.fs===false;keep();fsBtn();if(SET.fs)goFull();else if(document.fullscreenElement){fsKeep=true;document.exitFullscreen().catch(()=>{fsKeep=false})}};$('vx').onclick=()=>viewOn(false);$('vz').onclick=()=>glide(fit);$('vp').onclick=()=>goPage(cur-1);$('vn').onclick=()=>goPage(cur+1);$('vt').onclick=()=>{if(REF)return pickPage();SET.strip=SET.strip===false;keep();viewBar()};$('vs').onclick=e=>{const b=e.target.closest('button');if(b)goPage(+b.dataset.p)};
 $('undo').onclick=()=>step(-1);$('redo').onclick=()=>step(1);$('prev').onclick=()=>goPage(cur-1);$('next').onclick=()=>goPage(cur+1);$('fit').onclick=fit;
 /* pages by picture, list or number. A page's name is the user's (pnames) or comes from its own heading (ptitles);
    pages without one follow the page before: Kitchen, Kitchen (2)… */
@@ -809,7 +809,7 @@ function goFull(){document.documentElement.requestFullscreen().then(()=>{if(PHON
 const fsBtn=()=>{const b=$('vf'),can=!!document.documentElement.requestFullscreen;b.hidden=!can;b.setAttribute('aria-pressed',SET.fs!==false);b.title=b.ariaLabel=SET.fs!==false?'改成只收起工具':'改成浏览器全屏'};
 let fsKeep=false;document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&view&&!fsKeep)viewOn(false);fsKeep=false});
 async function viewBar(){
-  if(!view)return;$('vt').innerHTML=cur+1+' / '+pageN+`<span> ${esc(pname(cur))}</span>`;$('vp').disabled=!cur;$('vn').disabled=cur>=pageN-1;fsBtn();const s=$('vs');s.hidden=SET.strip===false;
+  if(!view)return;$('vt').innerHTML=cur+1+(REF?'':' / '+pageN)+`<span> ${esc(pname(cur))}</span>`;$('vp').disabled=!cur;$('vn').disabled=cur>=pageN-1;fsBtn();const s=$('vs');s.hidden=SET.strip===false;
   if(s.hidden){for(const i of [cur+1,cur-1])if(i>=0&&i<pageN)await thumbOf(i).catch(()=>{});return} // the next pages ready for the slide
   if(s.childElementCount!==pageN||s.doc!==doc){s.doc=doc;s.innerHTML=Array.from({length:pageN},(_,i)=>`<button data-p="${i}" aria-label="第 ${i+1} 页"><span></span><small>${i+1}</small></button>`).join('')}
   s.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-current',i===cur));const c=s.children[cur];if(c)s.scrollTo({left:c.offsetLeft-s.clientWidth/2+c.offsetWidth/2,behavior:'smooth'});
@@ -917,7 +917,8 @@ function refClose(){if(!REF)return;REF=null;$('ref').hidden=$('rm').hidden=true;
 const tall=()=>innerHeight>innerWidth,sideBySide=()=>(SET.split||{})[tall()?'p':'l']??!tall();
 function refMode(){ // window or half a screen
   {const on=!!REF&&view,h=sideBySide(),c=document.body.classList;c.toggle('split',on);c.toggle('split-h',on&&h);c.toggle('split-v',on&&!h);
-    $('rd').innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="${h?'M3 12h18':'M12 4v16'}"/></svg>`;$('rd').title=$('rd').ariaLabel=h?'改成上下分屏':'改成左右分屏'}$('vc').setAttribute('aria-pressed',!!REF);$('refb').classList.toggle('on',!!REF);if(!REF){if(vp&&view)setTimeout(()=>view&&fit(),60);return}
+    if(on!==($('vt').parentNode===$('vm'))){if(on){$('vm').append($('vp'),$('vt'),$('vn'));$('vz').before($('rl'),$('rd'))}else{$('vb').prepend($('vp'),$('vt'),$('vn'));$('rs').before($('rl'),$('rd'))}}
+    $('rd').innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="${h?'M3 12h18':'M12 4v16'}"/></svg>`;$('rd').title=$('rd').ariaLabel=h?'改成上下分屏':'改成左右分屏'}{const b=$('vc');if(!b.ic)b.ic=b.innerHTML;b.setAttribute('aria-pressed',!!REF);b.innerHTML=REF&&view?'单页':b.ic;b.title=b.ariaLabel=REF?'回到单页':'分屏比较'}if(view)viewBar();$('refb').classList.toggle('on',!!REF);if(!REF){if(vp&&view)setTimeout(()=>view&&fit(),60);return}
   $('ref').hidden=!!REF.min&&!view;$('rm').hidden=!REF.min||view;if(!$('rm').hidden)return refChip();
   const e=$('ref').style;if(view)e.left=e.top=e.width=e.height='';else{const a=$('app'),W=a.clientWidth,H=a.clientHeight,f=SET.ref||(floats()?{x:.01,y:.14,w:.34,h:.6}:{x:.02,y:.14,w:.7,h:.42}),w=Math.max(170,Math.min(W-16,f.w*W)),h=Math.max(170,Math.min(H-70,f.h*H));e.width=w+'px';e.height=h+'px';e.left=Math.max(4,Math.min(W-w-4,f.x*W))+'px';e.top=Math.max(56,Math.min(H-60,f.y*H))+'px'}
   setTimeout(()=>{if(!REF)return;refFit();if(view)fit()},60)}
@@ -938,7 +939,7 @@ function refMin(on){
   m.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();refMin(false)}})}
 let refT;function refDirty(){if(!REF||REF.n!==cur)return;clearTimeout(refT);refT=setTimeout(()=>REF&&refShow(REF.n),700)} // the page shown is the one being edited
 function refPlace(quiet){if(!REF||!REF.img)return;const v=REF.v,i=REF.img,need=i.w*v.s*(devicePixelRatio||1)*.95,c=[...i.L].reverse().find(q=>q.width>=need)||i.L[0];if(c!==i.c||!c.parentNode){i.c=c;$('rb').replaceChildren(c)}i.c.style.transform=`translate(${v.x}px,${v.y}px) scale(${v.s*i.w/i.c.width})`;if(!quiet)refSync(false)}
-function refFit(){if(!REF||!REF.img||!$('rb').clientWidth)return;const b=$('rb'),i=REF.img,s=Math.min((b.clientWidth-8)/i.w,(b.clientHeight-8)/i.h);if(s<=0)return;REF.fit=s;REF.fitted=true;REF.v={s,x:(b.clientWidth-i.w*s)/2,y:(b.clientHeight-i.h*s)/2};refPlace(true)}
+function refFit(){if(!REF||!REF.img||!$('rb').clientWidth)return;const b=$('rb'),i=REF.img,m=view?16:8,s=Math.min((b.clientWidth-m)/i.w,(b.clientHeight-m)/i.h);if(s<=0)return;REF.fit=s;REF.fitted=true;REF.v={s,x:(b.clientWidth-i.w*s)/2,y:(b.clientHeight-i.h*s)/2};refPlace(true)}
 let syncing=false;function refSync(main){ // same zoom and same spot in both, measured against each one's whole-page view
   if(!REF||!REF.sync||!REF.img||!vp||syncing)return;syncing=true;const b=$('rb'),i=REF.img,A=[st.clientWidth,st.clientHeight],B=[b.clientWidth,b.clientHeight];
   if(main){const s=V.s/fitS*REF.fit;REF.v={s,x:B[0]/2-(A[0]/2-V.x)/V.s/vp.width*i.w*s,y:B[1]/2-(A[1]/2-V.y)/V.s/vp.height*i.h*s};REF.fitted=fitted;refPlace(true)}
