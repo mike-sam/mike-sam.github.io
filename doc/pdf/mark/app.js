@@ -1,7 +1,7 @@
 /* PDF 图纸标注. Marks are plain objects in page points (top-left origin, page upright); prims() turns each into
    shapes that both the screen (SVG) and the saved PDF (operators) draw, so the two always match.
    fill {rings,col} · dim {a,b,cuts,vals,side,st,col,w,size} · door {q,dir,col,w} · text {x,y,s,size,col,bg}
-   img {x,y,w,h,key} (picture data in imgs[key], drawn under everything else) · leg {x,y,left,s,size,col,bg} · line {pts,st,col,w} · ink {strokes,col,w} */
+   zoom {x,y,r, tx,ty, k} (round picture of what is at tx,ty, k times bigger, arrow to it) · img {x,y,w,h,key} (picture data in imgs[key], drawn under everything else) · leg {x,y,left,s,size,col,bg} · line {pts,st,col,w} · ink {strokes,col,w} */
 'use strict';
 const $=id=>document.getElementById(id),PHONE=matchMedia('(pointer:coarse)').matches;
 const PDFJS=['/doc/pdf/fill/lib/pdf.min.js','https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'];
@@ -15,14 +15,14 @@ function script(srcs){return new Promise((ok,no)=>{let i=0;const nx=()=>{if(i>=s
 let libP=null;const libs=()=>libP||(libP=(async()=>{const s=await script(PDFJS);pdfjsLib.GlobalWorkerOptions.workerSrc=s.replace(/pdf\.min\.js$/,'pdf.worker.min.js');await script(PDFLIBS)})().catch(e=>{libP=null;throw e}));
 
 /* ---------- state ---------- */
-const SET=Object.assign({hi:HI[0],pens:{dim:PEN[2]},fillMode:'auto',dimMode:'chain',lineSt:'plain',size:9,w:.9,pa:85,inkW:1.2,hiW:10,rubW:12,recent:[],anyHi:'#ffd500',anyPen:'#7a3fb0'},(()=>{try{return JSON.parse(localStorage.getItem('pdf-mark'))||{}}catch(_){return {}}})());
+const SET=Object.assign({hi:HI[0],pens:{dim:PEN[2]},fillMode:'auto',dimMode:'chain',lineSt:'plain',size:9,w:.9,pa:85,zk:3,zr:60,inkW:1.2,hiW:10,rubW:12,recent:[],anyHi:'#ffd500',anyPen:'#7a3fb0'},(()=>{try{return JSON.parse(localStorage.getItem('pdf-mark'))||{}}catch(_){return {}}})());
 const keep=()=>{try{localStorage.setItem('pdf-mark',JSON.stringify(SET))}catch(_){}};
 let imgs={};const pics={}; // data URLs by key, and their loaded <img>s
 const picOf=k=>{let m=pics[k];if(!m&&imgs[k]){m=pics[k]=new Image();m.src=imgs[k]}return m};
 let doc=null,src=null,name='',recId=0,pageN=0,cur=0,vp=null,det=null,objs=[],sel=null,segI=0,tool='fill',V={s:1,x:0,y:0},hist=[],hp=0,clip=null,penSeen=false,lastInk=null;
-const pen=t=>SET.pens[t||tool]||PEN[0]; // every tool keeps its own colour
+const pen=t=>SET.pens[t||tool]||{dim:PEN[2],zoom:PEN[1]}[t||tool]||PEN[0]; // every tool keeps its own colour
 /* layers: by kind of mark; a hidden one is not drawn or saved into the 扁平版, a locked one can't be touched */
-const LAY=[['img','图片'],['fill','涂色'],['dim','尺寸'],['door','开门线'],['note','文字和板材'],['ink','手写和线']],layOf=t=>t==='text'||t==='leg'?'note':t==='line'?'ink':t;
+const LAY=[['img','图片'],['fill','涂色'],['dim','尺寸'],['door','开门线'],['note','文字和板材'],['ink','手写和线'],['zoom','放大图']],layOf=t=>t==='text'||t==='leg'?'note':t==='line'?'ink':t;
 let lay={hide:{},lock:{}};const vis=o=>!lay.hide[layOf(o.t)],live=()=>list().filter(o=>vis(o)&&!lay.lock[layOf(o.t)]);
 const list=()=>objs[cur]||(objs[cur]=[]),selO=()=>list().find(o=>o.id===sel)||null,nid=()=>Math.random().toString(36).slice(2,9);
 
@@ -41,7 +41,10 @@ function dimGeo(o){
 function prims(o,screen){
   const P=[],ln=(pts,w=o.w||.9,close)=>P.push({k:'l',pts,col:o.col,w,close,sm:o.t==='ink'&&pts.length>2});
   if(o.t==='img')P.push({k:'i',key:o.key,x:o.x,y:o.y,w:o.w,h:o.h});
-  else if(o.t==='fill')P.push({k:'f',rings:o.rings,col:o.col});
+  else if(o.t==='zoom'){
+    const dx=o.tx-o.x,dy=o.ty-o.y,L=Math.hypot(dx,dy);if(L>o.r+4){const u=[dx/L,dy/L],z=Math.min(9,L-o.r),e=[o.tx,o.ty];ln([[o.x+u[0]*o.r,o.y+u[1]*o.r],e]);ln(head(e,[-u[0],-u[1]],z))}
+    P.push({k:'z',o});ln(Array.from({length:72},(_,i)=>[o.x+o.r*Math.cos(i*Math.PI/36),o.y+o.r*Math.sin(i*Math.PI/36)]),o.w*1.4,true);
+  }else if(o.t==='fill')P.push({k:'f',rings:o.rings,col:o.col});
   else if(o.t==='dim'){
     const g=dimGeo(o),{u,n,T,L,at}=g,ticks=o.st==='tick';ln([at(0),at(1)]);
     if(ticks)T.forEach(t=>{const p=at(t);ln([[p[0]+n[0]*4,p[1]+n[1]*4],[p[0]-n[0]*4,p[1]-n[1]*4]],o.w*1.2)});
@@ -86,12 +89,12 @@ function prims(o,screen){
 const dstr=(pts,close)=>pts.map((p,i)=>(i?'L':'M')+r2(p[0])+' '+r2(p[1])).join('')+(close?'Z':'');
 // handwriting: a curve through the middles of its points
 const mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2],lstr=p=>!p.sm?dstr(p.pts,p.close):p.pts.map((q,i,A)=>!i?'M'+r2(q[0])+' '+r2(q[1]):i===A.length-1?'L'+r2(q[0])+' '+r2(q[1]):'Q'+[...q,...mid(q,A[i+1])].map(r2).join(' ')).join('');
-const svgOf=p=>p.k==='i'?`<image href="${imgs[p.key]||''}" x="${r2(p.x)}" y="${r2(p.y)}" width="${r2(p.w)}" height="${r2(p.h)}" preserveAspectRatio="none"/>`:p.k==='f'?`<path d="${p.rings.map(r=>dstr(r,1)).join('')}" fill="${p.col}" fill-rule="evenodd"/>`
+const svgOf=p=>p.k==='z'?zsvg(p.o):p.k==='i'?`<image href="${imgs[p.key]||''}" x="${r2(p.x)}" y="${r2(p.y)}" width="${r2(p.w)}" height="${r2(p.h)}" preserveAspectRatio="none"/>`:p.k==='f'?`<path d="${p.rings.map(r=>dstr(r,1)).join('')}" fill="${p.col}" fill-rule="evenodd"/>`
   :p.k==='l'?`<path d="${lstr(p)}" fill="none" stroke="${p.col}" stroke-width="${p.w}" stroke-linecap="round" stroke-linejoin="round"/>`
   :`<text x="${r2(p.x)}" y="${r2(p.y)}" font-size="${p.z}" fill="${p.col}" font-family='${FONT}' xml:space="preserve">${esc(p.s)}</text>`;
 function bbox(o){
   let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;const a=(x,y)=>{x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y)};
-  for(const p of prims(o,1)){if(p.k==='i'){a(p.x,p.y);a(p.x+p.w,p.y+p.h)}else if(p.k==='f')p.rings.flat().forEach(q=>a(...q));else if(p.k==='l')p.pts.forEach(q=>a(...q));else{a(p.x,p.y-p.z);a(p.x+tw(p.s,p.z),p.y+p.z*.2)}}
+  for(const p of prims(o,1)){if(p.k==='z'){a(p.o.x-p.o.r,p.o.y-p.o.r);a(p.o.x+p.o.r,p.o.y+p.o.r)}else if(p.k==='i'){a(p.x,p.y);a(p.x+p.w,p.y+p.h)}else if(p.k==='f')p.rings.flat().forEach(q=>a(...q));else if(p.k==='l')p.pts.forEach(q=>a(...q));else{a(p.x,p.y-p.z);a(p.x+tw(p.s,p.z),p.y+p.z*.2)}}
   return {x0,y0,x1,y1};
 }
 const inRings=(R,x,y)=>{let c=false;for(const r of R)for(let i=0,j=r.length-1;i<r.length;j=i++)if((r[i][1]>y)!==(r[j][1]>y)&&x<(r[j][0]-r[i][0])*(y-r[i][1])/(r[j][1]-r[i][1])+r[i][0])c=!c;return c};
@@ -100,7 +103,8 @@ function hit(p,skipFill){ // topmost mark under p: ink first, then fills
   const tol=(PHONE?14:7)/V.s,L=live();let best=null,bd=tol;
   for(const o of L){if(o.t==='fill'||o.t==='img')continue;
     for(const q of prims(o,1)){let d=1e9,seg;
-      if(q.k==='l'){for(let i=1;i<q.pts.length;i++)d=Math.min(d,sd(p,q.pts[i-1],q.pts[i]))}
+      if(q.k==='z'){if(Math.hypot(p[0]-o.x,p[1]-o.y)<o.r)d=0}
+      else if(q.k==='l'){for(let i=1;i<q.pts.length;i++)d=Math.min(d,sd(p,q.pts[i-1],q.pts[i]))}
       else if(q.k==='t'){const w=tw(q.s,q.z),m=Math.max(2,(PHONE?8:3)/V.s);if(p[0]>q.x-m&&p[0]<q.x+w+m&&p[1]>q.y-q.z-m&&p[1]<q.y+q.z*.3+m){d=0;seg=q.i}}
       else if(inRings(q.rings,...p))d=0;
       if(d<bd||(d===0&&bd===0)){bd=d;best={o,seg}}}}
@@ -124,6 +128,7 @@ function cutAt(o,p){
 }
 function handles(o){ // [x, y, setter, index of the break point]
   const H=[];
+  if(o.t==='zoom')H.push([o.tx,o.ty,q=>{o.tx=q[0];o.ty=q[1]}],[o.x+o.r*.7071,o.y+o.r*.7071,q=>{o.r=Math.max(15,Math.min(400,Math.hypot(q[0]-o.x,q[1]-o.y)))}]);
   if(o.t==='img')for(const [i,j] of [[0,0],[1,0],[1,1],[0,1]])H.push([o.x+i*o.w,o.y+j*o.h,(q,s)=>{ // corners, the shape kept
     const fx=s.x+(1-i)*s.w,fy=s.y+(1-j)*s.h,k=Math.max(.03,Math.max(Math.abs(q[0]-fx)/s.w,Math.abs(q[1]-fy)/s.h));o.w=s.w*k;o.h=s.h*k;o.x=i?fx:fx-o.w;o.y=j?fy:fy-o.h}]);
   if(o.t==='fill')o.rings.forEach(r=>{if(r.length<=40)r.forEach((p,i)=>H.push([p[0],p[1],q=>{r[i]=q}]))});
@@ -140,9 +145,9 @@ function handles(o){ // [x, y, setter, index of the break point]
 }
 function draw(){
   if(!vp)return;const A={i:[],f:[],l:[]};
-  for(const o of list())if(vis(o)){const P=prims(o,1);for(const k in A){const a=P.filter(p=>(p.k==='t'?'l':p.k)===k);if(a.length)A[k].push(`<g data-o="${o.id}">${a.map(svgOf).join('')}</g>`)}}
+  for(const o of list())if(vis(o)){const P=prims(o,1);for(const k in A){const a=P.filter(p=>(p.k==='t'||p.k==='z'?'l':p.k)===k);if(a.length)A[k].push(`<g data-o="${o.id}">${a.map(svgOf).join('')}</g>`)}}
   const sp=A.i.join('');if(draw.sp!==sp)$('sp').innerHTML=draw.sp=sp; // pictures only when they changed
-  $('sf').innerHTML=A.f.join('');$('si').innerHTML=A.l.join('');drawSel();
+  $('sf').innerHTML=A.f.join('');$('si').innerHTML=A.l.join('');zfresh();drawSel();
   undoBtns();
 }
 function undoBtns(){
@@ -186,7 +191,27 @@ async function goPage(n){
 /* ---------- magnifier (touch): the page and its marks around point q, shown above the finger ---------- */
 let base=null;
 const pathOf=p=>p.P||(p.P=new Path2D(p.k==='f'?p.rings.map(a=>dstr(a,1)).join(''):lstr(p)));
-function paintP(x,p){if(p.k==='i'){const m=picOf(p.key);if(m&&m.complete&&m.naturalWidth)x.drawImage(m,p.x,p.y,p.w,p.h)}else if(p.k==='f'){x.fillStyle=p.col;x.fill(pathOf(p),'evenodd')}else if(p.k==='l'){x.strokeStyle=p.col;x.lineWidth=p.w;x.stroke(pathOf(p))}else{x.font=p.z+'px '+FONT;x.fillStyle=p.col;x.fillText(p.s,p.x,p.y)}}
+/* ---------- magnified details ---------- */
+const zcache={}; // id → {sig, url}: the sharp picture now shown
+const zsvg=o=>`<clipPath id="zc${o.id}"><circle cx="${r2(o.x)}" cy="${r2(o.y)}" r="${r2(o.r)}"/></clipPath><circle cx="${r2(o.x)}" cy="${r2(o.y)}" r="${r2(o.r)}" fill="#fff"/><image data-z="${o.id}" href="${(zcache[o.id]||{}).url||''}" x="${r2(o.x-o.r)}" y="${r2(o.y-o.r)}" width="${r2(2*o.r)}" height="${r2(2*o.r)}" preserveAspectRatio="none" clip-path="url(#zc${o.id})"/>`;
+const zin=(o,L)=>{const h=o.r/o.k;return L.filter(m=>m.t!=='zoom'&&vis(m)).filter(m=>{const b=bbox(m);return b.x1>o.tx-h&&b.x0<o.tx+h&&b.y1>o.ty-h&&b.y0<o.ty+h})}; // marks in the part shown
+function paintAll(x,A){for(const p of A)if(p.k==='i')paintP(x,p);x.globalCompositeOperation='multiply';for(const p of A)if(p.k==='f')paintP(x,p);x.globalCompositeOperation='source-over';for(const p of A)if(p.k!=='i'&&p.k!=='f')paintP(x,p)}
+async function zcrop(o,n){ // the part of page n drawn afresh at the magnified size, so lines stay sharp
+  const q=Math.min(4,700/o.r),D=Math.round(2*o.r*q),c=document.createElement('canvas');c.width=c.height=D;const x=c.getContext('2d'),s=o.k*q;x.fillStyle='#fff';x.fillRect(0,0,D,D);
+  await (await doc.getPage(n+1)).render({canvasContext:x,viewport:(await doc.getPage(n+1)).getViewport({scale:s,offsetX:D/2-o.tx*s,offsetY:D/2-o.ty*s}),intent:'print'}).promise;
+  x.setTransform(s,0,0,s,D/2-o.tx*s,D/2-o.ty*s);x.lineCap=x.lineJoin='round';paintAll(x,zin(o,objs[n]||[]).flatMap(m=>prims(m)));return c}
+function zfresh(){
+  const n=cur,d=doc;for(const o of list())if(o.t==='zoom'&&vis(o)){
+    const sig=JSON.stringify([n,o.tx,o.ty,o.k,o.r,zin(o,list())]),z=zcache[o.id]||(zcache[o.id]={});if(z.sig===sig)continue;z.sig=sig;
+    zcrop(cp(o),n).then(c=>{if(doc!==d||z.sig!==sig)return;z.url=c.toDataURL('image/png');const i=$('si').querySelector(`image[data-z="${o.id}"]`);if(i)i.setAttribute('href',z.url)}).catch(e=>{console.warn(e);z.sig=''})}
+}
+function zlive(x,o){ // quick version while something is being dragged
+  x.save();x.beginPath();x.arc(o.x,o.y,o.r,0,7);x.clip();x.fillStyle='#fff';x.fill();x.translate(o.x,o.y);x.scale(o.k,o.k);x.translate(-o.tx,-o.ty);
+  if(base){const h=o.r/o.k,S=base.S,a=Math.max(0,o.tx-h),b=Math.max(0,o.ty-h),c=Math.min(base.c.width/S,o.tx+h),d=Math.min(base.c.height/S,o.ty+h);if(c>a&&d>b)x.drawImage(base.c,a*S,b*S,(c-a)*S,(d-b)*S,a,b,c-a,d-b);
+    if(g)paintAll(x,still(g).filter(m=>m.b.x1>o.tx-h&&m.b.x0<o.tx+h&&m.b.y1>o.ty-h&&m.b.y0<o.ty+h).flatMap(m=>m.P).filter(p=>p.k!=='z'))}
+  x.restore();
+}
+function paintP(x,p){if(p.k==='z')return zlive(x,p.o);if(p.k==='i'){const m=picOf(p.key);if(m&&m.complete&&m.naturalWidth)x.drawImage(m,p.x,p.y,p.w,p.h)}else if(p.k==='f'){x.fillStyle=p.col;x.fill(pathOf(p),'evenodd')}else if(p.k==='l'){x.strokeStyle=p.col;x.lineWidth=p.w;x.stroke(pathOf(p))}else{x.font=p.z+'px '+FONT;x.fillStyle=p.col;x.fillText(p.s,p.x,p.y)}}
 // what doesn't move during a drag, worked out once
 const still=G=>G.still||(G.still=list().filter(o=>vis(o)&&o.id!==(G.o&&G.o.id)).map(o=>({b:bbox(o),P:prims(o,1)})));
 function loupe(q,e){
@@ -258,6 +283,7 @@ function dropCut(o,i){const x=+o.vals[i],y=+o.vals[i+1];o.vals.splice(i,2,o.vals
 function quad(l){const pts=det.rings(l).sort((a,b)=>b.length-a.length)[0]||[],B=det.box(l),c=[[B.x0,B.y0],[B.x1,B.y0],[B.x1,B.y1],[B.x0,B.y1]];
   return c.map(k=>{let b=k,d=1e9;for(const p of pts){const e=Math.hypot(p[0]-k[0],p[1]-k[1]);if(e<d){d=e;b=p}}return [...b]})}
 const slack=()=>(PHONE?8:4)/V.s; // a box drawn a little short still counts
+const newZoom=(t,c)=>({t:'zoom',x:c[0],y:c[1],r:SET.zr,tx:t[0],ty:t[1],k:SET.zk,col:pen('zoom'),w:1.2});
 const inQ=(o,p)=>inRings([o.q],...p);
 
 /* ---------- pointer ---------- */
@@ -283,6 +309,7 @@ function liveFrame(){
     if(G.h){x.strokeStyle='#1769e0';x.fillStyle='#fff';x.lineWidth=2*k;for(const q of handles(G.o)){x.beginPath();x.arc(q[0],q[1],(PHONE?7:5)*k,0,7);x.fill();x.stroke()}}
   }
   x.strokeStyle='#1769e0';
+  if(G.zo)for(const p of prims(G.zo))paintP(x,p);
   if(G.box){const [a,b,f]=G.box;x.lineWidth=1.5*k;if(f){x.globalAlpha=.25;x.fillStyle=f;x.fillRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);x.globalAlpha=1}x.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1])}
   if(G.pre){x.lineWidth=2*k;x.beginPath();x.moveTo(...G.pre[0]);x.lineTo(...G.pre[1]);x.stroke()}
 }
@@ -341,6 +368,7 @@ function moveTo(e){
   g.q=p;let at=null;
   if(tool==='fill'||tool==='door')g.box=[g.p,p,tool==='fill'?SET.hi:'#1769e0'];
   else if(tool==='dim'){at=SET.dimMode==='one'?snapEnd(g.p,p):p;g.pre=[g.p,at];g.box=SET.dimMode==='chain'&&!ortho(g.p,p,12)?[g.p,p]:null}
+  else if(tool==='zoom')g.zo=newZoom(g.p,p);
   else if(tool==='line'){g.pre=straight(g.p,p);at=g.pre[1]}
   liveFrame();if(at)loupe(at,e);
 }
@@ -350,7 +378,7 @@ function up(e){
   if(G.hid)draw();
   if(G.pan){if(!G.mv&&tool==='sel')select(null);return}
   if(tool==='ink')return inked(G);if(tool==='rub')return rub(G);if(brushing())return brush(G);
-  if(G.h){if(G.mv)return commit();
+  if(G.h){if(G.mv){if(G.o.t==='zoom'){SET.zr=r2(G.o.r);keep()}return commit()}
     if(G.ci!==undefined){dropCut(G.o,G.ci);commit();panel();tip('断点已去掉（可以撤销）')}return}
   if(G.move){if(G.mv){commit();select(G.o,segI);return}
     const o=G.o;
@@ -423,6 +451,11 @@ function tapped(p){
     if(!floats())fold(false);select(o);draw();const i=$('tx');if(i){i.focus({preventScroll:true});setTimeout(reveal,400)}return;
   }
   if(sel)return select(null);
+  if(tool==='zoom'){ // put the circle near the point, where the page is emptiest
+    const R=SET.zr,M=R+4,A=list().filter(vis).map(bbox);let best=null;
+    for(const d of [R+35,R+80,R+140,R+210])for(let i=0;i<12;i++){const x=p[0]+d*Math.cos(i*Math.PI/6),y=p[1]+d*Math.sin(i*Math.PI/6);if(x<M||y<M||x>vp.width-M||y>vp.height-M)continue;
+      const s=d*.6+(det?det.busy(x-R,y-R,x+R,y+R)/3:0)+A.reduce((n,b)=>n+(b.x0<x+R&&b.x1>x-R&&b.y0<y+R&&b.y1>y-R?250:0),0);if(!best||s<best.s)best={s,x,y}}
+    const o=add(newZoom(p,best?[best.x,best.y]:[vp.width/2,vp.height/2]));commit();return select(o)}
   tip({dim:SET.dimMode==='chain'?'从柜子左边划到右边（或上到下），会自动分段':'从一边拉到另一边',line:'按住拖动来画'}[tool]||'');
 }
 function dragged(G){
@@ -446,12 +479,13 @@ function dragged(G){
     const D=makeDims(a,b);if(!D.length){drawSel();return tip('没有找到可以量的线，换个位置，或用「单段」')}
     D.forEach(add);commit();select(D[0]);foc(0);
     if(SET.dimMode==='chain')tip('已分成 '+D.map(d=>d.vals.length+' 段').join('和 ')+'。点蓝色线加断点，点圆点去掉',4500);
+  }else if(tool==='zoom'){const o=add(newZoom(a,b));commit();select(o);
   }else if(tool==='line'){add({t:'line',pts:straight(a,b).map(p=>p.map(r2)),st:SET.lineSt,col:pen(),w:SET.w});sel=null;commit();panel()}
   else drawSel();
 }
 
 /* ---------- bottom panel ---------- */
-const TOOLS=[['sel','选择','<path d="M5 3l6 16 2.5-6.5L20 10z"/>'],['fill','涂色','<path d="M4 20h16M7 16l-1-4 9-9 4 4-9 9z"/><path d="M13 5l4 4"/>'],['dim','尺寸','<path d="M3 12h18M3 7v10M21 7v10M14 9v6"/>'],['rub','橡皮','<path d="M8 20l-5-5L14 4l6 6-10 10zM8 20h12M8 9l7 7"/>'],['door','开门','<rect x="5" y="3" width="14" height="18"/><path d="M19 3L5 12l14 9"/>'],['ink','手写','<path d="M3 17c3-9 6-12 7-10s-4 9-2 10 4-6 6-6-1 6 1 6 3-2 6-4"/>'],['text','文字','<path d="M5 6V4h14v2M12 4v16M9 20h6"/>'],['leg','板材','<rect x="13" y="7" width="8" height="10" fill="currentColor" fill-opacity=".3"/><path d="M4 5c3 0 2 7 5 7-3 0-2 7-5 7"/>'],['line','线','<path d="M5 19L19 5M12 5h7v7"/>']];
+const TOOLS=[['sel','选择','<path d="M5 3l6 16 2.5-6.5L20 10z"/>'],['fill','涂色','<path d="M4 20h16M7 16l-1-4 9-9 4 4-9 9z"/><path d="M13 5l4 4"/>'],['dim','尺寸','<path d="M3 12h18M3 7v10M21 7v10M14 9v6"/>'],['rub','橡皮','<path d="M8 20l-5-5L14 4l6 6-10 10zM8 20h12M8 9l7 7"/>'],['door','开门','<rect x="5" y="3" width="14" height="18"/><path d="M19 3L5 12l14 9"/>'],['ink','手写','<path d="M3 17c3-9 6-12 7-10s-4 9-2 10 4-6 6-6-1 6 1 6 3-2 6-4"/>'],['text','文字','<path d="M5 6V4h14v2M12 4v16M9 20h6"/>'],['leg','板材','<rect x="13" y="7" width="8" height="10" fill="currentColor" fill-opacity=".3"/><path d="M4 5c3 0 2 7 5 7-3 0-2 7-5 7"/>'],['zoom','放大','<circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6M10 7.5v5M7.5 10h5"/>'],['line','线','<path d="M5 19L19 5M12 5h7v7"/>']];
 function pal(kind,val,none){const P=kind==='hi'?HI:PEN,any=kind==='hi'?'anyHi':'anyPen',b=c=>`<button class="c" data-c="${kind}" data-v="${c}" style="background:${c}" aria-pressed="${val===c}" aria-label="颜色 ${c}"></button>`;
   return (none?`<button class="b" data-c="${kind}" data-v="" aria-pressed="${!val}">无底色</button>`:'')+P.map(b).join('')+(P.includes(SET[any])?'':b(SET[any]))+(val&&!P.includes(val)&&val!==SET[any]?b(val):'')+`<span class="c any" title="自选颜色"><input type="color" data-any="${kind}" value="${val||SET[any]}" aria-label="自选颜色"></span>`}
 const B=(a,t,on,cls='')=>`<button class="b ${cls}" data-a="${a}"${on===undefined?'':` aria-pressed="${!!on}"`}>${t}</button>`,R=(...x)=>`<div class="r">${x.join('')}</div>`;
@@ -470,6 +504,7 @@ function panel(){
     if(tool==='dim')h=R(B('d-chain','自动分段',SET.dimMode==='chain'),B('d-one','单段 ↔',SET.dimMode==='one'),SET.dimMode==='chain'?B('thin','薄板也分',!!SET.thin):'')+R(pal('pen',pen()))+`<div class="l">${SET.dimMode==='chain'?'横着或竖着划过柜子；斜拉一个框住整个柜子，宽和高一次标好':'从一边拉到另一边，两头会贴到线上'}</div>`;
     if(tool==='door')h=R(pal('pen',pen()))+'<div class="l">点一扇门画开门线，再点换方向（左→右→上→下→取消）；拉框选几扇，自动两扇一对</div>';
     if(tool==='ink')h=R(pal('pen',pen()),B('i-','细'),B('i+','粗'),`<span class="l">${SET.inkW}</span>`,lev())+'<div class="l">直接在图上写。双指移动和放大；用触控笔时，单指就能移动画面</div>';
+    if(tool==='zoom')h=R(...[2,3,4,6].map(k=>B('k-'+k,k+'×',SET.zk===k)),pal('pen',pen()))+'<div class="l">按住要放大的地方，拖到空白处放手；或点一下自动放旁边</div>';
     if(tool==='rub')h=R('<span class="l">大小</span>',wid('r',SET.rubW))+'<div class="l">划过去擦掉涂色和手写；点一下尺寸、文字或开门线，删掉那一个</div>';
     if(tool==='text')h=R(pal('pen',pen()))+'<div class="l">点图上的位置，然后打字</div>';
     if(tool==='leg')h=R('<span class="l">底色</span>',pal('hi',SET.hi))+'<div class="l">点空白处，加一个「部件 → 板材编号」图例</div>';
@@ -482,6 +517,7 @@ function panel(){
   }else if(o.t==='fill')h=R(pal('hi',o.col))+R(B('all','这一色全部换（所有页）'),edit())+'<div class="l">拖圆点改形状</div>';
   else if(o.t==='text')h=`<div class="r"><textarea id="tx" rows="2" placeholder="打字…">${esc(o.s)}</textarea></div>`+recents()+R('<span class="l">字</span>',pal('pen',o.col))+R('<span class="l">底</span>',pal('hi',o.bg,1))+R(sizer(o),edit());
   else if(o.t==='leg')h=`<div class="r" style="flex-wrap:nowrap"><textarea id="lx" rows="3" aria-label="部件" placeholder="部件">${esc(o.left)}</textarea><textarea id="tx" rows="3" aria-label="板材" placeholder="板材编号">${esc(o.s)}</textarea></div>`+recents()+R('<span class="l">底色</span>',pal('hi',o.bg))+R(sizer(o),edit());
+  else if(o.t==='zoom')h=R(...[2,3,4,6].map(k=>B('k-'+k,k+'×',o.k===k)),B('w-','细'),B('w+','粗'),edit())+R(pal('pen',o.col))+'<div class="l">拖圆圈换位置；拖箭头尖换指的地方；拖圆边的点改大小</div>';
   else if(o.t==='img')h=R(B('rot','↻ 转 90°'),B('wide','放到最大'),edit())+'<div class="l">拖圆点改大小，拖图片移动；可以在上面标注</div>';
   else h=R(pal('pen',o.col))+R(o.t==='door'?B('turn','换方向'):'',B('w-','细'),B('w+','粗'),edit());
   $('pan').innerHTML=h;sum();pop();sizeSoon(); // the box being typed in may just have gone, without a focusout
@@ -502,6 +538,7 @@ P.addEventListener('click',e=>{
   if(a.startsWith('f-'))SET.fillMode=a.slice(2);else if(a.startsWith('d-')&&a!=='del')SET.dimMode=a.slice(2);else if(a.startsWith('l-'))SET.lineSt=a.slice(2);
   else if(/^[hr]w[-+]$/.test(a)){const k=a[0]==='h'?'hiW':'rubW';SET[k]=Math.max(2,Math.min(60,SET[k]+(a[2]==='+'?1:-1)*(SET[k]>=12?4:2)))}
   else if(a==='level')SET.level=SET.level===false;
+  else if(a.startsWith('k-')){SET.zk=+a.slice(2);if(o){o.k=SET.zk;commit()}}
   else if(a==='thin')SET.thin=!SET.thin;
   else if(a==='i-'||a==='i+')SET.inkW=Math.max(.4,Math.min(8,r2(SET.inkW+(a==='i+'?.4:-.4))));
   else if(a==='abc'){SET.abc=!SET.abc;keep();panel();return foc(segI)}
@@ -589,7 +626,7 @@ new ResizeObserver(()=>dock()).observe($('dock'));new ResizeObserver(()=>dock())
 $('undo').onclick=()=>step(-1);$('redo').onclick=()=>step(1);$('prev').onclick=()=>goPage(cur-1);$('next').onclick=()=>goPage(cur+1);$('fit').onclick=fit;
 $('pno').onclick=()=>{dlg(`<h2>到哪一页</h2><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:8px;max-height:50vh;overflow:auto">${Array.from({length:pageN},(_,i)=>`<button class="btn${i===cur?' pri':''}" data-p="${i}">${i+1}${(objs[i]||[]).length?'•':''}</button>`).join('')}</div><p class="note" style="margin:10px 0 0">有 • 的页已经有标注</p>`);$('dlg').querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{$('dlg').hidden=true;goPage(+b.dataset.p)})};
 function layBtn(){$('lay').classList.toggle('on',LAY.some(l=>lay.hide[l[0]]||lay.lock[l[0]]))}
-const kindOf=o=>{const v=(o.vals||[]).filter(x=>String(x).trim());return {fill:()=>'涂色',dim:()=>'尺寸 '+(v.length?v.join(' / '):o.vals.length+' 段，没填数字'),door:()=>'开门线',text:()=>o.s.replace(/\n/g,' ')||'文字',leg:()=>(o.left+' → '+o.s).replace(/\n/g,' '),line:()=>o.st==='plain'?'直线':'箭头',ink:()=>'手写 '+o.strokes.length+' 笔',img:()=>'图片'}[o.t]()};
+const kindOf=o=>{const v=(o.vals||[]).filter(x=>String(x).trim());return {fill:()=>'涂色',dim:()=>'尺寸 '+(v.length?v.join(' / '):o.vals.length+' 段，没填数字'),door:()=>'开门线',text:()=>o.s.replace(/\n/g,' ')||'文字',leg:()=>(o.left+' → '+o.s).replace(/\n/g,' '),line:()=>o.st==='plain'?'直线':'箭头',ink:()=>'手写 '+o.strokes.length+' 笔',img:()=>'图片',zoom:()=>'放大 '+o.k+'×'}[o.t]()};
 $('lay').onclick=()=>{
   let open='';const pick=new Set();select(null);
   const mine=k=>list().filter(o=>layOf(o.t)===k),frame=()=>{const k=1/V.s;$('sh').innerHTML=list().filter(o=>pick.has(o.id)).map(o=>{const b=bbox(o),m=3*k;return `<rect x="${b.x0-m}" y="${b.y0-m}" width="${b.x1-b.x0+2*m}" height="${b.y1-b.y0+2*m}" fill="#e0241b" fill-opacity=".12" stroke="#e0241b" stroke-width="${2*k}"/>`}).join('')};
@@ -681,7 +718,10 @@ async function build(editable){
       const ref=emb[p.key]||(emb[p.key]=await (imgs[p.key].startsWith('data:image/png')?pdf.embedPng(imgs[p.key]):pdf.embedJpg(imgs[p.key]))),key='MsMp'+p.key;await ref.embed();node.setXObject(N(key),ref.ref);ops.push(`q ${n(p.w)} 0 0 ${n(-p.h)} ${n(p.x)} ${n(p.y+p.h)} cm /${key} Do Q`)}
     const fills=A.filter(p=>p.k==='f');
     if(fills.length){node.setExtGState(N('MsMgs'),X.register(X.obj({Type:'ExtGState',BM:'Multiply'})));ops.push('q /MsMgs gs');for(const p of fills)ops.push(hex(p.col)+' rg '+p.rings.map(r=>path(r,1)).join(' ')+' f*');ops.push('Q')}
+    const embZ=async o=>{const im=await pdf.embedPng((await zcrop(o,i)).toDataURL('image/png')),key='MsMz'+o.id;await im.embed();node.setXObject(N(key),im.ref);
+      const R=o.r,c=.5523*R,q=(...v)=>v.map(n).join(' ');ops.push(`q ${q(o.x+R,o.y)} m ${q(o.x+R,o.y+c,o.x+c,o.y+R,o.x,o.y+R)} c ${q(o.x-c,o.y+R,o.x-R,o.y+c,o.x-R,o.y)} c ${q(o.x-R,o.y-c,o.x-c,o.y-R,o.x,o.y-R)} c ${q(o.x+c,o.y-R,o.x+R,o.y-c,o.x+R,o.y)} c h W n ${n(2*R)} 0 0 ${n(-2*R)} ${n(o.x-R)} ${n(o.y+R)} cm /${key} Do Q`)};
     for(const p of A){
+      if(p.k==='z')await embZ(p.o);
       if(p.k==='l')ops.push(hex(p.col)+' RG '+n(p.w)+' w '+(p.sm?curve(p.pts):path(p.pts,p.close))+' S');
       if(p.k==='t'&&p.s.trim()){
         let h=null;if(!font)font=await pdf.embedFont(L.StandardFonts.Helvetica);try{h=font.encodeText(p.s)}catch(_){}
