@@ -1004,10 +1004,10 @@ function clearAll(all){
   $('sx').onclick=()=>$('dlg').hidden=true;$('cy').onclick=()=>{const too=$('ck')&&$('ck').checked,n=N();objs=objs.map((L,i)=>in_(i)?(L||[]).filter(o=>!too&&held(o)):L);sel=null;lastInk=null;draw.sp=null;$('dlg').hidden=true;commit();panel();tip('清空了 '+n+' 个（可以按 ↶ 撤销）',4500)}}
 /* ---------- pictures and pages ---------- */
 $('ins').onclick=()=>{
-  dlg(`<h2>插入和说明</h2><div class="menu"><button class="btn" data-k="cam">拍照</button><button class="btn" data-k="pic">图片<small>从相册或档案选，可以选几张</small></button><button class="btn" data-k="blank">空白页<small>加在第 ${cur+1} 页后面，大小一样</small></button>${pageN>1?`<button class="btn" data-k="rm" style="color:light-dark(#b3261e,#ef7d6c)">删除第 ${cur+1} 页</button>`:''}<button class="btn" data-k="help">按钮说明<small>每个特别按钮的用途</small></button></div><div class="r"><button class="btn" id="sx">取消</button></div>`);
+  dlg(`<h2>插入</h2><div class="menu"><button class="btn" data-k="cam">拍照</button><button class="btn" data-k="pic">图片<small>从相册或档案选，可以选几张</small></button><button class="btn" data-k="blank">空白页<small>加在第 ${cur+1} 页后面，大小一样</small></button>${pageN>1?`<button class="btn" data-k="rm" style="color:light-dark(#b3261e,#ef7d6c)">删除第 ${cur+1} 页</button>`:''}</div><div class="r"><button class="btn" id="sx">取消</button></div>`);
   if(!PHONE)$('dlg').querySelector('[data-k=cam]').remove(); // a computer has no camera button to offer
   $('sx').onclick=()=>$('dlg').hidden=true;
-  $('dlg').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;$('dlg').hidden=true;if(k==='help')return helpAll();if(k==='cam'||k==='pic')$(k).click();else if(k==='blank')pages('add');else{const m=list().length;if(confirm(`删除第 ${cur+1} 页${m?'和上面的 '+m+' 个标注':''}？不能撤销。`))pages('rm')}})};
+  $('dlg').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;$('dlg').hidden=true;if(k==='cam'||k==='pic')$(k).click();else if(k==='blank')pages('add');else{const m=list().length;if(confirm(`删除第 ${cur+1} 页${m?'和上面的 '+m+' 个标注':''}？不能撤销。`))pages('rm')}})};
 for(const k of ['cam','pic'])$(k).onchange=async e=>{const F=[...e.target.files];e.target.value='';for(const [i,f] of F.entries())await addPic(f,i)};
 const loadImg=u=>new Promise((ok,no)=>{const m=new Image();m.onload=()=>ok(m);m.onerror=no;m.src=u});
 function keepPic(m,png,turn){ // at most 1800 px, so files stay small
@@ -1172,7 +1172,7 @@ $('file').onchange=e=>{take(e.target.files[0]);e.target.value=''};
 const dz=$('drop');for(const t of ['dragover','dragleave','drop'])addEventListener(t,e=>{e.preventDefault();dz.classList.toggle('over',t==='dragover');if(t==='drop'&&$('app').hidden)take(e.dataTransfer.files[0])});
 recent();
 
-/* What the less obvious buttons are for: said the first two times one is used, on holding it, and all together under ＋ → 按钮说明.
+/* What the less obvious buttons are for: said the first two times one is used, on holding it, and all together under ⓘ.
    Keys are element ids, or data-a of the option buttons. [name, text, quiet = says something of its own when used] */
 const HELP={
   refb:['参照','开一个小窗看别的页，一边看一边改这一页。小窗里只能看，可以移动、改大小、缩小到旁边'],
@@ -1193,6 +1193,7 @@ const helpOf=e=>{const b=e.target.closest&&e.target.closest('button');return b?{
   A.addEventListener('contextmenu',e=>{if(helpOf(e).k)e.preventDefault()});
   A.addEventListener('click',e=>{if(skip){skip=false;e.stopPropagation();e.preventDefault()}},true); // held for the explanation, not pressed
   A.addEventListener('click',e=>{const {k}=helpOf(e);if(!k||HELP[k][2]||(k==='refb'&&!REF)||(k==='vc'&&!REF))return;const S=SET.seen=SET.seen||{};if((S[k]||0)>=2)return;S[k]=(S[k]||0)+1;keep();say(k)})}
+$('info').onclick=()=>helpAll();
 function helpAll(){
   dlg(`<h2>按钮说明</h2><div class="hl">${Object.entries(HELP).map(([k,h])=>{const b=$(k),g=b&&b.querySelector('svg');return `<div><i>${g?g.outerHTML:k==='q-more'?'⋯':k==='m-op'?'◐':k==='rs'?'⇄':k==='ri'?'–':k==='fit'?'%':''}</i><p><b>${h[0]}</b>${h[1]}</p></div>`}).join('')}</div><p class="note" style="margin:10px 0 0">平时长按这些按钮，也会出现说明。</p><div class="r"><button class="btn pri" id="sx">好</button></div>`);$('dlg').classList.add('wide');$('sx').onclick=()=>$('dlg').hidden=true}
 
