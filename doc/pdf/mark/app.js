@@ -15,7 +15,7 @@ function script(srcs){return new Promise((ok,no)=>{let i=0;const nx=()=>{if(i>=s
 let libP=null;const libs=()=>libP||(libP=(async()=>{const s=await script(PDFJS);pdfjsLib.GlobalWorkerOptions.workerSrc=s.replace(/pdf\.min\.js$/,'pdf.worker.min.js');await script(PDFLIBS)})().catch(e=>{libP=null;throw e}));
 
 /* ---------- state ---------- */
-const SET=Object.assign({hi:HI[0],pens:{dim:PEN[2]},fillMode:'auto',dimMode:'chain',lineSt:'plain',size:9,w:.9,inkW:1.2,hiW:10,rubW:12,recent:[],anyHi:'#ffd500',anyPen:'#7a3fb0'},(()=>{try{return JSON.parse(localStorage.getItem('pdf-mark'))||{}}catch(_){return {}}})());
+const SET=Object.assign({hi:HI[0],pens:{dim:PEN[2]},fillMode:'auto',dimMode:'chain',lineSt:'plain',size:9,w:.9,pa:85,inkW:1.2,hiW:10,rubW:12,recent:[],anyHi:'#ffd500',anyPen:'#7a3fb0'},(()=>{try{return JSON.parse(localStorage.getItem('pdf-mark'))||{}}catch(_){return {}}})());
 const keep=()=>{try{localStorage.setItem('pdf-mark',JSON.stringify(SET))}catch(_){}};
 let doc=null,src=null,name='',recId=0,pageN=0,cur=0,vp=null,det=null,objs=[],sel=null,segI=0,tool='fill',V={s:1,x:0,y:0},hist=[],hp=0,clip=null,ghost=null,penSeen=false,lastInk=null;
 const pen=t=>SET.pens[t||tool]||PEN[0]; // every tool keeps its own colour
@@ -142,6 +142,7 @@ function drawSel(){
     if(o.t==='dim'){const g=dimGeo(o),a=g.at(g.T[segI]??0),e=g.at(g.T[segI+1]??1);h+=`<path d="${dstr([a,e])}" stroke="#1769e0" stroke-width="${5*k}" opacity=".45"/>`}
     for(const q of handles(o))h+=`<circle cx="${q[0]}" cy="${q[1]}" r="${(PHONE?7:5)*k}" fill="#fff" stroke="#1769e0" stroke-width="${2*k}"/>`}
   $('sh').innerHTML=h;
+  if(!o&&$('pan').parentNode===$('pop'))panel();else pop();
 }
 function place(){const p=$('pg');p.style.width=vp.width*V.s+'px';p.style.height=vp.height*V.s+'px';p.style.transform=`translate(${V.x}px,${V.y}px)`;drawSel();clearTimeout(place.t);place.t=setTimeout(paint,220)}
 function clampV(){fitted=false;const r=$('stage').getBoundingClientRect(),w=vp.width*V.s,h=vp.height*V.s,m=60;V.x=Math.min(r.width-m,Math.max(m-w,V.x));V.y=Math.min(r.height-m,Math.max(m-h,V.y))}
@@ -225,7 +226,7 @@ function makeDims(a,b){
     if(H.length>1&&W.length>1&&Math.min(x1-x0,y1-y0)>25){
       // above / left unless the other side is clearly emptier (a title above, dimensions already there)
       const cost=o=>{const c=cp(o);c.vals=c.vals.map(()=>'8888');const b=bbox(c);return det.busy(b.x0,b.y0,b.x1,b.y1)+list().reduce((n,m)=>{if(m.t==='fill')return n;const q=bbox(m);return n+(q.x0<b.x1&&q.x1>b.x0&&q.y0<b.y1&&q.y1>b.y0?3000:0)},0)},
-        pick=(p,q)=>cost(q)<cost(p)*.7?q:p,h1=H[H.length-1].p,w1=W[W.length-1].p;
+        pick=(p,q)=>cost(q)<cost(p)*.95?q:p,h1=H[H.length-1].p,w1=W[W.length-1].p;
       out.push(pick(chain('h',H,W[0].p-GAP,1),chain('h',H,w1+GAP,-1)),pick(chain('v',W,H[0].p-GAP,-1),chain('v',W,h1+GAP,1)));
     }
     else{const t=det.along(a,b).filter(v=>v>=0&&v<=1);if(t.length<2)return [];const P=v=>[a[0]+(b[0]-a[0])*v,a[1]+(b[1]-a[1])*v],lo=t[0],hi=t[t.length-1];out.push(newDim(P(lo),P(hi),t.slice(1,-1).map(v=>(v-lo)/(hi-lo)),1,'tick'))}
@@ -269,6 +270,7 @@ st.addEventListener('pointermove',e=>{
   if(!g.mv&&!inking&&Math.hypot(e.clientX-g.c[0],e.clientY-g.c[1])<(PHONE?8:4))return;g.mv=true;
   const p=pt(e);
   if(g.pan){V.x=g.pan.x+e.clientX-g.c[0];V.y=g.pan.y+e.clientY-g.c[1];clampV();place();return}
+  $('pop').hidden=true;
   if(g.h){g.h([p[0]+g.off[0],p[1]+g.off[1]],g.s);draw();loupe(handles(g.o)[g.hi],e);return}
   if(g.move){const i=list().indexOf(g.o),o=cp(g.s);let dx=p[0]-g.p[0],dy=p[1]-g.p[1];
     if(o.t==='dim'){const n=dimGeo(o).n,d=dx*n[0]+dy*n[1],al=Math.hypot(dx-n[0]*d,dy-n[1]*d);if(al<12/V.s||al<Math.abs(d)*.35){dx=n[0]*d;dy=n[1]*d}} // keep facing what it measures
@@ -354,7 +356,7 @@ function tapped(p){
   if(h){select(h.o,h.seg);if(h.seg!==undefined)foc(segI);return}
   if(tool==='text'||tool==='leg'){
     tidy();const o=add(tool==='text'?{t:'text',x:p[0],y:p[1]-6,s:'',size:SET.size,col:pen(),bg:''}:{t:'leg',x:p[0],y:p[1]-8,left:SET.legL||'E/P\nS/H\nABS',s:'',size:SET.size,col:pen(),bg:SET.hi});
-    fold(false);select(o);draw();const i=$('tx');if(i){i.focus({preventScroll:true});setTimeout(reveal,400)}return;
+    if(!floats())fold(false);select(o);draw();const i=$('tx');if(i){i.focus({preventScroll:true});setTimeout(reveal,400)}return;
   }
   if(sel)return select(null);
   tip({dim:SET.dimMode==='chain'?'从柜子左边划到右边（或上到下），会自动分段':'从一边拉到另一边',line:'按住拖动来画'}[tool]||'');
@@ -396,7 +398,8 @@ const wid=(k,v)=>B(k+'w-','−')+`<span class="l">${v}</span>`+B(k+'w+','＋');
 const num=v=>/^\s*\d+(\.\d+)?\s*$/.test(v)?parseFloat(v):NaN;
 function panel(){
   $('mini').innerHTML=$('bar').querySelector(`[data-t=${tool}] svg`).outerHTML;$('bar').querySelectorAll('[data-t]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===tool));st.classList.toggle('pan',tool==='sel');
-  const o=selO();let h='';
+  const o=selO(),home=o&&floats()?$('pop'):$('dock');let h='';
+  if($('pan').parentNode!==home){if(home===$('pop'))home.append($('pan'));else home.insertBefore($('pan'),$('bar'))}
   if(!o){
     if(tool==='sel')h=R('<span class="l">点一个标注来改；空白处拖动移动画面，双指放大。</span>',clip?B('paste','贴上'):'');
     if(tool==='fill')h=R(pal('hi',SET.hi))+R(B('f-auto','整格',SET.fillMode==='auto'),B('f-box','方框',SET.fillMode==='box'),B('f-pen','荧光笔',SET.fillMode==='pen'),brushing()?wid('h',SET.hiW):'')+`<div class="l">${{auto:'点一格就涂，再点取消；拉框一次涂多格',box:'框多大就涂多大，边会贴到附近的线',pen:'像荧光笔那样划；横竖会自动拉直'}[SET.fillMode]}。涂多了用「橡皮」擦</div>`;
@@ -410,13 +413,13 @@ function panel(){
   }else if(o.t==='dim'){
     const g=dimGeo(o);
     h=`<div class="seg">${o.vals.map((v,i)=>`<div><input type="text" inputmode="${SET.abc?'text':'decimal'}" enterkeyhint="next" autocomplete="off" data-i="${i}" value="${esc(v)}" aria-label="第 ${i+1} 段">${i<o.vals.length-1?`<button data-a="join" data-i="${i}">并下一段</button>`:''}</div>`).join('')}</div>`
-      +R(B('nx','下一格 →'),B('abc',SET.abc?'123':'Abc'),B('split','＋断点'),o.vals.length>1?B('tot','总长线',!!o.tot):'','<span class="l" id="sum"></span>')
-      +'<div class="sty">'+R(B('side','数字换边'),B('tick','工字 ⊢⊣',o.st==='tick'),B('arrow','箭头 ↔',o.st==='arrow'),sizer(o),edit())+R(pal('pen',o.col))+'</div>';
+      +R(B('nx','下一格 →'),B('abc',SET.abc?'123':'Abc'),B('split','＋断点'),o.vals.length>1?B('tot','总长线',!!o.tot):'',B('del','删除',undefined,'del'),B('more','更多',!!SET.more),'<span class="l" id="sum"></span>')
+      +`<div class="sty"${SET.more?'':' hidden'}>`+R(B('side','数字换边'),B('tick','工字 ⊢⊣',o.st==='tick'),B('arrow','箭头 ↔',o.st==='arrow'),sizer(o),B('dup','复制'))+R(pal('pen',o.col))+'</div>';
   }else if(o.t==='fill')h=R(pal('hi',o.col))+R(B('all','这一色全部换（所有页）'),edit())+'<div class="l">拖圆点改形状</div>';
   else if(o.t==='text')h=`<div class="r"><textarea id="tx" rows="2" placeholder="打字…">${esc(o.s)}</textarea></div>`+recents()+R('<span class="l">字</span>',pal('pen',o.col))+R('<span class="l">底</span>',pal('hi',o.bg,1))+R(sizer(o),edit());
   else if(o.t==='leg')h=`<div class="r" style="flex-wrap:nowrap"><textarea id="lx" rows="3" aria-label="部件" placeholder="部件">${esc(o.left)}</textarea><textarea id="tx" rows="3" aria-label="板材" placeholder="板材编号">${esc(o.s)}</textarea></div>`+recents()+R('<span class="l">底色</span>',pal('hi',o.bg))+R(sizer(o),edit());
   else h=R(pal('pen',o.col))+R(o.t==='door'?B('turn','换方向'):'',B('w-','细'),B('w+','粗'),edit());
-  $('pan').innerHTML=h;sum();sizeSoon(); // the box being typed in may just have gone, without a focusout
+  $('pan').innerHTML=h;sum();pop();sizeSoon(); // the box being typed in may just have gone, without a focusout
 }
 const recents=()=>SET.recent.length?`<div class="seg" style="align-items:center">${SET.recent.map((s,i)=>`<button class="b" style="color:inherit;background:var(--bg);border:1px solid var(--line);font-size:14px;flex:none" data-a="rec" data-i="${i}">${esc(s.replace(/\n/g,' '))}</button>`).join('')}</div>`:'';
 // total so far, and an estimate for the empty ones from the proportions on the drawing (grey, never saved)
@@ -437,6 +440,7 @@ P.addEventListener('click',e=>{
   else if(a==='thin')SET.thin=!SET.thin;
   else if(a==='i-'||a==='i+')SET.inkW=Math.max(.4,Math.min(8,r2(SET.inkW+(a==='i+'?.4:-.4))));
   else if(a==='abc'){SET.abc=!SET.abc;keep();panel();return foc(segI)}
+  else if(a==='more')SET.more=!SET.more;
   else if(a==='nx')return foc((segI+1)%o.vals.length);
   else if(a==='paste'&&clip){const n=add(cp(clip));commit();select(n);return}
   else if(o){
@@ -454,7 +458,7 @@ P.addEventListener('click',e=>{
   }
   keep();panel();drawSel();
 });
-function foc(j){fold(false);const f=P.querySelector(`.seg input[data-i="${j}"]`);if(f){f.focus({preventScroll:true});f.select();f.scrollIntoView({inline:'center',block:'nearest'});reveal();setTimeout(reveal,400)}}
+function foc(j){if(!floats())fold(false);const f=P.querySelector(`.seg input[data-i="${j}"]`);if(f){f.focus({preventScroll:true});f.select();f.scrollIntoView({inline:'center',block:'nearest'});reveal();setTimeout(reveal,400)}}
 // keep the part being filled in on screen (the panel or the keyboard may have covered it)
 function reveal(){const o=selO();if(!o||!vp)return;let q;if(o.t==='dim'){const g=dimGeo(o);q=g.at(((g.T[segI]||0)+(g.T[segI+1]??1))/2)}else{const b=bbox(o);q=[(b.x0+b.x1)/2,(b.y0+b.y1)/2]}
   const r=st.getBoundingClientRect(),x=q[0]*V.s+V.x,y=q[1]*V.s+V.y,m=40;let dx=0,dy=0,top=m,bot=r.height-m;
@@ -464,6 +468,7 @@ function recolor(from){ // pick a colour, then every fill and label of this one 
   const go=c=>{let n=0;for(const L of objs)for(const o of L||[]){if(o.t==='fill'&&o.col===from){o.col=c;n++}if(o.bg===from){o.bg=c;n++}}commit();panel();tip('换了 '+n+' 处')};
   P.querySelectorAll('[data-to]').forEach(b=>b.onclick=e=>{e.stopPropagation();go(b.dataset.v)});P.querySelector('[data-anyto]').onchange=e=>{e.stopPropagation();go(e.target.value)};
 }
+const glass=()=>$('app').style.setProperty('--pa',SET.pa+'%');glass();
 P.addEventListener('input',e=>{const t=e.target,o=selO();if(t.type==='color'||!o)return;
   if(t.dataset.i)o.vals[+t.dataset.i]=t.value;else if(t.id==='tx')o.s=t.value;else if(t.id==='lx'){o.left=t.value;SET.legL=t.value;keep()}draw();sum()});
 P.addEventListener('change',e=>{const t=e.target,k=t.dataset.any;if(k){SET[k==='hi'?'anyHi':'anyPen']=t.value;return setCol(k,t.value)}
@@ -480,9 +485,20 @@ const floats=()=>matchMedia('(min-width:700px)').matches,DK=SET.dock=Object.assi
 function area(){const a=$('app'),t=$('top').offsetHeight;return {w:a.clientWidth,h:a.clientHeight,t:t+50}}
 function dock(){
   const d=$('dock'),m=$('mini'),A=area(),M=8,set=(e,fx,fy)=>{e.style.left=M+fx*Math.max(0,A.w-e.offsetWidth-2*M)+'px';e.style.top=A.t+fy*Math.max(0,A.h-A.t-e.offsetHeight-M)+'px'};
-  d.hidden=DK.mini;m.hidden=!DK.mini;
+  d.hidden=DK.mini;m.hidden=!DK.mini;if((!!selO()&&floats())!==($('pan').parentNode===$('pop')))setTimeout(panel);else setTimeout(pop);
   if(DK.mini)return set(m,DK.mx,DK.my);
   if(floats()){d.classList.toggle('up',DK.y<.4);set(d,DK.x,DK.y)}else{d.classList.remove('up');d.style.left=d.style.top=''}
+}
+// the chosen mark's options sit beside it: above if there is room, else below, right, left; away while it is being moved
+function pop(){
+  const e=$('pop'),o=vp&&selO(),on=o&&$('pan').parentNode===e&&!(g&&g.mv)&&!pinch;e.hidden=!on;if(!on)return;
+  const a=$('app').getBoundingClientRect(),r=st.getBoundingClientRect(),A=area(),b=bbox(o),X=r.left-a.left+V.x,Y=r.top-a.top+V.y,w=e.offsetWidth,h=e.offsetHeight,G=PHONE?20:14,M=8,top=$('top').offsetHeight+M;
+  const lim=(v,lo,hi)=>Math.max(lo,Math.min(Math.max(lo,hi),v)),R={l:X+b.x0*V.s,r:X+b.x1*V.s,t:Y+b.y0*V.s,b:Y+b.y1*V.s},cx=(R.l+R.r)/2,cy=(R.t+R.b)/2;
+  const boxes=[[R.l-6,R.t-6,R.r+6,R.b+6],...[DK.mini?'mini':'dock','nav'].map(i=>{const q=$(i).getBoundingClientRect();return [q.left-a.left,q.top-a.top,q.right-a.left,q.bottom-a.top]})];
+  let best=null;for(const [x,y] of [[cx-w/2,R.t-h-G],[cx-w/2,R.b+G],[R.r+G,cy-h/2],[R.l-w-G,cy-h/2]]){
+    const l=lim(x,M,A.w-w-M),t=lim(y,top,A.h-h-M),s=boxes.reduce((n,q)=>n+Math.max(0,Math.min(l+w,q[2])-Math.max(l,q[0]))*Math.max(0,Math.min(t+h,q[3])-Math.max(t,q[1])),0);
+    if(!best||s<best.s-1)best={s,l,t}}
+  e.style.left=best.l+'px';e.style.top=best.t+'px';
 }
 function fold(on){if(DK.mini===on)return;DK.mini=on;keep();dock()}
 const frac=(p,size,lo,hi)=>{const s=hi-lo-size;return s>0?Math.max(0,Math.min(1,(p-lo)/s)):.5};
@@ -512,7 +528,12 @@ $('lay').onclick=()=>{
     $('sx').onclick=()=>$('dlg').hidden=true;
     $('dlg').querySelectorAll('[data-h],[data-l]').forEach(b=>b.onclick=()=>{const w=b.dataset.h?'hide':'lock',k=b.dataset.h||b.dataset.l;if(lay[w][k])delete lay[w][k];else lay[w][k]=1;sel=null;layBtn();draw();panel();autosave();show()})};
   show()};
-function dlg(h){$('dlg').innerHTML=`<div role="dialog" aria-modal="true">${h}</div>`;$('dlg').hidden=false}
+$('set').onclick=()=>{
+  dlg(`<h2>设定</h2><label>工具栏透明度 <b id="pav">${100-SET.pa}%</b><input type="range" id="pa" min="0" max="80" step="5" value="${100-SET.pa}"></label><div class="r"><button class="btn" id="dkb">工具栏放回下方</button><button class="btn pri" id="sx">好</button></div>`);
+  $('dlg').classList.add('clear'); // no dimming, to see the effect
+  $('pa').oninput=e=>{SET.pa=100-e.target.value;$('pav').textContent=e.target.value+'%';glass();keep()};
+  $('dkb').onclick=()=>{DK.x=.5;DK.y=1;DK.mini=false;keep();dock()};$('sx').onclick=()=>$('dlg').hidden=true};
+function dlg(h){$('dlg').className='';$('dlg').innerHTML=`<div role="dialog" aria-modal="true">${h}</div>`;$('dlg').hidden=false}
 $('dlg').onclick=e=>{if(e.target===$('dlg'))$('dlg').hidden=true};
 $('back').onclick=async()=>{await store();doc=null;vp=null;$('app').hidden=true;$('home').hidden=false;recent()};
 addEventListener('keydown',e=>{
