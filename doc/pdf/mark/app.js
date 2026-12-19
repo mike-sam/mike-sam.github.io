@@ -8,7 +8,7 @@ const PDFJS=['/doc/pdf/fill/lib/pdf.min.js','https://cdnjs.cloudflare.com/ajax/l
 const PDFLIBS=['/doc/pdf/fill/lib/pdf-lib.min.js','https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js'];
 const DOCOPT={useSystemFonts:false,cMapUrl:'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/',cMapPacked:true,standardFontDataUrl:'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/standard_fonts/'};
 const FONT='Helvetica,Arial,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif';
-const HI=['#f4ff1a','#ff9f4a','#b4f03c','#ff9ccb','#8fd6ff','#d2b4ff'],PEN=['#111111','#d11f1f','#1553c4','#0b7a3b'];
+const HI=['#f4ff1a','#ff9f4a','#b4f03c','#ff9ccb','#8fd6ff','#d2b4ff','#ffd500','#d0d0d0'],PEN=['#111111','#d11f1f','#1553c4','#0b7a3b','#7a3fb0','#e8730c','#8a8a8a','#ffffff'];
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const cp=o=>JSON.parse(JSON.stringify(o)),r2=v=>Math.round(v*100)/100;
 function script(srcs){return new Promise((ok,no)=>{let i=0;const nx=()=>{if(i>=srcs.length)return no(Error('load'));const s=document.createElement('script');s.src=srcs[i++];s.onload=()=>ok(s.src);s.onerror=()=>{s.remove();nx()};document.head.append(s)};nx()})}
@@ -556,8 +556,10 @@ function dragged(G){
 
 /* ---------- bottom panel ---------- */
 const TOOLS=[['sel','选择','<path d="M5 3l6 16 2.5-6.5L20 10z"/>'],['fill','涂色','<path d="M4 20h16M7 16l-1-4 9-9 4 4-9 9z"/><path d="M13 5l4 4"/>'],['dim','尺寸','<path d="M3 12h18M3 7v10M21 7v10M14 9v6"/>'],['rub','橡皮','<path d="M8 20l-5-5L14 4l6 6-10 10zM8 20h12M8 9l7 7"/>'],['door','开门','<rect x="5" y="3" width="14" height="18"/><path d="M19 3L5 12l14 9"/>'],['ink','手写','<path d="M3 17c3-9 6-12 7-10s-4 9-2 10 4-6 6-6-1 6 1 6 3-2 6-4"/>'],['text','文字','<path d="M5 6V4h14v2M12 4v16M9 20h6"/>'],['leg','板材','<rect x="13" y="7" width="8" height="10" fill="currentColor" fill-opacity=".3"/><path d="M4 5c3 0 2 7 5 7-3 0-2 7-5 7"/>'],['zoom','放大','<circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6M10 7.5v5M7.5 10h5"/>'],['line','线','<path d="M5 19L19 5M12 5h7v7"/>']];
-function pal(kind,val,none){const P=kind==='hi'?HI:PEN,any=kind==='hi'?'anyHi':'anyPen',b=c=>`<button class="c" data-c="${kind}" data-v="${c}" style="background:${c}" aria-pressed="${val===c}" aria-label="颜色 ${c}"></button>`;
-  return (none?`<button class="b" data-c="${kind}" data-v="" aria-pressed="${!val}">无底色</button>`:'')+P.map(b).join('')+(P.includes(SET[any])?'':b(SET[any]))+(val&&!P.includes(val)&&val!==SET[any]?b(val):'')+`<button class="c any" data-any="${kind}" data-v="${val||SET[any]}" title="自选颜色" aria-label="自选颜色"></button>`}
+// colours: the fixed ones, then the user's own (SET.my), in a row that slides; the wheel and the opacity stay put beside it
+const own=kind=>((SET.my=SET.my||{})[kind]||(SET.my[kind]=[...(SET.cols||[]),SET[kind==='hi'?'anyHi':'anyPen']].filter((c,i,A)=>c&&!(kind==='hi'?HI:PEN).includes(c)&&A.indexOf(c)===i).slice(0,10)));
+function pal(kind,val,none){const F=kind==='hi'?HI:PEN,M=own(kind),b=(c,m)=>`<button class="c" data-c="${kind}" data-v="${c}"${m?' data-my="1"':''} style="background:${c}" aria-pressed="${val===c}" aria-label="颜色 ${c}"></button>`;
+  return '<div class="pal"><div class="ps">'+(none?`<button class="b" data-c="${kind}" data-v="" aria-pressed="${!val}">无底色</button>`:'')+F.map(c=>b(c)).join('')+(M.length||(val&&!F.includes(val))?'<i></i>':'')+(val&&!F.includes(val)&&!M.includes(val)?b(val):'')+M.map(c=>b(c,1)).join('')+`</div><button class="c any" data-any="${kind}" data-v="${val||(M[0]||F[0])}" title="自选颜色" aria-label="自选颜色"></button></div>`}
 const B=(a,t,on,cls='')=>`<button class="b ${cls}" data-a="${a}"${on===undefined?'':` aria-pressed="${!!on}"`}>${t}</button>`,R=(...x)=>`<div class="r">${x.join('')}</div>`;
 const sizer=o=>B('z-','A−')+B('z+','A＋')+`<span class="l">${o.size} pt</span>`;
 const edit=()=>B('dup','复制')+(pageN>1?B('send','到别页'):'')+tools2()+B('del','删除',undefined,'del'),tools2=()=>B('m-ord','层次 '+(more2==='ord'?'▴':'▾'))+B('lock','锁定');
@@ -617,7 +619,8 @@ function panel(){
     if(i>0){const j=h.indexOf('</button>',i)+9;h=h.slice(0,j)+bt+h.slice(j)}else h+=R(bt);
     if(more2==='op')h+=`<div class="r op"><span class="l">不透明度</span><input type="range" id="opr" min="10" max="100" step="5" value="${opVal()}" aria-label="不透明度"><span class="l" id="opv">${opVal()}%</span></div>`}
   if(o&&more2==='ord')h+=R(B('z-front','移到最前'),B('z-up','上移'),B('z-down','下移'),B('z-back','移到最后'));
-  $('pan').innerHTML=h;sum();pop();sizeSoon(); // the box being typed in may just have gone, without a focusout
+  $('pan').innerHTML=h;sum();
+  $('pan').querySelectorAll('.ps').forEach(q=>{const c=q.querySelector('[aria-pressed=true]');if(c&&c.offsetLeft+c.offsetWidth>q.clientWidth-20)q.scrollLeft=c.offsetLeft-q.clientWidth/2;q.onwheel=e=>{if(!e.deltaX&&q.scrollWidth>q.clientWidth){q.scrollLeft+=e.deltaY;e.preventDefault()}}});pop();sizeSoon(); // the box being typed in may just have gone, without a focusout
 }
 const recents=()=>SET.recent.length?`<div class="seg" style="align-items:center">${SET.recent.map((s,i)=>`<button class="b" style="color:inherit;background:var(--bg);border:1px solid var(--line);font-size:14px;flex:none" data-a="rec" data-i="${i}">${esc(s.replace(/\n/g,' '))}</button>`).join('')}</div>`:'';
 // total so far, and an estimate for the empty ones from the proportions on the drawing (grey, never saved)
@@ -629,9 +632,13 @@ const setCol=(kind,c)=>{const o=selO();
   keep();if(o)commit();panel()};
 const P=$('pan');
 P.addEventListener('pointerdown',e=>{if(e.target.closest('button')&&/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName))e.preventDefault()}); // keep the keyboard up
+let holdT,held=false; // hold one of your own colours to drop it
+P.addEventListener('pointerdown',e=>{held=false;const b=e.target.closest('[data-my]');clearTimeout(holdT);if(b)holdT=setTimeout(()=>{held=true;const k=b.dataset.c;SET.my[k]=own(k).filter(c=>c!==b.dataset.v);keep();panel();tip('拿掉了这个颜色')},650)});
+for(const t of ['pointerup','pointercancel','pointerleave'])P.addEventListener(t,()=>clearTimeout(holdT));P.addEventListener('pointermove',e=>{if(Math.abs(e.movementX)>3)clearTimeout(holdT)});P.addEventListener('contextmenu',e=>{if(e.target.closest('.ps'))e.preventDefault()});
 P.addEventListener('click',e=>{
+  if(held){held=false;return}
   const b=e.target.closest('button');if(!b)return;if(b.dataset.c)return setCol(b.dataset.c,b.dataset.v);
-  if(b.dataset.any){const k=b.dataset.any;return colorPick(b.dataset.v,c=>{SET[k==='hi'?'anyHi':'anyPen']=c;setCol(k,c)})}
+  if(b.dataset.any){const k=b.dataset.any;return colorPick(b.dataset.v,c=>{if(!(k==='hi'?HI:PEN).includes(c))SET.my[k]=[c,...own(k).filter(q=>q!==c)].slice(0,10);setCol(k,c)})}
   const a=b.dataset.a,o=selO(),i=+b.dataset.i;if(!a)return;
   if(a.startsWith('f-'))SET.fillMode=a.slice(2);else if(a.startsWith('r-')){SET.rubMode=a.slice(2);unpend()}else if(a==='ask'){SET.rubAsk=SET.rubAsk===false;unpend()}else if(a.startsWith('d-')&&a!=='del')SET.dimMode=a.slice(2);else if(a.startsWith('l-'))SET.lineSt=a.slice(2);
   else if(/^[hr]w[-+]$/.test(a)){const k=a[0]==='h'?'hiW':'rubW';SET[k]=Math.max(2,Math.min(60,SET[k]+(a[2]==='+'?1:-1)*(SET[k]>=12?4:2)))}
@@ -691,7 +698,7 @@ const floats=()=>matchMedia('(min-width:700px)').matches,DK=SET.dock=Object.assi
 function area(){const a=$('app'),t=$('top').offsetHeight;return {w:a.clientWidth,h:a.clientHeight,t:t+50}}
 function dock(){
   const d=$('dock'),m=$('mini'),A=area(),M=8,set=(e,fx,fy)=>{e.style.left=M+fx*Math.max(0,A.w-e.offsetWidth-2*M)+'px';e.style.top=A.t+fy*Math.max(0,A.h-A.t-e.offsetHeight-M)+'px'};
-  d.hidden=DK.mini;m.hidden=!DK.mini;if((!!selO()&&floats())!==($('pan').parentNode===$('pop')))setTimeout(panel);else setTimeout(pop);
+  if(folding)return;d.hidden=DK.mini;m.hidden=!DK.mini;if((!!selO()&&floats())!==($('pan').parentNode===$('pop')))setTimeout(panel);else setTimeout(pop);
   if(DK.mini)return set(m,DK.mx,DK.my);
   if(floats()){d.classList.toggle('up',DK.y<.4);set(d,DK.x,DK.y)}else{d.classList.remove('up');d.style.left=d.style.top=''}
 }
@@ -707,22 +714,37 @@ function pop(){
     if(!best||s<best.s-1)best={s,l,t}}
   e.style.left=best.l+'px';e.style.top=best.t+'px';
 }
-function fold(on){if(DK.mini===on)return;DK.mini=on;keep();dock()}
+// folding: the palette shrinks into the round button, and grows out of it again
+let folding=0,foldN=0;
+function fold(on){
+  if(DK.mini===on)return;const d=$('dock'),m=$('mini'),job=++foldN,R=e=>e.getBoundingClientRect(),from=R(on?d:m);
+  const clean=()=>{for(const e of [d,m])e.getAnimations().forEach(a=>a.cancel());for(const k of ['position','width','bottom','pointer-events','transform-origin','transform'])d.style.removeProperty(k)};
+  clean();DK.mini=on;keep();folding=0;dock();
+  if(calm.matches||!from.width)return;
+  folding=job;setTimeout(()=>{if(foldN!==job)return;folding=0;clean();dock()},290); // by the clock: an animation stands still in a page not being shown
+  const T={duration:270,easing:'cubic-bezier(.3,.8,.3,1)',fill:'forwards'};let D,M;
+  if(on){M=R(m);D=from;d.hidden=false;const a=R($('app'));Object.assign(d.style,{position:'absolute',left:D.left-a.left+'px',top:D.top-a.top+'px',width:D.width+'px',bottom:'auto'})}else{M=from;D=R(d)}
+  const k=M.width/D.width,small={transform:`translate(${M.left+M.width/2-D.left-D.width*k/2}px,${M.top+M.height/2-D.top-D.height*k/2}px) scale(${k})`,opacity:0},big={transform:'none',opacity:1};
+  d.style.transformOrigin='0 0';d.style.pointerEvents='none';d.animate(on?[big,{...small,opacity:.3,offset:.8},small]:[small,{opacity:1,offset:.5},big],T);
+  if(on)m.animate([{transform:'scale(.3)',opacity:0},{transform:'scale(.3)',opacity:0,offset:.45},{transform:'none',opacity:1}],T);
+}
 const frac=(p,size,lo,hi)=>{const s=hi-lo-size;return s>0?Math.max(0,Math.min(1,(p-lo)/s)):.5};
 for(const id of ['grip','mini']){
   const el=$(id);let s=null;
-  el.addEventListener('pointerdown',e=>{e.preventDefault();const b=(id==='grip'?$('dock'):el).getBoundingClientRect(),a=$('app').getBoundingClientRect();try{el.setPointerCapture(e.pointerId)}catch(_){}s={x:e.clientX,y:e.clientY,l:b.left-a.left,t:b.top-a.top,w:b.width,h:b.height,ax:a.left,ay:a.top,mv:false}});
+  el.addEventListener('pointerdown',e=>{if(e.target.closest('#foldb'))return;e.preventDefault();const b=(id==='grip'?$('dock'):el).getBoundingClientRect(),a=$('app').getBoundingClientRect();try{el.setPointerCapture(e.pointerId)}catch(_){}s={x:e.clientX,y:e.clientY,l:b.left-a.left,t:b.top-a.top,w:b.width,h:b.height,ax:a.left,ay:a.top,mv:false}});
   el.addEventListener('pointermove',e=>{if(!s)return;const dx=e.clientX-s.x,dy=e.clientY-s.y;if(!s.mv&&Math.hypot(dx,dy)<7)return;s.mv=true;const A=area();
-    if(id==='mini'){DK.mx=frac(s.l+dx,s.w,8,A.w-8);DK.my=frac(s.t+dy,s.h,A.t,A.h-8)}else if(floats()){DK.x=frac(s.l+dx,s.w,8,A.w-8);DK.y=frac(s.t+dy,s.h,A.t,A.h-8)}else return;dock()});
+    if(id==='mini'){DK.mx=frac(s.l+dx,s.w,8,A.w-8);DK.my=frac(s.t+dy,s.h,A.t,A.h-8)}else if(floats()){DK.x=frac(s.l+dx,s.w,8,A.w-8);DK.y=frac(s.t+dy,s.h,A.t,A.h-8)}else{$('dock').style.transform=`translateY(${Math.max(0,dy)}px)`;return}dock()});
   const end=e=>{if(!s)return;const S=s,A=area(),px=e.clientX-S.ax,py=e.clientY-S.ay,dy=e.clientY-S.y;s=null;
-    if(e.type==='pointercancel'){keep();return dock()}
+    const D=$('dock'),back=()=>{const t=D.style.transform;D.style.transform='';if(t&&!DK.mini)D.animate([{transform:t},{transform:'none'}],{duration:180,easing:'ease-out'})};
+    if(e.type==='pointercancel'){back();keep();return dock()}
     if(id==='mini'){if(!S.mv)return fold(false);DK.mx=DK.mx<.5?0:1;DK.my=DK.my<.5?0:1;keep();return dock()}
     const cx=Math.min(px,A.w-px)<110,cy=py<A.t+70||A.h-py<110; // let go in a corner
-    if(!S.mv||(floats()?cx&&cy:dy>40)){if(S.mv&&floats()){DK.mx=px<A.w/2?0:1;DK.my=py<A.h/2?0:1;DK.x=.5;DK.y=DK.my}return fold(true)}
+    if(!S.mv||(floats()?cx&&cy:dy>40)){if(S.mv&&floats()){DK.mx=px<A.w/2?0:1;DK.my=py<A.h/2?0:1;DK.x=.5;DK.y=DK.my}fold(true);return}back();
     if(DK.y>.82)DK.y=1;if(DK.y<.15)DK.y=0;if(Math.abs(DK.x-.5)<.12)DK.x=.5;keep();dock()};
   el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
   el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fold(id==='grip')}});
 }
+$('foldb').onclick=()=>fold(true);
 new ResizeObserver(()=>dock()).observe($('dock'));new ResizeObserver(()=>dock()).observe($('app'));
 
 $('ask').onclick=e=>{const b=e.target.closest('button');if(!b||!pend)return;if(b.dataset.y){const q=pend,was=SET.rubMode;SET.rubMode='lasso';rub({mv:true,pen:q,p:q[0],sure:true});SET.rubMode=was}else unpend()};

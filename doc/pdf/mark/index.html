@@ -59,6 +59,8 @@ h1{font-size:22px;margin:6px 0 2px}h2{font-size:17px;margin:20px 0 8px}
 #pan .b.del{color:light-dark(#b3261e,#ef7d6c)}
 #pan .l{font-size:13px;color:var(--mut)}
 .c{width:34px;height:34px;border-radius:50%;border:1px solid rgba(128,128,128,.6);padding:0;flex:none;position:relative}
+.pal{display:flex;align-items:center;gap:8px;flex:1 1 250px;min-width:0}.ps{display:flex;gap:8px;align-items:center;overflow-x:auto;padding:6px 14px 6px 6px;margin:-6px 0 -6px -6px;scrollbar-width:none;-webkit-overflow-scrolling:touch;-webkit-mask:linear-gradient(90deg,#000 calc(100% - 16px),transparent);mask:linear-gradient(90deg,#000 calc(100% - 16px),transparent)}.ps::-webkit-scrollbar{display:none}.ps i{flex:none;width:1px;height:24px;background:var(--line)}.ps .b{flex:none}.pal>.b{flex:none}
+#pop .pal{flex-basis:330px}
 .c[aria-pressed=true]{outline:3px solid var(--sel);outline-offset:2px}
 .c.any{background:conic-gradient(red,#ff0,lime,cyan,blue,#f0f,red)}
 #pan input[type=text],#pan textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 9px;user-select:text;-webkit-user-select:text}
@@ -71,9 +73,10 @@ h1{font-size:22px;margin:6px 0 2px}h2{font-size:17px;margin:20px 0 8px}
 #bar button{flex:1;max-width:96px;border:0;background:none;border-radius:10px;padding:5px 0;font-size:12px;color:var(--mut);display:grid;place-items:center;gap:1px}
 #bar svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #bar button[aria-pressed=true]{background:var(--bg);color:var(--acc);font-weight:600}
-#dock{background:var(--pan);border-top:1px solid var(--line);flex:none}
+#dock{position:relative;background:var(--pan);border-top:1px solid var(--line);flex:none}
 #pan{border-top:0!important;padding-top:5px!important}
-#grip{height:20px;display:grid;place-items:center;touch-action:none;cursor:grab}#grip i{width:44px;height:5px;border-radius:3px;background:var(--mut);opacity:.6}
+#foldb{position:absolute;right:10px;top:3px;border:0;background:none;color:var(--mut);font-size:13px;padding:5px 8px;line-height:1.2}
+#grip{position:relative;flex:none;height:28px;display:grid;place-items:center;touch-action:none;cursor:grab}#grip i{width:44px;height:5px;border-radius:3px;background:var(--mut);opacity:.6}
 #mini{position:absolute;z-index:4;width:60px;height:60px;border-radius:50%;border:1px solid var(--line);background:var(--pan);color:var(--acc);box-shadow:0 3px 14px rgba(0,0,0,.4);display:grid;place-items:center;touch-action:none;padding:0}
 #mini svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 #bar .u{display:none;font-size:20px}
@@ -84,7 +87,7 @@ h1{font-size:22px;margin:6px 0 2px}h2{font-size:17px;margin:20px 0 8px}
   #bar .u{display:grid;max-width:48px}#bar .u:disabled{opacity:.3}}
 @media (min-width:700px){#dock,#pop,#mini{background:color-mix(in srgb,var(--pan) var(--pa,85%),transparent)!important}#dock #pan,#pop #pan,#dock #bar{background:none}}
 @media (min-width:700px){ /* readable over the drawing: full-strength text with a halo of the palette's own colour */
-  #dock .l,#pop .l,#pop .seg button:not(.b),#bar button:not([aria-pressed=true]){color:var(--ink);text-shadow:0 0 3px var(--pan),0 0 3px var(--pan),0 0 6px var(--pan)}
+  #foldb,#dock .l,#pop .l,#pop .seg button:not(.b),#bar button:not([aria-pressed=true]){color:var(--ink);text-shadow:0 0 3px var(--pan),0 0 3px var(--pan),0 0 6px var(--pan)}
   #bar svg,#mini svg,#grip i{filter:drop-shadow(0 0 2px var(--pan)) drop-shadow(0 0 2px var(--pan))}#grip i{background:var(--ink)}}
 @media (max-width:699px){#set{display:none}}
 #dlg.clear{background:none;place-items:start center;padding-top:70px}#dlg.clear>div{box-shadow:0 6px 30px rgba(0,0,0,.5);border:1px solid var(--line)}
@@ -141,7 +144,7 @@ body.view #top,body.view #dock,body.view #mini,body.view #pop,body.view #nav,bod
   <div id="stage"><div id="pg"><canvas id="cv"></canvas><svg id="sp"></svg><svg id="sf"></svg><svg id="si"></svg><svg id="sh"></svg></div><canvas id="live"></canvas>
     <div id="nav"><button id="lay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 12.5l9 5 9-5M3 17l9 5 9-5"/></svg>图层</button><button id="prev" aria-label="上一页">‹</button><button id="pno" aria-label="选页"></button><button id="next" aria-label="下一页">›</button><button id="full" aria-label="全屏看图"><svg viewBox="0 0 24 24" aria-hidden="true" style="margin:0"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button><button id="fit" title="还原成整页大小">100%</button></div>
     <canvas id="loupe" hidden></canvas><div id="tip" hidden></div></div>
-  <div id="dock"><div id="grip" role="button" tabindex="0" aria-label="移动或收起工具栏"><i></i></div><div id="pan"></div><div id="bar"></div></div>
+  <div id="dock"><div id="grip"><i></i><button id="foldb">收起 ⌄</button></div><div id="pan"></div><div id="bar"></div></div>
   <div id="pop" hidden></div>
   <div id="pick" hidden></div>
   <div id="vw" hidden><div id="vb"><button id="vp" aria-label="上一页">‹</button><button id="vt" title="显示或隐藏缩略图"></button><button id="vn" aria-label="下一页">›</button><button id="vf"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button><button id="vx" aria-label="离开">✕</button></div><div id="vs"></div></div>
@@ -153,6 +156,6 @@ body.view #top,body.view #dock,body.view #mini,body.view #pop,body.view #nav,bod
 <button id="upd" hidden></button>
 
 <script src="detect.js?v=3"></script>
-<script src="app.js?v=17"></script>
+<script src="app.js?v=18"></script>
 </body>
 </html>
