@@ -1175,7 +1175,7 @@ $('file').onchange=e=>{take(e.target.files[0]);e.target.value=''};
 const dz=$('drop');for(const t of ['dragover','dragleave','drop'])addEventListener(t,e=>{e.preventDefault();dz.classList.toggle('over',t==='dragover');if(t==='drop'&&$('app').hidden)take(e.dataTransfer.files[0])});
 recent();
 
-/* What the less obvious buttons are for: said the first two times one is used, on holding it, and all together under ⓘ.
+/* What the less obvious buttons are for: said the first time one is used, on holding it, and all together under ⓘ.
    Keys are element ids, or data-a of the option buttons. [name, text, quiet = says something of its own when used] */
 const HELP={
   refb:['参照','开一个小窗看别的页，一边看一边改这一页。小窗里只能看，可以移动、改大小、缩小到旁边'],
@@ -1195,7 +1195,7 @@ const helpOf=e=>{const b=e.target.closest&&e.target.closest('button');return b?{
   for(const n of ['pointerup','pointercancel'])A.addEventListener(n,()=>clearTimeout(t),true);A.addEventListener('pointermove',e=>{if(Math.hypot(e.movementX,e.movementY)>6)clearTimeout(t)});
   A.addEventListener('contextmenu',e=>{if(helpOf(e).k)e.preventDefault()});
   A.addEventListener('click',e=>{if(skip){skip=false;e.stopPropagation();e.preventDefault()}},true); // held for the explanation, not pressed
-  A.addEventListener('click',e=>{const {k}=helpOf(e);if(!k||HELP[k][2]||(k==='refb'&&!REF)||(k==='vc'&&!REF))return;const S=SET.seen=SET.seen||{};if((S[k]||0)>=2)return;S[k]=(S[k]||0)+1;keep();say(k)})}
+  A.addEventListener('click',e=>{const {k}=helpOf(e);if(!k||HELP[k][2]||(k==='refb'&&!REF)||(k==='vc'&&!REF))return;const S=SET.seen=SET.seen||{};if(S[k])return;S[k]=(S[k]||0)+1;keep();say(k)})}
 $('info').onclick=()=>helpAll();
 function helpAll(){
   dlg(`<h2>按钮说明</h2><div class="hl">${Object.entries(HELP).map(([k,h])=>{const b=$(k),g=b&&b.querySelector('svg');return `<div><i>${g?g.outerHTML:k==='q-more'?'⋯':k==='m-op'?'◐':k==='rs'?'⇄':k==='ri'?'–':k==='fit'?'%':''}</i><p><b>${h[0]}</b>${h[1]}</p></div>`}).join('')}</div><p class="note" style="margin:10px 0 0">平时长按这些按钮，也会出现说明。</p><div class="r"><button class="btn pri" id="sx">好</button></div>`);$('dlg').classList.add('wide');$('sx').onclick=()=>$('dlg').hidden=true}
