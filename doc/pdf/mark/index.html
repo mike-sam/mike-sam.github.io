@@ -43,7 +43,10 @@ h1{font-size:22px;margin:6px 0 2px}h2{font-size:17px;margin:20px 0 8px}
 #nav{position:absolute;right:8px;top:8px;display:flex;gap:4px}
 #nav button{height:36px;min-width:36px;border:1px solid var(--line);background:var(--pan);border-radius:10px;font-size:14px;padding:0 10px}
 #nav button.on{border-color:var(--acc);color:var(--acc)}
-.ly{display:flex;align-items:center;gap:8px;margin:8px 0}.ly small{flex:1}.ly .btn{min-width:74px}.ly .btn[data-h][aria-pressed=false],.ly .btn[data-l][aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.ly{display:flex;align-items:center;gap:8px;margin:8px 0}.ly small{flex:1}.ly b{flex:none;max-width:84px}.ly .btn{padding:8px 11px;font-size:14px}.lys{border-left:3px solid var(--line);margin:0 0 12px 4px;padding-left:10px}.lys label{display:flex;gap:10px;align-items:center;min-height:40px}.lys label span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lys input{width:20px;height:20px;accent-color:var(--acc);flex:none}.lys i{width:16px;height:16px;border-radius:4px;border:1px solid rgba(128,128,128,.6);flex:none}.lys .r{justify-content:flex-start!important;margin-top:8px!important}.lys .btn.x{color:light-dark(#b3261e,#ef7d6c)}
+#dlg.side{background:none;place-items:start;padding:60px 12px 12px}#dlg.side>div{max-height:calc(100dvh - 80px);overflow:auto;box-shadow:0 6px 30px rgba(0,0,0,.5);border:1px solid var(--line);width:min(390px,100%)}
+@media (max-width:699px){#dlg.side{place-items:end center}#dlg.side>div{max-height:55dvh;width:100%}}
+.ly .btn[data-h][aria-pressed=false],.ly .btn[data-l][aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
 #pan{background:var(--pan);border-top:1px solid var(--line);padding:8px 10px;max-height:38dvh;overflow:auto}
 #pan .r{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}#pan .r:last-child{margin-bottom:0}
 #pan .b{height:38px;min-width:38px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:0 11px;font-size:14px;white-space:nowrap}
@@ -89,6 +92,7 @@ h1{font-size:22px;margin:6px 0 2px}h2{font-size:17px;margin:20px 0 8px}
 #dlg>div{background:var(--pan);border-radius:16px;padding:18px;width:min(440px,100%)}
 #dlg h2{margin-top:0}#dlg input[type=text]{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px}
 #dlg label.k{display:flex;gap:10px;align-items:flex-start;margin:12px 0}#dlg label.k input{width:20px;height:20px;accent-color:var(--acc);flex:none;margin-top:2px}#dlg small{color:var(--mut);display:block}
+.menu{display:grid;gap:8px}.menu .btn{text-align:left;padding:12px 16px;border-radius:12px;font-size:16px;white-space:normal}.menu small{margin-top:2px}
 #dlg .r{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
 #dlg .r a{color:var(--acc)}
 </style>
@@ -99,6 +103,7 @@ h1{font-size:22px;margin:6px 0 2px}h2{font-size:17px;margin:20px 0 8px}
   <h1>PDF 图纸标注</h1>
   <p class="sub">标尺寸、涂荧光色、画开门线、写备注和板材图例。会自动找线和对齐，颜色自己选。文件只在你的设备上处理，不会上传。</p>
   <label class="drop" id="drop"><input type="file" id="file" accept="application/pdf,.pdf,image/jpeg,image/png"><b>打开图纸</b><span>PDF 或照片；之前存的「可编辑版」也从这里打开，可以接着改</span></label>
+  <button class="btn" id="newb" style="margin-top:10px">从空白页开始</button>
   <p class="note" id="err" role="alert" style="margin-top:10px"></p>
   <div id="recent"></div>
   <p class="note" id="ver"></p>
@@ -107,9 +112,9 @@ h1{font-size:22px;margin:6px 0 2px}h2{font-size:17px;margin:20px 0 8px}
 <div id="app" hidden>
   <div id="top">
     <button id="back" aria-label="回到开始页">‹</button><span id="fn"></span>
-    <button id="set" aria-label="设定">⚙</button><button id="undo" aria-label="撤销">↶</button><button id="redo" aria-label="重做">↷</button><button id="save">储存</button>
+    <button id="ins" aria-label="插入图片或空白页">＋</button><button id="set" aria-label="设定">⚙</button><button id="undo" aria-label="撤销">↶</button><button id="redo" aria-label="重做">↷</button><button id="save">储存</button>
   </div>
-  <div id="stage"><div id="pg"><canvas id="cv"></canvas><svg id="sf"></svg><svg id="si"></svg><svg id="sh"></svg></div><canvas id="live"></canvas>
+  <div id="stage"><div id="pg"><canvas id="cv"></canvas><svg id="sp"></svg><svg id="sf"></svg><svg id="si"></svg><svg id="sh"></svg></div><canvas id="live"></canvas>
     <div id="nav"><button id="lay">图层</button><button id="prev" aria-label="上一页">‹</button><button id="pno" aria-label="选页"></button><button id="next" aria-label="下一页">›</button><button id="fit">适合</button></div>
     <canvas id="loupe" hidden></canvas><div id="tip" hidden></div></div>
   <div id="dock"><div id="grip" role="button" tabindex="0" aria-label="移动或收起工具栏"><i></i></div><div id="pan"></div><div id="bar"></div></div>
@@ -117,9 +122,10 @@ h1{font-size:22px;margin:6px 0 2px}h2{font-size:17px;margin:20px 0 8px}
   <button id="mini" hidden aria-label="打开工具栏"></button>
 </div>
 <div id="dlg" hidden></div>
+<input type="file" id="cam" accept="image/*" capture="environment" hidden><input type="file" id="pic" accept="image/*" multiple hidden>
 <button id="upd" hidden></button>
 
 <script src="detect.js?v=2"></script>
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>
