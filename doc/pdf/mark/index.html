@@ -91,6 +91,12 @@ h1{font-size:22px;margin:6px 0 2px}h2{font-size:17px;margin:20px 0 8px}
 #dlg input[type=range]{width:100%;height:36px;accent-color:var(--acc)}
 /* options of the chosen mark, next to it (tablets and computers) */
 #pop{position:absolute;z-index:5;width:max-content;max-width:min(500px,calc(100% - 16px));background:var(--pan);border:1px solid var(--line);border-radius:18px;box-shadow:0 6px 26px rgba(0,0,0,.45);overflow:hidden}
+#pick{position:absolute;z-index:6;background:var(--pan);border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 30px rgba(0,0,0,.5);padding:8px;width:250px;max-height:60dvh;overflow:auto}#pick small{display:block;color:var(--mut);padding:2px 6px 6px}#pick button{display:flex;gap:10px;align-items:center;width:100%;border:0;background:none;border-radius:10px;padding:6px;text-align:left;min-height:48px}#pick button:hover,#pick button:active{background:var(--bg)}#pick svg{width:56px;height:38px;background:#fff;border:1px solid var(--line);border-radius:6px;flex:none}#pick span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.op input[type=range]{flex:1;min-width:120px;max-width:240px;height:32px;accent-color:var(--acc)}.lys .op{display:flex;gap:10px;align-items:center;margin-bottom:4px}.lk{border:0;background:none;font-size:18px;padding:6px;opacity:.5}.lk[aria-pressed=true]{opacity:1}
+body.view #top,body.view #dock,body.view #mini,body.view #pop,body.view #nav,body.view #ask,body.view #tip{display:none!important}body.view #stage{cursor:grab}body.view #app{background:#111}
+#vw{position:absolute;z-index:7;left:0;right:0;bottom:0;padding:0 10px max(10px,env(safe-area-inset-bottom));display:grid;gap:8px;justify-items:center;pointer-events:none;transition:opacity .2s}#vw.off{opacity:0}#vw.off *{pointer-events:none!important}
+#vb{display:flex;gap:6px;pointer-events:auto;background:rgba(30,27,24,.85);border-radius:999px;padding:5px}#vb button{min-width:46px;height:44px;border:0;border-radius:999px;background:none;color:#fff;font-size:20px;padding:0 12px}#vb #vt{font-size:15px;max-width:52vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#vb button:disabled{opacity:.3}
+#vs{display:flex;gap:8px;overflow-x:auto;max-width:100%;padding:6px;pointer-events:auto;background:rgba(30,27,24,.7);border-radius:14px;position:relative;scrollbar-width:none}#vs button{flex:none;width:58px;border:2px solid transparent;border-radius:8px;background:none;padding:2px;color:#fff}#vs button[aria-current=true]{border-color:var(--acc)}#vs span{display:block;width:50px;height:70px;background:#fff;border-radius:4px;overflow:hidden}#vs canvas{width:100%;height:100%;object-fit:contain;display:block}#vs small{font-size:11px;line-height:1.3;display:block}
 #ask{position:absolute;z-index:5;display:flex;gap:8px;background:var(--pan);border:1px solid var(--line);border-radius:999px;padding:6px;box-shadow:0 6px 26px rgba(0,0,0,.45)}#ask .btn{min-width:72px;padding:10px 16px}
 #pop #pan{padding:10px 12px!important;max-height:60dvh}#pop .seg{max-width:474px;scrollbar-width:none}#pop .seg div{width:68px}#pop .seg input{padding:8px 4px}#pop textarea{min-width:280px}#pop .r[style*=nowrap] textarea{min-width:130px}
 #upd{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:8;background:var(--acc);color:#fff;border:0;border-radius:999px;padding:11px 20px;font-size:15px;font-weight:600;box-shadow:0 4px 18px rgba(0,0,0,.4);white-space:nowrap}
@@ -131,10 +137,12 @@ h1{font-size:22px;margin:6px 0 2px}h2{font-size:17px;margin:20px 0 8px}
     <button id="ins" aria-label="插入图片或空白页">＋</button><button id="set" aria-label="设定">⚙</button><button id="undo" aria-label="撤销">↶</button><button id="redo" aria-label="重做">↷</button><button id="save">储存</button>
   </div>
   <div id="stage"><div id="pg"><canvas id="cv"></canvas><svg id="sp"></svg><svg id="sf"></svg><svg id="si"></svg><svg id="sh"></svg></div><canvas id="live"></canvas>
-    <div id="nav"><button id="lay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 12.5l9 5 9-5M3 17l9 5 9-5"/></svg>图层</button><button id="prev" aria-label="上一页">‹</button><button id="pno" aria-label="选页"></button><button id="next" aria-label="下一页">›</button><button id="fit" title="还原成整页大小">100%</button></div>
+    <div id="nav"><button id="lay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 12.5l9 5 9-5M3 17l9 5 9-5"/></svg>图层</button><button id="prev" aria-label="上一页">‹</button><button id="pno" aria-label="选页"></button><button id="next" aria-label="下一页">›</button><button id="full" aria-label="全屏看图"><svg viewBox="0 0 24 24" aria-hidden="true" style="margin:0"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button><button id="fit" title="还原成整页大小">100%</button></div>
     <canvas id="loupe" hidden></canvas><div id="tip" hidden></div></div>
   <div id="dock"><div id="grip" role="button" tabindex="0" aria-label="移动或收起工具栏"><i></i></div><div id="pan"></div><div id="bar"></div></div>
   <div id="pop" hidden></div>
+  <div id="pick" hidden></div>
+  <div id="vw" hidden><div id="vs"></div><div id="vb"><button id="vp" aria-label="上一页">‹</button><button id="vt" title="显示或隐藏缩略图"></button><button id="vn" aria-label="下一页">›</button><button id="vx" aria-label="离开全屏">✕</button></div></div>
   <div id="ask" hidden><button class="btn pri" data-y="1">擦掉</button><button class="btn">取消</button></div>
   <button id="mini" hidden aria-label="打开工具栏"></button>
 </div>
@@ -143,6 +151,6 @@ h1{font-size:22px;margin:6px 0 2px}h2{font-size:17px;margin:20px 0 8px}
 <button id="upd" hidden></button>
 
 <script src="detect.js?v=3"></script>
-<script src="app.js?v=15"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>
