@@ -1,7 +1,7 @@
 /* PDF 图纸标注. Marks are plain objects in page points (top-left origin, page upright); prims() turns each into
    shapes that both the screen (SVG) and the saved PDF (operators) draw, so the two always match.
    fill {rings,col} · dim {a,b,cuts,vals,side,st,col,w,size} · door {q,dir,col,w} · text {x,y,s,size,col,bg}
-   zoom {x,y,r, tx,ty, k} (round picture of what is at tx,ty, k times bigger, arrow to it) · img {x,y,w,h,key} (picture data in imgs[key], drawn under everything else) · leg {x,y,left,s,size,col,bg} · line {pts,st,col,w} · ink {strokes,col,w} */
+   zoom {x,y,r, tx,ty, k} (round picture of what is at tx,ty, k times bigger, arrow to it) · img {x,y,w,h,key} (picture data in imgs[key], drawn under everything else) · leg {x,y,left,s,size,col,bg} · line {pts,st,col,w} · ink {strokes,col,w, cs?} (cs: [colour, width, curved] for each stroke of a merged one) */
 'use strict';
 const $=id=>document.getElementById(id),PHONE=matchMedia('(pointer:coarse)').matches;
 const PDFJS=['/doc/pdf/fill/lib/pdf.min.js','https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'];
@@ -71,7 +71,7 @@ function prims(o,screen){
   }else if(o.t==='door'){
     const [a,b,c,d]=o.q,m=(p,q)=>[(p[0]+q[0])/2,(p[1]+q[1])/2];
     ln(o.dir==='L'?[b,m(a,d),c]:o.dir==='R'?[a,m(b,c),d]:o.dir==='U'?[d,m(a,b),c]:[a,m(d,c),b]);
-  }else if(o.t==='ink')o.strokes.forEach(s=>ln(s));
+  }else if(o.t==='ink')o.strokes.forEach((s,i)=>{const c=o.cs&&o.cs[i];P.push({k:'l',pts:s,col:c?c[0]:o.col,w:c?c[1]:o.w,sm:(!c||c[2])&&s.length>2})});
   else if(o.t==='line'){
     ln(o.pts);const n=o.pts.length;if(o.st==='a1'||o.st==='a2'){const dir=(p,q)=>{const l=Math.hypot(q[0]-p[0],q[1]-p[1])||1;return [(q[0]-p[0])/l,(q[1]-p[1])/l]};
       ln(head(o.pts[n-1],dir(o.pts[n-1],o.pts[n-2]),6));if(o.st==='a2')ln(head(o.pts[0],dir(o.pts[0],o.pts[1]),6))}
@@ -99,8 +99,8 @@ function bbox(o){
 }
 const inRings=(R,x,y)=>{let c=false;for(const r of R)for(let i=0,j=r.length-1;i<r.length;j=i++)if((r[i][1]>y)!==(r[j][1]>y)&&x<(r[j][0]-r[i][0])*(y-r[i][1])/(r[j][1]-r[i][1])+r[i][0])c=!c;return c};
 const sd=(p,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+dy*dy,t=l?Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/l)):0;return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy)};
-function hit(p,skipFill){ // topmost mark under p: ink first, then fills
-  const tol=(PHONE?14:7)/V.s,L=live();let best=null,bd=tol;
+function hit(p,skipFill,L=live()){ // topmost mark under p: ink first, then fills
+  const tol=(PHONE?14:7)/V.s;let best=null,bd=tol;
   for(const o of L){if(o.t==='fill'||o.t==='img')continue;
     for(const q of prims(o,1)){let d=1e9,seg;
       if(q.k==='z'){if(Math.hypot(p[0]-o.x,p[1]-o.y)<o.r)d=0}
@@ -154,6 +154,7 @@ function undoBtns(){
   $('undo').disabled=hp<=0;$('redo').disabled=hp>=hist.length-1;{const [a,b]=document.querySelectorAll('#bar .u');a.disabled=$('undo').disabled;b.disabled=$('redo').disabled}
 }
 function drawSel(){
+  if(LP){$('sh').innerHTML=LP.frame();return}
   let h='';const o=selO(),k=1/V.s;
   if(o){const b=bbox(o),m=4*k;h+=`<rect x="${b.x0-m}" y="${b.y0-m}" width="${b.x1-b.x0+2*m}" height="${b.y1-b.y0+2*m}" fill="none" stroke="#1769e0" stroke-width="${1.3*k}" stroke-dasharray="${5*k} ${4*k}"/>`;
     if(o.t==='dim'){const g=dimGeo(o),a=g.at(g.T[segI]??0),e=g.at(g.T[segI+1]??1);h+=`<path d="${dstr([a,e])}" stroke="#1769e0" stroke-width="${5*k}" opacity=".45"/>`}
@@ -183,8 +184,8 @@ async function goPage(n){
   cur=Math.max(0,Math.min(pageN-1,n));sel=null;det=base=null;painted=0;pjob++;lastInk=null;const my=cur,d=doc;
   const v=(await doc.getPage(cur+1)).getViewport({scale:1});if(cur!==my||doc!==d)return;vp=v;
   for(const s of ['sp','sf','si','sh'])$(s).setAttribute('viewBox',`0 0 ${vp.width} ${vp.height}`);
-  $('pno').textContent=cur+1+' / '+pageN;$('prev').disabled=!cur;$('next').disabled=cur>=pageN-1;
-  $('cv').width=$('cv').width;draw();panel();fit();clearTimeout(place.t);await paint();
+  here();$('pno').textContent=cur+1+' / '+pageN;$('prev').disabled=!cur;$('next').disabled=cur>=pageN-1;
+  $('cv').width=$('cv').width;draw();panel();fit();if(LP)LP.show();clearTimeout(place.t);await paint();
   const S=Math.min(3,Math.sqrt(5e6/(vp.width*vp.height))),c=await render(my,S);if(cur===my&&doc===d){det=Detect.make(c,S);const q=document.createElement('canvas');q.width=c.width;q.height=c.height;q.getContext('2d').drawImage(c,0,0);c.width=0;base={c:q,S}} // the copy lives on the graphics chip, for the magnifier
 }
 
@@ -228,7 +229,7 @@ function loupe(q,e){
 }
 /* ---------- history ---------- */
 function commit(light){const s=JSON.stringify(objs);if(s===hist[hp])return;hist=hist.slice(0,hp+1);hist.push(s);if(hist.length>80)hist.shift();hp=hist.length-1;if(light)undoBtns();else draw();autosave()}
-function step(d){if(hp+d<0||hp+d>=hist.length)return;hp+=d;objs=JSON.parse(hist[hp]);lastInk=null;if(!selO())sel=null;segI=0;draw();panel();autosave()}
+function step(d){if(hp+d<0||hp+d>=hist.length)return;hp+=d;objs=JSON.parse(hist[hp]);lastInk=null;if(!selO())sel=null;segI=0;draw();panel();if(LP)LP.show();autosave()}
 function add(o){o.id=nid();list().push(o);return o}
 function remove(o){objs[cur]=list().filter(x=>x!==o);if(sel===o.id)sel=null}
 function select(o,seg){sel=o?o.id:null;segI=Math.max(0,seg||0);drawSel();panel()}
@@ -328,6 +329,7 @@ st.addEventListener('pointerdown',e=>{
   if(ptr.size>2||pinch)return;
   const p=pt(e),sr=st.getBoundingClientRect();g={p,c:[e.clientX,e.clientY],mv:false,pen:[p],r:[sr.left,sr.top,sr.width]};
   if(e.button===1||e.button===2||((tool==='ink'||tool==='rub'||brushing())&&penSeen&&e.pointerType==='touch')){g.pan={...V};return}
+  if(LP){g.pan={...V};g.lp=true;return}
   if(tool==='ink'||tool==='rub'||brushing()){g.live=true;if(sel)select(null);liveStart(p);return}
   const o=selO();
   if(o){const R=(PHONE?20:9)/V.s;let b=null,bd=R,bi=0;handles(o).forEach((h,i)=>{const d=Math.hypot(h[0]-p[0],h[1]-p[1]);if(d<bd){bd=d;b=h;bi=i}});
@@ -376,6 +378,7 @@ function up(e){
   if(e.pointerId===penDown)penDown=null;if(!ptr.has(e.pointerId))return;flush();ptr.delete(e.pointerId);if(pinch){if(!ptr.size){pinch=null;place()}return}
   perfEnd();const G=g;g=null;$('loupe').hidden=true;if(!G)return;liveEnd();if(e.type==='pointercancel'&&!(G.live&&G.mv)){if(G.undo)G.undo();draw();return}
   if(G.hid)draw();
+  if(G.lp){if(!G.mv&&LP&&e.type!=='pointercancel')LP.tap(G.p);return}
   if(G.pan){if(!G.mv&&tool==='sel')select(null);return}
   if(tool==='ink')return inked(G);if(tool==='rub')return rub(G);if(brushing())return brush(G);
   if(G.h){if(G.mv){if(G.o.t==='zoom'){SET.zr=r2(G.o.r);keep()}return commit()}
@@ -412,17 +415,17 @@ function rub(G){
   for(const o of live()){
     if(o.t!=='fill'&&o.t!=='ink')continue;const b=bbox(o);if(b.x1<X0||b.x0>X1||b.y1<Y0||b.y0>Y1)continue;
     if(o.t==='fill'){const r=redo(o.rings,p,SET.rubW,'destination-out');n++;if(r.length)o.rings=r;else remove(o)}
-    else{const out=[];for(const s of o.strokes){ // cut the handwriting where the rubber passed
+    else{const out=[],cs=[];for(let si=0;si<o.strokes.length;si++){const s=o.strokes[si],put=q=>{out.push(q);if(o.cs)cs.push(o.cs[si])}; // cut the handwriting where the rubber passed
         const f=[s[0]];for(let i=1;i<s.length;i++){const k=Math.ceil(Math.hypot(s[i][0]-s[i-1][0],s[i][1]-s[i-1][1])/(R/2));for(let j=1;j<=k;j++)f.push([r2(s[i-1][0]+(s[i][0]-s[i-1][0])*j/k),r2(s[i-1][1]+(s[i][1]-s[i-1][1])*j/k)])}
-        if(!f.some(near)){out.push(s);continue}n++;let c=[];for(const q of f){if(near(q)){if(c.length>1)out.push(c);c=[]}else c.push(q)}if(c.length>1)out.push(c)}
-      if(out.length)o.strokes=out;else remove(o)}}
+        if(!f.some(near)){put(s);continue}n++;let c=[];for(const q of f){if(near(q)){if(c.length>1)put(c);c=[]}else c.push(q)}if(c.length>1)put(c)}
+      if(out.length){o.strokes=out;if(o.cs)o.cs=cs}else remove(o)}}
   sel=null;commit();draw();
 }
 function inked(G){ // strokes written close together and soon after each other become one mark
   const o=[G.pen[0]];for(const p of G.pen)if(Math.hypot(p[0]-o[o.length-1][0],p[1]-o[o.length-1][1])>.8/V.s)o.push(p);if(o.length<2)o.push([o[0][0]+.1,o[0][1]]);
   let z=o;const A=o[0],E=o[o.length-1],len=Math.hypot(E[0]-A[0],E[1]-A[1]);if(SET.level!==false&&len>70&&o.every(p=>sd(p,A,E)<len*.035))z=straight(A,E); // a long stroke meant as a line
   const s=z.map(p=>p.map(r2));let k=lastInk&&Date.now()-lastInk.t<1500&&list().find(x=>x.id===lastInk.id);
-  if(k){const b=bbox(k),m=25;if(k.col!==pen()||!s.some(p=>p[0]>b.x0-m&&p[0]<b.x1+m&&p[1]>b.y0-m&&p[1]<b.y1+m))k=null}
+  if(k){const b=bbox(k),m=25;if(k.cs||k.col!==pen()||!s.some(p=>p[0]>b.x0-m&&p[0]<b.x1+m&&p[1]>b.y0-m&&p[1]<b.y1+m))k=null}
   if(k)k.strokes.push(s);else k=add({t:'ink',strokes:[s],col:pen(),w:SET.inkW});
   lastInk={id:k.id,t:Date.now()};
   if(vis(k)){const si=$('si');let G=si.querySelector(`[data-o="${k.id}"]`);if(!G){si.insertAdjacentHTML('beforeend',`<g data-o="${k.id}"></g>`);G=si.lastElementChild}G.insertAdjacentHTML('beforeend',svgOf({k:'l',pts:s,col:k.col,w:k.w,sm:s.length>2}))} // only the new stroke, not everything again
@@ -528,7 +531,7 @@ function sum(){const e=$('sum'),o=selO();if(!e||!o||o.t!=='dim')return;const T=[
   $('pan').querySelectorAll('.seg input').forEach((f,i)=>f.placeholder=l?'≈'+Math.round(n/l*(T[i+1]-T[i])):'第'+(i+1)+'段');
   e.textContent=k>1?'合计 '+r2(n)+(k<o.vals.length?`（还差 ${o.vals.length-k} 段）`:''):''}
 const setCol=(kind,c)=>{const o=selO();
-  if(kind==='hi'){if(c)SET.hi=c;if(o){if(o.t==='fill')o.col=c;else if('bg' in o)o.bg=c}}else{SET.pens[o?o.t:tool]=c;if(o&&o.t!=='fill')o.col=c}
+  if(kind==='hi'){if(c)SET.hi=c;if(o){if(o.t==='fill')o.col=c;else if('bg' in o)o.bg=c}}else{SET.pens[o?o.t:tool]=c;if(o&&o.t!=='fill'){o.col=c;delete o.cs}}
   keep();if(o)commit();panel()};
 const P=$('pan');
 P.addEventListener('pointerdown',e=>{if(e.target.closest('button')&&/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName))e.preventDefault()}); // keep the keyboard up
@@ -554,7 +557,7 @@ P.addEventListener('click',e=>{
     if(a==='split'){const T=[0,...o.cuts,1];addCut(o,(T[segI]+T[segI+1])/2);tip('加了断点，拖圆点到要的位置')}
     if(a==='side')o.side*=-1;if(a==='tot')SET.tot=o.tot=!o.tot;if(a==='tick'||a==='arrow')o.st=a;
     if(a==='z-'||a==='z+'){o.size=Math.max(4,Math.min(60,o.size+(a==='z+'?1:-1)));SET.size=o.size}
-    if((a==='w-'||a==='w+')&&o.t!=='img'){o.w=Math.max(.3,Math.min(8,r2(o.w+(a==='w+'?.3:-.3))));if(o.t!=='ink')SET.w=o.w}
+    if((a==='w-'||a==='w+')&&o.t!=='img'){o.w=Math.max(.3,Math.min(8,r2(o.w+(a==='w+'?.3:-.3))));if(o.cs)o.cs=o.cs.map(c=>[c[0],Math.max(.3,Math.min(8,r2(c[1]+(a==='w+'?.3:-.3)))),c[2]]);if(o.t!=='ink')SET.w=o.w}
     if(a==='turn')o.dir='LRUD'[('LRUD'.indexOf(o.dir)+1)%4];
     if(a==='all')return recolor(o.col);
     if(a==='rec'){$('tx').value=o.s=SET.recent[i];return commit()}
@@ -580,7 +583,7 @@ P.addEventListener('change',e=>{const t=e.target,k=t.dataset.any;if(k){SET[k==='
 P.addEventListener('focusin',e=>{if(e.target.dataset.i&&e.target.tagName==='INPUT'){segI=+e.target.dataset.i;drawSel()}});
 P.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.i){e.preventDefault();const o=selO();if(segI<o.vals.length-1)foc(segI+1);else e.target.blur()}if(e.key==='Escape')e.target.blur()});
 $('bar').innerHTML='<button class="u" data-u="-1" aria-label="撤销">↶</button><button class="u" data-u="1" aria-label="重做">↷</button>'+TOOLS.map(([k,t,s])=>`<button data-t="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${s}</svg>${t}</button>`).join('');
-$('bar').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.u)return step(+b.dataset.u);if(b){tool=b.dataset.t;sel=null;{const k=layOf(tool),n=(LAY.find(l=>l[0]===k)||[])[1];if(n&&(lay.hide[k]||lay.lock[k])){delete lay.hide[k];delete lay.lock[k];layBtn();tip('「'+n+'」图层已打开')}}lastInk=null;tidy();draw();panel()}};
+$('bar').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.u)return step(+b.dataset.u);if(b&&LP)LP.close();if(b){tool=b.dataset.t;sel=null;{const k=layOf(tool),n=(LAY.find(l=>l[0]===k)||[])[1];if(n&&(lay.hide[k]||lay.lock[k])){delete lay.hide[k];delete lay.lock[k];layBtn();tip('「'+n+'」图层已打开')}}lastInk=null;tidy();draw();panel()}};
 function tidy(){objs=objs.map(L=>(L||[]).filter(o=>!(o.t==='text'&&!o.s.trim())))} // text boxes left empty
 
 /* ---------- the palette: moved by its grip, folded into a round button in a corner ---------- */
@@ -624,27 +627,96 @@ new ResizeObserver(()=>dock()).observe($('dock'));new ResizeObserver(()=>dock())
 
 /* ---------- top bar and keys ---------- */
 $('undo').onclick=()=>step(-1);$('redo').onclick=()=>step(1);$('prev').onclick=()=>goPage(cur-1);$('next').onclick=()=>goPage(cur+1);$('fit').onclick=fit;
-$('pno').onclick=()=>{dlg(`<h2>到哪一页</h2><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:8px;max-height:50vh;overflow:auto">${Array.from({length:pageN},(_,i)=>`<button class="btn${i===cur?' pri':''}" data-p="${i}">${i+1}${(objs[i]||[]).length?'•':''}</button>`).join('')}</div><p class="note" style="margin:10px 0 0">有 • 的页已经有标注</p>`);$('dlg').querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{$('dlg').hidden=true;goPage(+b.dataset.p)})};
+/* pages by picture, list or number. A page's name is the user's (pnames) or comes from its own heading (ptitles);
+   pages without one follow the page before: Kitchen, Kitchen (2)… */
+let pnames=[],ptitles=[],tbase=[];
+const pname=n=>{const of=k=>pnames[k]||ptitles[k]||'';if(of(n))return of(n);let k=n,c=1;while(k-->0){const t=of(k);if(t==='空白页')continue;c++;if(t)return t+' ('+c+')'}return ''}; // an inserted blank page doesn't pass its name on
+const here=()=>{const t=pname(cur);$('fn').textContent=name+(t?' · '+t:'')};
+async function readTitles(){
+  const d=doc,T=[];for(let n=0;n<pageN;n++){try{const c=await (await d.getPage(n+1)).getTextContent(),L=[];let y=null;for(const t of c.items){if(!t.str.trim())continue;if(y===null||Math.abs(t.transform[5]-y)>3)L.push('');y=t.transform[5];L[L.length-1]+=t.str}
+      const A=L.map(x=>x.trim()).filter(x=>x&&x.length<=40);T[n]=((A.length&&A.length<=2?A[A.length-1]:A[0])||'').replace(/[:：]$/,'')}catch(_){T[n]=''}if(doc!==d)return}
+  ptitles=T;here()}
+async function thumbOf(n){ // the page small, with its marks
+  const d=doc;if(!tbase[n]){const w=(await d.getPage(n+1)).getViewport({scale:1}).width;let c=await render(n,Math.max(1,400/w));if(doc!==d)return null;const k=300/c.width,q=document.createElement('canvas');q.width=300;q.height=Math.round(c.height*k);const x=q.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(c,0,0,q.width,q.height);tbase[n]={c:q,s:300/w}}
+  const b=tbase[n],c=document.createElement('canvas');c.width=b.c.width;c.height=b.c.height;const x=c.getContext('2d');x.drawImage(b.c,0,0);x.setTransform(b.s,0,0,b.s,0,0);x.lineCap=x.lineJoin='round';paintAll(x,(objs[n]||[]).filter(vis).flatMap(o=>prims(o)).filter(p=>p.k!=='z'));return c}
+$('pno').onclick=()=>{
+  const V3=[['pic','缩略图'],['list','清单'],['num','页码']],v=SET.pv||'pic',N=Array.from({length:pageN},(_,i)=>i),cnt=i=>(objs[i]||[]).length;
+  const nm=i=>`<span class="pn"><b>${i+1}</b> <span>${esc(pname(i))}</span></span>`,ed=i=>`<button class="pe" data-e="${i}" aria-label="改第 ${i+1} 页的名字">✎</button>`;
+  dlg(`<div class="ph"><h2>页面</h2><div class="r" style="margin:0">${V3.map(([k,t])=>`<button class="btn" data-v="${k}" aria-pressed="${v===k}">${t}</button>`).join('')}</div></div><div class="pg-${v}" id="pgs">${N.map(i=>v==='num'?`<button class="btn${i===cur?' pri':''}" data-p="${i}">${i+1}${cnt(i)?'•':''}</button>`
+    :`<div class="pc${i===cur?' on':''}"><button class="pt" data-p="${i}" data-t="${i}" aria-label="第 ${i+1} 页"></button><div class="pl">${nm(i)}${ed(i)}</div>${v==='list'?`<small>${cnt(i)?cnt(i)+' 个标注':'还没标注'}</small>`:cnt(i)?'<i title="有标注"></i>':''}</div>`).join('')}</div><p class="note" style="margin:10px 0 0">${v==='num'?'有 • 的页已经有标注。':'点 ✎ 可以改名字。'+(v==='pic'?'有红点的页已经有标注。':'')}</p>`);
+  const D=$('dlg');D.classList.add('wide');const open=D.firstElementChild;
+  D.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{SET.pv=b.dataset.v;keep();$('pno').onclick()});
+  D.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{D.hidden=true;goPage(+b.dataset.p)});
+  D.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{const i=+b.dataset.e,l=b.parentNode,f=document.createElement('input');f.type='text';f.value=pname(i);f.maxLength=40;f.setAttribute('aria-label','名字');l.replaceChildren(f);f.focus();f.select();
+    let done=false;const ok=s=>{if(done)return;done=true;if(s){const t=f.value.trim();pnames[i]=t===ptitles[i]?'':t;here();autosave()}D.querySelectorAll('.pl').forEach((q,k)=>{const z=q.querySelector('.pn');if(z)z.outerHTML=nm(k)});l.innerHTML=nm(i);l.append(b)};
+    f.onblur=()=>ok(true);f.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')ok(true);if(e.key==='Escape')ok(false)}});
+  const c=D.querySelector('.pc.on');if(c)c.scrollIntoView({block:'center'});
+  if(v!=='num')(async()=>{for(const i of N.sort((a,b)=>Math.abs(a-cur)-Math.abs(b-cur))){if(D.hidden||D.firstElementChild!==open)return;const q=await thumbOf(i).catch(()=>null),b=open.querySelector(`[data-t="${i}"]`);if(q&&b)b.replaceChildren(q)}})();
+};
+
 function layBtn(){$('lay').classList.toggle('on',LAY.some(l=>lay.hide[l[0]]||lay.lock[l[0]]))}
 const kindOf=o=>{const v=(o.vals||[]).filter(x=>String(x).trim());return {fill:()=>'涂色',dim:()=>'尺寸 '+(v.length?v.join(' / '):o.vals.length+' 段，没填数字'),door:()=>'开门线',text:()=>o.s.replace(/\n/g,' ')||'文字',leg:()=>(o.left+' → '+o.s).replace(/\n/g,' '),line:()=>o.st==='plain'?'直线':'箭头',ink:()=>'手写 '+o.strokes.length+' 笔',img:()=>'图片',zoom:()=>'放大 '+o.k+'×'}[o.t]()};
+/* The layer sheet doesn't block the drawing: with a list open its marks carry the list's numbers, and a tap on the drawing
+   picks them (again at the same place = the next one underneath). LP is there while the sheet is open. */
+let LP=null;const LS={h:0,x:null,y:null}; // height on phones, place on tablets
 $('lay').onclick=()=>{
-  let open='';const pick=new Set();select(null);
-  const mine=k=>list().filter(o=>layOf(o.t)===k),frame=()=>{const k=1/V.s;$('sh').innerHTML=list().filter(o=>pick.has(o.id)).map(o=>{const b=bbox(o),m=3*k;return `<rect x="${b.x0-m}" y="${b.y0-m}" width="${b.x1-b.x0+2*m}" height="${b.y1-b.y0+2*m}" fill="#e0241b" fill-opacity=".12" stroke="#e0241b" stroke-width="${2*k}"/>`}).join('')};
+  if(LP)return LP.close();
+  let open='',small=false;const pick=new Set();select(null);
+  const mine=k=>list().filter(o=>layOf(o.t)===k),has=k=>objs.reduce((n,L)=>n+(L||[]).filter(o=>layOf(o.t)===k).length,0);
+  const frame=()=>{ // numbers and red shapes over the drawing
+    const k=1/V.s,used=[];let h='';
+    for(const o of list())if(pick.has(o.id)){const b=bbox(o),m=3*k;h+=o.t==='fill'?`<path d="${o.rings.map(q=>dstr(q,1)).join('')}" fill-rule="evenodd" fill="#e0241b" fill-opacity=".45" stroke="#e0241b" stroke-width="${2.5*k}"/>`:`<rect x="${b.x0-m}" y="${b.y0-m}" width="${b.x1-b.x0+2*m}" height="${b.y1-b.y0+2*m}" fill="#e0241b" fill-opacity=".14" stroke="#e0241b" stroke-width="${2.5*k}"/>`}
+    if(open&&!lay.hide[open])mine(open).forEach((o,i)=>{const b=bbox(o);let x=(b.x0+b.x1)/2,y=(b.y0+b.y1)/2;while(used.some(q=>Math.hypot(q[0]-x,q[1]-y)<19*k))x+=20*k;used.push([x,y]);
+      h+=`<circle cx="${x}" cy="${y}" r="${10*k}" fill="${pick.has(o.id)?'#e0241b':'#222'}" stroke="#fff" stroke-width="${1.5*k}"/><text x="${x}" y="${y+4*k}" font-size="${11*k}" font-weight="700" text-anchor="middle" fill="#fff" font-family="Arial">${i+1}</text>`});
+    return h};
+  const thumb=o=>{if(o.t==='zoom')return '';const b=bbox(o),m=Math.max(2,(b.x1-b.x0)*.04);return `<svg viewBox="${b.x0-m} ${b.y0-m} ${b.x1-b.x0+2*m} ${b.y1-b.y0+2*m}" aria-hidden="true">${prims(o).map(svgOf).join('')}</svg>`};
   const kill=f=>{let n=0;objs=objs.map((L,i)=>(L||[]).filter(o=>{const x=f(o,i);if(x)n++;return !x}));pick.clear();draw.sp=null;commit();panel();show();tip('删掉了 '+n+' 个（可以撤销）')};
+  // one mark out of several: writing and lines keep their colours; highlights join colour by colour
+  const merge=()=>{
+    const A=list().filter(o=>pick.has(o.id)),made=[];
+    if(open==='ink'){const strokes=[],cs=[];for(const o of A)for(const p of prims(o)){strokes.push(p.close?[...p.pts,p.pts[0]]:p.pts);cs.push([p.col,p.w,!!p.sm])}made.push([A,{t:'ink',strokes:cp(strokes),col:cs[0][0],w:cs[0][1],cs}])}
+    else for(const col of new Set(A.map(o=>o.col))){const B=A.filter(o=>o.col===col);if(B.length<2)continue;
+      let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const o of B){const b=bbox(o);x0=Math.min(x0,b.x0);y0=Math.min(y0,b.y0);x1=Math.max(x1,b.x1);y1=Math.max(y1,b.y1)}x0-=1;y0-=1;x1+=1;y1+=1;
+      const S=Math.min(4,Math.sqrt(9e6/((x1-x0)*(y1-y0)))),c=document.createElement('canvas');c.width=Math.ceil((x1-x0)*S);c.height=Math.ceil((y1-y0)*S);const x=c.getContext('2d',{willReadFrequently:true});x.setTransform(S,0,0,S,-x0*S,-y0*S);
+      for(const o of B)x.fill(new Path2D(o.rings.map(q=>dstr(q,1)).join('')),'evenodd');made.push([B,{t:'fill',rings:Detect.outline(c,S,x0,y0).map(q=>q.map(p=>p.map(r2))),col}])}
+    if(!made.length)return tip('颜色不同的涂色不能合在一起，先改成同一个颜色');
+    pick.clear();let n=0;for(const [B,o] of made){n+=B.length;const at=list().indexOf(B[B.length-1]);o.id=nid();list().splice(at,1,o);objs[cur]=list().filter(q=>!B.includes(q));pick.add(o.id)}
+    lastInk=null;commit();show();tip(n+' 个合成了 '+made.length+' 个（可以撤销）')};
+  const size=()=>{const d=$('dlg').firstElementChild,b=$('lb');b.hidden=small;$('lm').textContent=small?'▴':'▾';
+    if(floats()){d.style.height='';d.style.left=d.style.top='';if(LS.x!==null){d.style.left=Math.max(0,Math.min(innerWidth-120,LS.x))+'px';d.style.top=Math.max(0,Math.min(innerHeight-60,LS.y))+'px'}}
+    else{d.style.left=d.style.top='';d.style.height=small?'':(LS.h||Math.round(innerHeight*.45))+'px'}};
+  const cnt=()=>{$('dk').hidden=!pick.size;$('mg').hidden=pick.size<2||!(open==='fill'||open==='ink');$('dk').textContent='删除 '+pick.size+' 个';$('dlg').querySelectorAll('[data-id]').forEach(c=>c.checked=pick.has(c.dataset.id));drawSel()};
+  const seen=o=>{ // move the drawing when the sheet covers the mark just ticked
+    const d=$('dlg').firstElementChild.getBoundingClientRect(),q=st.getBoundingClientRect(),b=bbox(o),x=q.left+V.x+(b.x0+b.x1)/2*V.s,y=q.top+V.y+(b.y0+b.y1)/2*V.s,f=floats();
+    const L=f&&d.left<q.width/3?d.right:q.left,B=f?q.bottom-90:Math.min(q.bottom,d.top);let dx=0,dy=0;if(x<L+20)dx=L+60-x;if(x>q.right-20)dx=q.right-60-x;if(y<q.top+60)dy=q.top+90-y;if(y>B-20)dy=Math.max(q.top+70,B-50)-y;
+    if(dx||dy){V.x+=dx;V.y+=dy;clampV();place()}};
   const show=()=>{
-    const top=($('dlg').firstElementChild||{}).scrollTop||0,all=k=>objs.reduce((n,L)=>n+(L||[]).filter(o=>layOf(o.t)===k).length,0);
-    dlg('<h2>图层</h2>'+LAY.map(([k,n])=>{const M=mine(k),A=all(k),lk=lay.lock[k];return `<div class="ly"><b>${n}</b><small>${M.length} 个</small><button class="btn" data-h="${k}" aria-pressed="${!lay.hide[k]}">${lay.hide[k]?'已隐藏':'显示'}</button><button class="btn" data-l="${k}" aria-pressed="${!!lk}">${lk?'已锁定':'锁定'}</button><button class="btn" data-o="${k}" aria-expanded="${open===k}"${A?'':' disabled'}>清单 ${open===k?'▴':'▾'}</button></div>`
-      +(open===k&&A?`<div class="lys">${M.map((o,i)=>`<label><input type="checkbox" data-id="${o.id}"${pick.has(o.id)?' checked':''}${lk?' disabled':''}><i style="background:${o.t==='img'?'none':o.bg||o.col}"></i><span>${i+1}. ${esc(kindOf(o))}</span></label>`).join('')||'<small>这一页没有</small>'}
-        ${lk?'<small>锁定了，先解锁才能删除</small>':`<div class="r"><button class="btn x" id="dk" disabled>删除勾选的</button>${M.length?`<button class="btn x" id="dp">删这页整层（${M.length}）</button>`:''}${A>M.length?`<button class="btn x" id="da">删所有页（${A}）</button>`:''}</div>`}</div>`:'')}).join('')
-      +'<p class="note" style="margin:10px 0 0">隐藏和锁定对所有页有效。隐藏的不会印进扁平版；锁定的不会被选到、移动或擦掉。</p><div class="r"><button class="btn pri" id="sx">好</button></div>');
-    $('dlg').classList.add('side');$('dlg').firstElementChild.scrollTop=top;
-    const on=(q,f)=>$('dlg').querySelectorAll(q).forEach(b=>b.onclick=()=>f(b)),cnt=()=>{const b=$('dk');if(b){b.disabled=!pick.size;b.textContent='删除勾选的'+(pick.size?'（'+pick.size+'）':'')}frame()};
-    $('sx').onclick=()=>$('dlg').onclose();
+    const top=$('lb')?$('lb').scrollTop:0;for(const id of [...pick])if(!list().some(o=>o.id===id))pick.delete(id);
+    dlg(`<div id="lg"><i></i><div><b>图层</b><button class="btn" id="mg" hidden>合并</button><button class="btn x" id="dk" hidden></button><button class="btn" id="lm" aria-label="缩小或展开"></button><button class="btn" id="sx" aria-label="关闭">✕</button></div></div><div id="lb">`
+      +(open?`<p class="note" style="margin:0 0 6px">直接在图上点也可以选；重叠的，同一个地方再点一次就选下一个。</p>`:'')
+      +LAY.map(([k,n])=>{const M=mine(k),A=has(k),lk=lay.lock[k];return `<div class="ly"><b>${n}</b><small>${M.length} 个</small><button class="btn" data-h="${k}" aria-pressed="${!lay.hide[k]}">${lay.hide[k]?'已隐藏':'显示'}</button><button class="btn" data-l="${k}" aria-pressed="${!!lk}">${lk?'已锁定':'锁定'}</button><button class="btn" data-o="${k}" aria-expanded="${open===k}"${A?'':' disabled'}>清单 ${open===k?'▴':'▾'}</button></div>`
+      +(open===k&&A?`<div class="lys">${M.map((o,i)=>`<label><input type="checkbox" data-id="${o.id}"${lk?' disabled':''}><em>${i+1}</em>${thumb(o)}<span>${esc(kindOf(o))}</span></label>`).join('')||'<small>这一页没有</small>'}
+        ${lk?'<small>锁定了，先解锁才能删除</small>':`<div class="r">${M.length>1?`<button class="btn" id="al">全选</button>`:''}${M.length?`<button class="btn x" id="dp">删这页整层（${M.length}）</button>`:''}${A>M.length?`<button class="btn x" id="da">删所有页（${A}）</button>`:''}</div>`}</div>`:'')}).join('')
+      +'<p class="note" style="margin:10px 0 0">隐藏和锁定对所有页有效。隐藏的不会印进扁平版；锁定的不会被选到、移动或擦掉。</p></div>');
+    LP=me;$('dlg').classList.add('side');$('lb').scrollTop=top;size();cnt();
+    const on=(q,f)=>$('dlg').querySelectorAll(q).forEach(b=>b.onclick=()=>f(b));
+    $('sx').onclick=me.close;$('lm').onclick=()=>{small=!small;size()};
     on('[data-h],[data-l]',b=>{const w=b.dataset.h?'hide':'lock',k=b.dataset.h||b.dataset.l;if(lay[w][k])delete lay[w][k];else lay[w][k]=1;if(lay.lock[k])pick.clear();sel=null;layBtn();draw();panel();autosave();show()});
     on('[data-o]',b=>{open=open===b.dataset.o?'':b.dataset.o;pick.clear();show()});
-    $('dlg').querySelectorAll('[data-id]').forEach(c=>c.onchange=()=>{c.checked?pick.add(c.dataset.id):pick.delete(c.dataset.id);cnt()});
-    on('#dk',()=>kill((o,i)=>i===cur&&pick.has(o.id)));on('#dp',()=>kill((o,i)=>i===cur&&layOf(o.t)===open));on('#da',()=>kill(o=>layOf(o.t)===open));cnt();
-    $('dlg').onclose=()=>{$('dlg').hidden=true;drawSel()}};
+    $('dlg').querySelectorAll('[data-id]').forEach(c=>c.onchange=()=>{if(c.checked){pick.add(c.dataset.id);seen(list().find(o=>o.id===c.dataset.id))}else pick.delete(c.dataset.id);cnt()});
+    on('#mg',merge);on('#al',()=>{const M=mine(open),all=M.every(o=>pick.has(o.id));M.forEach(o=>all?pick.delete(o.id):pick.add(o.id));cnt()});
+    on('#dk',()=>kill((o,i)=>i===cur&&pick.has(o.id)));on('#dp',()=>kill((o,i)=>i===cur&&layOf(o.t)===open));on('#da',()=>kill(o=>layOf(o.t)===open));
+    const g=$('lg');let s=null;
+    g.onpointerdown=e=>{if(e.target.closest('button'))return;e.preventDefault();const d=$('dlg').firstElementChild.getBoundingClientRect();try{g.setPointerCapture(e.pointerId)}catch(_){}s={x:e.clientX,y:e.clientY,l:d.left,t:d.top,h:d.height,mv:false}};
+    g.onpointermove=e=>{if(!s)return;const dx=e.clientX-s.x,dy=e.clientY-s.y;if(!s.mv&&Math.hypot(dx,dy)<7)return;s.mv=true;if(floats()){LS.x=s.l+dx;LS.y=s.t+dy}else{const h=s.h-dy;small=h<120;if(!small)LS.h=Math.min(innerHeight-70,h)}size()};
+    g.onpointerup=g.onpointercancel=()=>{if(s&&!s.mv){small=!small;size()}s=null};
+  };
+  const me={frame,show,close(){LP=null;$('dlg').hidden=true;drawSel()},
+    tap(p){ // on the drawing
+      const at=list().filter(o=>vis(o)&&!lay.lock[layOf(o.t)]&&hit(p,false,[o])).reverse();if(!at.length)return;
+      if(!open||!at.some(o=>layOf(o.t)===open)){if(pick.size)return;open=layOf(at[0].t);pick.add(at[0].id);return show()}
+      const A=at.filter(o=>layOf(o.t)===open),n=A.find(o=>!pick.has(o.id));if(n)pick.add(n.id);else A.forEach(o=>pick.delete(o.id));cnt();
+      const c=n&&$('dlg').querySelector(`[data-id="${n.id}"]`);if(c&&!small)c.scrollIntoView({block:'nearest'})}};
   show()};
 /* ---------- pictures and pages ---------- */
 $('ins').onclick=()=>{
@@ -669,7 +741,7 @@ async function pages(k){ // the PDF itself changes; every step of the history ge
   if(paging)return;paging=true;try{
     const pdf=await PDFLib.PDFDocument.load(src,{updateMetadata:false}),at=k==='add'?cur+1:cur;if(k==='add')pdf.insertPage(at,[vp.width,vp.height]);else pdf.removePage(at);
     const b=await pdf.save(),d=await pdfjsLib.getDocument({data:b.slice(),...DOCOPT}).promise,ch=a=>{while(a.length<pageN)a.push([]);k==='add'?a.splice(at,0,[]):a.splice(at,1);return a};
-    hist=hist.map(h=>JSON.stringify(ch(JSON.parse(h))));objs=ch(objs);src=b;doc=d;pageN=d.numPages;kept=0;thumb=null;await goPage(k==='add'?at:Math.min(at,pageN-1));store();if(k==='add')tip('加了空白页，现在在第 '+(cur+1)+' 页');
+    hist=hist.map(h=>JSON.stringify(ch(JSON.parse(h))));objs=ch(objs);src=b;doc=d;pageN=d.numPages;kept=0;thumb=null;tbase=[];for(const a of [pnames,ptitles]){while(a.length<at)a.push('');k==='add'?a.splice(at,0,a===pnames?'空白页':''):a.splice(at,1)}await goPage(k==='add'?at:Math.min(at,pageN-1));store();if(k==='add')tip('加了空白页，现在在第 '+(cur+1)+' 页');
   }catch(e){console.error(e);tip('这份 PDF 没办法改页')}finally{paging=false}}
 $('newb').onclick=async()=>{try{await libs()}catch(_){$('err').textContent='PDF 工具载入失败，请检查网络。';return}const pdf=await PDFLib.PDFDocument.create();pdf.addPage([595.28,841.89]);const d=new Date();openDoc((await pdf.save()).buffer,'空白图纸 '+(d.getMonth()+1)+'-'+d.getDate()+'.pdf')};
 $('set').onclick=()=>{
@@ -677,11 +749,11 @@ $('set').onclick=()=>{
   $('dlg').classList.add('clear'); // no dimming, to see the effect
   $('pa').oninput=e=>{SET.pa=100-e.target.value;$('pav').textContent=e.target.value+'%';glass();keep()};
   $('dkb').onclick=()=>{DK.x=.5;DK.y=1;DK.mini=false;keep();dock()};$('sx').onclick=()=>$('dlg').hidden=true};
-function dlg(h){$('dlg').className='';$('dlg').innerHTML=`<div role="dialog" aria-modal="true">${h}</div>`;$('dlg').hidden=false}
+function dlg(h){LP=null;$('dlg').className='';$('dlg').innerHTML=`<div role="dialog" aria-modal="true">${h}</div>`;$('dlg').hidden=false}
 $('dlg').onclick=e=>{if(e.target===$('dlg')){$('dlg').hidden=true;if(vp)drawSel()}};
-$('back').onclick=async()=>{await store();doc=null;vp=null;$('app').hidden=true;$('home').hidden=false;recent()};
+$('back').onclick=async()=>{if(LP)LP.close();await store();doc=null;vp=null;$('app').hidden=true;$('home').hidden=false;recent()};
 addEventListener('keydown',e=>{
-  if($('app').hidden)return;if(!$('dlg').hidden){if(e.key==='Escape'){$('dlg').hidden=true;drawSel()}return}if(/^(INPUT|TEXTAREA)$/.test(e.target.tagName))return;const c=e.ctrlKey||e.metaKey,k=e.key.toLowerCase(),o=selO();
+  if($('app').hidden)return;if(!$('dlg').hidden){if(e.key==='Escape'){LP=null;$('dlg').hidden=true;drawSel()}return}if(/^(INPUT|TEXTAREA)$/.test(e.target.tagName))return;const c=e.ctrlKey||e.metaKey,k=e.key.toLowerCase(),o=selO();
   if(c&&k==='z'){e.preventDefault();step(e.shiftKey?1:-1)}else if(c&&k==='y'){e.preventDefault();step(1)}else if(c&&k==='s'){e.preventDefault();saveDlg()}
   else if(c&&k==='c'&&o)clip=cp(o);else if(c&&k==='v'&&clip){const n=cp(clip);if(list().some(x=>JSON.stringify({...x,id:0})===JSON.stringify({...n,id:0})))shift(n,12,12);add(n);commit();select(n)}
   else if((k==='delete'||k==='backspace')&&o){remove(o);commit();panel()}else if(k==='escape')select(null);
@@ -734,7 +806,7 @@ async function build(editable){
     const mk=s=>X.register(X.flateStream(s,editable?{MsMark:true}:{})),old=node.get(N('Contents')),oc=old&&X.lookup(old),arr=X.obj([mk('q\n')]);
     if(oc instanceof L.PDFArray)for(let j=0;j<oc.size();j++)arr.push(oc.get(j));else if(old)arr.push(old);arr.push(mk('\nQ\n'+ops.join('\n')+'\n'));node.set(N('Contents'),arr);
   }
-  if(editable)pdf.catalog.set(N('MsMarkData'),X.register(X.flateStream(new TextEncoder().encode(JSON.stringify({v:1,name,objs,lay,imgs:Object.fromEntries(Object.entries(imgs).filter(([k])=>objs.some(l=>l.some(o=>o.key===k))))})))));
+  if(editable)pdf.catalog.set(N('MsMarkData'),X.register(X.flateStream(new TextEncoder().encode(JSON.stringify({v:1,name,pnames,objs,lay,imgs:Object.fromEntries(Object.entries(imgs).filter(([k])=>objs.some(l=>l.some(o=>o.key===k))))})))));
   return pdf.save();
 }
 // take our own drawing off again, so the marks can be edited
@@ -763,14 +835,14 @@ async function openDoc(bytes,nm,o){
     doc=await pdfjsLib.getDocument({data:src.slice(),...DOCOPT}).promise;
   }catch(e){console.error(e);$('err').textContent=/encrypt|password/i.test((e.message||'')+e.name)?'这个 PDF 有密码保护，要先解除才能标注。':'打不开这个文件。';return}
   $('err').textContent='';name=nm.replace(/\.(pdf|jpe?g|png)$/i,'');pageN=doc.numPages;objs=Array.from({length:pageN},(_,i)=>(o.objs||[])[i]||[]);lay={hide:{},lock:{},...cp(o.lay||{})};imgs={...(o.imgs||{})};for(const k in pics)delete pics[k];Object.keys(imgs).forEach(picOf);draw.sp=null;kept=0;layBtn();if(!recId)recId=Date.now();
-  hist=[JSON.stringify(objs)];hp=0;$('fn').textContent=name;$('home').hidden=true;$('app').hidden=false;tool=objs.some(l=>l.length)?'sel':'fill';sel=null;await goPage(0);store();
+  hist=[JSON.stringify(objs)];hp=0;pnames=(o.pnames||[]).slice();ptitles=[];tbase=[];here();readTitles();$('home').hidden=true;$('app').hidden=false;tool=objs.some(l=>l.length)?'sel':'fill';sel=null;await goPage(0);store();
 }
 const db=()=>new Promise((ok,no)=>{const r=indexedDB.open('doc-mark',2);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('docs'))d.createObjectStore('docs',{keyPath:'id'});if(!d.objectStoreNames.contains('pdf'))d.createObjectStore('pdf',{keyPath:'id'})};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const tx=async(m,f,n='docs')=>{const d=await db();return new Promise((ok,no)=>{const t=d.transaction(n,m),r=f(t.objectStore(n));t.oncomplete=()=>{d.close();ok(r&&r.result)};t.onabort=t.onerror=()=>{d.close();no(t.error)}})};
 let thumb=null,autoT,kept=0; /* kept: the document whose PDF is already in the 'pdf' store */ function autosave(){clearTimeout(autoT);autoT=setTimeout(()=>g||ptr.size?autosave():store(),1800)}
 async function store(){
   clearTimeout(autoT);if(!doc)return;try{
-    const rec={id:recId,name,objs:cp(objs),lay:cp(lay),ts:Date.now()};
+    const rec={id:recId,name,objs:cp(objs),pnames:pnames.slice(),lay:cp(lay),ts:Date.now()};
     if(!thumb||thumb.id!==recId){const w=(await doc.getPage(1)).getViewport({scale:1}).width,c=await render(0,96/w);thumb={id:rec.id,u:c.toDataURL('image/jpeg',.7)}}
     rec.thumb=thumb.u;const first=kept!==rec.id;if(first){const b=src,m={...imgs};await tx('readwrite',s=>s.put({id:rec.id,src:b,imgs:m}),'pdf');kept=rec.id}
     await tx('readwrite',s=>s.put(rec));if(!first)return;
