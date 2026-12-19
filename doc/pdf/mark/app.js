@@ -392,7 +392,7 @@ function pinchTo(){
 }
 function moveTo(e){
   if(!g)return;
-  if(g.pan){V.x=g.pan.x+e.clientX-g.c[0];V.y=g.pan.y+e.clientY-g.c[1];clampV();place();return}
+  if(g.pan){V.x=g.pan.x+e.clientX-g.c[0];V.y=g.pan.y+(g.vw&&g.fit?0:e.clientY-g.c[1]);clampV();if(g.vw&&g.fit)fitted=true;place();return} // a swipe between whole pages isn't a zoom
   const p=[(e.clientX-g.r[0]-V.x)/V.s,(e.clientY-g.r[1]-V.y)/V.s];$('pop').hidden=$('ask').hidden=true;
   if(g.h){g.h([p[0]+g.off[0],p[1]+g.off[1]],g.s);liveFrame();loupe(handles(g.o)[g.hi],e);return}
   if(g.move){const i=list().indexOf(g.o),o=cp(g.s);let dx=p[0]-g.p[0],dy=p[1]-g.p[1];
@@ -819,7 +819,7 @@ const here=()=>{const t=pname(cur);$('fn').textContent=name+(t?' · '+t:'')};
 async function readTitles(){
   const d=doc,T=[];for(let n=0;n<pageN;n++){try{const c=await (await d.getPage(n+1)).getTextContent(),L=[];let y=null;for(const t of c.items){if(!t.str.trim())continue;if(y===null||Math.abs(t.transform[5]-y)>3)L.push('');y=t.transform[5];L[L.length-1]+=t.str}
       const A=L.map(x=>x.trim()).filter(x=>x&&x.length<=40);T[n]=((A.length&&A.length<=2?A[A.length-1]:A[0])||'').replace(/[:：]$/,'')}catch(_){T[n]=''}if(doc!==d)return}
-  ptitles=T;here()}
+  ptitles=T;here();if(view)viewBar()}
 async function thumbOf(n){ // the page small, with its marks
   const d=doc;if(!tbase[n]){const w=(await d.getPage(n+1)).getViewport({scale:1}).width;let c=await render(n,Math.max(1,400/w));if(doc!==d)return null;const k=300/c.width,q=document.createElement('canvas');q.width=300;q.height=Math.round(c.height*k);const x=q.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(c,0,0,q.width,q.height);tbase[n]={c:q,s:300/w}}
   const b=tbase[n],c=document.createElement('canvas');c.width=b.c.width;c.height=b.c.height;const x=c.getContext('2d');x.drawImage(b.c,0,0);x.setTransform(b.s,0,0,b.s,0,0);x.lineCap=x.lineJoin='round';paintAll(x,(objs[n]||[]).filter(vis).flatMap(o=>prims(o)).filter(p=>p.k!=='z'));return c}
