@@ -530,7 +530,7 @@ function tapped(p){
   if(h){const U=under(p).filter(o=>o.t!=='fill'&&o.t!=='img');if(U.length>1&&tool!=='sel')return choose(U);select(h.o,h.seg);if(h.seg!==undefined)foc(segI);return}
   if(tool==='text'||tool==='leg'){
     tidy();const o=add(tool==='text'?{t:'text',x:p[0],y:p[1]-6,s:'',size:SET.size,col:pen(),bg:''}:{t:'leg',x:p[0],y:p[1]-8,left:SET.legL||'E/P\nS/H\nABS',s:'',size:SET.size,col:pen(),bg:SET.hi});
-    if(!floats())fold(false);select(o);draw();const i=$('tx');if(i){i.focus({preventScroll:true});setTimeout(reveal,400)}return;
+    select(o);draw();const i=$('tx');if(i){i.focus({preventScroll:true});setTimeout(reveal,400)}return;
   }
   if(sel)return select(null);
   if(tool==='zoom'){ // put the circle near the point, where the page is emptiest
@@ -632,7 +632,7 @@ function order(o,how){
 let more2=''; // which extra row of the panel is open: op / ord
 function panel(){
   $('mini').innerHTML=$('bar').querySelector(`[data-t=${tool}] svg`).outerHTML;$('bar').querySelectorAll('[data-t]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===tool));st.classList.toggle('pan',tool==='sel');
-  const o=selO(),home=o&&floats()?$('pop'):$('dock');let h='';
+  const o=selO(),home=o&&beside()?$('pop'):$('dock');let h='';
   if($('pan').parentNode!==home){if(home===$('pop'))home.append($('pan'));else home.insertBefore($('pan'),$('bar'))}
   if(!o){
     if(tool==='sel')h=R('<span class="l">点一个标注来改；空白处拖动移动画面，双指放大。</span>',clip?B('paste','贴上'):'');
@@ -713,7 +713,7 @@ P.addEventListener('click',e=>{
   }
   keep();panel();drawSel();
 });
-function foc(j){if(!floats())fold(false);const f=P.querySelector(`.seg input[data-i="${j}"]`);if(f){f.focus({preventScroll:true});f.select();f.scrollIntoView({inline:'center',block:'nearest'});reveal();setTimeout(reveal,400)}}
+function foc(j){const f=P.querySelector(`.seg input[data-i="${j}"]`);if(f){f.focus({preventScroll:true});f.select();f.scrollIntoView({inline:'center',block:'nearest'});reveal();setTimeout(reveal,400)}}
 // keep the part being filled in on screen (the panel or the keyboard may have covered it)
 function reveal(){const o=selO();if(!o||!vp)return;let q;if(o.t==='dim'){const g=dimGeo(o);q=g.at(((g.T[segI]||0)+(g.T[segI+1]??1))/2)}else{const b=bbox(o);q=[(b.x0+b.x1)/2,(b.y0+b.y1)/2]}
   const r=st.getBoundingClientRect(),x=q[0]*V.s+V.x,y=q[1]*V.s+V.y,m=40;let dx=0,dy=0,top=m,bot=r.height-m;
@@ -736,11 +736,12 @@ function tidy(){objs=objs.map(L=>(L||[]).filter(o=>!(o.t==='text'&&!o.s.trim()))
 
 /* ---------- the palette: moved by its grip, folded into a round button in a corner ---------- */
 // places are fractions of the free space, so it stays inside and keeps to its edge when it or the window changes size
-const floats=()=>matchMedia('(min-width:700px)').matches,DK=SET.dock=Object.assign({x:.5,y:1,mini:false,mx:1,my:1},SET.dock);
+const floats=()=>matchMedia('(min-width:700px)').matches,beside=()=>floats()||DK.mini, // a chosen mark's options go next to it, on phones only while the palette is folded
+  DK=SET.dock=Object.assign({x:.5,y:1,mini:false,mx:1,my:1},SET.dock);
 function area(){const a=$('app'),t=$('top').offsetHeight;return {w:a.clientWidth,h:a.clientHeight,t:t+50}}
 function dock(){
   const d=$('dock'),m=$('mini'),A=area(),M=8,set=(e,fx,fy)=>{e.style.left=M+fx*Math.max(0,A.w-e.offsetWidth-2*M)+'px';e.style.top=A.t+fy*Math.max(0,A.h-A.t-e.offsetHeight-M)+'px'};
-  if(folding)return;d.hidden=DK.mini;m.hidden=!DK.mini;if((!!selO()&&floats())!==($('pan').parentNode===$('pop')))setTimeout(panel);else setTimeout(pop);
+  if(folding)return;d.hidden=DK.mini;m.hidden=!DK.mini;if((!!selO()&&beside())!==($('pan').parentNode===$('pop')))setTimeout(panel);else setTimeout(pop);
   if(DK.mini)return set(m,DK.mx,DK.my);
   if(floats()){d.classList.toggle('up',DK.y<.4);set(d,DK.x,DK.y)}else{d.classList.remove('up');d.style.left=d.style.top=''}
 }
