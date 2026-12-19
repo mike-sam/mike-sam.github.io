@@ -134,7 +134,7 @@ function draw(){
   if(!vp)return;const F=[],I=[];
   for(const o of list())if(vis(o))for(const p of prims(o,1))(p.k==='f'?F:I).push(svgOf(p));
   $('sf').innerHTML=F.join('');$('si').innerHTML=I.join('');drawSel();
-  $('undo').disabled=hp<=0;$('redo').disabled=hp>=hist.length-1;
+  $('undo').disabled=hp<=0;$('redo').disabled=hp>=hist.length-1;{const [a,b]=document.querySelectorAll('#bar .u');a.disabled=$('undo').disabled;b.disabled=$('redo').disabled}
 }
 function drawSel(){
   let h=ghost||'';const o=selO(),k=1/V.s;
@@ -354,7 +354,7 @@ function tapped(p){
   if(h){select(h.o,h.seg);if(h.seg!==undefined)foc(segI);return}
   if(tool==='text'||tool==='leg'){
     tidy();const o=add(tool==='text'?{t:'text',x:p[0],y:p[1]-6,s:'',size:SET.size,col:pen(),bg:''}:{t:'leg',x:p[0],y:p[1]-8,left:SET.legL||'E/P\nS/H\nABS',s:'',size:SET.size,col:pen(),bg:SET.hi});
-    select(o);draw();const i=$('tx');if(i){i.focus({preventScroll:true});setTimeout(reveal,400)}return;
+    fold(false);select(o);draw();const i=$('tx');if(i){i.focus({preventScroll:true});setTimeout(reveal,400)}return;
   }
   if(sel)return select(null);
   tip({dim:SET.dimMode==='chain'?'从柜子左边划到右边（或上到下），会自动分段':'从一边拉到另一边',line:'按住拖动来画'}[tool]||'');
@@ -395,7 +395,7 @@ const lev=()=>B('level','自动拉直',SET.level!==false);
 const wid=(k,v)=>B(k+'w-','−')+`<span class="l">${v}</span>`+B(k+'w+','＋');
 const num=v=>/^\s*\d+(\.\d+)?\s*$/.test(v)?parseFloat(v):NaN;
 function panel(){
-  $('bar').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===tool));st.classList.toggle('pan',tool==='sel');
+  $('mini').innerHTML=$('bar').querySelector(`[data-t=${tool}] svg`).outerHTML;$('bar').querySelectorAll('[data-t]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===tool));st.classList.toggle('pan',tool==='sel');
   const o=selO();let h='';
   if(!o){
     if(tool==='sel')h=R('<span class="l">点一个标注来改；空白处拖动移动画面，双指放大。</span>',clip?B('paste','贴上'):'');
@@ -454,10 +454,11 @@ P.addEventListener('click',e=>{
   }
   keep();panel();drawSel();
 });
-function foc(j){const f=P.querySelector(`.seg input[data-i="${j}"]`);if(f){f.focus({preventScroll:true});f.select();f.scrollIntoView({inline:'center',block:'nearest'});reveal();setTimeout(reveal,400)}}
+function foc(j){fold(false);const f=P.querySelector(`.seg input[data-i="${j}"]`);if(f){f.focus({preventScroll:true});f.select();f.scrollIntoView({inline:'center',block:'nearest'});reveal();setTimeout(reveal,400)}}
 // keep the part being filled in on screen (the panel or the keyboard may have covered it)
 function reveal(){const o=selO();if(!o||!vp)return;let q;if(o.t==='dim'){const g=dimGeo(o);q=g.at(((g.T[segI]||0)+(g.T[segI+1]??1))/2)}else{const b=bbox(o);q=[(b.x0+b.x1)/2,(b.y0+b.y1)/2]}
-  const r=st.getBoundingClientRect(),x=q[0]*V.s+V.x,y=q[1]*V.s+V.y,m=40;let dx=0,dy=0;if(x<m)dx=m-x;if(x>r.width-m)dx=r.width-m-x;if(y<m)dy=m-y;if(y>r.height-m)dy=r.height-m-y;if(dx||dy){V.x+=dx;V.y+=dy;place()}}
+  const r=st.getBoundingClientRect(),x=q[0]*V.s+V.x,y=q[1]*V.s+V.y,m=40;let dx=0,dy=0,top=m,bot=r.height-m;
+  if(floats()&&!$('dock').hidden){const k=$('dock').getBoundingClientRect();if(x+r.left>k.left-20&&x+r.left<k.right+20){if($('dock').classList.contains('up'))top=k.bottom-r.top+m;else bot=k.top-r.top-m}if(bot<top)bot=top}if(x<m)dx=m-x;if(x>r.width-m)dx=r.width-m-x;if(y<top)dy=top-y;else if(y>bot)dy=bot-y;if(dx||dy){V.x+=dx;V.y+=dy;place()}}
 function recolor(from){ // pick a colour, then every fill and label of this one changes
   P.innerHTML=R('<span class="l">把所有页的</span>',`<span class="c" style="background:${from}"></span>`,'<span class="l">换成：</span>')+R(pal('hi','').replace(/data-c="hi"/g,'data-to="1"').replace('data-any="hi"','data-anyto="1"'),B('x','取消'));
   const go=c=>{let n=0;for(const L of objs)for(const o of L||[]){if(o.t==='fill'&&o.col===from){o.col=c;n++}if(o.bg===from){o.bg=c;n++}}commit();panel();tip('换了 '+n+' 处')};
@@ -469,9 +470,37 @@ P.addEventListener('change',e=>{const t=e.target,k=t.dataset.any;if(k){SET[k==='
   if(t.id==='tx'&&t.value.trim()){SET.recent=[t.value.trim(),...SET.recent.filter(s=>s!==t.value.trim())].slice(0,12);keep()}if(!t.dataset.anyto)commit()});
 P.addEventListener('focusin',e=>{if(e.target.dataset.i&&e.target.tagName==='INPUT'){segI=+e.target.dataset.i;drawSel()}});
 P.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.i){e.preventDefault();const o=selO();if(segI<o.vals.length-1)foc(segI+1);else e.target.blur()}if(e.key==='Escape')e.target.blur()});
-$('bar').innerHTML=TOOLS.map(([k,t,s])=>`<button data-t="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${s}</svg>${t}</button>`).join('');
-$('bar').onclick=e=>{const b=e.target.closest('button');if(b){tool=b.dataset.t;sel=null;{const k=layOf(tool),n=(LAY.find(l=>l[0]===k)||[])[1];if(n&&(lay.hide[k]||lay.lock[k])){delete lay.hide[k];delete lay.lock[k];layBtn();tip('「'+n+'」图层已打开')}}lastInk=null;tidy();draw();panel()}};
+$('bar').innerHTML='<button class="u" data-u="-1" aria-label="撤销">↶</button><button class="u" data-u="1" aria-label="重做">↷</button>'+TOOLS.map(([k,t,s])=>`<button data-t="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${s}</svg>${t}</button>`).join('');
+$('bar').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.u)return step(+b.dataset.u);if(b){tool=b.dataset.t;sel=null;{const k=layOf(tool),n=(LAY.find(l=>l[0]===k)||[])[1];if(n&&(lay.hide[k]||lay.lock[k])){delete lay.hide[k];delete lay.lock[k];layBtn();tip('「'+n+'」图层已打开')}}lastInk=null;tidy();draw();panel()}};
 function tidy(){objs=objs.map(L=>(L||[]).filter(o=>!(o.t==='text'&&!o.s.trim())))} // text boxes left empty
+
+/* ---------- the palette: moved by its grip, folded into a round button in a corner ---------- */
+// places are fractions of the free space, so it stays inside and keeps to its edge when it or the window changes size
+const floats=()=>matchMedia('(min-width:700px)').matches,DK=SET.dock=Object.assign({x:.5,y:1,mini:false,mx:1,my:1},SET.dock);
+function area(){const a=$('app'),t=$('top').offsetHeight;return {w:a.clientWidth,h:a.clientHeight,t:t+50}}
+function dock(){
+  const d=$('dock'),m=$('mini'),A=area(),M=8,set=(e,fx,fy)=>{e.style.left=M+fx*Math.max(0,A.w-e.offsetWidth-2*M)+'px';e.style.top=A.t+fy*Math.max(0,A.h-A.t-e.offsetHeight-M)+'px'};
+  d.hidden=DK.mini;m.hidden=!DK.mini;
+  if(DK.mini)return set(m,DK.mx,DK.my);
+  if(floats()){d.classList.toggle('up',DK.y<.4);set(d,DK.x,DK.y)}else{d.classList.remove('up');d.style.left=d.style.top=''}
+}
+function fold(on){if(DK.mini===on)return;DK.mini=on;keep();dock()}
+const frac=(p,size,lo,hi)=>{const s=hi-lo-size;return s>0?Math.max(0,Math.min(1,(p-lo)/s)):.5};
+for(const id of ['grip','mini']){
+  const el=$(id);let s=null;
+  el.addEventListener('pointerdown',e=>{e.preventDefault();const b=(id==='grip'?$('dock'):el).getBoundingClientRect(),a=$('app').getBoundingClientRect();try{el.setPointerCapture(e.pointerId)}catch(_){}s={x:e.clientX,y:e.clientY,l:b.left-a.left,t:b.top-a.top,w:b.width,h:b.height,ax:a.left,ay:a.top,mv:false}});
+  el.addEventListener('pointermove',e=>{if(!s)return;const dx=e.clientX-s.x,dy=e.clientY-s.y;if(!s.mv&&Math.hypot(dx,dy)<7)return;s.mv=true;const A=area();
+    if(id==='mini'){DK.mx=frac(s.l+dx,s.w,8,A.w-8);DK.my=frac(s.t+dy,s.h,A.t,A.h-8)}else if(floats()){DK.x=frac(s.l+dx,s.w,8,A.w-8);DK.y=frac(s.t+dy,s.h,A.t,A.h-8)}else return;dock()});
+  const end=e=>{if(!s)return;const S=s,A=area(),px=e.clientX-S.ax,py=e.clientY-S.ay,dy=e.clientY-S.y;s=null;
+    if(e.type==='pointercancel'){keep();return dock()}
+    if(id==='mini'){if(!S.mv)return fold(false);DK.mx=DK.mx<.5?0:1;DK.my=DK.my<.5?0:1;keep();return dock()}
+    const cx=Math.min(px,A.w-px)<110,cy=py<A.t+70||A.h-py<110; // let go in a corner
+    if(!S.mv||(floats()?cx&&cy:dy>40)){if(S.mv&&floats()){DK.mx=px<A.w/2?0:1;DK.my=py<A.h/2?0:1;DK.x=.5;DK.y=DK.my}return fold(true)}
+    if(DK.y>.82)DK.y=1;if(DK.y<.15)DK.y=0;if(Math.abs(DK.x-.5)<.12)DK.x=.5;keep();dock()};
+  el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
+  el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fold(id==='grip')}});
+}
+new ResizeObserver(()=>dock()).observe($('dock'));new ResizeObserver(()=>dock()).observe($('app'));
 
 /* ---------- top bar and keys ---------- */
 $('undo').onclick=()=>step(-1);$('redo').onclick=()=>step(1);$('prev').onclick=()=>goPage(cur-1);$('next').onclick=()=>goPage(cur+1);$('fit').onclick=fit;
