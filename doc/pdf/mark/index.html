@@ -37,8 +37,11 @@ h1{font-size:22px;margin:6px 0 2px}h2{font-size:17px;margin:20px 0 8px}
 #pg canvas,#pg svg{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
 #sf{mix-blend-mode:multiply}#pg svg{pointer-events:none;overflow:visible}
 #tip{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);max-width:92%;background:rgba(20,18,16,.88);color:#fff;font-size:14px;padding:7px 14px;border-radius:14px;pointer-events:none;text-align:center}
+#loupe{position:absolute;width:132px;height:132px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 14px rgba(0,0,0,.5);pointer-events:none;z-index:3;background:#fff}
 #nav{position:absolute;right:8px;top:8px;display:flex;gap:4px}
 #nav button{height:36px;min-width:36px;border:1px solid var(--line);background:var(--pan);border-radius:10px;font-size:14px;padding:0 10px}
+#nav button.on{border-color:var(--acc);color:var(--acc)}
+.ly{display:flex;align-items:center;gap:8px;margin:8px 0}.ly small{flex:1}.ly .btn{min-width:74px}.ly .btn[data-h][aria-pressed=false],.ly .btn[data-l][aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
 #pan{background:var(--pan);border-top:1px solid var(--line);padding:8px 10px;max-height:38dvh;overflow:auto}
 #pan .r{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}#pan .r:last-child{margin-bottom:0}
 #pan .b{height:38px;min-width:38px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:0 11px;font-size:14px;white-space:nowrap}
@@ -86,14 +89,14 @@ h1{font-size:22px;margin:6px 0 2px}h2{font-size:17px;margin:20px 0 8px}
     <button id="undo" aria-label="撤销">↶</button><button id="redo" aria-label="重做">↷</button><button id="save">储存</button>
   </div>
   <div id="stage"><div id="pg"><canvas id="cv"></canvas><svg id="sf"></svg><svg id="si"></svg><svg id="sh"></svg></div>
-    <div id="nav"><button id="prev" aria-label="上一页">‹</button><button id="pno" aria-label="选页"></button><button id="next" aria-label="下一页">›</button><button id="fit">适合</button></div>
-    <div id="tip" hidden></div></div>
+    <div id="nav"><button id="lay">图层</button><button id="prev" aria-label="上一页">‹</button><button id="pno" aria-label="选页"></button><button id="next" aria-label="下一页">›</button><button id="fit">适合</button></div>
+    <canvas id="loupe" hidden></canvas><div id="tip" hidden></div></div>
   <div id="pan"></div>
   <div id="bar"></div>
 </div>
 <div id="dlg" hidden></div>
 
-<script src="detect.js?v=1"></script>
-<script src="app.js?v=1"></script>
+<script src="detect.js?v=2"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>

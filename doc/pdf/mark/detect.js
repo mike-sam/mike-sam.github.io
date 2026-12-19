@@ -1,7 +1,7 @@
 /* Finding lines and closed areas in a drawing, for /doc/pdf/mark/.
    D = Detect.make(canvas, scale): works on a page painted at `scale` pixels per point; everything in and out is in points.
    D.region(x,y)            → label of the closed area there (0 = none, or open to the page edge)
-   D.regionsIn(x0,y0,x1,y1) → labels of the closed areas lying inside a box
+   D.regionsIn(x0,y0,x1,y1) → labels of the closed areas lying (80%) inside a box
    D.rings(labels)          → outlines [[x,y]…] of the areas (outer ones and holes: fill with even-odd)
    D.lines(dir, at, lo, hi, minLen)   → positions of the lines crossing a scan ('h': scan along y=at, finds upright lines)
    D.linesBox(dir, x0,y0,x1,y1)       → the long lines inside a box
@@ -68,8 +68,8 @@ function make(cv,S){
     return best&&!info[best].open?best:0;
   }
   function regionsIn(x0,y0,x1,y1){
-    label();const a=2*S,X0=x0*S-a,Y0=y0*S-a,X1=x1*S+a,Y1=y1*S+a,out=[];
-    for(let i=1;i<info.length;i++){const r=info[i];if(!r.open&&r.area>=MIN&&r.x0>=X0&&r.y0>=Y0&&r.x1<=X1&&r.y1<=Y1)out.push(i)}
+    label();const X0=x0*S,Y0=y0*S,X1=x1*S,Y1=y1*S,out=[]; // a finger's box is never exact: 80% inside is in
+    for(let i=1;i<info.length;i++){const r=info[i];if(r.open||r.area<MIN)continue;const w=Math.min(X1,r.x1+1)-Math.max(X0,r.x0),h=Math.min(Y1,r.y1+1)-Math.max(Y0,r.y0);if(w>0&&h>0&&w*h>=.8*(r.x1-r.x0+1)*(r.y1-r.y0+1))out.push(i)}
     return out;
   }
   const box=l=>{const r=info[l];return {x0:r.x0/S,y0:r.y0/S,x1:(r.x1+1)/S,y1:(r.y1+1)/S,area:r.area/S/S}};

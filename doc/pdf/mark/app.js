@@ -15,9 +15,13 @@ function script(srcs){return new Promise((ok,no)=>{let i=0;const nx=()=>{if(i>=s
 let libP=null;const libs=()=>libP||(libP=(async()=>{const s=await script(PDFJS);pdfjsLib.GlobalWorkerOptions.workerSrc=s.replace(/pdf\.min\.js$/,'pdf.worker.min.js');await script(PDFLIBS)})().catch(e=>{libP=null;throw e}));
 
 /* ---------- state ---------- */
-const SET=Object.assign({hi:HI[0],pen:PEN[0],fillMode:'auto',dimMode:'chain',lineSt:'plain',size:9,w:.9,inkW:1.2,hiW:10,rubW:12,recent:[],anyHi:'#ffd500',anyPen:'#7a3fb0'},(()=>{try{return JSON.parse(localStorage.getItem('pdf-mark'))||{}}catch(_){return {}}})());
+const SET=Object.assign({hi:HI[0],pens:{dim:PEN[2]},fillMode:'auto',dimMode:'chain',lineSt:'plain',size:9,w:.9,inkW:1.2,hiW:10,rubW:12,recent:[],anyHi:'#ffd500',anyPen:'#7a3fb0'},(()=>{try{return JSON.parse(localStorage.getItem('pdf-mark'))||{}}catch(_){return {}}})());
 const keep=()=>{try{localStorage.setItem('pdf-mark',JSON.stringify(SET))}catch(_){}};
 let doc=null,src=null,name='',recId=0,pageN=0,cur=0,vp=null,det=null,objs=[],sel=null,segI=0,tool='fill',V={s:1,x:0,y:0},hist=[],hp=0,clip=null,ghost=null,penSeen=false,lastInk=null;
+const pen=t=>SET.pens[t||tool]||PEN[0]; // every tool keeps its own colour
+/* layers: by kind of mark; a hidden one is not drawn or saved into the 扁平版, a locked one can't be touched */
+const LAY=[['fill','涂色'],['dim','尺寸'],['door','开门线'],['note','文字和板材'],['ink','手写和线']],layOf=t=>t==='text'||t==='leg'?'note':t==='line'?'ink':t;
+let lay={hide:{},lock:{}};const vis=o=>!lay.hide[layOf(o.t)],live=()=>list().filter(o=>vis(o)&&!lay.lock[layOf(o.t)]);
 const list=()=>objs[cur]||(objs[cur]=[]),selO=()=>list().find(o=>o.id===sel)||null,nid=()=>Math.random().toString(36).slice(2,9);
 
 /* ---------- shapes ---------- */
@@ -50,13 +54,13 @@ function prims(o,screen){
       if(prev&&c-al/2<prev.hi+1&&Math.abs(d-prev.d)<ac)d+=ac; // would touch the number before it: one row further out
       prev={hi:c+al/2,d};far=Math.max(far,d+ac/2);
       const p=at(c/L),x=p[0]+n[0]*d-m.w/2,y=p[1]+n[1]*d-m.h/2;
-      P.push(...txt(s,x,y,o.size,o.vals[i]?o.col:'#1769e0').map(t=>({...t,i})));
+      P.push(...txt(s,x,y,o.size,o.vals[i]?o.col:'#d97400').map(t=>({...t,i})));
     }
     if(o.tot&&o.vals.length>1){ // a second line further out with the sum
       const k=o.vals.map(num),full=k.every(v=>!isNaN(v)),s=full?String(r2(k.reduce((x,v)=>x+v,0))):screen?'总?':'',D=far+6,q=t=>{const p=at(t);return [p[0]+n[0]*D,p[1]+n[1]*D]};
       if(s){const m=tsz(s,o.size),e=D+(ticks?5:3)+(Math.abs(n[0])*m.w+Math.abs(n[1])*m.h)/2,p=at(.5);ln([q(0),q(1)]);
         if(ticks)for(const t of [0,1]){const c=q(t);ln([[c[0]+n[0]*4,c[1]+n[1]*4],[c[0]-n[0]*4,c[1]-n[1]*4]],o.w*1.2)}else{ln(head(q(0),u,6));ln(head(q(1),[-u[0],-u[1]],6))}
-        P.push(...txt(s,p[0]+n[0]*e-m.w/2,p[1]+n[1]*e-m.h/2,o.size,full?o.col:'#1769e0').map(t=>({...t,i:-1})))}
+        P.push(...txt(s,p[0]+n[0]*e-m.w/2,p[1]+n[1]*e-m.h/2,o.size,full?o.col:'#d97400').map(t=>({...t,i:-1})))}
     }
   }else if(o.t==='door'){
     const [a,b,c,d]=o.q,m=(p,q)=>[(p[0]+q[0])/2,(p[1]+q[1])/2];
@@ -88,7 +92,7 @@ function bbox(o){
 const inRings=(R,x,y)=>{let c=false;for(const r of R)for(let i=0,j=r.length-1;i<r.length;j=i++)if((r[i][1]>y)!==(r[j][1]>y)&&x<(r[j][0]-r[i][0])*(y-r[i][1])/(r[j][1]-r[i][1])+r[i][0])c=!c;return c};
 const sd=(p,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+dy*dy,t=l?Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/l)):0;return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy)};
 function hit(p,skipFill){ // topmost mark under p: ink first, then fills
-  const tol=(PHONE?14:7)/V.s,L=list();let best=null,bd=tol;
+  const tol=(PHONE?14:7)/V.s,L=live();let best=null,bd=tol;
   for(const o of L){if(o.t==='fill')continue;
     for(const q of prims(o,1)){let d=1e9,seg;
       if(q.k==='l'){for(let i=1;i<q.pts.length;i++)d=Math.min(d,sd(p,q.pts[i-1],q.pts[i]))}
@@ -108,14 +112,14 @@ function cutAt(o,p){
   const g=dimGeo(o),along=q=>((q[0]-o.a[0])*g.u[0]+(q[1]-o.a[1])*g.u[1])/g.L,t=along(p),d=Math.abs(g.u[1])<.02?'h':Math.abs(g.u[0])<.02?'v':'';
   if(!det)return t;const q=g.at(t);
   if(!d){const n=det.near(q[0],q[1],4);return n?along(n):t}
-  const i=d==='h'?0:1,R=Math.max(3,10/V.s);
+  const i=d==='h'?0:1,R=Math.max(.8,10/V.s); // zoomed in, the pull gets finer
   for(let k=0;k<14;k++)for(const s of [-1,1]){const L=det.lines(d,q[1-i]+s*(k*6+1),q[i]-R,q[i]+R,14);if(L.length){L.sort((a,b)=>Math.abs(a.p-q[i])-Math.abs(b.p-q[i]));const r=[...q];r[i]=L[0].p;return along(r)}}
   return t;
 }
 function handles(o){ // [x, y, setter, index of the break point]
   const H=[];
   if(o.t==='fill')o.rings.forEach(r=>{if(r.length<=40)r.forEach((p,i)=>H.push([p[0],p[1],q=>{r[i]=q}]))});
-  else if(o.t==='line')o.pts.forEach((p,i)=>H.push([...p,q=>{o.pts[i]=snapLine(o.pts[1-i],q)}]));
+  else if(o.t==='line')o.pts.forEach((p,i)=>H.push([...p,q=>{const f=o.pts[1-i],d=ortho(f,q,4),k=d==='h'?0:1;q=[...snapLine(f,q)];if(d&&det){const L=det.lines(d,q[1-k],q[k]-5/V.s,q[k]+5/V.s,8).sort((m,n)=>Math.abs(m.p-q[k])-Math.abs(n.p-q[k]));if(L.length)q[k]=L[0].p}o.pts[i]=q}]));
   else if(o.t==='door')o.q.forEach((p,i)=>H.push([...p,q=>{o.q[i]=q}]));
   else if(o.t==='dim'){const g=dimGeo(o);
     for(const e of ['a','b'])H.push([...o[e],(q,s)=>{const f=s[e==='a'?'b':'a'],L0=Math.hypot(s.b[0]-s.a[0],s.b[1]-s.a[1]),lv=ortho(f,q,8);
@@ -128,7 +132,7 @@ function handles(o){ // [x, y, setter, index of the break point]
 }
 function draw(){
   if(!vp)return;const F=[],I=[];
-  for(const o of list())for(const p of prims(o,1))(p.k==='f'?F:I).push(svgOf(p));
+  for(const o of list())if(vis(o))for(const p of prims(o,1))(p.k==='f'?F:I).push(svgOf(p));
   $('sf').innerHTML=F.join('');$('si').innerHTML=I.join('');drawSel();
   $('undo').disabled=hp<=0;$('redo').disabled=hp>=hist.length-1;
 }
@@ -153,14 +157,29 @@ async function paint(){
   painted=want;const t=$('cv');t.width=c.width;t.height=c.height;t.getContext('2d').drawImage(c,0,0);
 }
 async function goPage(n){
-  cur=Math.max(0,Math.min(pageN-1,n));sel=null;det=null;painted=0;pjob++;lastInk=null;const my=cur,d=doc;
+  cur=Math.max(0,Math.min(pageN-1,n));sel=null;det=base=null;painted=0;pjob++;lastInk=null;const my=cur,d=doc;
   const v=(await doc.getPage(cur+1)).getViewport({scale:1});if(cur!==my||doc!==d)return;vp=v;
   for(const s of ['sf','si','sh'])$(s).setAttribute('viewBox',`0 0 ${vp.width} ${vp.height}`);
   $('pno').textContent=cur+1+' / '+pageN;$('prev').disabled=!cur;$('next').disabled=cur>=pageN-1;
   $('cv').width=$('cv').width;draw();panel();fit();clearTimeout(place.t);await paint();
-  const S=Math.min(3,Math.sqrt(5e6/(vp.width*vp.height))),c=await render(my,S);if(cur===my&&doc===d)det=Detect.make(c,S);
+  const S=Math.min(3,Math.sqrt(5e6/(vp.width*vp.height))),c=await render(my,S);if(cur===my&&doc===d){det=Detect.make(c,S);base={c,S}}
 }
 
+/* ---------- magnifier (touch): the page and its marks around point q, shown above the finger ---------- */
+let base=null;
+function loupe(q,e){
+  const L=$('loupe');if(!q||!base||e.pointerType==='mouse'){L.hidden=true;return}
+  const r=st.getBoundingClientRect(),D=devicePixelRatio||1,W=132,z=Math.max(V.s*2.4,4),x=L.getContext('2d');L.hidden=false;
+  if(L.width!==W*D)L.width=L.height=W*D;
+  const fx=e.clientX-r.left,fy=e.clientY-r.top,up=fy-W-44;L.style.left=Math.max(4,Math.min(r.width-W-4,up<4?(fx>r.width/2?fx-W-50:fx+50):fx-W/2))+'px';L.style.top=Math.max(4,up)+'px';
+  const k=z*D,h=W/2/z;x.setTransform(1,0,0,1,0,0);x.fillStyle='#999';x.fillRect(0,0,L.width,L.height);x.setTransform(k,0,0,k,(h-q[0])*k,(h-q[1])*k);
+  x.imageSmoothingQuality='high';x.drawImage(base.c,0,0,base.c.width/base.S,base.c.height/base.S);x.lineCap=x.lineJoin='round';
+  const A=list().filter(vis).flatMap(o=>prims(o,1));
+  x.globalCompositeOperation='multiply';for(const p of A)if(p.k==='f'){x.fillStyle=p.col;x.fill(new Path2D(p.rings.map(a=>dstr(a,1)).join('')),'evenodd')}
+  x.globalCompositeOperation='source-over';for(const p of A){if(p.k==='l'){x.strokeStyle=p.col;x.lineWidth=p.w;x.stroke(new Path2D(dstr(p.pts,p.close)))}if(p.k==='t'){x.font=p.z+'px '+FONT;x.fillStyle=p.col;x.fillText(p.s,p.x,p.y)}}
+  if(g&&g.pre){x.strokeStyle='#1769e0';x.lineWidth=1.6/z;x.stroke(new Path2D(dstr(g.pre)))}
+  x.strokeStyle='#e0241b';x.lineWidth=1.2/z;x.beginPath();const a=14/z,b=4/z;for(const [i,j] of [[1,0],[-1,0],[0,1],[0,-1]]){x.moveTo(q[0]+i*b,q[1]+j*b);x.lineTo(q[0]+i*a,q[1]+j*a)}x.stroke();
+}
 /* ---------- history ---------- */
 function commit(){const s=JSON.stringify(objs);if(s===hist[hp])return;hist=hist.slice(0,hp+1);hist.push(s);if(hist.length>80)hist.shift();hp=hist.length-1;draw();autosave()}
 function step(d){if(hp+d<0||hp+d>=hist.length)return;hp+=d;objs=JSON.parse(hist[hp]);lastInk=null;if(!selO())sel=null;segI=0;draw();panel();autosave()}
@@ -186,13 +205,16 @@ function snapEnd(f,q){
 }
 const newDim=(a,b,cuts,side,st)=>{ // always left→right / top→bottom
   if(a[0]>b[0]+.5||(Math.abs(a[0]-b[0])<=.5&&a[1]>b[1])){[a,b]=[b,a];cuts=cuts.map(t=>1-t).reverse()}
-  return {t:'dim',a,b,cuts,vals:Array(cuts.length+1).fill(''),side,st,tot:SET.tot!==false,col:SET.pen,w:SET.w,size:SET.size}};
+  return {t:'dim',a,b,cuts,vals:Array(cuts.length+1).fill(''),side,st,tot:SET.tot!==false,col:pen('dim'),w:SET.w,size:SET.size}};
 function chain(dir,L,off,side){ // dim through the found lines, at `off` across
   const p=L.map((l,i)=>i===0?l.lo:i===L.length-1?l.hi:l.p),lo=p[0],hi=p[p.length-1],P=v=>dir==='h'?[v,off]:[off,v];return newDim(P(lo),P(hi),p.slice(1,-1).map(v=>(v-lo)/(hi-lo)),side,'tick')}
 function makeDims(a,b){
   if(SET.dimMode==='one'){const q=snapEnd(a,b),p=snapEnd(q,a);if(Math.hypot(q[0]-p[0],q[1]-p[1])<6)return [];return [newDim(p,q,[],1,'arrow')]}
   if(!det)return [];
-  const d=ortho(a,b,12),x0=Math.min(a[0],b[0]),x1=Math.max(a[0],b[0]),y0=Math.min(a[1],b[1]),y1=Math.max(a[1],b[1]),out=[],GAP=11,thin=SET.thin?1.2:4; // panel edges and frames closer than this count as one line
+  const d=ortho(a,b,12),out=[],GAP=11,thin=SET.thin?1.2:4; // panel edges and frames closer than this count as one line
+  let x0=Math.min(a[0],b[0]),x1=Math.max(a[0],b[0]),y0=Math.min(a[1],b[1]),y1=Math.max(a[1],b[1]);
+  if(!d){ // a box drawn by finger: take the outside of the areas in it
+    const sl=slack(),B=det.regionsIn(x0-sl,y0-sl,x1+sl,y1+sl).map(det.box);if(B.length){const X0=Math.min(...B.map(q=>q.x0)),X1=Math.max(...B.map(q=>q.x1)),Y0=Math.min(...B.map(q=>q.y0)),Y1=Math.max(...B.map(q=>q.y1));if((X1-X0)*(Y1-Y0)>.5*(x1-x0)*(y1-y0)){x0=X0;x1=X1;y0=Y0;y1=Y1}}}
   if(d){ // one stroke: every line it crosses
     const i=d==='h'?0:1,at=(a[1-i]+b[1-i])/2,L=det.lines(d,at,(i?y0:x0)-5,(i?y1:x1)+5,14,thin);if(L.length<2)return [];
     const k=L.length>2?1:0,top=L.map(l=>l.a).sort((x,y)=>x-y)[k],bot=L.map(l=>l.b).sort((x,y)=>y-x)[k],before=at<(top+bot)/2;
@@ -214,6 +236,7 @@ function dropCut(o,i){const x=+o.vals[i],y=+o.vals[i+1];o.vals.splice(i,2,o.vals
 // the four corners of an area, for the opening lines
 function quad(l){const pts=det.rings(l).sort((a,b)=>b.length-a.length)[0]||[],B=det.box(l),c=[[B.x0,B.y0],[B.x1,B.y0],[B.x1,B.y1],[B.x0,B.y1]];
   return c.map(k=>{let b=k,d=1e9;for(const p of pts){const e=Math.hypot(p[0]-k[0],p[1]-k[1]);if(e<d){d=e;b=p}}return [...b]})}
+const slack=()=>(PHONE?8:4)/V.s; // a box drawn a little short still counts
 const inQ=(o,p)=>inRings([o.q],...p);
 
 /* ---------- pointer ---------- */
@@ -224,14 +247,14 @@ st.addEventListener('pointerdown',e=>{
   if(/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName))document.activeElement.blur();
   if(e.pointerType==='pen'){penSeen=true;for(const k of ptr.keys())ptr.delete(k);pinch=null} // the palm was there first
   try{st.setPointerCapture(e.pointerId)}catch(_){}ptr.set(e.pointerId,[e.clientX,e.clientY]);
-  if(ptr.size===2){if(g&&g.undo)g.undo();g=null;ghost=null;draw();const [a,b]=[...ptr.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,m:[(a[0]+b[0])/2,(a[1]+b[1])/2],v:{...V}};return}
+  if(ptr.size===2){$('loupe').hidden=true;if(g&&g.undo)g.undo();g=null;ghost=null;draw();const [a,b]=[...ptr.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,m:[(a[0]+b[0])/2,(a[1]+b[1])/2],v:{...V}};return}
   if(ptr.size>2||pinch)return;
   const p=pt(e);g={p,c:[e.clientX,e.clientY],mv:false,pen:[p]};
   if(e.button===1||e.button===2||((tool==='ink'||tool==='rub'||brushing())&&penSeen&&e.pointerType==='touch')){g.pan={...V};return}
   if(tool==='ink'||tool==='rub'||brushing())return;
   const o=selO();
-  if(o){const R=(PHONE?20:9)/V.s;let b=null,bd=R;for(const h of handles(o)){const d=Math.hypot(h[0]-p[0],h[1]-p[1]);if(d<bd){bd=d;b=h}}
-    if(b){const s=cp(o);g.h=b[2];g.ci=b[3];g.s=s;g.o=o;g.undo=()=>Object.assign(o,s);return}}
+  if(o){const R=(PHONE?20:9)/V.s;let b=null,bd=R,bi=0;handles(o).forEach((h,i)=>{const d=Math.hypot(h[0]-p[0],h[1]-p[1]);if(d<bd){bd=d;b=h;bi=i}});
+    if(b){const s=cp(o);g.h=b[2];g.ci=b[3];g.s=s;g.o=o;g.undo=()=>Object.assign(o,s);g.hi=bi;g.off=[b[0]-p[0],b[1]-p[1]];loupe(b,e);return}} // the point keeps its distance from the finger
   const h=hit(p,tool!=='sel');
   if(h&&(h.o.id===sel||tool==='sel')){const G=g;g.o=h.o;g.seg=h.seg;g.s=cp(h.o);g.move=true;g.undo=()=>{const i=list().indexOf(G.o);if(i>=0)list()[i]=G.s}}
   else if(tool==='sel')g.pan={...V};
@@ -245,21 +268,21 @@ st.addEventListener('pointermove',e=>{
   if(!g.mv&&!inking&&Math.hypot(e.clientX-g.c[0],e.clientY-g.c[1])<(PHONE?8:4))return;g.mv=true;
   const p=pt(e);
   if(g.pan){V.x=g.pan.x+e.clientX-g.c[0];V.y=g.pan.y+e.clientY-g.c[1];clampV();place();return}
-  if(g.h){g.h(p,g.s);draw();return}
+  if(g.h){g.h([p[0]+g.off[0],p[1]+g.off[1]],g.s);draw();loupe(handles(g.o)[g.hi],e);return}
   if(g.move){const i=list().indexOf(g.o),o=cp(g.s);let dx=p[0]-g.p[0],dy=p[1]-g.p[1];
     if(o.t==='dim'){const n=dimGeo(o).n,d=dx*n[0]+dy*n[1],al=Math.hypot(dx-n[0]*d,dy-n[1]*d);if(al<12/V.s||al<Math.abs(d)*.35){dx=n[0]*d;dy=n[1]*d}} // keep facing what it measures
     shift(o,dx,dy);list()[i]=o;g.o=o;draw();return}
   g.q=p;const k=1/V.s,box=(c)=>`<rect x="${Math.min(g.p[0],p[0])}" y="${Math.min(g.p[1],p[1])}" width="${Math.abs(p[0]-g.p[0])}" height="${Math.abs(p[1]-g.p[1])}" fill="${c}" fill-opacity=".25" stroke="#1769e0" stroke-width="${1.5*k}"/>`,
     line=(a,b)=>`<path d="${dstr([a,b])}" stroke="#1769e0" stroke-width="${2*k}"/>`;
   if((tool==='fill'&&!brushing())||tool==='door')ghost=box(tool==='fill'?SET.hi:'#1769e0');
-  else if(tool==='dim')ghost=SET.dimMode==='chain'&&!ortho(g.p,p,12)?box('none')+line(g.p,p):line(g.p,SET.dimMode==='one'?snapEnd(g.p,p):p);
-  else if(inking){for(const c of (e.getCoalescedEvents?e.getCoalescedEvents():[e]))g.pen.push(pt(c));g.pen.push(p);ghost=`<path d="${dstr(g.pen)}" fill="none" stroke="${tool==='ink'?SET.pen:tool==='rub'?'#8a8580':SET.hi}" stroke-opacity="${tool==='ink'?1:.55}" stroke-width="${tool==='ink'?SET.inkW:tool==='rub'?SET.rubW:SET.hiW}" stroke-linecap="round" stroke-linejoin="round"/>`}
-  else if(tool==='line')ghost=line(...straight(g.p,p));
+  else if(tool==='dim'){const q=SET.dimMode==='one'?snapEnd(g.p,p):p;g.pre=[g.p,q];ghost=SET.dimMode==='chain'&&!ortho(g.p,p,12)?box('none')+line(g.p,p):line(g.p,q);loupe(q,e)}
+  else if(inking){for(const c of (e.getCoalescedEvents?e.getCoalescedEvents():[e]))g.pen.push(pt(c));g.pen.push(p);ghost=`<path d="${dstr(g.pen)}" fill="none" stroke="${tool==='ink'?pen():tool==='rub'?'#8a8580':SET.hi}" stroke-opacity="${tool==='ink'?1:.55}" stroke-width="${tool==='ink'?SET.inkW:tool==='rub'?SET.rubW:SET.hiW}" stroke-linecap="round" stroke-linejoin="round"/>`}
+  else if(tool==='line'){g.pre=straight(g.p,p);ghost=line(...g.pre);loupe(g.pre[1],e)}
   drawSel();
 });
 function up(e){
   if(!ptr.has(e.pointerId))return;ptr.delete(e.pointerId);if(pinch){if(!ptr.size)pinch=null;return}
-  const G=g;g=null;ghost=null;if(!G)return;if(e.type==='pointercancel'){if(G.undo)G.undo();draw();return}
+  const G=g;g=null;ghost=null;$('loupe').hidden=true;if(!G)return;if(e.type==='pointercancel'){if(G.undo)G.undo();draw();return}
   if(G.pan){if(!G.mv&&tool==='sel')select(null);return}
   if(tool==='ink')return inked(G);if(tool==='rub')return rub(G);if(brushing())return brush(G);
   if(G.h){if(G.mv)return commit();
@@ -293,7 +316,7 @@ function brush(G){ // the highlighter pen; a stroke meant to be level comes out 
 function rub(G){
   if(!G.mv){const h=hit(G.p,true);if(h&&h.o.t!=='ink'){remove(h.o);commit();panel();return tip('删掉了（可以撤销）')}}
   const p=G.pen,R=SET.rubW/2,near=q=>{for(let i=0;i<p.length;i++)if(sd(q,p[Math.max(0,i-1)],p[i])<R)return true;return false},rx=p.map(q=>q[0]),ry=p.map(q=>q[1]),X0=Math.min(...rx)-R,X1=Math.max(...rx)+R,Y0=Math.min(...ry)-R,Y1=Math.max(...ry)+R;let n=0;
-  for(const o of [...list()]){
+  for(const o of live()){
     if(o.t!=='fill'&&o.t!=='ink')continue;const b=bbox(o);if(b.x1<X0||b.x0>X1||b.y1<Y0||b.y0>Y1)continue;
     if(o.t==='fill'){const r=redo(o.rings,p,SET.rubW,'destination-out');n++;if(r.length)o.rings=r;else remove(o)}
     else{const out=[];for(const s of o.strokes){ // cut the handwriting where the rubber passed
@@ -306,14 +329,14 @@ function inked(G){ // strokes written close together and soon after each other b
   const o=[G.pen[0]];for(const p of G.pen)if(Math.hypot(p[0]-o[o.length-1][0],p[1]-o[o.length-1][1])>.8/V.s)o.push(p);if(o.length<2)o.push([o[0][0]+.1,o[0][1]]);
   let z=o;const A=o[0],E=o[o.length-1],len=Math.hypot(E[0]-A[0],E[1]-A[1]);if(SET.level!==false&&len>22&&o.every(p=>sd(p,A,E)<Math.max(1.2,len*.06)))z=straight(A,E); // a long stroke meant as a line
   const s=z.map(p=>p.map(r2));let k=lastInk&&Date.now()-lastInk.t<1500&&list().find(x=>x.id===lastInk.id);
-  if(k){const b=bbox(k),m=25;if(k.col!==SET.pen||!s.some(p=>p[0]>b.x0-m&&p[0]<b.x1+m&&p[1]>b.y0-m&&p[1]<b.y1+m))k=null}
-  if(k)k.strokes.push(s);else k=add({t:'ink',strokes:[s],col:SET.pen,w:SET.inkW});
+  if(k){const b=bbox(k),m=25;if(k.col!==pen()||!s.some(p=>p[0]>b.x0-m&&p[0]<b.x1+m&&p[1]>b.y0-m&&p[1]<b.y1+m))k=null}
+  if(k)k.strokes.push(s);else k=add({t:'ink',strokes:[s],col:pen(),w:SET.inkW});
   lastInk={id:k.id,t:Date.now()};commit();
 }
 function tapped(p){
   const h=hit(p,true);
   if(tool==='fill'){
-    const f=[...list()].reverse().find(o=>o.t==='fill'&&inRings(o.rings,...p));
+    const f=live().reverse().find(o=>o.t==='fill'&&inRings(o.rings,...p));
     if(f){if(f.col===SET.hi)remove(f);else f.col=SET.hi;sel=null;commit();panel();return}
     if(!det)return tip('还在分析图纸，请稍等一下');
     if(SET.fillMode==='box')return tip('拉一个框来涂');
@@ -321,41 +344,42 @@ function tapped(p){
     paintFill(det.rings(l));sel=null;commit();return;
   }
   if(tool==='door'){
-    const d=list().find(o=>o.t==='door'&&inQ(o,p));
+    const d=live().find(o=>o.t==='door'&&inQ(o,p));
     if(d){const n='LRUD'.indexOf(d.dir)+1;if(n>3)remove(d);else d.dir='LRUD'[n];commit();panel();return}
     if(!det)return tip('还在分析图纸，请稍等一下');
     const l=det.region(...p);if(!l)return tip('这里没有被线围起来，请拉一个框');
-    add({t:'door',q:quad(l),dir:'L',col:SET.pen,w:SET.w});sel=null;commit();return;
+    add({t:'door',q:quad(l),dir:'L',col:pen(),w:SET.w});sel=null;commit();return;
   }
   if(h){select(h.o,h.seg);if(h.seg!==undefined)foc(segI);return}
   if(tool==='text'||tool==='leg'){
-    tidy();const o=add(tool==='text'?{t:'text',x:p[0],y:p[1]-6,s:'',size:SET.size,col:SET.pen,bg:''}:{t:'leg',x:p[0],y:p[1]-8,left:SET.legL||'E/P\nS/H\nABS',s:'',size:SET.size,col:SET.pen,bg:SET.hi});
+    tidy();const o=add(tool==='text'?{t:'text',x:p[0],y:p[1]-6,s:'',size:SET.size,col:pen(),bg:''}:{t:'leg',x:p[0],y:p[1]-8,left:SET.legL||'E/P\nS/H\nABS',s:'',size:SET.size,col:pen(),bg:SET.hi});
     select(o);draw();const i=$('tx');if(i){i.focus({preventScroll:true});setTimeout(reveal,400)}return;
   }
   if(sel)return select(null);
   tip({dim:SET.dimMode==='chain'?'从柜子左边划到右边（或上到下），会自动分段':'从一边拉到另一边',line:'按住拖动来画'}[tool]||'');
 }
 function dragged(G){
+  const sl=slack();
   const a=G.p,b=G.q||a,x0=Math.min(a[0],b[0]),x1=Math.max(a[0],b[0]),y0=Math.min(a[1],b[1]),y1=Math.max(a[1],b[1]);
   if(tool==='fill'){
-    const L=SET.fillMode==='auto'&&det?det.regionsIn(x0,y0,x1,y1):[];
+    const L=SET.fillMode==='auto'&&det?det.regionsIn(x0-sl,y0-sl,x1+sl,y1+sl):[];
     if(L.length){const key=o=>JSON.stringify(o.rings[0]),have=new Map(list().filter(o=>o.t==='fill').map(o=>[key(o),o]));
       for(const l of L){const o=paintFill(det.rings(l));if(!o.rings.length){remove(o);continue}const old=have.get(key(o));if(old)remove(old)}}
     else if(x1-x0>2&&y1-y0>2){const s=(d,v,at)=>{if(!det)return v;const q=det.lines(d,at,v-5,v+5,10).sort((m,n)=>Math.abs(m.p-v)-Math.abs(n.p-v))[0];return q?q.p:v},cx=(x0+x1)/2,cy=(y0+y1)/2;
       const X0=s('h',x0,cy),X1=s('h',x1,cy),Y0=s('v',y0,cx),Y1=s('v',y1,cx);paintFill([[[X0,Y0],[X1,Y0],[X1,Y1],[X0,Y1]]])}
     sel=null;commit();drawSel();
   }else if(tool==='door'){
-    const L=det?det.regionsIn(x0,y0,x1,y1).map(l=>({l,b:det.box(l)})).filter(r=>Math.min(r.b.x1-r.b.x0,r.b.y1-r.b.y0)>10):[];
-    if(!L.length){add({t:'door',q:[[x0,y0],[x1,y0],[x1,y1],[x0,y1]],dir:'L',col:SET.pen,w:SET.w});commit();return}
+    const L=det?det.regionsIn(x0-sl,y0-sl,x1+sl,y1+sl).map(l=>({l,b:det.box(l)})).filter(r=>Math.min(r.b.x1-r.b.x0,r.b.y1-r.b.y0)>10):[];
+    if(!L.length){add({t:'door',q:[[x0,y0],[x1,y0],[x1,y1],[x0,y1]],dir:'L',col:pen(),w:SET.w});commit();return}
     L.sort((m,n)=>Math.abs(m.b.y0-n.b.y0)>6?m.b.y0-n.b.y0:m.b.x0-n.b.x0);let row=null,i=0,n=0;
-    for(const r of L){if(row===null||Math.abs(r.b.y0-row)>6){row=r.b.y0;i=0;n=L.filter(q=>Math.abs(q.b.y0-row)<=6).length}const c=[(r.b.x0+r.b.x1)/2,(r.b.y0+r.b.y1)/2];list().filter(o=>o.t==='door'&&inQ(o,c)).forEach(remove);add({t:'door',q:quad(r.l),dir:i%2||(n>1&&i===n-1)?'R':'L',col:SET.pen,w:SET.w});i++}
+    for(const r of L){if(row===null||Math.abs(r.b.y0-row)>6){row=r.b.y0;i=0;n=L.filter(q=>Math.abs(q.b.y0-row)<=6).length}const c=[(r.b.x0+r.b.x1)/2,(r.b.y0+r.b.y1)/2];list().filter(o=>o.t==='door'&&inQ(o,c)).forEach(remove);add({t:'door',q:quad(r.l),dir:i%2||(n>1&&i===n-1)?'R':'L',col:pen(),w:SET.w});i++}
     sel=null;commit();
   }else if(tool==='dim'){
     if(!det&&SET.dimMode==='chain'){drawSel();return tip('还在分析图纸，请稍等一下')}
     const D=makeDims(a,b);if(!D.length){drawSel();return tip('没有找到可以量的线，换个位置，或用「单段」')}
     D.forEach(add);commit();select(D[0]);foc(0);
     if(SET.dimMode==='chain')tip('已分成 '+D.map(d=>d.vals.length+' 段').join('和 ')+'。点蓝色线加断点，点圆点去掉',4500);
-  }else if(tool==='line'){add({t:'line',pts:straight(a,b).map(p=>p.map(r2)),st:SET.lineSt,col:SET.pen,w:SET.w});sel=null;commit();panel()}
+  }else if(tool==='line'){add({t:'line',pts:straight(a,b).map(p=>p.map(r2)),st:SET.lineSt,col:pen(),w:SET.w});sel=null;commit();panel()}
   else drawSel();
 }
 
@@ -375,13 +399,13 @@ function panel(){
   if(!o){
     if(tool==='sel')h=R('<span class="l">点一个标注来改；空白处拖动移动画面，双指放大。</span>',clip?B('paste','贴上'):'');
     if(tool==='fill')h=R(pal('hi',SET.hi))+R(B('f-auto','整格',SET.fillMode==='auto'),B('f-box','方框',SET.fillMode==='box'),B('f-pen','荧光笔',SET.fillMode==='pen'),brushing()?wid('h',SET.hiW):'')+`<div class="l">${{auto:'点一格就涂，再点取消；拉框一次涂多格',box:'框多大就涂多大，边会贴到附近的线',pen:'像荧光笔那样划；横竖会自动拉直'}[SET.fillMode]}。涂多了用「橡皮」擦</div>`;
-    if(tool==='dim')h=R(B('d-chain','自动分段',SET.dimMode==='chain'),B('d-one','单段 ↔',SET.dimMode==='one'),SET.dimMode==='chain'?B('thin','薄板也分',!!SET.thin):'')+R(pal('pen',SET.pen))+`<div class="l">${SET.dimMode==='chain'?'横着或竖着划过柜子；斜拉一个框住整个柜子，宽和高一次标好':'从一边拉到另一边，两头会贴到线上'}</div>`;
-    if(tool==='door')h=R(pal('pen',SET.pen))+'<div class="l">点一扇门画开门线，再点换方向（左→右→上→下→取消）；拉框选几扇，自动两扇一对</div>';
-    if(tool==='ink')h=R(pal('pen',SET.pen),B('i-','细'),B('i+','粗'),`<span class="l">${SET.inkW}</span>`,lev())+'<div class="l">直接在图上写。双指移动和放大；用触控笔时，单指就能移动画面</div>';
+    if(tool==='dim')h=R(B('d-chain','自动分段',SET.dimMode==='chain'),B('d-one','单段 ↔',SET.dimMode==='one'),SET.dimMode==='chain'?B('thin','薄板也分',!!SET.thin):'')+R(pal('pen',pen()))+`<div class="l">${SET.dimMode==='chain'?'横着或竖着划过柜子；斜拉一个框住整个柜子，宽和高一次标好':'从一边拉到另一边，两头会贴到线上'}</div>`;
+    if(tool==='door')h=R(pal('pen',pen()))+'<div class="l">点一扇门画开门线，再点换方向（左→右→上→下→取消）；拉框选几扇，自动两扇一对</div>';
+    if(tool==='ink')h=R(pal('pen',pen()),B('i-','细'),B('i+','粗'),`<span class="l">${SET.inkW}</span>`,lev())+'<div class="l">直接在图上写。双指移动和放大；用触控笔时，单指就能移动画面</div>';
     if(tool==='rub')h=R('<span class="l">大小</span>',wid('r',SET.rubW))+'<div class="l">划过去擦掉涂色和手写；点一下尺寸、文字或开门线，删掉那一个</div>';
-    if(tool==='text')h=R(pal('pen',SET.pen))+'<div class="l">点图上的位置，然后打字</div>';
+    if(tool==='text')h=R(pal('pen',pen()))+'<div class="l">点图上的位置，然后打字</div>';
     if(tool==='leg')h=R('<span class="l">底色</span>',pal('hi',SET.hi))+'<div class="l">点空白处，加一个「部件 → 板材编号」图例</div>';
-    if(tool==='line')h=R(...[['plain','直线'],['a1','箭头 →'],['a2','双箭头 ↔']].map(([k,t])=>B('l-'+k,t,SET.lineSt===k)),lev())+R(pal('pen',SET.pen))+'<div class="l">可以连续画很多条；接近横或竖就自动变成全直，两头贴到图上的线</div>';
+    if(tool==='line')h=R(...[['plain','直线'],['a1','箭头 →'],['a2','双箭头 ↔']].map(([k,t])=>B('l-'+k,t,SET.lineSt===k)),lev())+R(pal('pen',pen()))+'<div class="l">可以连续画很多条；接近横或竖就自动变成全直，两头贴到图上的线。点一条线，就能拖两端</div>';
   }else if(o.t==='dim'){
     const g=dimGeo(o);
     h=`<div class="seg">${o.vals.map((v,i)=>`<div><input type="text" inputmode="${SET.abc?'text':'decimal'}" enterkeyhint="next" autocomplete="off" data-i="${i}" value="${esc(v)}" aria-label="第 ${i+1} 段">${i<o.vals.length-1?`<button data-a="join" data-i="${i}">并下一段</button>`:''}</div>`).join('')}</div>`
@@ -399,7 +423,7 @@ function sum(){const e=$('sum'),o=selO();if(!e||!o||o.t!=='dim')return;const T=[
   $('pan').querySelectorAll('.seg input').forEach((f,i)=>f.placeholder=l?'≈'+Math.round(n/l*(T[i+1]-T[i])):'第'+(i+1)+'段');
   e.textContent=k>1?'合计 '+r2(n)+(k<o.vals.length?`（还差 ${o.vals.length-k} 段）`:''):''}
 const setCol=(kind,c)=>{const o=selO();
-  if(kind==='hi'){if(c)SET.hi=c;if(o){if(o.t==='fill')o.col=c;else if('bg' in o)o.bg=c}}else{SET.pen=c;if(o&&o.t!=='fill')o.col=c}
+  if(kind==='hi'){if(c)SET.hi=c;if(o){if(o.t==='fill')o.col=c;else if('bg' in o)o.bg=c}}else{SET.pens[o?o.t:tool]=c;if(o&&o.t!=='fill')o.col=c}
   keep();if(o)commit();panel()};
 const P=$('pan');
 P.addEventListener('pointerdown',e=>{if(e.target.closest('button')&&/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName))e.preventDefault()}); // keep the keyboard up
@@ -445,12 +469,19 @@ P.addEventListener('change',e=>{const t=e.target,k=t.dataset.any;if(k){SET[k==='
 P.addEventListener('focusin',e=>{if(e.target.dataset.i&&e.target.tagName==='INPUT'){segI=+e.target.dataset.i;drawSel()}});
 P.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.i){e.preventDefault();const o=selO();if(segI<o.vals.length-1)foc(segI+1);else e.target.blur()}if(e.key==='Escape')e.target.blur()});
 $('bar').innerHTML=TOOLS.map(([k,t,s])=>`<button data-t="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${s}</svg>${t}</button>`).join('');
-$('bar').onclick=e=>{const b=e.target.closest('button');if(b){tool=b.dataset.t;sel=null;lastInk=null;tidy();draw();panel()}};
+$('bar').onclick=e=>{const b=e.target.closest('button');if(b){tool=b.dataset.t;sel=null;{const k=layOf(tool),n=(LAY.find(l=>l[0]===k)||[])[1];if(n&&(lay.hide[k]||lay.lock[k])){delete lay.hide[k];delete lay.lock[k];layBtn();tip('「'+n+'」图层已打开')}}lastInk=null;tidy();draw();panel()}};
 function tidy(){objs=objs.map(L=>(L||[]).filter(o=>!(o.t==='text'&&!o.s.trim())))} // text boxes left empty
 
 /* ---------- top bar and keys ---------- */
 $('undo').onclick=()=>step(-1);$('redo').onclick=()=>step(1);$('prev').onclick=()=>goPage(cur-1);$('next').onclick=()=>goPage(cur+1);$('fit').onclick=fit;
 $('pno').onclick=()=>{dlg(`<h2>到哪一页</h2><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:8px;max-height:50vh;overflow:auto">${Array.from({length:pageN},(_,i)=>`<button class="btn${i===cur?' pri':''}" data-p="${i}">${i+1}${(objs[i]||[]).length?'•':''}</button>`).join('')}</div><p class="note" style="margin:10px 0 0">有 • 的页已经有标注</p>`);$('dlg').querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{$('dlg').hidden=true;goPage(+b.dataset.p)})};
+function layBtn(){$('lay').classList.toggle('on',LAY.some(l=>lay.hide[l[0]]||lay.lock[l[0]]))}
+$('lay').onclick=()=>{
+  const show=()=>{dlg('<h2>图层</h2>'+LAY.map(([k,n])=>`<div class="ly"><b>${n}</b><small>${list().filter(o=>layOf(o.t)===k).length} 个</small><button class="btn" data-h="${k}" aria-pressed="${!lay.hide[k]}">${lay.hide[k]?'已隐藏':'显示'}</button><button class="btn" data-l="${k}" aria-pressed="${!!lay.lock[k]}">${lay.lock[k]?'已锁定':'锁定'}</button></div>`).join('')
+    +'<p class="note" style="margin:10px 0 0">对所有页有效。隐藏的图层不会印进扁平版；锁定的不会被选到、移动或擦掉。</p><div class="r"><button class="btn pri" id="sx">好</button></div>');
+    $('sx').onclick=()=>$('dlg').hidden=true;
+    $('dlg').querySelectorAll('[data-h],[data-l]').forEach(b=>b.onclick=()=>{const w=b.dataset.h?'hide':'lock',k=b.dataset.h||b.dataset.l;if(lay[w][k])delete lay[w][k];else lay[w][k]=1;sel=null;layBtn();draw();panel();autosave();show()})};
+  show()};
 function dlg(h){$('dlg').innerHTML=`<div role="dialog" aria-modal="true">${h}</div>`;$('dlg').hidden=false}
 $('dlg').onclick=e=>{if(e.target===$('dlg'))$('dlg').hidden=true};
 $('back').onclick=async()=>{await store();doc=null;vp=null;$('app').hidden=true;$('home').hidden=false;recent()};
@@ -471,7 +502,7 @@ const hex=c=>[1,3,5].map(i=>(parseInt(c.substr(i,2),16)/255).toFixed(3)).join(' 
 async function build(editable){
   const L=PDFLib,N=s=>L.PDFName.of(s),pdf=await L.PDFDocument.load(src,{updateMetadata:false}),X=pdf.context;let font=null,fk=0;
   for(let i=0;i<pageN;i++){
-    const O=objs[i]||[];if(!O.length)continue;
+    const O=(objs[i]||[]).filter(vis);if(!O.length)continue;
     const node=pdf.getPage(i).node,t=(await doc.getPage(i+1)).getViewport({scale:1}).transform,[a,b,c,d,e,f]=t,D=a*d-b*c,n=v=>(+v.toFixed(4)).toString();
     // everything below is written in screen coordinates (y down); this matrix undoes pdf.js's page → screen one
     const ops=['q',[d/D,-b/D,-c/D,a/D,(c*f-d*e)/D,(b*e-a*f)/D].map(v=>+v.toFixed(6)).join(' ')+' cm 1 J 1 j'],A=O.flatMap(o=>prims(o));
@@ -491,7 +522,7 @@ async function build(editable){
     const mk=s=>X.register(X.flateStream(s,editable?{MsMark:true}:{})),old=node.get(N('Contents')),oc=old&&X.lookup(old),arr=X.obj([mk('q\n')]);
     if(oc instanceof L.PDFArray)for(let j=0;j<oc.size();j++)arr.push(oc.get(j));else if(old)arr.push(old);arr.push(mk('\nQ\n'+ops.join('\n')+'\n'));node.set(N('Contents'),arr);
   }
-  if(editable)pdf.catalog.set(N('MsMarkData'),X.register(X.flateStream(new TextEncoder().encode(JSON.stringify({v:1,name,objs})))));
+  if(editable)pdf.catalog.set(N('MsMarkData'),X.register(X.flateStream(new TextEncoder().encode(JSON.stringify({v:1,name,objs,lay})))));
   return pdf.save();
 }
 // take our own drawing off again, so the marks can be edited
@@ -516,10 +547,10 @@ async function openDoc(bytes,nm,o){
     if(o)src=bytes;else{
       const H=(...b)=>b.every((v,i)=>bytes[i]===v);
       if(H(0xff,0xd8)||H(0x89,0x50)){const pdf=await PDFLib.PDFDocument.create(),im=H(0xff,0xd8)?await pdf.embedJpg(bytes):await pdf.embedPng(bytes),k=Math.min(1,842/Math.max(im.width,im.height)),p=pdf.addPage([im.width*k,im.height*k]);p.drawImage(im,{x:0,y:0,width:im.width*k,height:im.height*k});bytes=await pdf.save()}
-      const u=await unmark(bytes);src=u.bytes;o={objs:u.data?u.data.objs:[]};if(u.data&&u.data.name)nm=u.data.name;recId=0}
+      const u=await unmark(bytes);src=u.bytes;o=u.data||{objs:[]};if(u.data&&u.data.name)nm=u.data.name;recId=0}
     doc=await pdfjsLib.getDocument({data:src.slice(),...DOCOPT}).promise;
   }catch(e){console.error(e);$('err').textContent=/encrypt|password/i.test((e.message||'')+e.name)?'这个 PDF 有密码保护，要先解除才能标注。':'打不开这个文件。';return}
-  $('err').textContent='';name=nm.replace(/\.(pdf|jpe?g|png)$/i,'');pageN=doc.numPages;objs=Array.from({length:pageN},(_,i)=>(o.objs||[])[i]||[]);if(!recId)recId=Date.now();
+  $('err').textContent='';name=nm.replace(/\.(pdf|jpe?g|png)$/i,'');pageN=doc.numPages;objs=Array.from({length:pageN},(_,i)=>(o.objs||[])[i]||[]);lay={hide:{},lock:{},...cp(o.lay||{})};layBtn();if(!recId)recId=Date.now();
   hist=[JSON.stringify(objs)];hp=0;$('fn').textContent=name;$('home').hidden=true;$('app').hidden=false;tool=objs.some(l=>l.length)?'sel':'fill';sel=null;await goPage(0);store();
 }
 const db=()=>new Promise((ok,no)=>{const r=indexedDB.open('doc-mark',1);r.onupgradeneeded=()=>r.result.createObjectStore('docs',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
@@ -527,7 +558,7 @@ const tx=async(m,f)=>{const d=await db();return new Promise((ok,no)=>{const t=d.
 let thumb=null,autoT;function autosave(){clearTimeout(autoT);autoT=setTimeout(store,900)}
 async function store(){
   clearTimeout(autoT);if(!doc)return;try{
-    const rec={id:recId,name,src,objs:cp(objs),ts:Date.now()};
+    const rec={id:recId,name,src,objs:cp(objs),lay:cp(lay),ts:Date.now()};
     if(!thumb||thumb.id!==recId){const w=(await doc.getPage(1)).getViewport({scale:1}).width,c=await render(0,96/w);thumb={id:rec.id,u:c.toDataURL('image/jpeg',.7)}}
     rec.thumb=thumb.u;await tx('readwrite',s=>s.put(rec));
     const all=(await tx('readonly',s=>s.getAll())).sort((a,b)=>b.ts-a.ts);for(const r of all.slice(10))await tx('readwrite',s=>s.delete(r.id));
@@ -542,11 +573,12 @@ async function recent(){
 }
 function saveDlg(){
   if(document.activeElement)document.activeElement.blur();sel=null;tidy();draw();panel();
-  const blank=objs.flat().filter(o=>o.t==='dim').reduce((n,o)=>n+o.vals.filter(v=>!String(v).trim()).length,0);
+  const blank=objs.flat().filter(o=>o.t==='dim'&&vis(o)).reduce((n,o)=>n+o.vals.filter(v=>!String(v).trim()).length,0);
   dlg(`<h2>储存</h2><input type="text" id="sn" aria-label="文件名" value="${esc(name)}_marked">
    <label class="k"><input type="checkbox" id="s1" checked><span>扁平版<small>给别人看或打印，标注已经固定在图上</small></span></label>
    <label class="k"><input type="checkbox" id="s2" checked><span>可编辑版<small>文件名带 _edit，以后在这里打开可以接着改</small></span></label>
    ${blank?`<p class="note">有 ${blank} 段尺寸还没填数字，储存后会是空的。</p>`:''}
+   ${LAY.some(l=>lay.hide[l[0]])?`<p class="note">隐藏的图层（${LAY.filter(l=>lay.hide[l[0]]).map(l=>l[1]).join('、')}）不会印在图上；可编辑版里还留着。</p>`:''}
    <div class="r"><button class="btn" id="sx">取消</button><button class="btn pri" id="sg" disabled>准备中…</button></div>`);
   let out=null;const upd=()=>{if(!$('sg'))return;$('sg').disabled=!out||!($('s1').checked||$('s2').checked);$('sg').textContent=out?(PHONE?'储存 / 分享':'下载'):'准备中…'};
   Promise.all([build(false),build(true)]).then(r=>{out=r;upd()},e=>{console.error(e);if($('sg'))$('sg').textContent='做不出来，请再试一次'});
