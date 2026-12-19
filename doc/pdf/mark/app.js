@@ -17,7 +17,7 @@ let libP=null;const libs=()=>libP||(libP=(async()=>{const s=await script(PDFJS);
 /* ---------- state ---------- */
 const SET=Object.assign({hi:HI[0],pens:{dim:PEN[2]},fillMode:'auto',dimMode:'chain',lineSt:'plain',size:9,w:.9,pa:85,inkW:1.2,hiW:10,rubW:12,recent:[],anyHi:'#ffd500',anyPen:'#7a3fb0'},(()=>{try{return JSON.parse(localStorage.getItem('pdf-mark'))||{}}catch(_){return {}}})());
 const keep=()=>{try{localStorage.setItem('pdf-mark',JSON.stringify(SET))}catch(_){}};
-let doc=null,src=null,name='',recId=0,pageN=0,cur=0,vp=null,det=null,objs=[],sel=null,segI=0,tool='fill',V={s:1,x:0,y:0},hist=[],hp=0,clip=null,ghost=null,penSeen=false,lastInk=null;
+let doc=null,src=null,name='',recId=0,pageN=0,cur=0,vp=null,det=null,objs=[],sel=null,segI=0,tool='fill',V={s:1,x:0,y:0},hist=[],hp=0,clip=null,penSeen=false,lastInk=null;
 const pen=t=>SET.pens[t||tool]||PEN[0]; // every tool keeps its own colour
 /* layers: by kind of mark; a hidden one is not drawn or saved into the 扁平版, a locked one can't be touched */
 const LAY=[['fill','涂色'],['dim','尺寸'],['door','开门线'],['note','文字和板材'],['ink','手写和线']],layOf=t=>t==='text'||t==='leg'?'note':t==='line'?'ink':t;
@@ -134,7 +134,7 @@ function handles(o){ // [x, y, setter, index of the break point]
 }
 function draw(){
   if(!vp)return;const F=[],I=[];
-  for(const o of list())if(vis(o))for(const p of prims(o,1))(p.k==='f'?F:I).push(svgOf(p));
+  for(const o of list())if(vis(o)){const P=prims(o,1),w=k=>{const a=P.filter(p=>(p.k==='f')===k);return a.length?`<g data-o="${o.id}">${a.map(svgOf).join('')}</g>`:''};F.push(w(true));I.push(w(false))}
   $('sf').innerHTML=F.join('');$('si').innerHTML=I.join('');drawSel();
   undoBtns();
 }
@@ -142,14 +142,18 @@ function undoBtns(){
   $('undo').disabled=hp<=0;$('redo').disabled=hp>=hist.length-1;{const [a,b]=document.querySelectorAll('#bar .u');a.disabled=$('undo').disabled;b.disabled=$('redo').disabled}
 }
 function drawSel(){
-  let h=ghost||'';const o=selO(),k=1/V.s;
+  let h='';const o=selO(),k=1/V.s;
   if(o){const b=bbox(o),m=4*k;h+=`<rect x="${b.x0-m}" y="${b.y0-m}" width="${b.x1-b.x0+2*m}" height="${b.y1-b.y0+2*m}" fill="none" stroke="#1769e0" stroke-width="${1.3*k}" stroke-dasharray="${5*k} ${4*k}"/>`;
     if(o.t==='dim'){const g=dimGeo(o),a=g.at(g.T[segI]??0),e=g.at(g.T[segI+1]??1);h+=`<path d="${dstr([a,e])}" stroke="#1769e0" stroke-width="${5*k}" opacity=".45"/>`}
     for(const q of handles(o))h+=`<circle cx="${q[0]}" cy="${q[1]}" r="${(PHONE?7:5)*k}" fill="#fff" stroke="#1769e0" stroke-width="${2*k}"/>`}
   $('sh').innerHTML=h;
   if(!o&&$('pan').parentNode===$('pop'))panel();else pop();
 }
-function place(){const p=$('pg');p.style.width=vp.width*V.s+'px';p.style.height=vp.height*V.s+'px';p.style.transform=`translate(${V.x}px,${V.y}px)`;drawSel();clearTimeout(place.t);place.t=setTimeout(paint,220)}
+let shown=1; // the zoom #pg is laid out for; while pinching it is only stretched
+function place(){
+  const p=$('pg');if(pinch){p.style.transform=`translate(${V.x}px,${V.y}px) scale(${V.s/shown})`;return}
+  const z=V.s!==shown||p.style.width!==vp.width*V.s+'px';if(z){shown=V.s;p.style.width=vp.width*V.s+'px';p.style.height=vp.height*V.s+'px'}
+  p.style.transform=`translate(${V.x}px,${V.y}px)`;if(z)drawSel();else pop();clearTimeout(place.t);place.t=setTimeout(paint,220)}
 function clampV(){fitted=false;const r=$('stage').getBoundingClientRect(),w=vp.width*V.s,h=vp.height*V.s,m=60;V.x=Math.min(r.width-m,Math.max(m-w,V.x));V.y=Math.min(r.height-m,Math.max(m-h,V.y))}
 let fitted=false;
 function fit(){fitted=true;const r=$('stage').getBoundingClientRect();V.s=Math.max(.15,Math.min((r.width-16)/vp.width,(r.height-16)/vp.height));V.x=(r.width-vp.width*V.s)/2;V.y=(r.height-vp.height*V.s)/2;place()}
@@ -169,23 +173,26 @@ async function goPage(n){
   for(const s of ['sf','si','sh'])$(s).setAttribute('viewBox',`0 0 ${vp.width} ${vp.height}`);
   $('pno').textContent=cur+1+' / '+pageN;$('prev').disabled=!cur;$('next').disabled=cur>=pageN-1;
   $('cv').width=$('cv').width;draw();panel();fit();clearTimeout(place.t);await paint();
-  const S=Math.min(3,Math.sqrt(5e6/(vp.width*vp.height))),c=await render(my,S);if(cur===my&&doc===d){det=Detect.make(c,S);base={c,S}}
+  const S=Math.min(3,Math.sqrt(5e6/(vp.width*vp.height))),c=await render(my,S);if(cur===my&&doc===d){det=Detect.make(c,S);const q=document.createElement('canvas');q.width=c.width;q.height=c.height;q.getContext('2d').drawImage(c,0,0);c.width=0;base={c:q,S}} // the copy lives on the graphics chip, for the magnifier
 }
 
 /* ---------- magnifier (touch): the page and its marks around point q, shown above the finger ---------- */
 let base=null;
+const pathOf=p=>p.P||(p.P=new Path2D(p.k==='f'?p.rings.map(a=>dstr(a,1)).join(''):lstr(p)));
+function paintP(x,p){if(p.k==='f'){x.fillStyle=p.col;x.fill(pathOf(p),'evenodd')}else if(p.k==='l'){x.strokeStyle=p.col;x.lineWidth=p.w;x.stroke(pathOf(p))}else{x.font=p.z+'px '+FONT;x.fillStyle=p.col;x.fillText(p.s,p.x,p.y)}}
+// what doesn't move during a drag, worked out once
+const still=G=>G.still||(G.still=list().filter(o=>vis(o)&&o.id!==(G.o&&G.o.id)).map(o=>({b:bbox(o),P:prims(o,1)})));
 function loupe(q,e){
-  const L=$('loupe');if(!q||!base||e.pointerType==='mouse'){L.hidden=true;return}
-  const r=st.getBoundingClientRect(),D=devicePixelRatio||1,W=132,z=Math.max(V.s*2.4,4),x=L.getContext('2d');L.hidden=false;
+  const L=$('loupe');if(!q||!base||!g||e.pointerType==='mouse'){L.hidden=true;return}
+  const D=devicePixelRatio||1,W=132,z=Math.max(V.s*2.4,4),x=L.getContext('2d'),rw=g.r[2];L.hidden=false;
   if(L.width!==W*D)L.width=L.height=W*D;
-  const fx=e.clientX-r.left,fy=e.clientY-r.top,up=fy-W-44;L.style.left=Math.max(4,Math.min(r.width-W-4,up<4?(fx>r.width/2?fx-W-50:fx+50):fx-W/2))+'px';L.style.top=Math.max(4,up)+'px';
-  const k=z*D,h=W/2/z;x.setTransform(1,0,0,1,0,0);x.fillStyle='#999';x.fillRect(0,0,L.width,L.height);x.setTransform(k,0,0,k,(h-q[0])*k,(h-q[1])*k);
-  x.imageSmoothingQuality='high';x.drawImage(base.c,0,0,base.c.width/base.S,base.c.height/base.S);x.lineCap=x.lineJoin='round';
-  const A=list().filter(vis).flatMap(o=>prims(o,1));
-  x.globalCompositeOperation='multiply';for(const p of A)if(p.k==='f'){x.fillStyle=p.col;x.fill(new Path2D(p.rings.map(a=>dstr(a,1)).join('')),'evenodd')}
-  x.globalCompositeOperation='source-over';for(const p of A){if(p.k==='l'){x.strokeStyle=p.col;x.lineWidth=p.w;x.stroke(new Path2D(lstr(p)))}if(p.k==='t'){x.font=p.z+'px '+FONT;x.fillStyle=p.col;x.fillText(p.s,p.x,p.y)}}
-  if(g&&g.pre){x.strokeStyle='#1769e0';x.lineWidth=1.6/z;x.stroke(new Path2D(dstr(g.pre)))}
-  x.strokeStyle='#e0241b';x.lineWidth=1.2/z;x.beginPath();const a=14/z,b=4/z;for(const [i,j] of [[1,0],[-1,0],[0,1],[0,-1]]){x.moveTo(q[0]+i*b,q[1]+j*b);x.lineTo(q[0]+i*a,q[1]+j*a)}x.stroke();
+  const fx=e.clientX-g.r[0],fy=e.clientY-g.r[1],up=fy-W-44;L.style.transform=`translate(${Math.max(4,Math.min(rw-W-4,up<4?(fx>rw/2?fx-W-50:fx+50):fx-W/2))}px,${Math.max(4,up)}px)`;
+  const k=z*D,h=W/2/z,X0=q[0]-h,Y0=q[1]-h,X1=q[0]+h,Y1=q[1]+h,S=base.S;x.setTransform(1,0,0,1,0,0);x.fillStyle='#999';x.fillRect(0,0,L.width,L.height);x.setTransform(k,0,0,k,-X0*k,-Y0*k);
+  const a=Math.max(0,X0),b=Math.max(0,Y0),c=Math.min(base.c.width/S,X1),d=Math.min(base.c.height/S,Y1);if(c>a&&d>b)x.drawImage(base.c,a*S,b*S,(c-a)*S,(d-b)*S,a,b,c-a,d-b); // only the piece in view
+  x.lineCap=x.lineJoin='round';const A=still(g).filter(o=>o.b.x1>X0&&o.b.x0<X1&&o.b.y1>Y0&&o.b.y0<Y1).flatMap(o=>o.P).concat(g.o?prims(g.o,1):[]);
+  x.globalCompositeOperation='multiply';for(const p of A)if(p.k==='f')paintP(x,p);x.globalCompositeOperation='source-over';for(const p of A)if(p.k!=='f')paintP(x,p);
+  if(g.pre){x.strokeStyle='#1769e0';x.lineWidth=1.6/z;x.beginPath();x.moveTo(...g.pre[0]);x.lineTo(...g.pre[1]);x.stroke()}
+  x.strokeStyle='#e0241b';x.lineWidth=1.2/z;x.beginPath();const m=14/z,n=4/z;for(const [i,j] of [[1,0],[-1,0],[0,1],[0,-1]]){x.moveTo(q[0]+i*n,q[1]+j*n);x.lineTo(q[0]+i*m,q[1]+j*m)}x.stroke();
 }
 /* ---------- history ---------- */
 function commit(light){const s=JSON.stringify(objs);if(s===hist[hp])return;hist=hist.slice(0,hp+1);hist.push(s);if(hist.length>80)hist.shift();hp=hist.length-1;if(light)undoBtns();else draw();autosave()}
@@ -252,10 +259,25 @@ const ptr=new Map();let g=null,pinch=null;
 /* Writing, highlighting and rubbing are painted piece by piece on a canvas over the stage while the pen is down:
    redrawing the whole stroke (or the marks) for every move could not keep up with a pencil. */
 const liveC=$('live'),lx=liveC.getContext('2d');let liveOn=false;
-function liveStart(p){
+function liveClear(){
   const D=devicePixelRatio||1,w=Math.round(st.clientWidth*D),h=Math.round(st.clientHeight*D);if(liveC.width!==w||liveC.height!==h){liveC.width=w;liveC.height=h}else if(liveOn){lx.setTransform(1,0,0,1,0,0);lx.clearRect(0,0,w,h)}
-  lx.setTransform(V.s*D,0,0,V.s*D,V.x*D,V.y*D);lx.lineCap=lx.lineJoin='round';const ink=tool==='ink',rb=tool==='rub';
-  lx.strokeStyle=ink?pen():rb?'#8a8580':SET.hi;lx.lineWidth=ink?SET.inkW:rb?SET.rubW:SET.hiW;liveC.style.opacity=ink?1:.55;liveOn=true;liveTo(p,p);
+  lx.setTransform(V.s*D,0,0,V.s*D,V.x*D,V.y*D);lx.lineCap=lx.lineJoin='round';lx.globalAlpha=1;liveOn=true;
+}
+function liveStart(p){
+  liveClear();const ink=tool==='ink',rb=tool==='rub';
+  lx.strokeStyle=ink?pen():rb?'#8a8580':SET.hi;lx.lineWidth=ink?SET.inkW:rb?SET.rubW:SET.hiW;liveC.style.opacity=ink?1:.55;liveTo(p,p);
+}
+// one picture of a drag: the mark being moved (its own drawing is hidden meanwhile) or the shape being drawn
+function liveFrame(){
+  liveClear();liveC.style.opacity=1;const k=1/V.s,x=lx,G=g;
+  if(G.o){
+    if(!G.hid){G.hid=true;$('pg').querySelectorAll(`[data-o="${G.o.id}"]`).forEach(n=>n.style.display='none');$('sh').innerHTML=''}
+    const P=prims(G.o,1);x.globalAlpha=.6;for(const p of P)if(p.k==='f')paintP(x,p);x.globalAlpha=1;for(const p of P)if(p.k!=='f')paintP(x,p);
+    if(G.h){x.strokeStyle='#1769e0';x.fillStyle='#fff';x.lineWidth=2*k;for(const q of handles(G.o)){x.beginPath();x.arc(q[0],q[1],(PHONE?7:5)*k,0,7);x.fill();x.stroke()}}
+  }
+  x.strokeStyle='#1769e0';
+  if(G.box){const [a,b,f]=G.box;x.lineWidth=1.5*k;if(f){x.globalAlpha=.25;x.fillStyle=f;x.fillRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);x.globalAlpha=1}x.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1])}
+  if(G.pre){x.lineWidth=2*k;x.beginPath();x.moveTo(...G.pre[0]);x.lineTo(...G.pre[1]);x.stroke()}
 }
 function liveTo(a,b){lx.beginPath();lx.moveTo(a[0],a[1]);lx.lineTo(b[0]+(a===b?.01:0),b[1]);lx.stroke()}
 function liveEnd(){requestAnimationFrame(()=>{if(g||!liveOn)return;lx.setTransform(1,0,0,1,0,0);lx.clearRect(0,0,liveC.width,liveC.height);liveOn=false})}
@@ -266,13 +288,13 @@ st.addEventListener('pointerdown',e=>{
   if(e.target.closest('#nav')||!vp)return;e.preventDefault();
   if(penDown!==null&&e.pointerType==='touch')return; // the palm, while the pen is writing
   if(/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName))document.activeElement.blur();
-  if(e.pointerType==='pen'){penSeen=true;penDown=e.pointerId;g=null;for(const k of ptr.keys())ptr.delete(k);pinch=null} // the palm was there first
+  if(e.pointerType==='pen'){penSeen=true;penDown=e.pointerId;if(g&&g.undo&&g.hid){g.undo();draw()}g=null;later=null;if(pinch){pinch=null;place()}for(const k of ptr.keys())ptr.delete(k);pinch=null} // the palm was there first
   try{st.setPointerCapture(e.pointerId)}catch(_){}ptr.set(e.pointerId,[e.clientX,e.clientY]);
-  if(ptr.size===2){$('loupe').hidden=true;if(g&&g.live){g=null;liveEnd()}if(g&&g.undo)g.undo();g=null;ghost=null;draw();const [a,b]=[...ptr.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,m:[(a[0]+b[0])/2,(a[1]+b[1])/2],v:{...V}};return}
+  if(ptr.size===2){$('loupe').hidden=true;if(g&&g.live){g=null;liveEnd()}if(g&&g.undo)g.undo();g=null;later=null;liveEnd();draw();const [a,b]=[...ptr.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,m:[(a[0]+b[0])/2,(a[1]+b[1])/2],v:{...V}};return}
   if(ptr.size>2||pinch)return;
-  const p=pt(e);g={p,c:[e.clientX,e.clientY],mv:false,pen:[p]};
+  const p=pt(e),sr=st.getBoundingClientRect();g={p,c:[e.clientX,e.clientY],mv:false,pen:[p],r:[sr.left,sr.top,sr.width]};
   if(e.button===1||e.button===2||((tool==='ink'||tool==='rub'||brushing())&&penSeen&&e.pointerType==='touch')){g.pan={...V};return}
-  if(tool==='ink'||tool==='rub'||brushing()){const b=st.getBoundingClientRect();g.r=[b.left,b.top];g.live=true;if(sel)select(null);liveStart(p);return}
+  if(tool==='ink'||tool==='rub'||brushing()){g.live=true;if(sel)select(null);liveStart(p);return}
   const o=selO();
   if(o){const R=(PHONE?20:9)/V.s;let b=null,bd=R,bi=0;handles(o).forEach((h,i)=>{const d=Math.hypot(h[0]-p[0],h[1]-p[1]);if(d<bd){bd=d;b=h;bi=i}});
     if(b){const s=cp(o);g.h=b[2];g.ci=b[3];g.s=s;g.o=o;g.undo=()=>Object.assign(o,s);g.hi=bi;g.off=[b[0]-p[0],b[1]-p[1]];loupe(b,e);return}} // the point keeps its distance from the finger
@@ -282,31 +304,41 @@ st.addEventListener('pointerdown',e=>{
 });
 st.addEventListener('pointermove',e=>{
   if(!ptr.has(e.pointerId))return;ptr.set(e.pointerId,[e.clientX,e.clientY]);
-  if(pinch&&ptr.size>=2){const [a,b]=[...ptr.values()],r=st.getBoundingClientRect(),m=[(a[0]+b[0])/2,(a[1]+b[1])/2];const s=Math.max(.15,Math.min(12,pinch.v.s*Math.hypot(a[0]-b[0],a[1]-b[1])/pinch.d)),k=s/pinch.v.s;
-    V={s,x:m[0]-r.left-(pinch.m[0]-r.left-pinch.v.x)*k,y:m[1]-r.top-(pinch.m[1]-r.top-pinch.v.y)*k};clampV();place();return}
+  if(pinch&&ptr.size>=2){soon(pinchTo);return}
   if(!g)return;
   if(g.live){ // the fast way: no layout reads, no redraw
     const E=e.getCoalescedEvents?e.getCoalescedEvents():[],P=g.pen;g.mv=true;
     for(const c of E.length?E:[e]){const q=[(c.clientX-g.r[0]-V.x)/V.s,(c.clientY-g.r[1]-V.y)/V.s],l=P[P.length-1];if(q[0]===l[0]&&q[1]===l[1])continue;liveTo(l,q);P.push(q)}
     return}
   if(!g.mv&&Math.hypot(e.clientX-g.c[0],e.clientY-g.c[1])<(PHONE?8:4))return;g.mv=true;
-  const p=pt(e);
+  const ev={clientX:e.clientX,clientY:e.clientY,pointerType:e.pointerType};soon(()=>moveTo(ev));
+});
+// a pencil reports faster than the screen draws: only the newest position is worked out, once per picture
+let later=null,ticking=false;
+function soon(f){later=f;if(ticking)return;ticking=true;requestAnimationFrame(()=>{ticking=false;flush()})}
+function flush(){const f=later;later=null;if(f)f()}
+function pinchTo(){
+  if(!pinch||ptr.size<2)return;const [a,b]=[...ptr.values()],r=st.getBoundingClientRect(),m=[(a[0]+b[0])/2,(a[1]+b[1])/2],s=Math.max(.15,Math.min(12,pinch.v.s*Math.hypot(a[0]-b[0],a[1]-b[1])/pinch.d)),k=s/pinch.v.s;
+  V={s,x:m[0]-r.left-(pinch.m[0]-r.left-pinch.v.x)*k,y:m[1]-r.top-(pinch.m[1]-r.top-pinch.v.y)*k};clampV();place();
+}
+function moveTo(e){
+  if(!g)return;
   if(g.pan){V.x=g.pan.x+e.clientX-g.c[0];V.y=g.pan.y+e.clientY-g.c[1];clampV();place();return}
-  $('pop').hidden=true;
-  if(g.h){g.h([p[0]+g.off[0],p[1]+g.off[1]],g.s);draw();loupe(handles(g.o)[g.hi],e);return}
+  const p=[(e.clientX-g.r[0]-V.x)/V.s,(e.clientY-g.r[1]-V.y)/V.s];$('pop').hidden=true;
+  if(g.h){g.h([p[0]+g.off[0],p[1]+g.off[1]],g.s);liveFrame();loupe(handles(g.o)[g.hi],e);return}
   if(g.move){const i=list().indexOf(g.o),o=cp(g.s);let dx=p[0]-g.p[0],dy=p[1]-g.p[1];
     if(o.t==='dim'){const n=dimGeo(o).n,d=dx*n[0]+dy*n[1],al=Math.hypot(dx-n[0]*d,dy-n[1]*d);if(al<12/V.s||al<Math.abs(d)*.35){dx=n[0]*d;dy=n[1]*d}} // keep facing what it measures
-    shift(o,dx,dy);list()[i]=o;g.o=o;draw();return}
-  g.q=p;const k=1/V.s,box=(c)=>`<rect x="${Math.min(g.p[0],p[0])}" y="${Math.min(g.p[1],p[1])}" width="${Math.abs(p[0]-g.p[0])}" height="${Math.abs(p[1]-g.p[1])}" fill="${c}" fill-opacity=".25" stroke="#1769e0" stroke-width="${1.5*k}"/>`,
-    line=(a,b)=>`<path d="${dstr([a,b])}" stroke="#1769e0" stroke-width="${2*k}"/>`;
-  if((tool==='fill'&&!brushing())||tool==='door')ghost=box(tool==='fill'?SET.hi:'#1769e0');
-  else if(tool==='dim'){const q=SET.dimMode==='one'?snapEnd(g.p,p):p;g.pre=[g.p,q];ghost=SET.dimMode==='chain'&&!ortho(g.p,p,12)?box('none')+line(g.p,p):line(g.p,q);loupe(q,e)}
-  else if(tool==='line'){g.pre=straight(g.p,p);ghost=line(...g.pre);loupe(g.pre[1],e)}
-  drawSel();
-});
+    shift(o,dx,dy);list()[i]=o;g.o=o;liveFrame();return}
+  g.q=p;let at=null;
+  if(tool==='fill'||tool==='door')g.box=[g.p,p,tool==='fill'?SET.hi:'#1769e0'];
+  else if(tool==='dim'){at=SET.dimMode==='one'?snapEnd(g.p,p):p;g.pre=[g.p,at];g.box=SET.dimMode==='chain'&&!ortho(g.p,p,12)?[g.p,p]:null}
+  else if(tool==='line'){g.pre=straight(g.p,p);at=g.pre[1]}
+  liveFrame();if(at)loupe(at,e);
+}
 function up(e){
-  if(e.pointerId===penDown)penDown=null;if(!ptr.has(e.pointerId))return;ptr.delete(e.pointerId);if(pinch){if(!ptr.size)pinch=null;return}
-  const G=g;g=null;ghost=null;$('loupe').hidden=true;if(!G)return;if(G.live)liveEnd();if(e.type==='pointercancel'&&!(G.live&&G.mv)){if(G.undo)G.undo();draw();return}
+  if(e.pointerId===penDown)penDown=null;if(!ptr.has(e.pointerId))return;flush();ptr.delete(e.pointerId);if(pinch){if(!ptr.size){pinch=null;place()}return}
+  const G=g;g=null;$('loupe').hidden=true;if(!G)return;liveEnd();if(e.type==='pointercancel'&&!(G.live&&G.mv)){if(G.undo)G.undo();draw();return}
+  if(G.hid)draw();
   if(G.pan){if(!G.mv&&tool==='sel')select(null);return}
   if(tool==='ink')return inked(G);if(tool==='rub')return rub(G);if(brushing())return brush(G);
   if(G.h){if(G.mv)return commit();
@@ -356,7 +388,7 @@ function inked(G){ // strokes written close together and soon after each other b
   if(k){const b=bbox(k),m=25;if(k.col!==pen()||!s.some(p=>p[0]>b.x0-m&&p[0]<b.x1+m&&p[1]>b.y0-m&&p[1]<b.y1+m))k=null}
   if(k)k.strokes.push(s);else k=add({t:'ink',strokes:[s],col:pen(),w:SET.inkW});
   lastInk={id:k.id,t:Date.now()};
-  if(vis(k))$('si').insertAdjacentHTML('beforeend',svgOf({k:'l',pts:s,col:k.col,w:k.w,sm:s.length>2})); // only the new stroke, not everything again
+  if(vis(k)){const si=$('si');let G=si.querySelector(`[data-o="${k.id}"]`);if(!G){si.insertAdjacentHTML('beforeend',`<g data-o="${k.id}"></g>`);G=si.lastElementChild}G.insertAdjacentHTML('beforeend',svgOf({k:'l',pts:s,col:k.col,w:k.w,sm:s.length>2}))} // only the new stroke, not everything again
   commit(true);
 }
 function tapped(p){
