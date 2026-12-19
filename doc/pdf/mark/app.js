@@ -169,11 +169,14 @@ function drawSel(){
 }
 let shown=1; // the zoom #pg is laid out for; while pinching it is only stretched
 let fitS=1; // the zoom that shows the whole page: 100%
-function zoomBtn(){const b=$('fit'),t=Math.round(V.s/fitS*100)+'%'+(fitted?'':' ↺');if(b.textContent!==t)b.textContent=t;b.classList.toggle('on',!fitted)}
+function zoomBtn(){const b=$('fit'),t=Math.round(V.s/fitS*100)+'%'+(fitted?'':' ↺');if(b.textContent!==t)b.textContent=t;b.classList.toggle('on',!fitted);const z=$('vz');z.hidden=fitted;z.textContent=t;$('vb').classList.toggle('z',!fitted)}
+// change the view and let the page glide there
+function glide(f){const a={...V},e=$('pg');e.getAnimations().forEach(q=>q.cancel());f();if(!calm.matches)e.animate([{transform:`translate(${a.x}px,${a.y}px) scale(${a.s/V.s})`},{transform:`translate(${V.x}px,${V.y}px) scale(1)`}],{duration:230,easing:'cubic-bezier(.2,.8,.2,1)'})}
+const zoomAt=(x,y,s)=>{const k=s/V.s;V={s,x:x-(x-V.x)*k,y:y-(y-V.y)*k};clampV();place()};
 function place(){
   zoomBtn();  const p=$('pg');if(pinch){p.style.transform=`translate(${V.x}px,${V.y}px) scale(${V.s/shown})`;return}
   const z=V.s!==shown||p.style.width!==vp.width*V.s+'px';if(z){shown=V.s;p.style.width=vp.width*V.s+'px';p.style.height=vp.height*V.s+'px'}
-  p.style.transform=`translate(${V.x}px,${V.y}px)`;if(z)drawSel();else pop();clearTimeout(place.t);place.t=setTimeout(paint,220)}
+  p.style.transform=`translate(${V.x}px,${V.y}px)`;if(z)drawSel();else pop();refSync(true);clearTimeout(place.t);place.t=setTimeout(paint,220)}
 function clampV(){fitted=false;const r=$('stage').getBoundingClientRect(),w=vp.width*V.s,h=vp.height*V.s,m=60;V.x=Math.min(r.width-m,Math.max(m-w,V.x));V.y=Math.min(r.height-m,Math.max(m-h,V.y))}
 let fitted=false;
 function fit(){fitted=true;const r=$('stage').getBoundingClientRect();V.s=Math.max(.15,Math.min((r.width-16)/vp.width,(r.height-16)/vp.height));fitS=V.s;V.x=(r.width-vp.width*V.s)/2;V.y=(r.height-vp.height*V.s)/2;place()}
@@ -252,8 +255,8 @@ function loupe(q,e){
   x.strokeStyle='#e0241b';x.lineWidth=1.2/z;x.beginPath();const m=14/z,n=4/z;for(const [i,j] of [[1,0],[-1,0],[0,1],[0,-1]]){x.moveTo(q[0]+i*n,q[1]+j*n);x.lineTo(q[0]+i*m,q[1]+j*m)}x.stroke();
 }
 /* ---------- history ---------- */
-function commit(light){const s=JSON.stringify(objs);if(s===hist[hp])return;hist=hist.slice(0,hp+1);hist.push(s);if(hist.length>80)hist.shift();hp=hist.length-1;if(light)undoBtns();else draw();autosave()}
-function step(d){if(hp+d<0||hp+d>=hist.length)return;unpick();pend=null;hp+=d;objs=JSON.parse(hist[hp]);lastInk=null;if(!selO())sel=null;segI=0;draw();panel();if(LP)LP.show();autosave()}
+function commit(light){const s=JSON.stringify(objs);if(s===hist[hp])return;hist=hist.slice(0,hp+1);hist.push(s);if(hist.length>80)hist.shift();hp=hist.length-1;if(light)undoBtns();else draw();refDirty();autosave()}
+function step(d){if(hp+d<0||hp+d>=hist.length)return;unpick();pend=null;hp+=d;objs=JSON.parse(hist[hp]);lastInk=null;if(!selO())sel=null;segI=0;draw();refDirty();panel();if(LP)LP.show();autosave()}
 const dop=t=>(SET.ops||{})[t]??1; // the opacity a tool draws with
 function add(o,copy){if(!copy&&o.op===undefined&&dop(o.t)<1)o.op=dop(o.t);o.id=nid();list().push(o);return o}
 function remove(o){objs[cur]=list().filter(x=>x!==o);if(sel===o.id)sel=null}
@@ -405,12 +408,19 @@ function moveTo(e){
   liveFrame();if(at)loupe(at,e);
 }
 function up(e){
-  if(e.pointerId===penDown)penDown=null;if(!ptr.has(e.pointerId))return;flush();ptr.delete(e.pointerId);if(pinch){if(!ptr.size){pinch=null;place()}return}
+  if(e.pointerId===penDown)penDown=null;if(!ptr.has(e.pointerId))return;flush();ptr.delete(e.pointerId);if(pinch){if(!ptr.size){pinch=null;place();if(view&&V.s<fitS*1.08)glide(fit)}return}
   perfEnd();const G=g;g=null;$('loupe').hidden=true;if(!G)return;liveEnd();if(e.type==='pointercancel'&&!(G.live&&G.mv)){if(G.undo)G.undo();draw();return}
   if(G.hid)draw();
   if(G.pk){if(!G.mv){unpick();const U=under(G.p);if(U.length>1)choose(U,G.c);else if(U.length)select(U[0])}return}
-  if(G.vw){const dx=e.clientX-G.c[0],dy=e.clientY-G.c[1];if(!G.mv){$('vw').classList.toggle('off');return}
-    if(G.fit){const t=Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.4?cur-Math.sign(dx):cur;if(t!==cur&&t>=0&&t<pageN)goPage(t);else{const f=$('pg').style.transform;fit();if(!calm.matches)$('pg').animate([{transform:f},{transform:$('pg').style.transform}],{duration:200,easing:'ease-out'})}}return}
+  if(G.vw){
+    const dx=e.clientX-G.c[0],dy=e.clientY-G.c[1],W=st.clientWidth,H=st.clientHeight;
+    if(!G.mv){ // one tap: the bar; two: closer, or the whole page again
+      const t=performance.now(),b=G.c;if(viewTap&&t-viewTap.t<320&&Math.hypot(b[0]-viewTap.x,b[1]-viewTap.y)<40){clearTimeout(viewTap.id);viewTap=null;return glide(()=>fitted?zoomAt(b[0]-G.r[0],b[1]-G.r[1],fitS*2.5):fit())}
+      viewTap={t,x:b[0],y:b[1],id:setTimeout(()=>{viewTap=null;$('vw').classList.toggle('off')},330)};return}
+    const pw=vp.width*V.s,ph=vp.height*V.s,ok=t=>t>=0&&t<pageN;
+    if(G.fit){const t=Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.4?cur-Math.sign(dx):cur;if(t!==cur&&ok(t))goPage(t);else glide(fit);return}
+    const R=W-(V.x+pw),L=V.x,side=Math.abs(dx)>Math.abs(dy);if(side&&dx<0&&R>70&&ok(cur+1))return void goPage(cur+1);if(side&&dx>0&&L>70&&ok(cur-1))return void goPage(cur-1); // pulled on past the edge
+    const x=pw<=W?(W-pw)/2:Math.min(0,Math.max(W-pw,V.x)),y=ph<=H?(H-ph)/2:Math.min(0,Math.max(H-ph,V.y));if(x!==V.x||y!==V.y)glide(()=>{V.x=x;V.y=y;place()});return}
   if(G.lp){if(!G.mv&&LP&&e.type!=='pointercancel')LP.tap(G.p);return}
   if(G.pan){if(!G.mv&&tool==='sel')select(null);return}
   if(tool==='ink')return inked(G);if(tool==='rub')return rub(G);if(brushing())return brush(G);
@@ -782,23 +792,23 @@ new ResizeObserver(()=>dock()).observe($('dock'));new ResizeObserver(()=>dock())
 $('ask').onclick=e=>{const b=e.target.closest('button');if(!b||!pend)return;if(b.dataset.y){const q=pend,was=SET.rubMode;SET.rubMode='lasso';rub({mv:true,pen:q,p:q[0],sure:true});SET.rubMode=was}else unpend()};
 
 /* ---------- top bar and keys ---------- */
-$('full').onclick=()=>viewOn(true);$('vf').onclick=()=>{SET.fs=SET.fs===false;keep();fsBtn();if(SET.fs)goFull();else if(document.fullscreenElement){fsKeep=true;document.exitFullscreen().catch(()=>{fsKeep=false})}};$('vx').onclick=()=>viewOn(false);$('vp').onclick=()=>goPage(cur-1);$('vn').onclick=()=>goPage(cur+1);$('vt').onclick=()=>{SET.strip=SET.strip===false;keep();viewBar()};$('vs').onclick=e=>{const b=e.target.closest('button');if(b)goPage(+b.dataset.p)};
+$('full').onclick=()=>viewOn(true);$('vf').onclick=()=>{SET.fs=SET.fs===false;keep();fsBtn();if(SET.fs)goFull();else if(document.fullscreenElement){fsKeep=true;document.exitFullscreen().catch(()=>{fsKeep=false})}};$('vx').onclick=()=>viewOn(false);$('vz').onclick=()=>glide(fit);$('vp').onclick=()=>goPage(cur-1);$('vn').onclick=()=>goPage(cur+1);$('vt').onclick=()=>{SET.strip=SET.strip===false;keep();viewBar()};$('vs').onclick=e=>{const b=e.target.closest('button');if(b)goPage(+b.dataset.p)};
 $('undo').onclick=()=>step(-1);$('redo').onclick=()=>step(1);$('prev').onclick=()=>goPage(cur-1);$('next').onclick=()=>goPage(cur+1);$('fit').onclick=fit;
 /* pages by picture, list or number. A page's name is the user's (pnames) or comes from its own heading (ptitles);
    pages without one follow the page before: Kitchen, Kitchen (2)… */
 let pnames=[],ptitles=[],tbase=[];
 /* 全屏: the finished page alone. Swipe or ‹ › to turn pages, tap to hide the bar, the strip jumps. */
-var view=false;
+var view=false;let viewTap=null;
 function viewOn(on){
   if(on===view||(on&&!vp))return;if(on){if(LP)LP.close();unpick();pend=null;select(null);tidy()}view=on;document.body.classList.toggle('view',on);$('vw').hidden=!on;$('vw').classList.remove('off');draw.sp=null;draw();
   const el=document.documentElement;try{if(on&&SET.fs!==false&&el.requestFullscreen&&!document.fullscreenElement)goFull();if(!on&&document.fullscreenElement)document.exitFullscreen().catch(()=>{})}catch(_){}
-  if(on)viewBar();else{dock();if(!det&&vp)analyse()}for(const t of [0,250,700])setTimeout(()=>{if(vp&&(on?view&&!g:!view))fit()},t)}
+  refMode();if(on)viewBar();else{dock();if(!det&&vp)analyse()}for(const t of [0,250,700])setTimeout(()=>{if(vp&&(on?view&&!g:!view))fit()},t)}
 // Chrome on Android shows its own "how to leave" note at the bottom for some seconds; a page can't shorten it, only keep clear of it
 function goFull(){document.documentElement.requestFullscreen().then(()=>{if(PHONE){$('vw').classList.add('note');clearTimeout(goFull.t);goFull.t=setTimeout(()=>$('vw').classList.remove('note'),6000)}}).catch(()=>{})}
 const fsBtn=()=>{const b=$('vf'),can=!!document.documentElement.requestFullscreen;b.hidden=!can;b.setAttribute('aria-pressed',SET.fs!==false);b.title=b.ariaLabel=SET.fs!==false?'改成只收起工具':'改成浏览器全屏'};
 let fsKeep=false;document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&view&&!fsKeep)viewOn(false);fsKeep=false});
 async function viewBar(){
-  if(!view)return;$('vt').textContent=cur+1+' / '+pageN+(pname(cur)?'  '+pname(cur):'');$('vp').disabled=!cur;$('vn').disabled=cur>=pageN-1;fsBtn();const s=$('vs');s.hidden=SET.strip===false;
+  if(!view)return;$('vt').innerHTML=cur+1+' / '+pageN+`<span> ${esc(pname(cur))}</span>`;$('vp').disabled=!cur;$('vn').disabled=cur>=pageN-1;fsBtn();const s=$('vs');s.hidden=SET.strip===false;
   if(s.hidden){for(const i of [cur+1,cur-1])if(i>=0&&i<pageN)await thumbOf(i).catch(()=>{});return} // the next pages ready for the slide
   if(s.childElementCount!==pageN||s.doc!==doc){s.doc=doc;s.innerHTML=Array.from({length:pageN},(_,i)=>`<button data-p="${i}" aria-label="第 ${i+1} 页"><span></span><small>${i+1}</small></button>`).join('')}
   s.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-current',i===cur));const c=s.children[cur];if(c)s.scrollTo({left:c.offsetLeft-s.clientWidth/2+c.offsetWidth/2,behavior:'smooth'});
@@ -817,13 +827,13 @@ $('pno').onclick=()=>pickPage();
 function pickPage(send){ // send: the marks to put on the page chosen; without it, go to that page
   const V3=[['pic','缩略图'],['list','清单'],['num','页码']],v=SET.pv||'pic',N=Array.from({length:pageN},(_,i)=>i),cnt=i=>(objs[i]||[]).length;
   const nm=i=>`<span class="pn"><b>${i+1}</b> <span>${esc(pname(i))}</span></span>`,ed=i=>send?(i===cur?'<small>这一页</small>':''):`<button class="pe" data-e="${i}" aria-label="改第 ${i+1} 页的名字">✎</button>`;
-  if(send&&!send.length)return;const mv=SET.sendMove!==false;
-  dlg(`<div class="ph"><h2>${send?'放到哪一页？':'页面'}</h2><div class="r" style="margin:0">${V3.map(([k,t])=>`<button class="btn" data-v="${k}" aria-pressed="${v===k}">${t}</button>`).join('')}</div></div>${send?`<div class="r sd"><button class="btn" data-m="1" aria-pressed="${mv}">移动</button><button class="btn" data-m="" aria-pressed="${!mv}">复制</button><span class="l">${send.length} 个标注，点一页就放过去</span></div>`:''}<div class="pg-${v}" id="pgs">${N.map(i=>v==='num'?`<button class="btn${i===cur?' pri':''}" data-p="${i}"${send&&i===cur?' disabled':''}>${i+1}${cnt(i)?'•':''}</button>`
+  const cb=typeof send==='function'?send:null;if(cb)send=null;if(send&&!send.length)return;const mv=SET.sendMove!==false;
+  dlg(`<div class="ph"><h2>${send?'放到哪一页？':cb?'参照哪一页？':'页面'}</h2><div class="r" style="margin:0">${V3.map(([k,t])=>`<button class="btn" data-v="${k}" aria-pressed="${v===k}">${t}</button>`).join('')}</div></div>${send?`<div class="r sd"><button class="btn" data-m="1" aria-pressed="${mv}">移动</button><button class="btn" data-m="" aria-pressed="${!mv}">复制</button><span class="l">${send.length} 个标注，点一页就放过去</span></div>`:''}<div class="pg-${v}" id="pgs">${N.map(i=>v==='num'?`<button class="btn${i===cur?' pri':''}" data-p="${i}"${send&&i===cur?' disabled':''}>${i+1}${cnt(i)?'•':''}</button>`
     :`<div class="pc${i===cur?' on':''}"><button class="pt" data-p="${i}" data-t="${i}"${send&&i===cur?' disabled':''} aria-label="第 ${i+1} 页"></button><div class="pl">${nm(i)}${ed(i)}</div>${v==='list'?`<small>${cnt(i)?cnt(i)+' 个标注':'还没标注'}</small>`:cnt(i)?'<i title="有标注"></i>':''}</div>`).join('')}</div><p class="note" style="margin:10px 0 0">${send?'放过去后会跳到那一页，位置不变。可以撤销。':v==='num'?'有 • 的页已经有标注。':'点 ✎ 可以改名字。'+(v==='pic'?'有红点的页已经有标注。':'')}</p>`);
   const D=$('dlg');D.classList.add('wide');const open=D.firstElementChild;
-  D.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{SET.pv=b.dataset.v;keep();pickPage(send)});
+  D.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{SET.pv=b.dataset.v;keep();pickPage(cb||send)});
   D.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{SET.sendMove=!!b.dataset.m;keep();D.querySelectorAll('[data-m]').forEach(q=>q.setAttribute('aria-pressed',q===b))});
-  D.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{D.hidden=true;if(send)sendTo(send,+b.dataset.p,SET.sendMove!==false);else goPage(+b.dataset.p)});
+  D.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{D.hidden=true;if(cb)cb(+b.dataset.p);else if(send)sendTo(send,+b.dataset.p,SET.sendMove!==false);else goPage(+b.dataset.p)});
   D.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{const i=+b.dataset.e,l=b.parentNode,f=document.createElement('input');f.type='text';f.value=pname(i);f.maxLength=40;f.setAttribute('aria-label','名字');l.replaceChildren(f);f.focus();f.select();
     let done=false;const ok=s=>{if(done)return;done=true;if(s){const t=f.value.trim();pnames[i]=t===ptitles[i]?'':t;here();autosave()}D.querySelectorAll('.pl').forEach((q,k)=>{const z=q.querySelector('.pn');if(z)z.outerHTML=nm(k)});l.innerHTML=nm(i);l.append(b)};
     f.onblur=()=>ok(true);f.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')ok(true);if(e.key==='Escape')ok(false)}});
@@ -864,7 +874,7 @@ $('lay').onclick=()=>{
       +LAY.map(([k,n])=>{const M=mine(k),A=has(k),lk=lay.lock[k];return `<div class="ly">${icon(k)}<b>${n}</b><small>${M.length}</small><button class="btn" data-h="${k}" aria-pressed="${!lay.hide[k]}">${lay.hide[k]?'已隐藏':'显示'}</button><button class="btn" data-l="${k}" aria-pressed="${!!lk}">${lk?'已锁定':'锁定'}</button><button class="btn" data-o="${k}" aria-expanded="${open===k}"${A?'':' disabled'}>清单 ${open===k?'▴':'▾'}</button></div>`
       +(open===k&&A?`<div class="lys"><div class="op"><small>整层不透明度</small><input type="range" data-lop="${k}" min="10" max="100" step="5" value="${Math.round((lay.op[k]??1)*100)}" aria-label="整层不透明度"><small>${Math.round((lay.op[k]??1)*100)}%</small></div>${M.map((o,i)=>`<label><input type="checkbox" data-id="${o.id}"${lk||o.lock?' disabled':''}><em>${i+1}</em>${picto(o)}<span>${esc(kindOf(o))}</span><button class="lk" data-k="${o.id}" aria-label="${o.lock?'解锁':'锁定'}" aria-pressed="${!!o.lock}">${o.lock?'🔒':'🔓'}</button></label>`).join('')||'<small>这一页没有</small>'}
         ${lk?'<small>锁定了，先解锁才能删除</small>':`<div class="r">${M.length>1?`<button class="btn" id="al">全选</button>`:''}${M.length?`<button class="btn x" id="dp">删这页整层（${M.length}）</button>`:''}${A>M.length?`<button class="btn x" id="da">删所有页（${A}）</button>`:''}</div>`}</div>`:'')}).join('')
-      +'<p class="note" style="margin:10px 0 0">隐藏和锁定对所有页有效。隐藏的不会印进扁平版；锁定的不会被选到、移动或擦掉。</p></div>');
+      +'<p class="note" style="margin:10px 0 0">隐藏和锁定对所有页有效。隐藏的不会印进扁平版；锁定的不会被选到、移动或擦掉。</p>'+(()=>{const a=list().length,b=objs.reduce((n,L)=>n+(L||[]).length,0);return b?`<div class="r clr"><button class="btn x" data-clr="page"${a?'':' disabled'}>清空这一页（${a}）</button><button class="btn x" data-clr="all">清空所有页（${b}）</button></div>`:''})()+'</div>');
     LP=me;$('dlg').classList.add('side');$('lb').scrollTop=top;size();cnt();
     const on=(q,f)=>$('dlg').querySelectorAll(q).forEach(b=>b.onclick=()=>f(b));
     $('dlg').querySelectorAll('[data-lop]').forEach(q=>{q.oninput=()=>{const v=q.value/100;if(v<1)lay.op[q.dataset.lop]=v;else delete lay.op[q.dataset.lop];q.nextElementSibling.textContent=q.value+'%';draw.sp=null;draw()};q.onchange=autosave});
@@ -873,6 +883,7 @@ $('lay').onclick=()=>{
     on('[data-h],[data-l]',b=>{const w=b.dataset.h?'hide':'lock',k=b.dataset.h||b.dataset.l;if(lay[w][k])delete lay[w][k];else lay[w][k]=1;if(lay.lock[k])pick.clear();sel=null;layBtn();draw();panel();autosave();show()});
     on('[data-o]',b=>{open=open===b.dataset.o?'':b.dataset.o;pick.clear();show();const q=$('dlg').querySelector('.lys');if(q)$('lb').scrollTop+=q.previousElementSibling.getBoundingClientRect().top-$('lb').getBoundingClientRect().top-6});
     $('dlg').querySelectorAll('[data-id]').forEach(c=>c.onchange=()=>{if(c.checked){pick.add(c.dataset.id);seen(list().find(o=>o.id===c.dataset.id))}else pick.delete(c.dataset.id);cnt()});
+    on('[data-clr]',b=>clearAll(b.dataset.clr==='all'));
     on('#mg',merge);on('#sn2',()=>pickPage(list().filter(o=>pick.has(o.id))));on('#al',()=>{const M=mine(open).filter(o=>!o.lock),all=M.every(o=>pick.has(o.id));M.forEach(o=>all?pick.delete(o.id):pick.add(o.id));cnt()});
     on('#dk',()=>kill((o,i)=>i===cur&&pick.has(o.id)));on('#dp',()=>kill((o,i)=>i===cur&&!o.lock&&layOf(o.t)===open));on('#da',()=>kill(o=>!o.lock&&layOf(o.t)===open));
     const g=$('lg');let s=null;
@@ -891,6 +902,52 @@ async function sendTo(L,n,move){
   const z=(await doc.getPage(n+1)).getViewport({scale:1}),C=L.map(o=>{const c=cp(o);c.id=nid();{const b=bbox(c),dx=Math.min(0,z.width-b.x1),dy=Math.min(0,z.height-b.y1);if(dx||dy)shift(c,Math.max(dx,-b.x0),Math.max(dy,-b.y0))}return c}); // onto a smaller page: kept inside
   (objs[n]||(objs[n]=[])).push(...C);if(move)objs[cur]=list().filter(o=>!L.includes(o));sel=null;lastInk=null;commit();await goPage(n);
   if(C.length===1){tool='sel';select(C[0])}tip((move?'移':'复制')+'到第 '+(n+1)+' 页了'+(pname(n)?'：'+pname(n):''))}
+/* ---------- a second page to look at: a small window while editing, half the screen in 全屏 ---------- */
+let REF=null;
+async function pageImage(n){ // page n with its marks, as one picture
+  const w=(await doc.getPage(n+1)).getViewport({scale:1}),S=Math.min(3,Math.sqrt(5e6/(w.width*w.height))),c=await render(n,S),x=c.getContext('2d'),A=(objs[n]||[]).filter(vis).flatMap(o=>prims(o));x.setTransform(S,0,0,S,0,0);x.lineCap=x.lineJoin='round';
+  paintAll(x,A.filter(p=>p.k!=='z'));for(const p of A)if(p.k==='z'){const o=p.o,z=await zcrop(o,n);x.save();x.beginPath();x.arc(o.x,o.y,o.r,0,7);x.clip();x.drawImage(z,o.x-o.r,o.y-o.r,2*o.r,2*o.r);x.restore()}
+  const q=document.createElement('canvas');q.width=c.width;q.height=c.height;q.getContext('2d').drawImage(c,0,0);
+  const L=[q];while(L.length<5&&L[L.length-1].width>260){const a=L[L.length-1],b=document.createElement('canvas');b.width=Math.round(a.width*.62);b.height=Math.round(a.height*.62);const y=b.getContext('2d');y.imageSmoothingQuality='high';y.drawImage(a,0,0,b.width,b.height);L.push(b)} // smaller ones made smoothly: shrunk on the fly, hairlines break up
+  return {L,c:q,w:w.width,h:w.height}}
+function refToggle(){if(REF)return refClose();if(pageN<2)return tip('只有一页，没有别的页可以参照');REF={n:cur?cur-1:1,v:{s:1,x:0,y:0},fit:1,fitted:true,job:0,sync:false};$('ref').hidden=false;refMode();refShow(REF.n)}
+function refClose(){if(!REF)return;REF=null;$('ref').hidden=true;$('rb').replaceChildren();refMode()}
+function refMode(){ // window or half a screen
+  document.body.classList.toggle('split',!!REF&&view);$('vc').setAttribute('aria-pressed',!!REF);$('refb').classList.toggle('on',!!REF);if(!REF){if(vp&&view)setTimeout(()=>view&&fit(),60);return}
+  const e=$('ref').style;if(view)e.left=e.top=e.width=e.height='';else{const a=$('app'),W=a.clientWidth,H=a.clientHeight,f=SET.ref||(floats()?{x:.01,y:.14,w:.34,h:.6}:{x:.02,y:.14,w:.62,h:.4}),w=Math.max(170,Math.min(W-16,f.w*W)),h=Math.max(170,Math.min(H-70,f.h*H));e.width=w+'px';e.height=h+'px';e.left=Math.max(4,Math.min(W-w-4,f.x*W))+'px';e.top=Math.max(56,Math.min(H-60,f.y*H))+'px'}
+  setTimeout(()=>{if(!REF)return;refFit();if(view)fit()},60)}
+async function refShow(n){
+  if(!REF)return;const R=REF,job=++R.job;R.n=Math.max(0,Math.min(pageN-1,n));$('rt').innerHTML=R.n+1+' '+esc(pname(R.n));$('rp').disabled=!R.n;$('rn').disabled=R.n>=pageN-1;
+  const i=await pageImage(R.n).catch(()=>null);if(!i||REF!==R||R.job!==job)return;const same=R.img&&R.img.w===i.w&&R.shown===R.n;R.img=i;R.shown=R.n;if(same)refPlace();else refFit()}
+let refT;function refDirty(){if(!REF||REF.n!==cur)return;clearTimeout(refT);refT=setTimeout(()=>REF&&refShow(REF.n),700)} // the page shown is the one being edited
+function refPlace(quiet){if(!REF||!REF.img)return;const v=REF.v,i=REF.img,need=i.w*v.s*(devicePixelRatio||1)*.95,c=[...i.L].reverse().find(q=>q.width>=need)||i.L[0];if(c!==i.c||!c.parentNode){i.c=c;$('rb').replaceChildren(c)}i.c.style.transform=`translate(${v.x}px,${v.y}px) scale(${v.s*i.w/i.c.width})`;if(!quiet)refSync(false)}
+function refFit(){if(!REF||!REF.img)return;const b=$('rb'),i=REF.img,s=Math.min((b.clientWidth-8)/i.w,(b.clientHeight-8)/i.h);if(s<=0)return;REF.fit=s;REF.fitted=true;REF.v={s,x:(b.clientWidth-i.w*s)/2,y:(b.clientHeight-i.h*s)/2};refPlace(true)}
+let syncing=false;function refSync(main){ // same zoom and same spot in both, measured against each one's whole-page view
+  if(!REF||!REF.sync||!REF.img||!vp||syncing)return;syncing=true;const b=$('rb'),i=REF.img,A=[st.clientWidth,st.clientHeight],B=[b.clientWidth,b.clientHeight];
+  if(main){const s=V.s/fitS*REF.fit;REF.v={s,x:B[0]/2-(A[0]/2-V.x)/V.s/vp.width*i.w*s,y:B[1]/2-(A[1]/2-V.y)/V.s/vp.height*i.h*s};REF.fitted=fitted;refPlace(true)}
+  else{const v=REF.v,s=v.s/REF.fit*fitS;V={s,x:A[0]/2-(B[0]/2-v.x)/v.s/i.w*vp.width*s,y:A[1]/2-(B[1]/2-v.y)/v.s/i.h*vp.height*s};fitted=REF.fitted;place()}
+  syncing=false}
+{const b=$('rb'),P2=new Map();let s=null,tapT=0;const pos=()=>{const r=b.getBoundingClientRect();return [...P2.values()].map(p=>[p[0]-r.left,p[1]-r.top])};
+  const begin=()=>{const a=pos();s=a.length>1?{z:Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1])||1,m:[(a[0][0]+a[1][0])/2,(a[0][1]+a[1][1])/2],v:{...REF.v}}:a.length?{p:a[0],v:{...REF.v},fit:REF.fitted,mv:s&&s.mv}:null};
+  for(const t of ['touchstart','touchmove'])b.addEventListener(t,e=>{if(e.cancelable)e.preventDefault()},{passive:false});
+  b.addEventListener('pointerdown',e=>{if(!REF||P2.size>1)return;e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}P2.set(e.pointerId,[e.clientX,e.clientY]);if(P2.size===1)s=null;begin()});
+  b.addEventListener('pointermove',e=>{if(!REF||!P2.has(e.pointerId)||!s)return;P2.set(e.pointerId,[e.clientX,e.clientY]);const a=pos(),v=s.v;
+    if(s.z&&a.length>1){const m=[(a[0][0]+a[1][0])/2,(a[0][1]+a[1][1])/2],z=Math.max(REF.fit*.6,Math.min(REF.fit*10,v.s*Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1])/s.z)),k=z/v.s;s.mv=true;REF.fitted=false;REF.v={s:z,x:m[0]-(s.m[0]-v.x)*k,y:m[1]-(s.m[1]-v.y)*k}}
+    else if(s.p){const dx=a[0][0]-s.p[0],dy=a[0][1]-s.p[1];if(!s.mv&&Math.hypot(dx,dy)<7)return;s.mv=true;s.dx=dx;s.dy=dy;REF.v={s:v.s,x:v.x+dx,y:v.y+dy}}
+    refPlace(s.fit&&!s.z)});
+  const up2=e=>{if(!P2.has(e.pointerId))return;const at=pos()[0];P2.delete(e.pointerId);if(!REF||!s)return;if(P2.size)return begin();const S=s;s=null;
+    if(!S.mv){const t=performance.now();if(t-tapT<320){tapT=0;if(REF.fitted){const k=2.5;REF.v={s:REF.v.s*k,x:at[0]-(at[0]-REF.v.x)*k,y:at[1]-(at[1]-REF.v.y)*k};REF.fitted=false;refPlace()}else{refFit();refSync(false)}}else tapT=t;return}
+    if(S.fit&&S.p){if(Math.abs(S.dx)>50&&Math.abs(S.dx)>Math.abs(S.dy)*1.4){const n=REF.n-Math.sign(S.dx);if(n>=0&&n<pageN)return refShow(n)}return refFit()}
+    if(REF.v.s<REF.fit*1.08){refFit();refSync(false)}};
+  b.addEventListener('pointerup',up2);b.addEventListener('pointercancel',up2);
+  b.addEventListener('wheel',e=>{if(!REF)return;e.preventDefault();const r=b.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,v=REF.v,z=Math.max(REF.fit*.6,Math.min(REF.fit*10,v.s*Math.exp(-e.deltaY*.0016))),k=z/v.s;REF.v={s:z,x:x-(x-v.x)*k,y:y-(y-v.y)*k};REF.fitted=false;refPlace()},{passive:false});
+  // moving and resizing the window
+  for(const id of ['rh','rz']){const h=$(id);let q=null;h.addEventListener('pointerdown',e=>{if(view||e.target.closest('button'))return;e.preventDefault();const r=$('ref').getBoundingClientRect(),a=$('app').getBoundingClientRect();try{h.setPointerCapture(e.pointerId)}catch(_){}q={x:e.clientX,y:e.clientY,l:r.left-a.left,t:r.top-a.top,w:r.width,h:r.height,W:a.width,H:a.height}});
+    h.addEventListener('pointermove',e=>{if(!q)return;const dx=e.clientX-q.x,dy=e.clientY-q.y,E=$('ref').style;if(id==='rh'){E.left=Math.max(4,Math.min(q.W-q.w-4,q.l+dx))+'px';E.top=Math.max(56,Math.min(q.H-60,q.t+dy))+'px'}else{E.width=Math.max(170,Math.min(q.W-q.l-4,q.w+dx))+'px';E.height=Math.max(170,Math.min(q.H-q.t-4,q.h+dy))+'px';if(REF&&REF.fitted)refFit()}});
+    const done=()=>{if(!q)return;const r=$('ref').getBoundingClientRect(),a=$('app').getBoundingClientRect();q=null;SET.ref={x:(r.left-a.left)/a.width,y:(r.top-a.top)/a.height,w:r.width/a.width,h:r.height/a.height};keep()};h.addEventListener('pointerup',done);h.addEventListener('pointercancel',done)}}
+$('refb').onclick=$('vc').onclick=refToggle;$('rx').onclick=refClose;$('rp').onclick=()=>refShow(REF.n-1);$('rn').onclick=()=>refShow(REF.n+1);$('rt').onclick=()=>pickPage(n=>refShow(n));
+$('rs').onclick=()=>{const a=REF.n,b=cur;if(a===b)return;goPage(a);refShow(b)};$('rl').onclick=()=>{REF.sync=!REF.sync;$('rl').setAttribute('aria-pressed',REF.sync);if(REF.sync)refSync(true)};
+addEventListener('resize',()=>{if(REF)setTimeout(refMode,200)});
 /* ---------- colour wheel ---------- */
 const hsv=c=>{const [r,g,b]=[1,3,5].map(i=>parseInt(c.substr(i,2),16)/255),m=Math.max(r,g,b),d=m-Math.min(r,g,b);let h=0;if(d)h=m===r?((g-b)/d+6)%6:m===g?(b-r)/d+2:(r-g)/d+4;return [h*60,m?d/m:0,m]};
 const rgbOf=(h,s,v)=>{const f=n=>{const k=(n+h/60)%6;return Math.round(255*(v-v*s*Math.max(0,Math.min(k,4-k,1))))};return [f(5),f(3),f(1)]},hexOf=a=>'#'+a.map(x=>x.toString(16).padStart(2,'0')).join('');
@@ -909,6 +966,12 @@ function colorPick(from,done){
   $('cvv').oninput=e=>{v=e.target.value/100;show()};$('dlg').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{[h,s,v]=hsv(b.dataset.k);$('cvv').value=Math.round(v*100);show()});
   $('sx').onclick=()=>$('dlg').hidden=true;$('cok').onclick=()=>{const col=show();SET.cols=[col,...R.filter(q=>q!==col)].slice(0,7);keep();$('dlg').hidden=true;done(col)};show();
 }
+// everything off one page or all of them, after asking; what is locked stays unless ticked
+function clearAll(all){
+  const held=o=>o.lock||lay.lock[layOf(o.t)],in_=i=>all||i===cur,A=objs.flatMap((L,i)=>in_(i)?L||[]:[]),K=A.filter(held).length,H=A.filter(o=>!vis(o)).length,pages=objs.filter((L,i)=>in_(i)&&(L||[]).length).length;
+  dlg(`<h2>${all?'清空所有页的标注？':'清空这一页的标注？'}</h2><p style="margin:0 0 8px">${all?`${pages} 页，`:`第 ${cur+1} 页${pname(cur)?'（'+esc(pname(cur))+'）':''}，`}一共 ${A.length} 个${H?`，其中 ${H} 个现在是隐藏的`:''}。图纸本身不会动。</p>${K?`<label class="k"><input type="checkbox" id="ck"><span>锁定的 ${K} 个也清掉<small>不勾就保留</small></span></label>`:''}<p class="note" style="margin:0">清空后还可以按 ↶ 撤销；关掉这份图纸之后就不能了。</p><div class="r"><button class="btn" id="sx">取消</button><button class="btn pri" id="cy">清空</button></div>`);
+  const N=()=>A.length-($('ck')&&$('ck').checked?0:K),upd=()=>{$('cy').textContent='清空 '+N()+' 个';$('cy').disabled=!N()};upd();if($('ck'))$('ck').onchange=upd;
+  $('sx').onclick=()=>$('dlg').hidden=true;$('cy').onclick=()=>{const too=$('ck')&&$('ck').checked,n=N();objs=objs.map((L,i)=>in_(i)?(L||[]).filter(o=>!too&&held(o)):L);sel=null;lastInk=null;draw.sp=null;$('dlg').hidden=true;commit();panel();tip('清空了 '+n+' 个（可以按 ↶ 撤销）',4500)}}
 /* ---------- pictures and pages ---------- */
 $('ins').onclick=()=>{
   dlg(`<h2>插入</h2><div class="menu"><button class="btn" data-k="cam">拍照</button><button class="btn" data-k="pic">图片<small>从相册或档案选，可以选几张</small></button><button class="btn" data-k="blank">空白页<small>加在第 ${cur+1} 页后面，大小一样</small></button>${pageN>1?`<button class="btn" data-k="rm" style="color:light-dark(#b3261e,#ef7d6c)">删除第 ${cur+1} 页</button>`:''}</div><div class="r"><button class="btn" id="sx">取消</button></div>`);
@@ -932,7 +995,7 @@ async function pages(k){ // the PDF itself changes; every step of the history ge
   if(paging)return;paging=true;try{
     const pdf=await PDFLib.PDFDocument.load(src,{updateMetadata:false}),at=k==='add'?cur+1:cur;if(k==='add')pdf.insertPage(at,[vp.width,vp.height]);else pdf.removePage(at);
     const b=await pdf.save(),d=await pdfjsLib.getDocument({data:b.slice(),...DOCOPT}).promise,ch=a=>{while(a.length<pageN)a.push([]);k==='add'?a.splice(at,0,[]):a.splice(at,1);return a};
-    hist=hist.map(h=>JSON.stringify(ch(JSON.parse(h))));objs=ch(objs);src=b;doc=d;pageN=d.numPages;kept=0;thumb=null;tbase=[];for(const a of [pnames,ptitles]){while(a.length<at)a.push('');k==='add'?a.splice(at,0,a===pnames?'空白页':''):a.splice(at,1)}await goPage(k==='add'?at:Math.min(at,pageN-1));store();if(k==='add')tip('加了空白页，现在在第 '+(cur+1)+' 页');
+    hist=hist.map(h=>JSON.stringify(ch(JSON.parse(h))));objs=ch(objs);src=b;doc=d;pageN=d.numPages;if(REF){if(pageN<2)refClose();else{if(k==='add'?REF.n>=at:REF.n>at)REF.n+=k==='add'?1:-1;refShow(Math.min(REF.n,pageN-1))}}kept=0;thumb=null;tbase=[];for(const a of [pnames,ptitles]){while(a.length<at)a.push('');k==='add'?a.splice(at,0,a===pnames?'空白页':''):a.splice(at,1)}await goPage(k==='add'?at:Math.min(at,pageN-1));store();if(k==='add')tip('加了空白页，现在在第 '+(cur+1)+' 页');
   }catch(e){console.error(e);tip('这份 PDF 没办法改页')}finally{paging=false}}
 $('newb').onclick=async()=>{try{await libs()}catch(_){$('err').textContent='PDF 工具载入失败，请检查网络。';return}const pdf=await PDFLib.PDFDocument.create();pdf.addPage([595.28,841.89]);const d=new Date();openDoc((await pdf.save()).buffer,'空白图纸 '+(d.getMonth()+1)+'-'+d.getDate()+'.pdf')};
 $('set').onclick=()=>{
@@ -942,7 +1005,7 @@ $('set').onclick=()=>{
   $('dkb').onclick=()=>{DK.x=.5;DK.y=1;DK.mini=false;keep();dock()};$('sx').onclick=()=>$('dlg').hidden=true};
 function dlg(h){LP=null;unpick();$('dlg').className='';$('dlg').innerHTML=`<div role="dialog" aria-modal="true">${h}</div>`;$('dlg').hidden=false}
 $('dlg').onclick=e=>{if(e.target===$('dlg')){$('dlg').hidden=true;if(vp)drawSel()}};
-$('back').onclick=async()=>{if(LP)LP.close();await store();doc=null;vp=null;$('app').hidden=true;$('home').hidden=false;recent()};
+$('back').onclick=async()=>{refClose();if(LP)LP.close();await store();doc=null;vp=null;$('app').hidden=true;$('home').hidden=false;recent()};
 addEventListener('keydown',e=>{
   if($('app').hidden)return;if(view){const k=e.key;if(k==='Escape')viewOn(false);else if(/^(ArrowRight|PageDown| )$/.test(k)){e.preventDefault();if(cur<pageN-1)goPage(cur+1)}else if(/^(ArrowLeft|PageUp)$/.test(k)){e.preventDefault();if(cur)goPage(cur-1)}return}
   if(!$('dlg').hidden){if(e.key==='Escape'){LP=null;$('dlg').hidden=true;drawSel()}return}if(/^(INPUT|TEXTAREA)$/.test(e.target.tagName))return;const c=e.ctrlKey||e.metaKey,k=e.key.toLowerCase(),o=selO();
@@ -1032,7 +1095,7 @@ async function openDoc(bytes,nm,o){
     doc=await pdfjsLib.getDocument({data:src.slice(),...DOCOPT}).promise;
   }catch(e){console.error(e);$('err').textContent=/encrypt|password/i.test((e.message||'')+e.name)?'这个 PDF 有密码保护，要先解除才能标注。':'打不开这个文件。';return}
   $('err').textContent='';name=nm.replace(/\.(pdf|jpe?g|png)$/i,'');pageN=doc.numPages;objs=Array.from({length:pageN},(_,i)=>(o.objs||[])[i]||[]);lay={hide:{},lock:{},op:{},...cp(o.lay||{})};imgs={...(o.imgs||{})};for(const k in pics)delete pics[k];Object.keys(imgs).forEach(picOf);draw.sp=null;kept=0;layBtn();if(!recId)recId=Date.now();
-  hist=[JSON.stringify(objs)];hp=0;pnames=(o.pnames||[]).slice();ptitles=[];tbase=[];here();readTitles();$('home').hidden=true;$('app').hidden=false;tool=objs.some(l=>l.length)?'sel':'fill';sel=null;cur=0;await goPage(0);store();
+  hist=[JSON.stringify(objs)];hp=0;refClose();pnames=(o.pnames||[]).slice();ptitles=[];tbase=[];here();readTitles();$('home').hidden=true;$('app').hidden=false;tool=objs.some(l=>l.length)?'sel':'fill';sel=null;cur=0;await goPage(0);store();
 }
 const db=()=>new Promise((ok,no)=>{const r=indexedDB.open('doc-mark',2);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('docs'))d.createObjectStore('docs',{keyPath:'id'});if(!d.objectStoreNames.contains('pdf'))d.createObjectStore('pdf',{keyPath:'id'})};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const tx=async(m,f,n='docs')=>{const d=await db();return new Promise((ok,no)=>{const t=d.transaction(n,m),r=f(t.objectStore(n));t.oncomplete=()=>{d.close();ok(r&&r.result)};t.onabort=t.onerror=()=>{d.close();no(t.error)}})};
