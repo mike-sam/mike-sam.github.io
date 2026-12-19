@@ -1004,10 +1004,10 @@ function clearAll(all){
   $('sx').onclick=()=>$('dlg').hidden=true;$('cy').onclick=()=>{const too=$('ck')&&$('ck').checked,n=N();objs=objs.map((L,i)=>in_(i)?(L||[]).filter(o=>!too&&held(o)):L);sel=null;lastInk=null;draw.sp=null;$('dlg').hidden=true;commit();panel();tip('清空了 '+n+' 个（可以按 ↶ 撤销）',4500)}}
 /* ---------- pictures and pages ---------- */
 $('ins').onclick=()=>{
-  dlg(`<h2>插入</h2><div class="menu"><button class="btn" data-k="cam">拍照</button><button class="btn" data-k="pic">图片<small>从相册或档案选，可以选几张</small></button><button class="btn" data-k="blank">空白页<small>加在第 ${cur+1} 页后面，大小一样</small></button>${pageN>1?`<button class="btn" data-k="rm" style="color:light-dark(#b3261e,#ef7d6c)">删除第 ${cur+1} 页</button>`:''}</div><div class="r"><button class="btn" id="sx">取消</button></div>`);
+  dlg(`<h2>插入和说明</h2><div class="menu"><button class="btn" data-k="cam">拍照</button><button class="btn" data-k="pic">图片<small>从相册或档案选，可以选几张</small></button><button class="btn" data-k="blank">空白页<small>加在第 ${cur+1} 页后面，大小一样</small></button>${pageN>1?`<button class="btn" data-k="rm" style="color:light-dark(#b3261e,#ef7d6c)">删除第 ${cur+1} 页</button>`:''}<button class="btn" data-k="help">按钮说明<small>每个特别按钮的用途</small></button></div><div class="r"><button class="btn" id="sx">取消</button></div>`);
   if(!PHONE)$('dlg').querySelector('[data-k=cam]').remove(); // a computer has no camera button to offer
   $('sx').onclick=()=>$('dlg').hidden=true;
-  $('dlg').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;$('dlg').hidden=true;if(k==='cam'||k==='pic')$(k).click();else if(k==='blank')pages('add');else{const m=list().length;if(confirm(`删除第 ${cur+1} 页${m?'和上面的 '+m+' 个标注':''}？不能撤销。`))pages('rm')}})};
+  $('dlg').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;$('dlg').hidden=true;if(k==='help')return helpAll();if(k==='cam'||k==='pic')$(k).click();else if(k==='blank')pages('add');else{const m=list().length;if(confirm(`删除第 ${cur+1} 页${m?'和上面的 '+m+' 个标注':''}？不能撤销。`))pages('rm')}})};
 for(const k of ['cam','pic'])$(k).onchange=async e=>{const F=[...e.target.files];e.target.value='';for(const [i,f] of F.entries())await addPic(f,i)};
 const loadImg=u=>new Promise((ok,no)=>{const m=new Image();m.onload=()=>ok(m);m.onerror=no;m.src=u});
 function keepPic(m,png,turn){ // at most 1800 px, so files stay small
@@ -1171,6 +1171,30 @@ const take=async f=>{if(f)openDoc(await f.arrayBuffer(),f.name)};
 $('file').onchange=e=>{take(e.target.files[0]);e.target.value=''};
 const dz=$('drop');for(const t of ['dragover','dragleave','drop'])addEventListener(t,e=>{e.preventDefault();dz.classList.toggle('over',t==='dragover');if(t==='drop'&&$('app').hidden)take(e.dataTransfer.files[0])});
 recent();
+
+/* What the less obvious buttons are for: said the first two times one is used, on holding it, and all together under ＋ → 按钮说明.
+   Keys are element ids, or data-a of the option buttons. [name, text, quiet = says something of its own when used] */
+const HELP={
+  refb:['参照','开一个小窗看别的页，一边看一边改这一页。小窗里只能看，可以移动、改大小、缩小到旁边'],
+  lay:['图层','把涂色、尺寸、手写等分开管理：隐藏、锁定、调淡，或挑几个来删除、合并、移到别页'],
+  full:['全屏看图','收起所有工具只看图，左右滑动翻页，点两下放大。里面还可以分屏比较两页'],
+  fit:['缩放比例','100% 是整页刚好放下。变红色时点一下，就回到整页'],
+  rs:['对调','参照的那页和正在编辑的这页互换',1],ri:['最小化','把参照窗缩成旁边的小图，点小图就恢复原来的样子'],rl:['同步','移动或放大一边，另一边跟到同一个位置。适合比较同一面墙的两张图',1],
+  vc:['分屏比较','画面分成两半，各看一页。再点一次回到单页'],rd:['切换方向','分屏改成左右并排，或上下排列'],vf:['浏览器全屏','亮着：连网址栏也收起。暗着：只收起工具，Chrome 就不会跳出那条英文提示'],
+  'f-auto':['整格','点一格，把线围起来的整格涂满；拉框可以一次涂很多格'],'f-pour':['填色','像油漆桶：你自己画的线和圈也算边，里面都填满'],
+  thin:['薄板也分','自动分段时，靠得很近的线（例如 16mm 的薄板）也各算一段'],tot:['总长线','在分段尺寸外面多加一条线，自动写上总和'],split:['＋断点','把选中的那一段分成两段，断点可以拖动'],
+  level:['自动拉直','接近横或竖的线，自动变成全直，两头贴到图上的线'],'m-op':['不透明度','数字越小越淡，能透出下面的东西。没选物件时，调的是这支笔'],
+  'm-ord':['层次','几个物件重叠时，决定谁在上面'],lock:['锁定','锁住以后不会被点到、移动或擦掉。到「图层 → 清单」点锁头解开',1],send:['到别页','把这个标注移动或复制到另一页，看着缩略图选'],
+  all:['这一色全部换','所有页里同样颜色的涂色，一次换成别的颜色'],ask:['先确认','拉框或圈选后先问过才擦；关掉就是放手直接擦'],'q-more':['更多选项','粗细、不透明度、层次、锁定、到别页等，都在这里']};
+const helpOf=e=>{const b=e.target.closest&&e.target.closest('button');return b?{b,k:HELP[b.id]?b.id:HELP[b.dataset.a]?b.dataset.a:null}:{}};
+{const A=$('app');let t=null,skip=false;const say=k=>tip(HELP[k][0]+'：'+HELP[k][1],5500);
+  A.addEventListener('pointerdown',e=>{skip=false;clearTimeout(t);const {k}=helpOf(e);if(k)t=setTimeout(()=>{skip=true;say(k)},550)});
+  for(const n of ['pointerup','pointercancel'])A.addEventListener(n,()=>clearTimeout(t),true);A.addEventListener('pointermove',e=>{if(Math.hypot(e.movementX,e.movementY)>6)clearTimeout(t)});
+  A.addEventListener('contextmenu',e=>{if(helpOf(e).k)e.preventDefault()});
+  A.addEventListener('click',e=>{if(skip){skip=false;e.stopPropagation();e.preventDefault()}},true); // held for the explanation, not pressed
+  A.addEventListener('click',e=>{const {k}=helpOf(e);if(!k||HELP[k][2]||(k==='refb'&&!REF)||(k==='vc'&&!REF))return;const S=SET.seen=SET.seen||{};if((S[k]||0)>=2)return;S[k]=(S[k]||0)+1;keep();say(k)})}
+function helpAll(){
+  dlg(`<h2>按钮说明</h2><div class="hl">${Object.entries(HELP).map(([k,h])=>{const b=$(k),g=b&&b.querySelector('svg');return `<div><i>${g?g.outerHTML:k==='q-more'?'⋯':k==='m-op'?'◐':k==='rs'?'⇄':k==='ri'?'–':k==='fit'?'%':''}</i><p><b>${h[0]}</b>${h[1]}</p></div>`}).join('')}</div><p class="note" style="margin:10px 0 0">平时长按这些按钮，也会出现说明。</p><div class="r"><button class="btn pri" id="sx">好</button></div>`);$('dlg').classList.add('wide');$('sx').onclick=()=>$('dlg').hidden=true}
 
 /* GitHub Pages lets the browser keep a page for 10 minutes: look past that for a newer version and offer it */
 const VER=+(((document.querySelector('script[src*="app.js"]')||{}).src||'').match(/v=(\d+)/)||[])[1]||0;$('ver').textContent='版本 '+VER;
