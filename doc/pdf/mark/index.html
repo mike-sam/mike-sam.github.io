@@ -94,7 +94,10 @@ h1{font-size:22px;margin:6px 0 2px}h2{font-size:17px;margin:20px 0 8px}
 #dlg input[type=range]{width:100%;height:36px;accent-color:var(--acc)}
 /* options of the chosen mark, next to it (tablets and computers) */
 #pop{position:absolute;z-index:5;width:max-content;max-width:min(500px,calc(100% - 16px));background:var(--pan);border:1px solid var(--line);border-radius:18px;box-shadow:0 6px 26px rgba(0,0,0,.45);overflow:hidden}
-#pick{position:absolute;z-index:6;background:var(--pan);border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 30px rgba(0,0,0,.5);padding:8px;width:250px;max-height:60dvh;overflow:auto}#pick small{display:block;color:var(--mut);padding:2px 6px 6px}#pick button{display:flex;gap:10px;align-items:center;width:100%;border:0;background:none;border-radius:10px;padding:6px;text-align:left;min-height:48px}#pick button:hover,#pick button:active{background:var(--bg)}#pick svg{width:56px;height:38px;background:#fff;border:1px solid var(--line);border-radius:6px;flex:none}#pick span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pick{position:absolute;z-index:6;background:var(--pan);border:1px solid var(--line);border-radius:18px;box-shadow:0 8px 30px rgba(0,0,0,.5);padding:10px;width:max-content;max-width:min(560px,calc(100% - 16px))}.ph2{display:flex;align-items:center;gap:10px;margin:0 2px 8px 4px}.ph2 b{flex:1;font-size:15px}.ph2 .btn{padding:6px 11px}
+.cards{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 6px;-webkit-overflow-scrolling:touch}.card{position:relative;flex:none;width:118px;border:3px solid var(--k);border-radius:14px;overflow:hidden;background:var(--bg)}.card>button{display:block;width:100%;border:0;background:none;padding:0;text-align:left}.card svg{display:block;width:100%;height:84px;background:#fff;padding:6px}.card span{display:block;font-size:13px;padding:5px 8px 7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.card em{position:absolute;left:6px;top:6px;width:24px;height:24px;border-radius:50%;background:var(--k);color:#fff;font:700 13px/24px Arial;text-align:center}.card label{position:absolute;right:0;top:0;width:44px;height:44px;display:grid;place-items:center;cursor:pointer}.card input{width:22px;height:22px;accent-color:var(--k)}
+#pick .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}#pick .acts [hidden],#pick .acts[hidden]{display:none}#pick .x{background:var(--acc);border-color:var(--acc);color:#fff}
+@media (max-width:699px){#pick{width:calc(100% - 16px)}}
 .op input[type=range]{flex:1;min-width:120px;max-width:240px;height:32px;accent-color:var(--acc)}.lys .op{display:flex;gap:10px;align-items:center;margin-bottom:4px}.lk{border:0;background:none;font-size:18px;padding:6px;opacity:.5}.lk[aria-pressed=true]{opacity:1}
 body.view #top,body.view #dock,body.view #mini,body.view #pop,body.view #nav,body.view #ask,body.view #tip{display:none!important}body.view #stage{cursor:grab}body.view #app{background:#111}
 #vw{position:absolute;z-index:7;inset:0;padding:max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom));display:flex;flex-direction:column;justify-content:space-between;align-items:center;pointer-events:none;transition:opacity .2s}#vw.off{opacity:0}#vw.off *{pointer-events:none!important}
@@ -156,6 +159,6 @@ body.view #top,body.view #dock,body.view #mini,body.view #pop,body.view #nav,bod
 <button id="upd" hidden></button>
 
 <script src="detect.js?v=3"></script>
-<script src="app.js?v=18"></script>
+<script src="app.js?v=19"></script>
 </body>
 </html>
