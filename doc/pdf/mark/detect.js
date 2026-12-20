@@ -123,5 +123,5 @@ function make(cv,S,grow=0){ // grow: lines thickened by so many points first, wh
     for(let y=Math.max(0,Math.round(y0*S));y<=Y1;y++)for(let x=X0,p=y*W+X0;x<=X1;x++,p++)if(ink[p]!==ink[p-1])n++;return n}
   return {busy,region,regionsIn,box,rings,lines,linesBox,along,near,size:[W/S,H/S]};
 }
-return {make,outline};
+return {make,outline,simplify};
 })();

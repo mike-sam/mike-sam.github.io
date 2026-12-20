@@ -1,7 +1,7 @@
 /* PDF 图纸标注. Marks are plain objects in page points (top-left origin, page upright); prims() turns each into
    shapes that both the screen (SVG) and the saved PDF (operators) draw, so the two always match.
    fill {rings,col} · dim {a,b,cuts,vals,side,st,col,w,size} · door {q,dir,col,w} · text {x,y,s,size,col,bg}
-   zoom {x,y,r, tx,ty, k} (round picture of what is at tx,ty, k times bigger, arrow to it) · img {x,y,w,h,key} (picture data in imgs[key], drawn under everything else) · leg {x,y,left,s,size,col,bg} · line {pts,st,col,w} · ink {strokes,col,w, cs?} (cs: [colour, width, curved] for each stroke of a merged one) */
+   zoom {x,y,r, tx,ty, k} (round picture of what is at tx,ty, k times bigger, arrow to it) · img {x,y,w,h,key} (picture data in imgs[key], drawn under everything else) · leg {x,y,left,s,size,col,bg} · line {pts,st,col,w} · shape {kind:'ellipse'|'rect', x,y (middle), rx,ry, rot} or {kind:'poly', pts} · ink {strokes,col,w, cs?} (cs: [colour, width, curved] for each stroke of a merged one) */
 'use strict';
 const $=id=>document.getElementById(id),PHONE=matchMedia('(pointer:coarse)').matches;
 const PDFJS=['/doc/pdf/fill/lib/pdf.min.js','https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'];
@@ -22,7 +22,7 @@ const picOf=k=>{let m=pics[k];if(!m&&imgs[k]){m=pics[k]=new Image();m.src=imgs[k
 let doc=null,src=null,name='',recId=0,pageN=0,cur=0,vp=null,det=null,objs=[],sel=null,segI=0,tool='fill',V={s:1,x:0,y:0},hist=[],hp=0,clip=null,penSeen=false,lastInk=null;
 const pen=t=>SET.pens[t||tool]||{dim:PEN[2],zoom:PEN[1]}[t||tool]||PEN[0]; // every tool keeps its own colour
 /* layers: by kind of mark; a hidden one is not drawn or saved into the 扁平版, a locked one can't be touched */
-const LAY=[['img','图片'],['fill','涂色'],['dim','尺寸'],['door','开门线'],['note','文字和板材'],['ink','手写和线'],['zoom','放大图']],layOf=t=>t==='text'||t==='leg'?'note':t==='line'?'ink':t;
+const LAY=[['img','图片'],['fill','涂色'],['dim','尺寸'],['door','开门线'],['note','文字和板材'],['ink','手写和线'],['zoom','放大图']],layOf=t=>t==='text'||t==='leg'?'note':t==='line'||t==='shape'?'ink':t;
 let lay={hide:{},lock:{},op:{}};const vis=o=>!lay.hide[layOf(o.t)],live=()=>list().filter(o=>vis(o)&&!o.lock&&!lay.lock[layOf(o.t)]);
 const alpha=o=>(o.op??1)*(lay.op[layOf(o.t)]??1); // a mark's own opacity times its layer's
 const list=()=>objs[cur]||(objs[cur]=[]),selO=()=>list().find(o=>o.id===sel)||null,nid=()=>Math.random().toString(36).slice(2,9);
@@ -39,6 +39,8 @@ function dimGeo(o){
   const L=Math.hypot(o.b[0]-o.a[0],o.b[1]-o.a[1])||1,u=[(o.b[0]-o.a[0])/L,(o.b[1]-o.a[1])/L],n=[u[1]*o.side,-u[0]*o.side],T=[0,...o.cuts,1];
   return {L,u,n,T,at:t=>[o.a[0]+u[0]*L*t,o.a[1]+u[1]*L*t]};
 }
+const spin=(o,x,y)=>{const c=Math.cos(o.rot||0),s=Math.sin(o.rot||0);return [o.x+x*c-y*s,o.y+x*s+y*c]};
+const outlineOf=o=>o.kind==='poly'?o.pts:o.kind==='rect'?[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>spin(o,i*o.rx,j*o.ry)):Array.from({length:72},(_,i)=>spin(o,o.rx*Math.cos(i*Math.PI/36),o.ry*Math.sin(i*Math.PI/36)));
 function prims(o,screen){const P=shapes(o,screen),a=alpha(o);if(a<1)for(const p of P)p.al=a;return P}
 function shapes(o,screen){
   const P=[],ln=(pts,w=o.w||.9,close)=>P.push({k:'l',pts,col:o.col,w,close,sm:o.t==='ink'&&pts.length>2});
@@ -73,7 +75,8 @@ function shapes(o,screen){
   }else if(o.t==='door'){
     const [a,b,c,d]=o.q,m=(p,q)=>[(p[0]+q[0])/2,(p[1]+q[1])/2];
     ln(o.dir==='L'?[b,m(a,d),c]:o.dir==='R'?[a,m(b,c),d]:o.dir==='U'?[d,m(a,b),c]:[a,m(d,c),b]);
-  }else if(o.t==='ink')o.strokes.forEach((s,i)=>{const c=o.cs&&o.cs[i];P.push({k:'l',pts:s,col:c?c[0]:o.col,w:c?c[1]:o.w,sm:(!c||c[2])&&s.length>2})});
+  }else if(o.t==='shape')ln(outlineOf(o),o.w,true);
+  else if(o.t==='ink')o.strokes.forEach((s,i)=>{const c=o.cs&&o.cs[i];P.push({k:'l',pts:s,col:c?c[0]:o.col,w:c?c[1]:o.w,sm:(!c||c[2])&&s.length>2})});
   else if(o.t==='line'){
     ln(o.pts);const n=o.pts.length;if(o.st==='a1'||o.st==='a2'){const dir=(p,q)=>{const l=Math.hypot(q[0]-p[0],q[1]-p[1])||1;return [(q[0]-p[0])/l,(q[1]-p[1])/l]};
       ln(head(o.pts[n-1],dir(o.pts[n-1],o.pts[n-2]),6));if(o.st==='a2')ln(head(o.pts[0],dir(o.pts[0],o.pts[1]),6))}
@@ -107,7 +110,7 @@ function hit(p,skipFill,L=live()){ // topmost mark under p: ink first, then fill
     for(const q of prims(o,1)){let d=1e9,seg;
       if(q.k==='i'){if(p[0]>q.x&&p[0]<q.x+q.w&&p[1]>q.y&&p[1]<q.y+q.h)d=0}
       else if(q.k==='z'){if(Math.hypot(p[0]-o.x,p[1]-o.y)<o.r)d=0}
-      else if(q.k==='l'){for(let i=1;i<q.pts.length;i++)d=Math.min(d,sd(p,q.pts[i-1],q.pts[i]))}
+      else if(q.k==='l'){for(let i=1;i<q.pts.length;i++)d=Math.min(d,sd(p,q.pts[i-1],q.pts[i]));if(q.close)d=Math.min(d,sd(p,q.pts[q.pts.length-1],q.pts[0]))}
       else if(q.k==='t'){const w=tw(q.s,q.z),m=Math.max(2,(PHONE?8:3)/V.s);if(p[0]>q.x-m&&p[0]<q.x+w+m&&p[1]>q.y-q.z-m&&p[1]<q.y+q.z*.3+m){d=0;seg=q.i}}
       else if(inRings(q.rings,...p))d=0;
       if(d<bd||(d===0&&bd===0)){bd=d;best={o,seg}}}}
@@ -131,6 +134,12 @@ function cutAt(o,p){
 }
 function handles(o){ // [x, y, setter, index of the break point]
   const H=[];
+  if(o.t==='shape'){
+    if(o.kind==='poly')o.pts.forEach((p,i)=>H.push([...p,q=>{o.pts[i]=q}]));
+    else{const C=o.kind==='rect'?[[-1,-1],[1,-1],[1,1],[-1,1]]:[[-1,0],[1,0],[0,-1],[0,1]]; // the far corner or end stays where it is
+      for(const [i,j] of C)H.push([...spin(o,i*o.rx,j*o.ry),(q,s)=>{const f=spin(s,-i*s.rx,-j*s.ry),c=Math.cos(s.rot||0),n=Math.sin(s.rot||0),dx=q[0]-f[0],dy=q[1]-f[1],u=(dx*c+dy*n)*(i||0),v=(-dx*n+dy*c)*(j||0);
+        o.rx=i?Math.max(2,u/2):s.rx;o.ry=j?Math.max(2,v/2):s.ry;const m=spin({x:f[0],y:f[1],rot:s.rot},i*o.rx,j*o.ry);o.x=m[0];o.y=m[1]}]);
+      if(o.kind==='ellipse')H.push([...spin(o,o.rx*.7071,o.ry*.7071),(q,s)=>{const k=Math.max(.05,Math.hypot(q[0]-s.x,q[1]-s.y)/(Math.hypot(s.rx,s.ry)*.7071));o.rx=s.rx*k;o.ry=s.ry*k}])}} // this one keeps the proportions
   if(o.t==='zoom')H.push([o.tx,o.ty,q=>{o.tx=q[0];o.ty=q[1]}],[o.x+o.r*.7071,o.y+o.r*.7071,q=>{o.r=Math.max(15,Math.min(400,Math.hypot(q[0]-o.x,q[1]-o.y)))}]);
   if(o.t==='img')for(const [i,j] of [[0,0],[1,0],[1,1],[0,1]])H.push([o.x+i*o.w,o.y+j*o.h,(q,s)=>{ // corners, the shape kept
     const fx=s.x+(1-i)*s.w,fy=s.y+(1-j)*s.h,k=Math.max(.03,Math.max(Math.abs(q[0]-fx)/s.w,Math.abs(q[1]-fy)/s.h));o.w=s.w*k;o.h=s.h*k;o.x=i?fx:fx-o.w;o.y=j?fy:fy-o.h}]);
@@ -365,7 +374,8 @@ st.addEventListener('pointerdown',e=>{
   if(PK){g.pan={...V};g.pk=true;return}
   if(LP){g.pan={...V};g.lp=true;return}
   if(view){g.pan={...V};g.vw=true;g.fit=fitted;return}
-  if(tool==='ink'||(tool==='rub'&&SET.rubMode!=='box')||brushing()){g.live=true;$('ask').hidden=true;if(sel)select(null);liveStart(p);return}
+  const mine=tool==='ink'&&selO()&&handles(selO()).some(h=>Math.hypot(h[0]-p[0],h[1]-p[1])<(PHONE?16:9)/V.s);
+  if(!mine&&(tool==='ink'||(tool==='rub'&&SET.rubMode!=='box')||brushing())){g.live=true;$('ask').hidden=true;if(sel)select(null);liveStart(p);return}
   const o=selO();
   if(o){const R=(PHONE?20:9)/V.s;let b=null,bd=R,bi=0;handles(o).forEach((h,i)=>{const d=Math.hypot(h[0]-p[0],h[1]-p[1]);if(d<bd){bd=d;b=h;bi=i}});
     if(b){const s=cp(o);g.h=b[2];g.ci=b[3];g.s=s;g.o=o;g.undo=()=>Object.assign(o,s);g.hi=bi;g.off=[b[0]-p[0],b[1]-p[1]];loupe(b,e);return}} // the point keeps its distance from the finger
@@ -378,7 +388,8 @@ st.addEventListener('pointermove',e=>{
   if(pinch&&ptr.size>=2){soon(pinchTo);return}
   if(!g)return;
   if(g.live){ // the fast way: no layout reads, no redraw
-    const E=e.getCoalescedEvents?e.getCoalescedEvents():[],P=g.pen;g.mv=true;
+    if(g.shape){const G=g,q=[(e.clientX-G.r[0]-V.x)/V.s,(e.clientY-G.r[1]-V.y)/V.s];if(!G.go&&Math.hypot(q[0]-G.from[0],q[1]-G.from[1])*V.s<10)return;if(!G.go){G.go=true;G.from=q}soon(()=>{if(g===G)shapeDrag(G,q)});return}
+    const E=e.getCoalescedEvents?e.getCoalescedEvents():[],P=g.pen;g.mv=true;resting(g,e);
     for(const c of E.length?E:[e]){const q=[(c.clientX-g.r[0]-V.x)/V.s,(c.clientY-g.r[1]-V.y)/V.s],l=P[P.length-1];if(q[0]===l[0]&&q[1]===l[1])continue;liveTo(l,q);P.push(q)}
     return}
   if(!g.mv&&Math.hypot(e.clientX-g.c[0],e.clientY-g.c[1])<(PHONE?8:4))return;g.mv=true;
@@ -427,7 +438,7 @@ function up(e){
     const x=pw<=W?(W-pw)/2:Math.min(0,Math.max(W-pw,V.x)),y=ph<=H?(H-ph)/2:Math.min(0,Math.max(H-ph,V.y));if(x!==V.x||y!==V.y)glide(()=>{V.x=x;V.y=y;place()});return}
   if(G.lp){if(!G.mv&&LP&&e.type!=='pointercancel')LP.tap(G.p);return}
   if(G.pan){if(!G.mv&&tool==='sel')select(null);return}
-  if(tool==='ink')return inked(G);if(tool==='rub')return rub(G);if(brushing())return brush(G);
+  clearTimeout(G.holdT);if(tool==='ink'&&G.live)return G.shape?shaped(G):inked(G);if(tool==='rub')return rub(G);if(brushing())return brush(G);
   if(G.h){if(G.mv){if(G.o.t==='zoom'){SET.zr=r2(G.o.r);keep()}return commit()}
     if(G.ci!==undefined){dropCut(G.o,G.ci);commit();panel();tip('断点已去掉（可以撤销）')}return}
   if(G.move){if(G.mv){commit();select(G.o,segI);return}
@@ -446,10 +457,10 @@ st.addEventListener('wheel',e=>{e.preventDefault();if(!vp)return;const r=st.getB
    (wide contact, or a pen just used). The tiny zoom it may have caused is put back. */
 {let q=null,penT=-1e9;const on=new Map();
   st.addEventListener('pointerdown',e=>{if(e.target.closest('#nav'))return;const t=performance.now();if(e.pointerType==='pen'){penT=t;q=null;return}if(e.pointerType!=='touch'||view||SET.taps===false)return;
-    if(!on.size)q={t,n:0,ok:t-penT>900,V:{...V},fit:fitted};on.set(e.pointerId,[e.clientX,e.clientY]);if(!q)return;q.n++;if(t-q.t>220||q.n>3||e.width>70||e.height>70||penDown!==null)q.ok=false;
+    if(!on.size)q={t,n:0,ok:t-penT>900,V:{...V},fit:fitted};on.set(e.pointerId,[e.clientX,e.clientY]);if(!q)return;q.n++;if(t-q.t>(SET.tapMs||420)*.55||q.n>3||e.width>70||e.height>70||penDown!==null)q.ok=false;
     for(const p of on.values())if(Math.hypot(p[0]-e.clientX,p[1]-e.clientY)>420)q.ok=false});
   st.addEventListener('pointermove',e=>{if(e.pointerType==='pen')penT=performance.now();const p=on.get(e.pointerId);if(p&&q&&Math.hypot(p[0]-e.clientX,p[1]-e.clientY)>12)q.ok=false});
-  const end=e=>{if(!on.delete(e.pointerId)||on.size)return;const Q=q;q=null;if(!Q||!Q.ok||Q.n<2||e.type==='pointercancel'||performance.now()-Q.t>420)return;
+  const end=e=>{if(!on.delete(e.pointerId)||on.size)return;const Q=q;q=null;if(!Q||!Q.ok||Q.n<2||e.type==='pointercancel'||performance.now()-Q.t>(SET.tapMs||420))return;
     later=null;V=Q.V;fitted=Q.fit;place();const d=Q.n===2?-1:1;if(hp+d<0||hp+d>=hist.length)return tip(d<0?'没有可以撤销的了':'没有可以重做的了',1500);step(d);tip(d<0?'↶ 撤销':'↷ 重做',1200)};
   st.addEventListener('pointerup',end);st.addEventListener('pointercancel',end)}
 const paintFill=rings=>add({t:'fill',rings:rings.map(r=>r.map(p=>p.map(r2))),col:SET.hi});
@@ -513,9 +524,54 @@ function rub(G){
       if(out.length){o.strokes=out;if(o.cs)o.cs=cs}else remove(o)}}
   sel=null;commit();draw();if(poly)tip(n||gone?'擦掉了（可以撤销）':'这一块没有可以擦的标注');
 }
+/* Hold still at the end of a stroke and it becomes the shape it was meant as: line, circle / oval, square / rectangle,
+   other polygon. What isn't clearly one of these stays as written (null). */
+function recognise(P){
+  const px=1/V.s,pts=[P[0]];for(const p of P)if(Math.hypot(p[0]-pts[pts.length-1][0],p[1]-pts[pts.length-1][1])>1.5*px)pts.push(p);if(pts.length<4)return null;
+  const a=pts[0],b=pts[pts.length-1],chord=Math.hypot(b[0]-a[0],b[1]-a[1]);let L=0;for(let i=1;i<pts.length;i++)L+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);
+  const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),D=Math.hypot(Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys));if(D<22*px)return null;
+  if(chord>L*.85&&pts.every(p=>sd(p,a,b)<Math.max(3*px,chord*.07)))return {t:'line',pts:straight(a,b).map(p=>p.map(r2)),st:'plain'};
+  if(chord>L*.2)return null; // not closed
+  // evenly spaced points round the ring
+  const ring=[...pts,a],N=96,Q=[];let tot=L+chord,k=1,d0=0;for(let i=0;i<N;i++){const want=tot*i/N;for(;;){const s=Math.hypot(ring[k][0]-ring[k-1][0],ring[k][1]-ring[k-1][1]);if(d0+s>=want||k===ring.length-1){const t=s?(want-d0)/s:0;Q.push([ring[k-1][0]+(ring[k][0]-ring[k-1][0])*t,ring[k-1][1]+(ring[k][1]-ring[k-1][1])*t]);break}d0+=s;k++}}
+  // oval from the area's moments
+  let A=0,cx=0,cy=0;for(let i=0;i<N;i++){const p=Q[i],q=Q[(i+1)%N],c=p[0]*q[1]-q[0]*p[1];A+=c;cx+=(p[0]+q[0])*c;cy+=(p[1]+q[1])*c}A/=2;if(Math.abs(A)<D*D*.04)return null;cx/=6*A;cy/=6*A;
+  let xx=0,yy=0,xy=0;for(let i=0;i<N;i++){const p=[Q[i][0]-cx,Q[i][1]-cy],q=[Q[(i+1)%N][0]-cx,Q[(i+1)%N][1]-cy],c=p[0]*q[1]-q[0]*p[1];xx+=(p[0]*p[0]+p[0]*q[0]+q[0]*q[0])*c;yy+=(p[1]*p[1]+p[1]*q[1]+q[1]*q[1])*c;xy+=(p[0]*q[1]+2*p[0]*p[1]+2*q[0]*q[1]+q[0]*p[1])*c}
+  xx/=12*A;yy/=12*A;xy/=24*A;let rot=Math.atan2(2*xy,xx-yy)/2;const m=(xx+yy)/2,h=Math.hypot((xx-yy)/2,xy);let rx=2*Math.sqrt(Math.max(0,m+h)),ry=2*Math.sqrt(Math.max(0,m-h));
+  const c=Math.cos(rot),s=Math.sin(rot),eE=Q.reduce((n,p)=>{const u=((p[0]-cx)*c+(p[1]-cy)*s)/rx,v=(-(p[0]-cx)*s+(p[1]-cy)*c)/ry,q=Math.hypot(u,v);return n+Math.abs(q-1)/Math.max(q,.2)*Math.hypot(p[0]-cx,p[1]-cy)},0)/N/D;
+  // corners: the ring simplified, nearly straight or very short joints dropped, then each side fitted and the sides crossed
+  let R=Detect.simplify(Q,D*.055);const turn=(p,q,w)=>{const a1=Math.atan2(q[1]-p[1],q[0]-p[0]),a2=Math.atan2(w[1]-q[1],w[0]-q[0]);return Math.abs(Math.atan2(Math.sin(a2-a1),Math.cos(a2-a1)))};
+  for(let go=true;go&&R.length>3;){go=false;for(let i=0;i<R.length;i++){const n=R.length,p=R[(i+n-1)%n],q=R[i],w=R[(i+1)%n];if(turn(p,q,w)<.42||Math.hypot(w[0]-q[0],w[1]-q[1])<D*.09){R.splice(i,1);go=true;break}}}
+  const n=R.length,at=R.map(v=>{let b=0,d=1e9;Q.forEach((p,i)=>{const e=Math.hypot(p[0]-v[0],p[1]-v[1]);if(e<d){d=e;b=i}});return b});let C=null,eP=1;
+  if(n>=3&&n<=6){ // more corners than that by hand is a circle
+    const S=at.map((i,k)=>{const j=at[(k+1)%n],len=(j-i+N)%N,M=[];for(let q=Math.ceil(len*.15);q<=len*.85;q++)M.push(Q[(i+q)%N]);if(M.length<3)return [R[k],R[(k+1)%n]];const mx=M.reduce((t,p)=>t+p[0],0)/M.length,my=M.reduce((t,p)=>t+p[1],0)/M.length;let a=0,b=0,g=0;for(const p of M){a+=(p[0]-mx)**2;b+=(p[1]-my)**2;g+=(p[0]-mx)*(p[1]-my)}const t=Math.atan2(2*g,a-b)/2;return [[mx,my],[mx+Math.cos(t),my+Math.sin(t)]]});
+    C=S.map((l,k)=>{const q=S[(k+n-1)%n],[x1,y1]=q[0],[x2,y2]=q[1],[x3,y3]=l[0],[x4,y4]=l[1],d=(x1-x2)*(y3-y4)-(y1-y2)*(x3-x4);if(Math.abs(d)<1e-6)return R[k];const a1=x1*y2-y1*x2,a2=x3*y4-y3*x4,p=[(a1*(x3-x4)-(x1-x2)*a2)/d,(a1*(y3-y4)-(y1-y2)*a2)/d];return Math.hypot(p[0]-R[k][0],p[1]-R[k][1])>D*.2?R[k]:p});
+    eP=Q.reduce((t,p)=>t+Math.min(...C.map((v,k)=>sd(p,v,C[(k+1)%n]))),0)/N/D}
+  if(C&&eP<.03&&eP<eE*.9){
+    const side=C.map((v,k)=>{const w=C[(k+1)%n];return [Math.atan2(w[1]-v[1],w[0]-v[0]),Math.hypot(w[0]-v[0],w[1]-v[1])]});
+    if(n===4&&side.every((q,k)=>{const d=Math.abs(Math.atan2(Math.sin(side[(k+1)%4][0]-q[0]),Math.cos(side[(k+1)%4][0]-q[0])));return Math.abs(d-Math.PI/2)<.35})){
+      let x=0,y=0;for(const [a,l] of side){x+=Math.cos(4*a)*l;y+=Math.sin(4*a)*l}let t=Math.atan2(y,x)/4;if(Math.abs(t)<.2)t=0; // nearly level: level
+      const mx=C.reduce((q,p)=>q+p[0],0)/4,my=C.reduce((q,p)=>q+p[1],0)/4,u=C.map(p=>Math.abs((p[0]-mx)*Math.cos(t)+(p[1]-my)*Math.sin(t))),v=C.map(p=>Math.abs(-(p[0]-mx)*Math.sin(t)+(p[1]-my)*Math.cos(t)));let w=u.reduce((a,b)=>a+b)/4,g=v.reduce((a,b)=>a+b)/4;if(Math.max(w,g)/Math.min(w,g)<1.13)w=g=(w+g)/2;
+      return {t:'shape',kind:'rect',x:r2(mx),y:r2(my),rx:r2(w),ry:r2(g),rot:t}}
+    return {t:'shape',kind:'poly',pts:C.map(p=>p.map(r2))}}
+  if(eE>.035)return null;
+  if(rx/ry<1.18){rx=ry=(rx+ry)/2;rot=0}else{const q=Math.PI/2,z=Math.round(rot/q)*q;if(Math.abs(rot-z)<.2)rot=z}
+  return {t:'shape',kind:'ellipse',x:r2(cx),y:r2(cy),rx:r2(rx),ry:r2(ry),rot}}
+// the pen rests: after SET.holdMs the stroke turns into its shape; carrying on without lifting makes it bigger or smaller
+function resting(G,e){
+  if(SET.hold===false||tool!=='ink')return;const p=[e.clientX,e.clientY];if(G.rest&&Math.hypot(p[0]-G.rest[0],p[1]-G.rest[1])<5)return;G.rest=p;clearTimeout(G.holdT);
+  G.holdT=setTimeout(()=>{if(g!==G||G.shape||!G.mv)return;const o=recognise(G.pen);if(!o)return;G.shape=Object.assign(o,{col:pen(),w:SET.inkW});if(dop('ink')<1)G.shape.op=dop('ink');G.shape0=cp(G.shape);G.from=G.pen[G.pen.length-1];shapeLive(G);try{navigator.vibrate&&navigator.vibrate(12)}catch(_){}},SET.holdMs||600)}
+function shapeLive(G){liveClear();liveC.style.opacity=1;for(const p of prims(G.shape))paintP(lx,p)}
+function shapeDrag(G,q){
+  const s=G.shape0,o=G.shape;if(o.t==='line'){o.pts=[s.pts[0],snapLine(s.pts[0],[s.pts[1][0]+q[0]-G.from[0],s.pts[1][1]+q[1]-G.from[1]])]}
+  else{const b=bbox(s),c=[(b.x0+b.x1)/2,(b.y0+b.y1)/2],k=Math.max(.1,Math.hypot(q[0]-c[0],q[1]-c[1])/Math.max(4,Math.hypot(G.from[0]-c[0],G.from[1]-c[1])));if(o.pts)o.pts=s.pts.map(p=>[r2(c[0]+(p[0]-c[0])*k),r2(c[1]+(p[1]-c[1])*k)]);else{o.rx=r2(s.rx*k);o.ry=r2(s.ry*k)}}
+  shapeLive(G)}
+function shaped(G){ // two steps in the history: as written, then the shape; so one undo gives the handwriting back
+  lastInk=null;G.raw=true;inked(G);const k=list()[list().length-1];lastInk=null;const o=G.shape;o.id=nid();objs[cur]=list().map(x=>x===k?o:x);commit();select(o);
+  tip('变成'+shapeName(o)+'了。拖圆点改大小；撤销一次，就变回手绘的样子',SET.seen&&SET.seen.hold?2200:5500);(SET.seen=SET.seen||{}).hold=1;keep()}
 function inked(G){ // strokes written close together and soon after each other become one mark
   const o=[G.pen[0]];for(const p of G.pen)if(Math.hypot(p[0]-o[o.length-1][0],p[1]-o[o.length-1][1])>.8/V.s)o.push(p);if(o.length<2)o.push([o[0][0]+.1,o[0][1]]);
-  let z=o;const A=o[0],E=o[o.length-1],len=Math.hypot(E[0]-A[0],E[1]-A[1]);if(SET.level!==false&&len>70&&o.every(p=>sd(p,A,E)<len*.035))z=straight(A,E); // a long stroke meant as a line
+  let z=o;const A=o[0],E=o[o.length-1],len=Math.hypot(E[0]-A[0],E[1]-A[1]);if(!G.raw&&SET.level!==false&&len>70&&o.every(p=>sd(p,A,E)<len*.035))z=straight(A,E); // a long stroke meant as a line
   const s=z.map(p=>p.map(r2));let k=lastInk&&Date.now()-lastInk.t<1500&&list().find(x=>x.id===lastInk.id);
   if(k){const b=bbox(k),m=25;if(k.cs||k.lock||(k.op??1)!==dop('ink')||k.col!==pen()||!s.some(p=>p[0]>b.x0-m&&p[0]<b.x1+m&&p[1]>b.y0-m&&p[1]<b.y1+m))k=null}
   if(k)k.strokes.push(s);else k=add({t:'ink',strokes:[s],col:pen(),w:SET.inkW});
@@ -680,7 +736,7 @@ function panel(){
   else if(o.t==='zoom')h=R(...[2,3,4,6].map(k=>B('k-'+k,k+'×',o.k===k)),B('w-','细'),B('w+','粗'),edit())+R(pal('pen',o.col))+'<div class="l">拖圆圈换位置；拖箭头尖换指的地方；拖圆边的点改大小</div>';
   else if(o.t==='line')h=R(B('s-plain','直线',o.st==='plain'),B('s-a1','箭头 →',o.st==='a1'),B('s-a2','双箭头 ↔',o.st==='a2'),B('flip','反方向'))+R(pal('pen',o.col))+R(B('w-','细'),B('w+','粗'),edit());
   else if(o.t==='img')h=R(B('rot','↻ 转 90°'),B('wide','放到最大'),edit())+'<div class="l">拖圆点改大小，拖图片移动；可以在上面标注</div>';
-  else h=R(pal('pen',o.col))+R(o.t==='door'?B('turn','换方向'):'',B('w-','细'),B('w+','粗'),edit());
+  else h=R(pal('pen',o.col))+R(o.t==='door'?B('turn','换方向'):'',o.t==='shape'||o.t==='ink'?B('sc-','缩小')+B('sc+','放大'):'',B('w-','细'),B('w+','粗'),edit());
   if(o||['fill','dim','door','ink','text','zoom','line'].includes(tool)){const bt=B('m-op','◐ '+opVal()+'%',more2==='op'),i=h.indexOf('class="c any"');
     if(i>0){const j=h.indexOf('</button>',i)+9;h=h.slice(0,j)+bt+h.slice(j)}else h+=R(bt);
     if(more2==='op')h+=`<div class="r op"><span class="l">不透明度</span><input type="range" id="opr" min="10" max="100" step="5" value="${opVal()}" aria-label="不透明度"><span class="l" id="opv">${opVal()}%</span></div>`}
@@ -721,6 +777,7 @@ P.addEventListener('click',e=>{
   else if(o){
     if(a==='del'){remove(o);commit();return panel()}
     if(a==='rot')return rotate(o);
+    if(a==='sc-'||a==='sc+'){const k=a==='sc+'?1.1:1/1.1,b=bbox(o),cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2,m=p=>{p[0]=r2(cx+(p[0]-cx)*k);p[1]=r2(cy+(p[1]-cy)*k)};if(o.strokes)o.strokes.forEach(q=>q.forEach(m));else if(o.pts)o.pts.forEach(m);else{o.rx*=k;o.ry*=k}}
     if(a==='wide'){const k=Math.min((vp.width-40)/o.w,(vp.height-40)/o.h);o.w*=k;o.h*=k;o.x=(vp.width-o.w)/2;o.y=(vp.height-o.h)/2}
     if(a==='dup'){clip=cp(o);const n=cp(o);shift(n,12,12);add(n,1);commit();select(n);return tip('已复制；换到别页后，在「选择」里可以贴上')}
     if(a==='send')return pickPage([o]);if(a.startsWith('z-')&&a.length>2)return order(o,a.slice(2));
@@ -869,7 +926,8 @@ function pickPage(send){ // send: the marks to put on the page chosen; without i
 
 function layBtn(){$('lay').classList.toggle('on',LAY.some(l=>lay.hide[l[0]]||lay.lock[l[0]]))}
 const icon=k=>k==='img'?'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="M4 18l5.5-5.5 4 4 3-3L21 17"/></svg>':`<svg viewBox="0 0 24 24" aria-hidden="true">${(TOOLS.find(t=>t[0]===(k==='note'?'text':k))||[])[2]||''}</svg>`;
-const kindOf=o=>{const v=(o.vals||[]).filter(x=>String(x).trim());return {fill:()=>'涂色',dim:()=>'尺寸 '+(v.length?v.join(' / '):o.vals.length+' 段，没填数字'),door:()=>'开门线',text:()=>o.s.replace(/\n/g,' ')||'文字',leg:()=>(o.left+' → '+o.s).replace(/\n/g,' '),line:()=>o.st==='plain'?'直线':'箭头',ink:()=>'手写 '+o.strokes.length+' 笔',img:()=>'图片',zoom:()=>'放大 '+o.k+'×'}[o.t]()};
+const shapeName=o=>o.t==='line'?'直线':o.kind==='ellipse'?(Math.abs(o.rx-o.ry)<.5?'圆形':'椭圆'):o.kind==='rect'?(Math.abs(o.rx-o.ry)<.5?'正方形':'长方形'):o.pts.length===3?'三角形':o.pts.length+' 边形';
+const kindOf=o=>{const v=(o.vals||[]).filter(x=>String(x).trim());return {fill:()=>'涂色',dim:()=>'尺寸 '+(v.length?v.join(' / '):o.vals.length+' 段，没填数字'),door:()=>'开门线',text:()=>o.s.replace(/\n/g,' ')||'文字',leg:()=>(o.left+' → '+o.s).replace(/\n/g,' '),line:()=>o.st==='plain'?'直线':'箭头',shape:()=>shapeName(o),ink:()=>'手写 '+o.strokes.length+' 笔',img:()=>'图片',zoom:()=>'放大 '+o.k+'×'}[o.t]()};
 /* The layer sheet doesn't block the drawing: with a list open its marks carry the list's numbers, and a tap on the drawing
    picks them (again at the same place = the next one underneath). LP is there while the sheet is open. */
 let LP=null;const LS={h:0,x:null,y:null}; // height on phones, place on tablets
@@ -1042,8 +1100,8 @@ async function pages(k){ // the PDF itself changes; every step of the history ge
   }catch(e){console.error(e);tip('这份 PDF 没办法改页')}finally{paging=false}}
 $('newb').onclick=async()=>{try{await libs()}catch(_){$('err').textContent='PDF 工具载入失败，请检查网络。';return}const pdf=await PDFLib.PDFDocument.create();pdf.addPage([595.28,841.89]);const d=new Date();openDoc((await pdf.save()).buffer,'空白图纸 '+(d.getMonth()+1)+'-'+d.getDate()+'.pdf')};
 $('set').onclick=()=>{
-  dlg(`<h2>设定</h2><label>工具栏透明度 <b id="pav">${100-SET.pa}%</b><input type="range" id="pa" min="0" max="80" step="5" value="${100-SET.pa}"></label><p class="note" style="margin:8px 0 0">版本 ${VER}${speed?'<br>上一次拖动：'+speed:''}</p><div class="r"><button class="btn" id="dkb">工具栏放回下方</button><button class="btn pri" id="sx">好</button></div>`);
-  $('dlg').classList.add('clear'); // no dimming, to see the effect
+  dlg(`<h2>设定</h2><label>工具栏透明度 <b id="pav">${100-SET.pa}%</b><input type="range" id="pa" min="0" max="80" step="5" value="${100-SET.pa}"></label><div class="gsx">${gestHtml()}</div><p class="note" style="margin:8px 0 0">版本 ${VER}${speed?'<br>上一次拖动：'+speed:''}</p><div class="r"><button class="btn" id="dkb">工具栏放回下方</button><button class="btn pri" id="sx">好</button></div>`);
+  $('dlg').classList.add('clear');gestBind(); // no dimming, to see the effect
   $('pa').oninput=e=>{SET.pa=100-e.target.value;$('pav').textContent=e.target.value+'%';glass();keep()};
   $('dkb').onclick=()=>{DK.x=.5;DK.y=1;DK.mini=false;keep();dock()};$('sx').onclick=()=>$('dlg').hidden=true};
 function dlg(h){LP=null;unpick();$('dlg').className='';$('dlg').innerHTML=`<div role="dialog" aria-modal="true">${h}</div>`;$('dlg').hidden=false}
@@ -1207,8 +1265,17 @@ const helpOf=e=>{const b=e.target.closest&&e.target.closest('button');return b?{
   A.addEventListener('click',e=>{if(skip){skip=false;e.stopPropagation();e.preventDefault()}},true); // held for the explanation, not pressed
   A.addEventListener('click',e=>{const {k}=helpOf(e);if(!k||HELP[k][2]||(k==='refb'&&!REF)||(k==='vc'&&!REF))return;const S=SET.seen=SET.seen||{};if(S[k])return;S[k]=(S[k]||0)+1;keep();say(k)})}
 $('info').onclick=()=>helpAll();
+// gesture settings, shown both under ⓘ and ⚙
+const gestHtml=()=>{const sl=(id,v,a,b,t,n)=>`<label class="gt">${t} <b id="${id}v">${(v/1000).toFixed(2)} 秒</b><input type="range" id="${id}" min="${a}" max="${b}" step="20" value="${v}"><small>${n}</small></label>`;
+  return `<label class="k" style="margin:10px 0 2px"><input type="checkbox" id="tp"${SET.taps===false?'':' checked'}><span>两指点一下撤销，三指点一下重做</span></label>${sl('tm',SET.tapMs||420,200,900,'多快离开才算「点」','误触多就调短；常常点了没反应就调长')}
+  <label class="k" style="margin:12px 0 2px"><input type="checkbox" id="hp"${SET.hold===false?'':' checked'}><span>手写画完停住，自动变成形状<small>直线、圆、椭圆、方形、多边形；认不出来就保留手绘</small></span></label>${sl('hm',SET.holdMs||600,300,1500,'停住多久才变','写字时常常误变就调长')}<button class="btn" id="gr" style="margin-top:6px">时间改回预设</button>`};
+function gestBind(){
+  const row=()=>{$('tm').disabled=!$('tp').checked;$('hm').disabled=!$('hp').checked},show=(id,v)=>{$(id).value=v;$(id+'v').textContent=(v/1000).toFixed(2)+' 秒'};row();
+  $('tp').onchange=e=>{SET.taps=e.target.checked;keep();row()};$('hp').onchange=e=>{SET.hold=e.target.checked;keep();row()};
+  $('tm').oninput=e=>{SET.tapMs=+e.target.value;show('tm',SET.tapMs);keep()};$('hm').oninput=e=>{SET.holdMs=+e.target.value;show('hm',SET.holdMs);keep()};
+  $('gr').onclick=()=>{SET.tapMs=420;SET.holdMs=600;show('tm',420);show('hm',600);keep()}}
 function helpAll(){
-  dlg(`<h2>手势和按钮说明</h2><div class="hs"><div class="gs">${[['两指点一下','撤销'],['三指点一下','重做'],['双指张合 / 拖动','放大缩小、移动画面'],['长按特别的按钮','看它的说明'],['用触控笔时，单指','移动画面，不会误画'],['全屏里点两下','放大，再点两下还原'],['长按自选的颜色','把它拿掉']].map(x=>`<span>${x[0]}</span><b>${x[1]}</b>`).join('')}</div><label class="k" style="margin:8px 0 14px"><input type="checkbox" id="tp"${SET.taps===false?'':' checked'}><span>用两指 / 三指撤销和重做<small>容易误触的话可以关掉</small></span></label><div class="hl">${Object.entries(HELP).map(([k,h])=>{const b=$(k),g=b&&b.querySelector('svg');return `<div><i>${g?g.outerHTML:k==='q-more'?'⋯':k==='m-op'?'◐':k==='rs'?'⇄':k==='ri'?'–':k==='fit'?'%':''}</i><p><b>${h[0]}</b>${h[1]}</p></div>`}).join('')}</div></div><div class="r"><button class="btn pri" id="sx">好</button></div>`);$('dlg').classList.add('wide');$('sx').onclick=()=>$('dlg').hidden=true;$('tp').onchange=e=>{SET.taps=e.target.checked;keep()}}
+  dlg(`<h2>手势和按钮说明</h2><div class="hs"><div class="gs">${[['两指点一下','撤销'],['三指点一下','重做'],['手写画完，停住不抬笔','变成直线、圆、方形、多边形；继续拖可改大小'],['双指张合 / 拖动','放大缩小、移动画面'],['长按特别的按钮','看它的说明'],['用触控笔时，单指','移动画面，不会误画'],['全屏里点两下','放大，再点两下还原'],['长按自选的颜色','把它拿掉']].map(x=>`<span>${x[0]}</span><b>${x[1]}</b>`).join('')}</div>${gestHtml()}<div style="height:14px"></div><div class="hl">${Object.entries(HELP).map(([k,h])=>{const b=$(k),g=b&&b.querySelector('svg');return `<div><i>${g?g.outerHTML:k==='q-more'?'⋯':k==='m-op'?'◐':k==='rs'?'⇄':k==='ri'?'–':k==='fit'?'%':''}</i><p><b>${h[0]}</b>${h[1]}</p></div>`}).join('')}</div></div><div class="r"><button class="btn pri" id="sx">好</button></div>`);$('dlg').classList.add('wide');$('sx').onclick=()=>$('dlg').hidden=true;gestBind()}
 
 /* GitHub Pages lets the browser keep a page for 10 minutes: look past that for a newer version and offer it */
 const VER=+(((document.querySelector('script[src*="app.js"]')||{}).src||'').match(/v=(\d+)/)||[])[1]||0;$('ver').textContent='版本 '+VER;
