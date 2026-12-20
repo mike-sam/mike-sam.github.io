@@ -1,7 +1,7 @@
 /* PDF 图纸标注. Marks are plain objects in page points (top-left origin, page upright); prims() turns each into
    shapes that both the screen (SVG) and the saved PDF (operators) draw, so the two always match.
    fill {rings,col} · dim {a,b,cuts,vals,side,st,col,w,size} · door {q,dir,col,w} · text {x,y,s,size,col,bg}
-   zoom {x,y,r, tx,ty, k} (round picture of what is at tx,ty, k times bigger, arrow to it) · img {x,y,w,h,key} (picture data in imgs[key], drawn under everything else) · leg {x,y,left,s,size,col,bg} · line {pts,st,col,w} · shape {kind:'ellipse'|'rect', x,y (middle), rx,ry, rot} or {kind:'poly', pts} · ink {strokes,col,w, cs?} (cs: [colour, width, curved] for each stroke of a merged one) */
+   zoom {x,y,r, tx,ty, k} (round picture of what is at tx,ty, k times bigger, arrow to it) · img {x,y,w,h,key, key0,mk,fr} (key0 = the whole picture, mk = its mask, fr = the part kept, when it was cut) (picture data in imgs[key], drawn under everything else) · leg {x,y,left,s,size,col,bg} · line {pts,st,col,w} · shape {kind:'ellipse'|'rect', x,y (middle), rx,ry, rot} or {kind:'poly', pts} · ink {strokes,col,w, cs?} (cs: [colour, width, curved] for each stroke of a merged one) */
 'use strict';
 const $=id=>document.getElementById(id),PHONE=matchMedia('(pointer:coarse)').matches;
 const PDFJS=['/doc/pdf/fill/lib/pdf.min.js','https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'];
@@ -148,6 +148,8 @@ function handles(o){
     H.push([b.x1+g,b.y1+g,(q,s)=>{const z=bbox(s),w=z.x1-z.x0,h=z.y1-z.y0,k=Math.max(.08,((q[0]-g-z.x0)*w+(q[1]-g-z.y0)*h)/Math.max(1,w*w+h*h)),m=p=>[r2(z.x0+(p[0]-z.x0)*k),r2(z.y0+(p[1]-z.y0)*k)];
       if(s.strokes)o.strokes=s.strokes.map(q=>q.map(m));else if(s.pts)o.pts=s.pts.map(m);else{[o.x,o.y]=m([s.x,s.y]);o.rx=r2(s.rx*k);o.ry=r2(s.ry*k)}},undefined,'s'])}
   if(o.t==='zoom')H.push([o.tx,o.ty,q=>{o.tx=q[0];o.ty=q[1]}],[o.x+o.r*.7071,o.y+o.r*.7071,q=>{o.r=Math.max(15,Math.min(400,Math.hypot(q[0]-o.x,q[1]-o.y)))},undefined,'s']);
+  if(o.t==='img')for(const [i,j] of [[.5,0],[1,.5],[.5,1],[0,.5]])H.push([o.x+i*o.w,o.y+j*o.h,(q,s)=>{ // sides: only wider or only taller, the far side stays
+    if(j===.5){const f=s.x+(i?0:s.w);o.w=Math.max(8,i?q[0]-f:f-q[0]);o.x=i?f:f-o.w}else{const f=s.y+(j?0:s.h);o.h=Math.max(8,j?q[1]-f:f-q[1]);o.y=j?f:f-o.h}}]);
   if(o.t==='img')for(const [i,j] of [[0,0],[1,0],[1,1],[0,1]])H.push([o.x+i*o.w,o.y+j*o.h,(q,s)=>{ // corners, the shape kept
     const fx=s.x+(1-i)*s.w,fy=s.y+(1-j)*s.h,k=Math.max(.03,Math.max(Math.abs(q[0]-fx)/s.w,Math.abs(q[1]-fy)/s.h));o.w=s.w*k;o.h=s.h*k;o.x=i?fx:fx-o.w;o.y=j?fy:fy-o.h},undefined,'s']);
   if(o.t==='fill')o.rings.forEach(r=>{if(r.length<=40)r.forEach((p,i)=>H.push([p[0],p[1],q=>{r[i]=q}]))});
@@ -174,7 +176,7 @@ function undoBtns(){
 }
 const KB=()=>PHONE?11:9; // half the size of the blue ones
 function knob(q,k,o){
-  const R=KB()*k,at=`transform="translate(${q[0]} ${q[1]}) scale(${k*KB()/12})"`;let stem='';if(q[4]==='r'){const t=spin(o,0,-o.ry);stem=`<path d="${dstr([t,[q[0],q[1]]])}" stroke="#1769e0" stroke-width="${1.5*k}"/>`}
+  const flip=o.t==='img'&&(q[0]>o.x+o.w/2)!==(q[1]>o.y+o.h/2),at=`transform="translate(${q[0]} ${q[1]}) scale(${(flip?-1:1)*k*KB()/12} ${k*KB()/12})"`;let stem='';if(q[4]==='r'){const t=spin(o,0,-o.ry);stem=`<path d="${dstr([t,[q[0],q[1]]])}" stroke="#1769e0" stroke-width="${1.5*k}"/>`}
   return stem+`<g ${at}>${q[4]==='s'?'<rect x="-12" y="-12" width="24" height="24" rx="6" fill="#1769e0" stroke="#fff" stroke-width="2"/><path d="M-5.5-5.5L5.5 5.5M-5.5-.5V-5.5H-.5M5.5.5V5.5H.5"':'<circle r="12" fill="#1769e0" stroke="#fff" stroke-width="2"/><path d="M5.6 2.6A6.2 6.2 0 1 1 4.4-4.4M5-8V-3.8H.8"'} fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g>`}
 function drawSel(){
   if(PK){$('sh').innerHTML=pickFrame();return}
@@ -762,10 +764,10 @@ function order(o,how){
   tip(how==='up'?'上面没有盖住它的了':'下面没有被它盖住的了')}
 let more2=''; // which extra row of the panel is open: op / ord
 /* the short strip beside a mark: what is needed most. ⋯ opens everything: in place on tablets, in the palette below on phones */
-const QI={type:'<path d="M5 6V4h14v2M12 4v16M9 20h6"/>',num:'<path d="M3 12h18M3 7v10M21 7v10"/><path d="M9 4l2-1v5"/>',dup:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',del:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>',more:'<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>'};
+const QI={crop:'<path d="M7 3v14h14M3 7h14v14"/>',type:'<path d="M5 6V4h14v2M12 4v16M9 20h6"/>',num:'<path d="M3 12h18M3 7v10M21 7v10"/><path d="M9 4l2-1v5"/>',dup:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',del:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>',more:'<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>'};
 function quick(o){
   const b=(a,i,t)=>`<button class="q${a==='del'?' qd':''}" data-a="${a}" aria-label="${t}" title="${t}"><svg viewBox="0 0 24 24" aria-hidden="true">${QI[i]}</svg></button>`,hi=o.t==='fill'||o.t==='leg',c=o.t==='leg'?o.bg:o.col;
-  return `<div class="qk">${o.t==='img'?'':`<button class="q" data-a="q-col" aria-label="颜色" title="颜色" aria-pressed="${qcol}"><i style="background:${c}"></i></button>`}${o.t==='dim'?b('q-edit','num','填数字'):o.t==='text'||o.t==='leg'?b('q-edit','type','打字'):o.t==='shape'||o.t==='line'?b('q-dim','num','加尺寸'):''}${b('dup','dup','复制')}${b('del','del','删除')}${b('q-more','more','更多选项')}</div>`+(qcol&&o.t!=='img'?R(pal(hi?'hi':'pen',c)):'')+(qdim&&(o.t==='shape'||o.t==='line')?measRow(o):'')}
+  return `<div class="qk">${o.t==='img'?b('crop','crop','裁剪 / 去背'):`<button class="q" data-a="q-col" aria-label="颜色" title="颜色" aria-pressed="${qcol}"><i style="background:${c}"></i></button>`}${o.t==='dim'?b('q-edit','num','填数字'):o.t==='text'||o.t==='leg'?b('q-edit','type','打字'):o.t==='shape'||o.t==='line'?b('q-dim','num','加尺寸'):''}${b('dup','dup','复制')}${b('del','del','删除')}${b('q-more','more','更多选项')}</div>`+(qcol&&o.t!=='img'?R(pal(hi?'hi':'pen',c)):'')+(qdim&&(o.t==='shape'||o.t==='line')?measRow(o):'')}
 function palScroll(){
   $('pan').querySelectorAll('.ps').forEach(q=>{const c=q.querySelector('[aria-pressed=true]');if(c&&c.offsetLeft+c.offsetWidth>q.clientWidth-20)q.scrollLeft=c.offsetLeft-q.clientWidth/2;q.onwheel=e=>{if(!e.deltaX&&q.scrollWidth>q.clientWidth){q.scrollLeft+=e.deltaY;e.preventDefault()}}});}
 function openFull(){if(!selO()||!beside()||full)return;if(floats())full=true;else{autoFold=true;fold(false)}panel()}
@@ -796,10 +798,10 @@ function panel(){
   else if(o.t==='leg')h=`<div class="r" style="flex-wrap:nowrap"><textarea id="lx" rows="3" aria-label="部件" placeholder="部件">${esc(o.left)}</textarea><textarea id="tx" rows="3" aria-label="板材" placeholder="板材编号">${esc(o.s)}</textarea></div>`+recents()+R('<span class="l">底色</span>',pal('hi',o.bg))+R(sizer(o),edit());
   else if(o.t==='zoom')h=R(...[2,3,4,6].map(k=>B('k-'+k,k+'×',o.k===k)),B('w-','细'),B('w+','粗'),edit())+R(pal('pen',o.col))+'<div class="l">拖圆圈换位置；拖箭头尖换指的地方；拖蓝方块改大小</div>';
   else if(o.t==='line')h=R(B('s-plain','直线',o.st==='plain'),B('s-a1','箭头 →',o.st==='a1'),B('s-a2','双箭头 ↔',o.st==='a2'),B('flip','反方向'),B('m-dim','加尺寸 '+(more2==='dim'?'▴':'▾')))+R(pal('pen',o.col))+R(B('w-','细'),B('w+','粗'),edit());
-  else if(o.t==='img')h=R(B('rot','↻ 转 90°'),B('wide','放到最大'),edit())+'<div class="l">拖蓝方块改大小，拖图片移动；可以在上面标注</div>';
+  else if(o.t==='img')h=R(B('crop','裁剪 / 去背'),B('m-op','◐ '+opVal()+'%',more2==='op'),B('rot','↻ 转 90°'),bent(o)?B('even','回到原比例'):'',B('wide','放到最大'),edit())+'<div class="l">蓝方块等比例改大小，四边的白点只拉宽或拉高</div>';
   else h=R(pal('pen',o.col))+R(o.t==='door'?B('turn','换方向'):'',o.t==='shape'?B('m-dim','加尺寸 '+(more2==='dim'?'▴':'▾')):'',o.t==='shape'||o.t==='ink'?B('sc-','缩小')+B('sc+','放大'):'',B('w-','细'),B('w+','粗'),edit());
   if(o||['fill','dim','door','ink','text','zoom','line'].includes(tool)){const bt=B('m-op','◐ '+opVal()+'%',more2==='op'),i=h.indexOf('class="c any"');
-    if(i>0){const j=h.indexOf('</button>',i)+9;h=h.slice(0,j)+bt+h.slice(j)}else h+=R(bt);
+    if(i>0){const j=h.indexOf('</button>',i)+9;h=h.slice(0,j)+bt+h.slice(j)}else if(!h.includes('data-a="m-op"'))h+=R(bt);
     if(more2==='op')h+=`<div class="r op"><span class="l">不透明度</span><input type="range" id="opr" min="10" max="100" step="5" value="${opVal()}" aria-label="不透明度"><span class="l" id="opv">${opVal()}%</span></div>`}
   if(o&&more2==='dim'&&(o.t==='shape'||o.t==='line'))h+=measRow(o);
   if(o&&more2==='ord')h+=R(B('z-front','移到最前'),B('z-up','上移'),B('z-down','下移'),B('z-back','移到最后'));
@@ -838,7 +840,7 @@ P.addEventListener('click',e=>{
   else if(a==='paste'&&clip){const n=add(cp(clip),1);commit();select(n);return}
   else if(o){
     if(a==='del'){remove(o);commit();return panel()}
-    if(a==='rot')return rotate(o);
+    if(a==='crop')return cropPic(o);if(a==='even'){const m=picOf(o.key),h=o.w*m.naturalHeight/m.naturalWidth;o.y+=(o.h-h)/2;o.h=h;commit();return select(o)}if(a==='rot')return rotate(o);
     if(a.startsWith('d2-'))return measure(o,a.slice(3));
     if(a==='sc-'||a==='sc+'){const k=a==='sc+'?1.1:1/1.1,b=bbox(o),cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2,m=p=>{p[0]=r2(cx+(p[0]-cx)*k);p[1]=r2(cy+(p[1]-cy)*k)};if(o.strokes)o.strokes.forEach(q=>q.forEach(m));else if(o.pts)o.pts.forEach(m);else{o.rx*=k;o.ry*=k}}
     if(a==='wide'){const k=Math.min((vp.width-40)/o.w,(vp.height-40)/o.h);o.w*=k;o.h*=k;o.x=(vp.width-o.w)/2;o.y=(vp.height-o.h)/2}
@@ -1155,7 +1157,14 @@ async function addPic(f,i=0){
   const q=keepPic(m,f.type==='image/png'),r=st.getBoundingClientRect(),w=Math.min(vp.width*.45,q.w),h=w*q.h/q.w,lim=(v,hi)=>Math.max(0,Math.min(Math.max(0,hi),v)),cx=(here?here[0]:(r.width/2-V.x)/V.s)+i*14,cy=(here?here[1]:(r.height/2-V.y)/V.s)+i*14;
   delete lay.hide.img;delete lay.lock.img;layBtn();tool='sel';const o=add({t:'img',key:q.key,w,h,x:lim(cx-w/2,vp.width-w),y:lim(cy-h/2,vp.height-h)});await (picOf(q.key).decode?picOf(q.key).decode().catch(()=>{}):0);commit();select(o);
 }
-async function rotate(o){const m=picOf(o.key);if(!m)return;const q=keepPic(m,imgs[o.key].startsWith('data:image/png'),true),cx=o.x+o.w/2,cy=o.y+o.h/2;o.key=q.key;[o.w,o.h]=[o.h,o.w];o.x=cx-o.w/2;o.y=cy-o.h/2;commit();select(o)}
+const addImg=u=>{const k=nid();imgs[k]=u;picOf(k);kept=0;return k};
+const bent=o=>{const m=picOf(o.key);return !!(m&&m.naturalWidth&&Math.abs(o.w*m.naturalHeight/(o.h*m.naturalWidth)-1)>.02)}; // pulled out of proportion
+function cropPic(o){ // the whole picture stays in the file, so it can be cut again or restored
+  const id=o.id;Crop.open({src:imgs[o.key0||o.key],mask:o.mk&&imgs[o.mk],fr:o.fr},async R=>{
+    const q=list().find(x=>x.id===id);if(!q)return;const f=q.fr||[0,0,1,1],w=q.w/(f[2]-f[0]),h=q.h/(f[3]-f[1]),x=q.x-f[0]*w,y=q.y-f[1]*h,k0=q.key0||q.key; // where the whole picture would lie
+    if(R.whole){q.key=k0;delete q.key0;delete q.mk;delete q.fr;Object.assign(q,{x,y,w,h})}else{q.key0=k0;q.key=addImg(R.url);if(R.mask)q.mk=addImg(R.mask);else delete q.mk;q.fr=R.fr;Object.assign(q,{x:x+R.fr[0]*w,y:y+R.fr[1]*h,w:w*(R.fr[2]-R.fr[0]),h:h*(R.fr[3]-R.fr[1])})}
+    const m=picOf(q.key);if(m&&m.decode)await m.decode().catch(()=>{});draw.sp=null;commit();select(q)}).catch(e=>{console.warn(e);tip('这张图片打不开')})}
+async function rotate(o){const m=picOf(o.key);if(!m)return;delete o.key0;delete o.mk;delete o.fr;const q=keepPic(m,imgs[o.key].startsWith('data:image/png'),true),cx=o.x+o.w/2,cy=o.y+o.h/2;o.key=q.key;[o.w,o.h]=[o.h,o.w];o.x=cx-o.w/2;o.y=cy-o.h/2;commit();select(o)}
 let paging=false;
 async function pages(k){ // the PDF itself changes; every step of the history gets the page too, so undo keeps working
   if(paging)return;paging=true;try{
@@ -1234,7 +1243,7 @@ async function build(editable){
     const mk=s=>X.register(X.flateStream(s,editable?{MsMark:true}:{})),old=node.get(N('Contents')),oc=old&&X.lookup(old),arr=X.obj([mk('q\n')]);
     if(oc instanceof L.PDFArray)for(let j=0;j<oc.size();j++)arr.push(oc.get(j));else if(old)arr.push(old);arr.push(mk('\nQ\n'+ops.join('\n')+'\n'));node.set(N('Contents'),arr);
   }
-  if(editable)pdf.catalog.set(N('MsMarkData'),X.register(X.flateStream(new TextEncoder().encode(JSON.stringify({v:1,name,pnames,objs,lay,imgs:Object.fromEntries(Object.entries(imgs).filter(([k])=>objs.some(l=>l.some(o=>o.key===k))))})))));
+  if(editable)pdf.catalog.set(N('MsMarkData'),X.register(X.flateStream(new TextEncoder().encode(JSON.stringify({v:1,name,pnames,objs,lay,imgs:Object.fromEntries(Object.entries(imgs).filter(([k])=>objs.some(l=>l.some(o=>o.key===k||o.key0===k||o.mk===k))))})))));
   return pdf.save();
 }
 // take our own drawing off again, so the marks can be edited
@@ -1323,6 +1332,7 @@ const HELP={
   thin:['薄板也分','自动分段时，靠得很近的线（例如 16mm 的薄板）也各算一段'],tot:['总长线','在分段尺寸外面多加一条线，自动写上总和'],split:['＋断点','把选中的那一段分成两段，断点可以拖动'],
   level:['自动拉直','接近横或竖的线，自动变成全直，两头贴到图上的线'],'m-op':['不透明度','数字越小越淡，能透出下面的东西。没选物件时，调的是这支笔'],
   'm-ord':['层次','几个物件重叠时，决定谁在上面'],lock:['锁定','锁住以后不会被点到、移动或擦掉。到「图层 → 清单」点锁头解开',1],send:['到别页','把这个标注移动或复制到另一页，看着缩略图选'],
+  crop:['裁剪 / 去背','把图片裁成方形、圈选或多边形，或去掉背景。原图会留着，随时可以重裁或还原'],
   all:['这一色全部换','所有页里同样颜色的涂色，一次换成别的颜色'],ask:['先确认','拉框或圈选后先问过才擦；关掉就是放手直接擦'],'q-more':['更多选项','粗细、不透明度、层次、锁定、到别页等，都在这里']};
 const helpOf=e=>{const b=e.target.closest&&e.target.closest('button');return b?{b,k:HELP[b.id]?b.id:HELP[b.dataset.a]?b.dataset.a:null}:{}};
 {const A=$('app');let t=null,skip=false;const say=k=>tip(HELP[k][0]+'：'+HELP[k][1],5500);
