@@ -137,7 +137,11 @@ function cutAt(o,p){
 function handles(o){
   const H=[];
   if(o.t==='shape'){
-    if(o.kind==='poly')o.pts.forEach((p,i)=>H.push([...p,q=>{o.pts[i]=q}]));
+    if(o.star){ // one dot for how fat it is, one to turn it
+      const mid=q=>[q.pts.reduce((a,p)=>a+p[0],0)/q.pts.length,q.pts.reduce((a,p)=>a+p[1],0)/q.pts.length],c=mid(o),t=o.pts[0],R=Math.hypot(t[0]-c[0],t[1]-c[1])||1,k=1+26/V.s/R;
+      H.push([...o.pts[1],(q,s)=>{const c=mid(s),d=p=>Math.hypot(p[0]-c[0],p[1]-c[1]),k=Math.max(.12,Math.min(.95,d(q)/d(s.pts[0])))*d(s.pts[0])/d(s.pts[1]);o.pts=s.pts.map((p,i)=>i%2?[r2(c[0]+(p[0]-c[0])*k),r2(c[1]+(p[1]-c[1])*k)]:p)}],
+        [c[0]+(t[0]-c[0])*k,c[1]+(t[1]-c[1])*k,(q,s)=>{const c=mid(s),a0=Math.atan2(s.pts[0][1]-c[1],s.pts[0][0]-c[0]),a=snapTurn(Math.atan2(q[1]-c[1],q[0]-c[0])+Math.PI/2,.08)-Math.PI/2-a0,C=Math.cos(a),S=Math.sin(a);o.pts=s.pts.map(p=>{const x=p[0]-c[0],y=p[1]-c[1];return [r2(c[0]+x*C-y*S),r2(c[1]+x*S+y*C)]})},undefined,'r'])}
+    else if(o.kind==='poly')o.pts.forEach((p,i)=>H.push([...p,q=>{o.pts[i]=q}]));
     else{const C=o.kind==='rect'?[[-1,-1],[1,-1],[1,1],[-1,1]]:[[-1,0],[1,0],[0,-1],[0,1]]; // the far corner or end stays where it is
       for(const [i,j] of C)H.push([...spin(o,i*o.rx,j*o.ry),(q,s)=>{const f=spin(s,-i*s.rx,-j*s.ry),c=Math.cos(turnOf(s)),n=Math.sin(turnOf(s)),dx=q[0]-f[0],dy=q[1]-f[1],u=(dx*c+dy*n)*(i||0),v=(-dx*n+dy*c)*(j||0);
         o.rx=i?Math.max(2,u/2):s.rx;o.ry=j?Math.max(2,v/2):s.ry;const m=spin({x:f[0],y:f[1],rot:turnOf(s)},i*o.rx,j*o.ry);if(!turnOf(s))o.rot=0;o.x=m[0];o.y=m[1]}]);
@@ -176,7 +180,7 @@ function undoBtns(){
 }
 const KB=()=>PHONE?11:9; // half the size of the blue ones
 function knob(q,k,o){
-  const flip=o.t==='img'&&(q[0]>o.x+o.w/2)!==(q[1]>o.y+o.h/2),at=`transform="translate(${q[0]} ${q[1]}) scale(${(flip?-1:1)*k*KB()/12} ${k*KB()/12})"`;let stem='';if(q[4]==='r'){const t=spin(o,0,-o.ry);stem=`<path d="${dstr([t,[q[0],q[1]]])}" stroke="#1769e0" stroke-width="${1.5*k}"/>`}
+  const flip=o.t==='img'&&(q[0]>o.x+o.w/2)!==(q[1]>o.y+o.h/2),at=`transform="translate(${q[0]} ${q[1]}) scale(${(flip?-1:1)*k*KB()/12} ${k*KB()/12})"`;let stem='';if(q[4]==='r'){const t=o.star?o.pts[0]:spin(o,0,-o.ry);stem=`<path d="${dstr([t,[q[0],q[1]]])}" stroke="#1769e0" stroke-width="${1.5*k}"/>`}
   return stem+`<g ${at}>${q[4]==='s'?'<rect x="-12" y="-12" width="24" height="24" rx="6" fill="#1769e0" stroke="#fff" stroke-width="2"/><path d="M-5.5-5.5L5.5 5.5M-5.5-.5V-5.5H-.5M5.5.5V5.5H.5"':'<circle r="12" fill="#1769e0" stroke="#fff" stroke-width="2"/><path d="M5.6 2.6A6.2 6.2 0 1 1 4.4-4.4M5-8V-3.8H.8"'} fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g>`}
 function drawSel(){
   if(PK){$('sh').innerHTML=pickFrame();return}
@@ -586,6 +590,18 @@ const measRow=o=>o.t==='line'?R(B('d2-l','加长度')):R(B('d2-w','只加宽'),B
 function nextDim(){const id=dimNext.shift(),o=id&&list().find(q=>q.id===id);if(!o)return false;select(o);foc(0);return true}
 /* Hold still at the end of a stroke and it becomes the shape it was meant as: line, circle / oval, square / rectangle,
    other polygon. What isn't clearly one of these stays as written (null). */
+// a star, drawn round its outline or in one go with crossing lines: going round, the distance to the middle rises and falls the same number of times
+function starOf(Q,cx,cy){
+  const N=Q.length,d0=Q.map(p=>Math.hypot(p[0]-cx,p[1]-cy)),d=d0.map((v,i)=>(d0[(i+N-1)%N]+v+d0[(i+1)%N])/3),big=Math.max(...d),s=d.indexOf(big),T=[],V=[];let up=false,hi=s,lo=s;
+  for(let j=1;j<=N;j++){const i=(s+j)%N;if(up){if(d[i]>d[hi])hi=i;if(d[i]<d[hi]-big*.2){T.push(hi);up=false;lo=i}}else{if(d[i]<d[lo])lo=i;if(d[i]>d[lo]+big*.2){V.push(lo);up=true;hi=i}}}
+  if(up)T.push(hi);const k=T.length;if(k<4||k>8||V.length!==k)return null;
+  const x=T.reduce((a,i)=>a+Q[i][0],0)/k,y=T.reduce((a,i)=>a+Q[i][1],0)/k,far=i=>Math.hypot(Q[i][0]-x,Q[i][1]-y),R=T.reduce((a,i)=>a+far(i),0)/k,r=V.reduce((a,i)=>a+far(i),0)/k;
+  if(T.some(i=>Math.abs(far(i)/R-1)>.3)||V.some(i=>far(i)>R*(k===4?.55:.68)))return null;
+  const st=2*Math.PI/k,A=T.map(i=>Math.atan2(Q[i][1]-y,Q[i][0]-x)).sort((a,b)=>a-b);let t=Math.atan2(A.reduce((q,a)=>q+Math.sin(a*k),0),A.reduce((q,a)=>q+Math.cos(a*k),0))/k;
+  if(A.some((a,i)=>{const g=i?a-A[i-1]:a-A[k-1]+2*Math.PI;return g<st*.55||g>st*1.45}))return null;
+  const off=t+Math.PI/2-Math.round((t+Math.PI/2)/st)*st;if(Math.abs(off)<Math.min(.2,st*.3))t-=off; // nearly upright: one point straight up
+  let q=r/R;if(k===5&&Math.abs(q-.382)<.14)q=.382; // the usual five pointed one
+  return {t:'shape',kind:'poly',star:k,pts:Array.from({length:2*k},(_,i)=>{const a=t+i*st/2,l=i%2?R*q:R;return [r2(x+l*Math.cos(a)),r2(y+l*Math.sin(a))]})}}
 function recognise(P){
   const px=1/V.s,pts=[P[0]];for(const p of P)if(Math.hypot(p[0]-pts[pts.length-1][0],p[1]-pts[pts.length-1][1])>1.5*px)pts.push(p);if(pts.length<4)return null;
   const a=pts[0],b=pts[pts.length-1],chord=Math.hypot(b[0]-a[0],b[1]-a[1]);let L=0;for(let i=1;i<pts.length;i++)L+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);
@@ -599,21 +615,23 @@ function recognise(P){
   let xx=0,yy=0,xy=0;for(let i=0;i<N;i++){const p=[Q[i][0]-cx,Q[i][1]-cy],q=[Q[(i+1)%N][0]-cx,Q[(i+1)%N][1]-cy],c=p[0]*q[1]-q[0]*p[1];xx+=(p[0]*p[0]+p[0]*q[0]+q[0]*q[0])*c;yy+=(p[1]*p[1]+p[1]*q[1]+q[1]*q[1])*c;xy+=(p[0]*q[1]+2*p[0]*p[1]+2*q[0]*q[1]+q[0]*p[1])*c}
   xx/=12*A;yy/=12*A;xy/=24*A;let rot=Math.atan2(2*xy,xx-yy)/2;const m=(xx+yy)/2,h=Math.hypot((xx-yy)/2,xy);let rx=2*Math.sqrt(Math.max(0,m+h)),ry=2*Math.sqrt(Math.max(0,m-h));
   const c=Math.cos(rot),s=Math.sin(rot),eE=Q.reduce((n,p)=>{const u=((p[0]-cx)*c+(p[1]-cy)*s)/rx,v=(-(p[0]-cx)*s+(p[1]-cy)*c)/ry,q=Math.hypot(u,v);return n+Math.abs(q-1)/Math.max(q,.2)*Math.hypot(p[0]-cx,p[1]-cy)},0)/N/D;
+  const star=starOf(Q,cx,cy);if(star)return star;
   // corners: the ring simplified, nearly straight or very short joints dropped, then each side fitted and the sides crossed
   let R=Detect.simplify(Q,D*.055);const turn=(p,q,w)=>{const a1=Math.atan2(q[1]-p[1],q[0]-p[0]),a2=Math.atan2(w[1]-q[1],w[0]-q[0]);return Math.abs(Math.atan2(Math.sin(a2-a1),Math.cos(a2-a1)))};
   for(let go=true;go&&R.length>3;){go=false;for(let i=0;i<R.length;i++){const n=R.length,p=R[(i+n-1)%n],q=R[i],w=R[(i+1)%n];if(turn(p,q,w)<.42||Math.hypot(w[0]-q[0],w[1]-q[1])<D*.09){R.splice(i,1);go=true;break}}}
   const n=R.length,at=R.map(v=>{let b=0,d=1e9;Q.forEach((p,i)=>{const e=Math.hypot(p[0]-v[0],p[1]-v[1]);if(e<d){d=e;b=i}});return b});let C=null,eP=1;
-  if(n>=3&&n<=6){ // more corners than that by hand is a circle
+  if(n>=3&&n<=12){ // above 6 only when it can't be a circle and the sides fit closely
     const S=at.map((i,k)=>{const j=at[(k+1)%n],len=(j-i+N)%N,M=[];for(let q=Math.ceil(len*.15);q<=len*.85;q++)M.push(Q[(i+q)%N]);if(M.length<3)return [R[k],R[(k+1)%n]];const mx=M.reduce((t,p)=>t+p[0],0)/M.length,my=M.reduce((t,p)=>t+p[1],0)/M.length;let a=0,b=0,g=0;for(const p of M){a+=(p[0]-mx)**2;b+=(p[1]-my)**2;g+=(p[0]-mx)*(p[1]-my)}const t=Math.atan2(2*g,a-b)/2;return [[mx,my],[mx+Math.cos(t),my+Math.sin(t)]]});
     C=S.map((l,k)=>{const q=S[(k+n-1)%n],[x1,y1]=q[0],[x2,y2]=q[1],[x3,y3]=l[0],[x4,y4]=l[1],d=(x1-x2)*(y3-y4)-(y1-y2)*(x3-x4);if(Math.abs(d)<1e-6)return R[k];const a1=x1*y2-y1*x2,a2=x3*y4-y3*x4,p=[(a1*(x3-x4)-(x1-x2)*a2)/d,(a1*(y3-y4)-(y1-y2)*a2)/d];return Math.hypot(p[0]-R[k][0],p[1]-R[k][1])>D*.2?R[k]:p});
     eP=Q.reduce((t,p)=>t+Math.min(...C.map((v,k)=>sd(p,v,C[(k+1)%n]))),0)/N/D}
-  if(C&&eP<.03&&eP<eE*.9){
+  if(C&&eP<.03&&eP<eE*(n>6?.11:.9)&&(n<=6||eE>.025)){
     const side=C.map((v,k)=>{const w=C[(k+1)%n];return [Math.atan2(w[1]-v[1],w[0]-v[0]),Math.hypot(w[0]-v[0],w[1]-v[1])]});
     if(n===4&&side.every((q,k)=>{const d=Math.abs(Math.atan2(Math.sin(side[(k+1)%4][0]-q[0]),Math.cos(side[(k+1)%4][0]-q[0])));return Math.abs(d-Math.PI/2)<.35})){
       let x=0,y=0;for(const [a,l] of side){x+=Math.cos(4*a)*l;y+=Math.sin(4*a)*l}let t=Math.atan2(y,x)/4;if(Math.abs(t)<.2)t=0;else t=snapTurn(t,.1); // nearly level: level; nearly 45°: 45°
       const mx=C.reduce((q,p)=>q+p[0],0)/4,my=C.reduce((q,p)=>q+p[1],0)/4,u=C.map(p=>Math.abs((p[0]-mx)*Math.cos(t)+(p[1]-my)*Math.sin(t))),v=C.map(p=>Math.abs(-(p[0]-mx)*Math.sin(t)+(p[1]-my)*Math.cos(t)));let w=u.reduce((a,b)=>a+b)/4,g=v.reduce((a,b)=>a+b)/4;if(Math.max(w,g)/Math.min(w,g)<1.13)w=g=(w+g)/2;
       return {t:'shape',kind:'rect',x:r2(mx),y:r2(my),rx:r2(w),ry:r2(g),rot:t}}
     const lg=side.reduce((a,q)=>q[1]>a[1]?q:a),tz=snapTurn(lg[0],.1)-lg[0];if(tz){const x=C.reduce((q,p)=>q+p[0],0)/n,y=C.reduce((q,p)=>q+p[1],0)/n,c=Math.cos(tz),s=Math.sin(tz);C=C.map(p=>[x+(p[0]-x)*c-(p[1]-y)*s,y+(p[0]-x)*s+(p[1]-y)*c])} // the longest side level, upright or at 45°
+    if(n>3)for(let k=0;k<n;k++){const p=C[k],q=C[(k+1)%n],a=Math.abs(Math.atan2(q[1]-p[1],q[0]-p[0])),i=Math.min(a,Math.PI-a)<.14?1:Math.abs(a-Math.PI/2)<.14?0:-1;if(i>=0)p[i]=q[i]=(p[i]+q[i])/2} // nearly level or upright sides made so
     return {t:'shape',kind:'poly',pts:C.map(p=>p.map(r2))}}
   if(eE>.035)return null;
   if(rx/ry<1.18){rx=ry=(rx+ry)/2;rot=0}else{const q=Math.PI/2,z=Math.round(rot/q)*q;if(Math.abs(rot-z)<.2)rot=z;else rot=snapTurn(rot,.1)}
@@ -992,7 +1010,7 @@ function pickPage(send){ // send: the marks to put on the page chosen; without i
 
 function layBtn(){$('lay').classList.toggle('on',LAY.some(l=>lay.hide[l[0]]||lay.lock[l[0]]))}
 const icon=k=>k==='img'?'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="M4 18l5.5-5.5 4 4 3-3L21 17"/></svg>':`<svg viewBox="0 0 24 24" aria-hidden="true">${(TOOLS.find(t=>t[0]===(k==='note'?'text':k))||[])[2]||''}</svg>`;
-const shapeName=o=>o.t==='line'?'直线':o.kind==='ellipse'?(Math.abs(o.rx-o.ry)<.5?'圆形':'椭圆'):o.kind==='rect'?(Math.abs(o.rx-o.ry)<.5?'正方形':'长方形'):o.pts.length===3?'三角形':o.pts.length+' 边形';
+const shapeName=o=>o.t==='line'?'直线':o.kind==='ellipse'?(Math.abs(o.rx-o.ry)<.5?'圆形':'椭圆'):o.kind==='rect'?(Math.abs(o.rx-o.ry)<.5?'正方形':'长方形'):o.star?(o.star===5?'星形':o.star+' 角星'):o.pts.length===3?'三角形':o.pts.length+' 边形';
 const kindOf=o=>{const v=(o.vals||[]).filter(x=>String(x).trim());return {fill:()=>'涂色',dim:()=>'尺寸 '+(v.length?v.join(' / '):o.vals.length+' 段，没填数字'),door:()=>'开门线',text:()=>o.s.replace(/\n/g,' ')||'文字',leg:()=>(o.left+' → '+o.s).replace(/\n/g,' '),line:()=>o.st==='plain'?'直线':'箭头',shape:()=>shapeName(o),ink:()=>'手写 '+o.strokes.length+' 笔',img:()=>'图片',zoom:()=>'放大 '+o.k+'×'}[o.t]()};
 /* The layer sheet doesn't block the drawing: with a list open its marks carry the list's numbers, and a tap on the drawing
    picks them (again at the same place = the next one underneath). LP is there while the sheet is open. */
@@ -1345,7 +1363,7 @@ $('info').onclick=()=>helpAll();
 // gesture settings, shown both under ⓘ and ⚙
 const gestHtml=()=>{const sl=(id,v,a,b,t,n)=>`<label class="gt">${t} <b id="${id}v">${(v/1000).toFixed(2)} 秒</b><input type="range" id="${id}" min="${a}" max="${b}" step="20" value="${v}"><small>${n}</small></label>`;
   return `<label class="k" style="margin:10px 0 2px"><input type="checkbox" id="tp"${SET.taps===false?'':' checked'}><span>两指点一下撤销，三指点一下重做</span></label>${sl('tm',SET.tapMs||420,200,900,'多快离开才算「点」','误触多就调短；常常点了没反应就调长')}${sl('cm',SET.coolMs??1000,0,2000,'撤销 / 重做后，多久内不缩放','方便接着再点；手指明显张开或拖动，还是会缩放')}
-  <label class="k" style="margin:12px 0 2px"><input type="checkbox" id="hp"${SET.hold===false?'':' checked'}><span>手写画完停住，自动变成形状<small>直线、圆、椭圆、方形、多边形；认不出来就保留手绘</small></span></label>${sl('hm',SET.holdMs||600,300,1500,'停住多久才变','写字时常常误变就调长')}<button class="btn" id="gr" style="margin-top:6px">时间改回预设</button>`};
+  <label class="k" style="margin:12px 0 2px"><input type="checkbox" id="hp"${SET.hold===false?'':' checked'}><span>手写画完停住，自动变成形状<small>直线、圆、椭圆、方形、多边形、星星；认不出来就保留手绘</small></span></label>${sl('hm',SET.holdMs||600,300,1500,'停住多久才变','写字时常常误变就调长')}<button class="btn" id="gr" style="margin-top:6px">时间改回预设</button>`};
 function gestBind(){
   const row=()=>{$('tm').disabled=$('cm').disabled=!$('tp').checked;$('hm').disabled=!$('hp').checked},show=(id,v)=>{$(id).value=v;$(id+'v').textContent=(v/1000).toFixed(2)+' 秒'};row();
   $('tp').onchange=e=>{SET.taps=e.target.checked;keep();row()};$('hp').onchange=e=>{SET.hold=e.target.checked;keep();row()};
@@ -1353,7 +1371,7 @@ function gestBind(){
   $('cm').oninput=e=>{SET.coolMs=+e.target.value;show('cm',SET.coolMs);keep()};
   $('gr').onclick=()=>{SET.tapMs=420;SET.holdMs=600;SET.coolMs=1000;show('tm',420);show('hm',600);show('cm',1000);keep()}}
 function helpAll(){
-  dlg(`<h2>手势和按钮说明</h2><div class="hs"><div class="gs">${[['两指点一下','撤销'],['三指点一下','重做'],['手写画完，停住不抬笔','变成直线、圆、方形、多边形；继续拖可改大小和角度'],['长按空白处','在那里贴上、加文字、插入图片'],['选中后：白点 / 蓝方块 / 蓝圈','改形状 / 整个放大缩小 / 转角度'],['双指张合 / 拖动','放大缩小、移动画面'],['长按特别的按钮','看它的说明'],['文字、板材、填色时，单指拖','移动画面'],['用过触控笔后，单指拖','什么工具都是移动画面，不会误画'],['全屏里点两下','放大，再点两下还原'],['长按自选的颜色','把它拿掉']].map(x=>`<span>${x[0]}</span><b>${x[1]}</b>`).join('')}</div><p class="note" style="margin:10px 0 0">刚才在图上用的是：<b>${{pen:'触控笔（防手掌有效）',touch:'手指（普通电容笔也会算成手指）',mouse:'鼠标'}[lastKind]||'还没画过'}</b></p>${gestHtml()}<div style="height:14px"></div><div class="hl">${Object.entries(HELP).map(([k,h])=>{const b=$(k),g=b&&b.querySelector('svg');return `<div><i>${g?g.outerHTML:k==='q-more'?'⋯':k==='m-op'?'◐':k==='rs'?'⇄':k==='ri'?'–':k==='fit'?'%':''}</i><p><b>${h[0]}</b>${h[1]}</p></div>`}).join('')}</div></div><div class="r"><button class="btn pri" id="sx">好</button></div>`);$('dlg').classList.add('wide');$('sx').onclick=()=>$('dlg').hidden=true;gestBind()}
+  dlg(`<h2>手势和按钮说明</h2><div class="hs"><div class="gs">${[['两指点一下','撤销'],['三指点一下','重做'],['手写画完，停住不抬笔','变成直线、圆、方形、多边形、星星；继续拖可改大小和角度'],['长按空白处','在那里贴上、加文字、插入图片'],['选中后：白点 / 蓝方块 / 蓝圈','改形状 / 整个放大缩小 / 转角度'],['双指张合 / 拖动','放大缩小、移动画面'],['长按特别的按钮','看它的说明'],['文字、板材、填色时，单指拖','移动画面'],['用过触控笔后，单指拖','什么工具都是移动画面，不会误画'],['全屏里点两下','放大，再点两下还原'],['长按自选的颜色','把它拿掉']].map(x=>`<span>${x[0]}</span><b>${x[1]}</b>`).join('')}</div><p class="note" style="margin:10px 0 0">刚才在图上用的是：<b>${{pen:'触控笔（防手掌有效）',touch:'手指（普通电容笔也会算成手指）',mouse:'鼠标'}[lastKind]||'还没画过'}</b></p>${gestHtml()}<div style="height:14px"></div><div class="hl">${Object.entries(HELP).map(([k,h])=>{const b=$(k),g=b&&b.querySelector('svg');return `<div><i>${g?g.outerHTML:k==='q-more'?'⋯':k==='m-op'?'◐':k==='rs'?'⇄':k==='ri'?'–':k==='fit'?'%':''}</i><p><b>${h[0]}</b>${h[1]}</p></div>`}).join('')}</div></div><div class="r"><button class="btn pri" id="sx">好</button></div>`);$('dlg').classList.add('wide');$('sx').onclick=()=>$('dlg').hidden=true;gestBind()}
 
 /* GitHub Pages lets the browser keep a page for 10 minutes: look past that for a newer version and offer it */
 const VER=+(((document.querySelector('script[src*="app.js"]')||{}).src||'').match(/v=(\d+)/)||[])[1]||0;$('ver').textContent='版本 '+VER;
