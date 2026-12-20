@@ -65,6 +65,34 @@ def page_title(text, fallback):
     return title or fallback
 
 
+def add_stats():
+    """/other/stats.js (anonymous usage counts) on every page here: other/, doc/ and tools/. Not on the LCLink bot pages or redirects."""
+    try:
+        import hashlib
+        v = hashlib.sha1((OTHER / "stats.js").read_bytes()).hexdigest()[:8]
+    except OSError:
+        return
+    n = 0
+    files = [p for d in ("other", "doc", "tools") for p in (ROOT / d).rglob("*.html")]
+    for path in sorted(files):
+        if path.parent == OTHER and path.name in ("ac.html", "trips.html"):
+            continue
+        try:
+            text = path.read_bytes().decode("utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        if "/other/stats.js" in text or not re.search(r"<title", text, re.I):
+            continue
+        if re.search(r'http-equiv\s*=\s*["\']refresh|location\.replace\(', text, re.I):
+            continue
+        tag = f'<script src="/other/stats.js?v={v}" defer></script>\n'
+        ends = [m.start() for m in re.finditer(r"</body>", text, re.I)]
+        text = text[: ends[-1]] + tag + text[ends[-1]:] if ends else text + "\n" + tag
+        path.write_bytes(text.encode("utf-8"))
+        n += 1
+    print(f"stats: {n} pages")
+
+
 def build_doc():
     """doc/index.json: every tool page under doc/, for the /doc/ and /doc/pdf/ directory pages."""
     doc = ROOT / "doc"
@@ -109,6 +137,13 @@ def main():
     build_doc()
     if not OTHER.is_dir():
         return
+    try:
+        build_other()
+    finally:
+        add_stats()
+
+
+def build_other():
     pages = []
     src = nav_src()
     files = sorted(OTHER.glob("*.html")) + sorted(OTHER.glob("*/index.html"))

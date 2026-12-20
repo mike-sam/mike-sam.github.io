@@ -303,7 +303,7 @@ function loupe(q,e){
 function commit(light){const s=JSON.stringify(objs);if(s===hist[hp])return;hist=hist.slice(0,hp+1);hist.push(s);if(hist.length>80)hist.shift();hp=hist.length-1;if(light)undoBtns();else draw();refDirty();autosave()}
 function step(d){if(hp+d<0||hp+d>=hist.length)return;unpick();pend=null;hp+=d;objs=JSON.parse(hist[hp]);lastInk=null;if(!selO())sel=null;segI=0;draw();refDirty();panel();if(LP)LP.show();autosave()}
 const dop=t=>(SET.ops||{})[t]??1; // the opacity a tool draws with
-function add(o,copy){if(!copy&&o.op===undefined&&dop(o.t)<1)o.op=dop(o.t);o.id=nid();list().push(o);return o}
+function add(o,copy){window.stat?.('mark add',{type:o.t+(o.kind?' '+o.kind:''),copy:!!copy});if(!copy&&o.op===undefined&&dop(o.t)<1)o.op=dop(o.t);o.id=nid();list().push(o);return o}
 function remove(o){objs[cur]=list().filter(x=>x!==o);if(sel===o.id)sel=null}
 let full=false,qcol=false,qdim=false,qwid=false,autoFold=false; // beside a mark: all its options or only the short strip; its colour row; palette opened just for this mark
 function select(o,seg){if(!o||o.id!==sel)full=qcol=qdim=qwid=false;if(!o)dimNext=[];if(!o&&autoFold){autoFold=false;setTimeout(()=>{if(!selO())fold(true)})}if(!o||o.t!=='grp')grp=null;const fresh=o&&o.id!==sel;sel=o?o.id:null;segI=Math.max(0,seg||0);drawSel();panel();if(fresh&&PHONE&&!floats())setTimeout(()=>reveal(true),90)}
@@ -765,7 +765,7 @@ function shapeDrag(G,q){
 const inkSig=o=>{const b=bbox(o);return [o.strokes.length,o.strokes[0].length,Math.round((b.x1-b.x0)*2),Math.round((b.y1-b.y0)*2)].join()};
 function niceOf(o){if(o.t!=='ink'||o.cs)return null;if(o.nice&&o.nice.of===inkSig(o)){const k=cp(o.nice);delete k.of;return k}return o.strokes.length===1?recognise(o.strokes[0]):null}
 function shaped(G){ // two steps in the history: as written, then the shape; so one undo gives the handwriting back
-  lastInk=null;G.raw=true;inked(G);const k=list()[list().length-1];lastInk=null;const o=G.shape;o.id=nid();o.raw=k.strokes;objs[cur]=list().map(x=>x===k?o:x);commit();select(o);
+  window.stat?.('mark shape',{type:G.shape.t==='line'?'line':G.shape.star?'star':G.shape.open?'open':G.shape.kind});lastInk=null;G.raw=true;inked(G);const k=list()[list().length-1];lastInk=null;const o=G.shape;o.id=nid();o.raw=k.strokes;objs[cur]=list().map(x=>x===k?o:x);commit();select(o);
   tip('变成'+shapeName(o)+'了。白点改形状，蓝方块改大小；不要就点「还原手绘」',SET.seen&&SET.seen.hold?2200:5500);(SET.seen=SET.seen||{}).hold=1;keep()}
 function inked(G){ // strokes written close together and soon after each other become one mark
   const o=[G.pen[0]];for(const p of G.pen)if(Math.hypot(p[0]-o[o.length-1][0],p[1]-o[o.length-1][1])>.8/V.s)o.push(p);if(o.length<2)o.push([o[0][0]+.1,o[0][1]]);
@@ -1497,7 +1497,7 @@ async function openDoc(bytes,nm,o,at){
     doc=await pdfjsLib.getDocument({data:src.slice(),...DOCOPT}).promise;
   }catch(e){console.error(e);$('err').textContent=/encrypt|password/i.test((e.message||'')+e.name)?'这个 PDF 有密码保护，要先解除才能标注。':'打不开这个文件。';return}
   $('err').textContent='';name=nm.replace(/\.(pdf|jpe?g|png)$/i,'');pageN=doc.numPages;objs=Array.from({length:pageN},(_,i)=>(o.objs||[])[i]||[]);lay={hide:{},lock:{},op:{},...cp(o.lay||{})};imgs={...(o.imgs||{})};for(const k in pics)delete pics[k];Object.keys(imgs).forEach(picOf);draw.sp=null;kept=0;layBtn();if(!recId)recId=Date.now();
-  hist=[JSON.stringify(objs)];hp=0;refClose();pnames=(o.pnames||[]).slice();ptitles=[];tbase=[];here();readTitles();$('home').hidden=true;$('app').hidden=false;tool=objs.some(l=>l.length)?'sel':'fill';sel=null;cur=0;back2=at&&at.V;await goPage(at?at.p:0);store();
+  window.stat?.('mark open',{pages:pageN,again:objs.some(l=>l.length)});hist=[JSON.stringify(objs)];hp=0;refClose();pnames=(o.pnames||[]).slice();ptitles=[];tbase=[];here();readTitles();$('home').hidden=true;$('app').hidden=false;tool=objs.some(l=>l.length)?'sel':'fill';sel=null;cur=0;back2=at&&at.V;await goPage(at?at.p:0);store();
 }
 const db=()=>new Promise((ok,no)=>{const r=indexedDB.open('doc-mark',2);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('docs'))d.createObjectStore('docs',{keyPath:'id'});if(!d.objectStoreNames.contains('pdf'))d.createObjectStore('pdf',{keyPath:'id'})};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const tx=async(m,f,n='docs')=>{const d=await db();return new Promise((ok,no)=>{const t=d.transaction(n,m),r=f(t.objectStore(n));t.oncomplete=()=>{d.close();ok(r&&r.result)};t.onabort=t.onerror=()=>{d.close();no(t.error)}})};
@@ -1534,7 +1534,7 @@ function saveDlg(){
     const as=all?{hide:{},lock:lay.lock,op:{}}:cp(lay);Promise.all([build(false,as),build(true,as)]).then(r=>{if(me===job){out=r;upd()}},e=>{console.error(e);if(me===job&&$('sg'))$('sg').textContent='做不出来，请再试一次'})};
   $('dlg').querySelectorAll('[data-as]').forEach(b=>b.onclick=()=>{$('dlg').querySelectorAll('[data-as]').forEach(q=>q.setAttribute('aria-pressed',q===b));make(b.dataset.as==='all')});make(false);
   $('s1').onchange=$('s2').onchange=upd;$('sx').onclick=()=>$('dlg').hidden=true;
-  $('sg').onclick=()=>{const base=($('sn').value.trim()||name).replace(/[\\/:*?"<>|]/g,'_'),F=[];
+  $('sg').onclick=()=>{window.stat?.('mark save',{flat:$('s1').checked,editable:$('s2').checked,marks:objs.reduce((n,l)=>n+(l||[]).length,0)});const base=($('sn').value.trim()||name).replace(/[\\/:*?"<>|]/g,'_'),F=[];
     if($('s1').checked)F.push(new File([out[0]],base+'.pdf',{type:'application/pdf'}));if($('s2').checked)F.push(new File([out[1]],base+'_edit.pdf',{type:'application/pdf'}));
     if(PHONE){let ok=false;try{ok=navigator.canShare&&navigator.canShare({files:F})}catch(_){}
       if(ok){navigator.share({files:F}).then(()=>{$('dlg').hidden=true;tip('完成')},e=>{if(e.name!=='AbortError')links(F)});return}return links(F)}
