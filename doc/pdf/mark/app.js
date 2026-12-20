@@ -1172,8 +1172,8 @@ $('lay').onclick=()=>{
       +LAY.map(([k,n])=>{const M=mine(k),A=has(k),lk=lay.lock[k];return `<div class="ly">${icon(k)}<b>${n}</b><small>${M.length}</small><button class="btn" data-h="${k}" aria-pressed="${!lay.hide[k]}">${lay.hide[k]?'已隐藏':'显示'}</button><button class="btn" data-l="${k}" aria-pressed="${!!lk}">${lk?'已锁定':'锁定'}</button><button class="btn" data-o="${k}" aria-expanded="${open===k}"${A?'':' disabled'}>清单 ${open===k?'▴':'▾'}</button></div>`
       +(open===k&&A?`<div class="lys"><div class="op"><small>整层不透明度</small><input type="range" data-lop="${k}" min="10" max="100" step="5" value="${Math.round((lay.op[k]??1)*100)}" aria-label="整层不透明度"><small>${Math.round((lay.op[k]??1)*100)}%</small></div>${M.map((o,i)=>`<label><input type="checkbox" data-id="${o.id}"${lk||o.lock?' disabled':''}><em>${i+1}</em>${picto(o)}<span>${esc(kindOf(o))}</span><button class="lk" data-k="${o.id}" aria-label="${o.lock?'解锁':'锁定'}" aria-pressed="${!!o.lock}">${o.lock?'🔒':'🔓'}</button></label>`).join('')||'<small>这一页没有</small>'}
         ${lk?'<small>锁定了，先解锁才能删除</small>':`<div class="r">${M.length>1?`<button class="btn" id="al">全选</button>`:''}${M.length?`<button class="btn x" id="dp">删这页整层（${M.length}）</button>`:''}${A>M.length?`<button class="btn x" id="da">删所有页（${A}）</button>`:''}</div>`}</div>`:'')}).join('')
-      +(()=>{const v=Math.round((lay.base??1)*100);return `<div class="ly" style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7"/></svg><b>原图纸</b><small></small><button class="btn" data-base aria-pressed="${v>0}" data-h0="${v?'':1}">${v?'显示':'已隐藏'}</button></div><div class="lys"><div class="op"><small>不透明度</small><input type="range" id="bop" min="0" max="100" step="5" value="${v}" aria-label="原图纸不透明度"><small>${v}%</small></div><small>调淡或隐藏，方便看自己的标注。只影响画面，储存的 PDF 里图纸照常。</small></div>`})()
-      +'<p class="note" style="margin:10px 0 0">隐藏和锁定对所有页有效。隐藏的不会印进扁平版；锁定的不会被选到、移动或擦掉。</p>'+(()=>{const a=list().length,b=objs.reduce((n,L)=>n+(L||[]).length,0);return b?`<div class="r clr"><button class="btn x" data-clr="page"${a?'':' disabled'}>清空这一页（${a}）</button><button class="btn x" data-clr="all">清空所有页（${b}）</button></div>`:''})()+'</div>');
+      +(()=>{const v=Math.round((lay.base??1)*100);return `<div class="ly" style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7"/></svg><b>原图纸</b><small></small><button class="btn" data-base aria-pressed="${v>0}" data-h0="${v?'':1}">${v?'显示':'已隐藏'}</button></div><div class="lys"><div class="op"><small>不透明度</small><input type="range" id="bop" min="0" max="100" step="5" value="${v}" aria-label="原图纸不透明度"><small>${v}%</small></div><small>调淡或隐藏，方便看自己的标注。储存时会照画面上的样子存，也可以选择还原。</small></div>`})()
+      +'<p class="note" style="margin:10px 0 0">隐藏和锁定对所有页有效。储存时会问要不要还原；锁定的不会被选到、移动或擦掉。</p>'+(()=>{const a=list().length,b=objs.reduce((n,L)=>n+(L||[]).length,0);return b?`<div class="r clr"><button class="btn x" data-clr="page"${a?'':' disabled'}>清空这一页（${a}）</button><button class="btn x" data-clr="all">清空所有页（${b}）</button></div>`:''})()+'</div>');
     LP=me;$('dlg').classList.add('side');$('lb').scrollTop=top;size();cnt();
     const on=(q,f)=>$('dlg').querySelectorAll(q).forEach(b=>b.onclick=()=>f(b));
     $('dlg').querySelectorAll('[data-lop]').forEach(q=>{q.oninput=()=>{const v=q.value/100;if(v<1)lay.op[q.dataset.lop]=v;else delete lay.op[q.dataset.lop];q.nextElementSibling.textContent=q.value+'%';draw.sp=null;draw()};q.onchange=autosave});
@@ -1360,17 +1360,21 @@ let box=[0,0];new ResizeObserver(()=>{const r=st.getBoundingClientRect();if(!r.w
 
 /* ---------- PDF: marks in, marks out ---------- */
 const hex=c=>[1,3,5].map(i=>(parseInt(c.substr(i,2),16)/255).toFixed(3)).join(' ');
-async function build(editable){
+// as: the layer settings to save with (what is on screen, or everything put back). A dimmed drawing gets a see-through white sheet over it,
+// which unmark takes off again; hidden in the flat file, it is really left out
+async function build(editable,as=lay){
+  const seen=o=>!as.hide[layOf(o.t)],much=o=>(o.op??1)*(as.op[layOf(o.t)]??1),prims=o=>{const P=shapes(o),a=much(o);if(a<1)for(const p of P)p.al=a;return P},base=as.base??1;
   const L=PDFLib,N=s=>L.PDFName.of(s),pdf=await L.PDFDocument.load(src,{updateMetadata:false}),X=pdf.context,emb={};let font=null,fk=0;
   for(let i=0;i<pageN;i++){
-    const O=(objs[i]||[]).filter(vis);if(!O.length)continue;
-    const node=pdf.getPage(i).node,t=(await doc.getPage(i+1)).getViewport({scale:1}).transform,[a,b,c,d,e,f]=t,D=a*d-b*c,n=v=>(+v.toFixed(4)).toString();
+    const O=(objs[i]||[]).filter(seen);if(!O.length&&base>=1)continue;
+    const node=pdf.getPage(i).node,vw=(await doc.getPage(i+1)).getViewport({scale:1}),t=vw.transform,[a,b,c,d,e,f]=t,D=a*d-b*c,n=v=>(+v.toFixed(4)).toString();
     // everything below is written in screen coordinates (y down); this matrix undoes pdf.js's page → screen one
     const ops=['q',[d/D,-b/D,-c/D,a/D,(c*f-d*e)/D,(b*e-a*f)/D].map(v=>+v.toFixed(6)).join(' ')+' cm 1 J 1 j'],A=O.flatMap(o=>prims(o));
     const path=(p,cl)=>p.map((q,j)=>n(q[0])+' '+n(q[1])+(j?' l':' m')).join(' ')+(cl?' h':'');
     const curve=p=>{let c=p[0],o=n(c[0])+' '+n(c[1])+' m';for(let j=1;j<p.length-1;j++){const q=p[j],e=mid(q,p[j+1]);o+=' '+[c[0]+(q[0]-c[0])*2/3,c[1]+(q[1]-c[1])*2/3,e[0]+(q[0]-e[0])*2/3,e[1]+(q[1]-e[1])*2/3,e[0],e[1]].map(n).join(' ')+' c';c=e}const z=p[p.length-1];return o+' '+n(z[0])+' '+n(z[1])+' l'};
     const gs=(al,m)=>{const k='MsMg'+(m?'s':'a')+Math.round(al*100);node.setExtGState(N(k),X.register(X.obj({Type:'ExtGState',BM:m?'Multiply':'Normal',ca:r2(al),CA:r2(al)})));return '/'+k+' gs'};
     const embI=async p=>{const ref=emb[p.key]||(emb[p.key]=await (imgs[p.key].startsWith('data:image/png')?pdf.embedPng(imgs[p.key]):pdf.embedJpg(imgs[p.key]))),key='MsMp'+p.key;await ref.embed();node.setXObject(N(key),ref.ref);ops.push(`q ${n(p.w)} 0 0 ${n(-p.h)} ${n(p.x)} ${n(p.y+p.h)} cm /${key} Do Q`)};
+    const gone=base<=0&&!editable;if(base<1&&!gone)ops.push(`q ${gs(1-base)} 1 1 1 rg -2 -2 ${n(vw.width+4)} ${n(vw.height+4)} re f Q`);
     for(const p of A)if(p.k==='i'&&!p.top&&imgs[p.key]){if(p.al<1)ops.push('q '+gs(p.al));await embI(p);if(p.al<1)ops.push('Q')} // pictures first, under the marks
     for(const p of A)if(p.k==='f')ops.push('q '+gs(p.al??1,1)+' '+hex(p.col)+' rg '+p.rings.map(r=>path(r,1)).join(' ')+' f* Q');
     const embZ=async o=>{const im=await pdf.embedPng((await zcrop(o,i)).toDataURL('image/png')),key='MsMz'+o.id;await im.embed();node.setXObject(N(key),im.ref);
@@ -1386,15 +1390,15 @@ async function build(editable){
           const k=6,w=tw(p.s,p.z)+2,H=p.z*1.4,cv=document.createElement('canvas');cv.width=Math.ceil(w*k);cv.height=Math.ceil(H*k);const x=cv.getContext('2d');x.scale(k,k);x.font=p.z+'px '+FONT;x.fillStyle=p.col;x.fillText(p.s,1,p.z*1.05);
           const im=await pdf.embedPng(cv.toDataURL('image/png')),key='MsMi'+i+'_'+fk++;await im.embed();node.setXObject(N(key),im.ref);ops.push(`q ${n(w)} 0 0 ${n(-H)} ${n(p.x-1)} ${n(p.y-p.z*1.05+H)} cm /${key} Do Q`)}
       }}
-      const al=alpha(o);if(al<1&&ops.length>from){ // see-through as one piece, so crossing strokes don't darken each other
+      const al=much(o);if(al<1&&ops.length>from){ // see-through as one piece, so crossing strokes don't darken each other
         const b=bbox(o),key='MsMx'+i+'_'+fk++,form=X.register(X.flateStream('1 J 1 j\n'+ops.splice(from).join('\n'),{Type:'XObject',Subtype:'Form',BBox:[b.x0-20,b.y0-20,b.x1+20,b.y1+20].map(r2),Group:{S:'Transparency'},Resources:node.Resources(),...(editable?{MsMark:true}:{})}));
         node.setXObject(N(key),form);ops.push(`q ${gs(al)} /${key} Do Q`)}
     }
     ops.push('Q');
-    const mk=s=>X.register(X.flateStream(s,editable?{MsMark:true}:{})),old=node.get(N('Contents')),oc=old&&X.lookup(old),arr=X.obj([mk('q\n')]);
-    if(oc instanceof L.PDFArray)for(let j=0;j<oc.size();j++)arr.push(oc.get(j));else if(old)arr.push(old);arr.push(mk('\nQ\n'+ops.join('\n')+'\n'));node.set(N('Contents'),arr);
+    const mk=s=>X.register(X.flateStream(s,editable?{MsMark:true}:{})),old=node.get(N('Contents')),oc=old&&!gone&&X.lookup(old),arr=X.obj([mk('q\n')]);
+    if(oc instanceof L.PDFArray)for(let j=0;j<oc.size();j++)arr.push(oc.get(j));else if(old&&!gone)arr.push(old);if(gone)node.delete(N('Annots'));arr.push(mk('\nQ\n'+ops.join('\n')+'\n'));node.set(N('Contents'),arr);
   }
-  if(editable)pdf.catalog.set(N('MsMarkData'),X.register(X.flateStream(new TextEncoder().encode(JSON.stringify({v:1,name,pnames,objs,lay:{...lay,base:undefined,base0:undefined},imgs:Object.fromEntries(Object.entries(imgs).filter(([k])=>objs.some(l=>l.some(o=>o.key===k||o.key0===k||o.mk===k))))})))));
+  if(editable)pdf.catalog.set(N('MsMarkData'),X.register(X.flateStream(new TextEncoder().encode(JSON.stringify({v:1,name,pnames,objs,lay:{...as,base0:undefined},imgs:Object.fromEntries(Object.entries(imgs).filter(([k])=>objs.some(l=>l.some(o=>o.key===k||o.key0===k||o.mk===k))))})))));
   return pdf.save();
 }
 // take our own drawing off again, so the marks can be edited
@@ -1460,14 +1464,17 @@ async function recent(){
 function saveDlg(){
   if(document.activeElement)document.activeElement.blur();sel=null;tidy();draw();panel();
   const blank=objs.flat().filter(o=>o.t==='dim'&&vis(o)).reduce((n,o)=>n+o.vals.filter(v=>!String(v).trim()).length,0);
+  const used=k=>objs.some(L=>(L||[]).some(o=>layOf(o.t)===k)),pc=v=>Math.round(v*100)+'%',off=[];if((lay.base??1)<1)off.push('原图纸'+(lay.base>0?' '+pc(lay.base):'隐藏'));for(const [k,n] of LAY)if(used(k)){if(lay.hide[k])off.push(n+'隐藏');else if((lay.op[k]??1)<1)off.push(n+' '+pc(lay.op[k]))} // what makes the picture differ from the full drawing
   dlg(`<h2>储存</h2><input type="text" id="sn" aria-label="文件名" value="${esc(name)}_marked">
    <label class="k"><input type="checkbox" id="s1" checked><span>扁平版<small>给别人看或打印，标注已经固定在图上</small></span></label>
    <label class="k"><input type="checkbox" id="s2" checked><span>可编辑版<small>文件名带 _edit，以后在这里打开可以接着改</small></span></label>
    ${blank?`<p class="note">有 ${blank} 段尺寸还没填数字，储存后会是空的。</p>`:''}
-   ${LAY.some(l=>lay.hide[l[0]])?`<p class="note">隐藏的图层（${LAY.filter(l=>lay.hide[l[0]]).map(l=>l[1]).join('、')}）不会印在图上；可编辑版里还留着。</p>`:''}
+   ${off.length?`<div class="sv"><b>现在画面上：${off.join('、')}</b><div class="r" style="margin:8px 0 6px;justify-content:flex-start"><button class="btn" data-as="now" aria-pressed="true">照现在的样子存</button><button class="btn" data-as="all" aria-pressed="false">还原再存</button></div><small id="svn"></small></div>`:''}
    <div class="r"><button class="btn" id="sx">取消</button><button class="btn pri" id="sg" disabled>准备中…</button></div>`);
   let out=null;const upd=()=>{if(!$('sg'))return;$('sg').disabled=!out||!($('s1').checked||$('s2').checked);$('sg').textContent=out?(PHONE?'储存 / 分享':'下载'):'准备中…'};
-  Promise.all([build(false),build(true)]).then(r=>{out=r;upd()},e=>{console.error(e);if($('sg'))$('sg').textContent='做不出来，请再试一次'});
+  let job=0;const make=all=>{const me=++job;out=null;upd();if($('svn'))$('svn').textContent=all?'存出来的都是 100%、全部显示；画面上不变。':'看到什么就存什么。可编辑版里原图纸和隐藏的标注都还在，打开后可以调回来。';
+    const as=all?{hide:{},lock:lay.lock,op:{}}:cp(lay);Promise.all([build(false,as),build(true,as)]).then(r=>{if(me===job){out=r;upd()}},e=>{console.error(e);if(me===job&&$('sg'))$('sg').textContent='做不出来，请再试一次'})};
+  $('dlg').querySelectorAll('[data-as]').forEach(b=>b.onclick=()=>{$('dlg').querySelectorAll('[data-as]').forEach(q=>q.setAttribute('aria-pressed',q===b));make(b.dataset.as==='all')});make(false);
   $('s1').onchange=$('s2').onchange=upd;$('sx').onclick=()=>$('dlg').hidden=true;
   $('sg').onclick=()=>{const base=($('sn').value.trim()||name).replace(/[\\/:*?"<>|]/g,'_'),F=[];
     if($('s1').checked)F.push(new File([out[0]],base+'.pdf',{type:'application/pdf'}));if($('s2').checked)F.push(new File([out[1]],base+'_edit.pdf',{type:'application/pdf'}));
