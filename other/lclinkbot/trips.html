@@ -36,12 +36,7 @@
   .trip b { font-variant-numeric: tabular-nums; }
   .trip span.meta { color: var(--hint); margin-left: auto; font-size: 13px; font-variant-numeric: tabular-nums; }
   .empty { padding: 24px 16px; color: var(--hint); }
-  .flow { animation: flow 1.4s linear infinite; } /* dashes run the way the car drove, faster where it drove faster */
-  .flow.f0 { animation-duration: 4s; } .flow.f1 { animation-duration: 2.6s; } .flow.f2 { animation-duration: 1.5s; }
-  .flow.f3 { animation-duration: 0.95s; } .flow.f4 { animation-duration: 0.7s; } .flow.f5 { animation-duration: 0.5s; }
-  .flow.f6 { animation-duration: 0.36s; } .flow.f7 { animation-duration: 0.26s; }
-  @keyframes flow { to { stroke-dashoffset: -30; } }
-  @media (prefers-reduced-motion: reduce) { .flow { animation: none; } }
+  .comet { filter: drop-shadow(0 0 4px #fff) drop-shadow(0 0 8px rgba(255, 255, 255, 0.9)); } /* the replay light's head */
   .datebar { display: flex; gap: 6px; margin-top: 8px; }
   .datebar button { flex: 1; padding: 8px 4px; border: 0; border-radius: 10px; background: var(--card);
                     color: var(--accent); font: inherit; font-size: 14px; }
@@ -371,7 +366,12 @@
       home.onclick = function () { go({ d: todayText }); };
       header.appendChild(home);
     }
-    if (BOT) document.getElementById("drefetch").onclick = function () { this.classList.add("spin"); askBot(dayText, true); };
+    if (BOT) document.getElementById("drefetch").onclick = function () { // asks first: the icon looks like reloading the page
+      var button = this, words = "請 Bot 向 LCLink 重新抓取 " + dayText.slice(5) + " 的行程？";
+      function go2(yes) { if (yes) { button.classList.add("spin"); askBot(dayText, true); } }
+      if (tg && tg.showConfirm) { try { tg.showConfirm(words, go2); return; } catch (e) {} }
+      go2(window.confirm(words));
+    };
     document.getElementById("dprev").onclick = function () { go({ d: shift(dayText, -1) }); };
     document.getElementById("dnext").onclick = function () { go({ d: shift(dayText, 1) }); };
     document.getElementById("dcal").onclick = function () { go({ view: "cal", m: dayText.slice(0, 7) }); };
@@ -759,22 +759,41 @@
       }); // running dashes stay on top of either line style
     }
 
-    // Direction: light dashes that keep running along the trip the way it was driven, faster where the car was
-    // faster. One line per run of the same speed band keeps the number of moving lines small.
+    // Direction: a glowing light with a fading tail replays each trip along its route, about 6 s a lap. It follows
+    // the recorded times, so it hurries where the car was fast and slows at junctions; a gap with no record counts
+    // as at most a minute. Off in 設定 → 方向動畫.
+    var LAP = 6000, REST = 900; // used only once the page runs, after every trip is drawn
     function arrows(t) {
-      var group = L.featureGroup(), run = [t.points[0]], k = bandOf(t.speeds[0]);
-      function flush() {
-        if (run.length > 1) L.polyline(run, { className: "flow" + (k >= 0 ? " f" + k : ""), color: "#fff", weight: 2, opacity: 0.8,
-                                              dashArray: "7 23", lineCap: "butt", interactive: false }).addTo(group);
-      }
+      var group = L.featureGroup(), tl = [0], TAIL = 12, STEP = 0.016; // arrows() runs before the lines above are reached
       for (var j = 1; j < t.points.length; j++) {
-        var b = bandOf(t.speeds[j - 1]);
-        if (b !== k) { flush(); run = [t.points[j - 1]]; k = b; }
-        run.push(t.points[j]);
+        var s = t.cum ? Math.min(60, Math.max(0, t.cum[j] - t.cum[j - 1])) : 10;
+        tl.push(tl[j - 1] + (s || 1));
       }
-      flush();
+      group.tl = tl; group.pts = t.points; group.parts = [];
+      for (var k = TAIL; k >= 0; k--) {
+        var m = L.circleMarker(t.points[0], k ? { radius: 4.6 - k * 0.25, stroke: false, fillColor: "#fff", fillOpacity: 0.8 - k * 0.06, interactive: false }
+                                              : { radius: 5.5, color: "#212529", weight: 1.2, opacity: 0.45, fillColor: "#fff", fillOpacity: 1, className: "comet", interactive: false });
+        m.lag = k * STEP; group.parts.push(m.addTo(group));
+      }
       return group;
     }
+    function along(g, f) { // position at a share 0..1 of the trip's replay time
+      var tl = g.tl, pts = g.pts, want = Math.max(0, Math.min(1, f)) * tl[tl.length - 1], lo = 0, hi = tl.length - 1;
+      while (hi - lo > 1) { var mid = (lo + hi) >> 1; if (tl[mid] <= want) lo = mid; else hi = mid; }
+      var span = tl[hi] - tl[lo], u = span > 0 ? (want - tl[lo]) / span : 0, a = pts[lo], b = pts[hi];
+      return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+    }
+    var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches, began = performance.now();
+    function replay(now) {
+      requestAnimationFrame(replay);
+      if (document.hidden || !PREFS.arrows) return;
+      var f = ((now - began) % (LAP + REST)) / LAP;
+      arrowLayers.forEach(function (g) {
+        if (!g._map) return; // only trips on the map
+        g.parts.forEach(function (m) { m.setLatLng(along(g, f - m.lag)); });
+      });
+    }
+    if (!still) requestAnimationFrame(replay);
 
     function pick(i) {
       picked = picked === i ? -1 : i; // tap again to see the whole day
