@@ -164,16 +164,16 @@
   var ORDER = ["unlock1", "start", "win", "ac", "close", "lock", "unlock2"];
   // Every combo is this list; a template only switches rows on or off (and sets the waits).
   var ITEMS = {
-    unlock1: { n: "開門", i: "🔓", a: "unlock" },
+    unlock1: { n: "Unlock", i: "🔓", a: "unlock" },
     start: { n: "啟動", i: "🔑", a: "engine_start" },
     win: { n: "開窗", i: "⬇️", a: "windows_open" },
     ac: { n: "開冷氣", i: "❄️", a: "ac_on" },
     close: { n: "關窗", i: "⬆️", a: "windows_close" },
-    lock: { n: "鎖門", i: "🔒", a: "lock" },
-    unlock2: { n: "開門", i: "🔓", a: "unlock" }  // sent twice, 1 s apart, to be sure it is unlocked
+    lock: { n: "Lock", i: "🔒", a: "lock" },
+    unlock2: { n: "Unlock", i: "🔓", a: "unlock" }  // sent twice, 1 s apart, to be sure it is unlocked
   };
   var WIN = { open: { n: "開窗", i: "⬇️", a: "windows_open" }, vent: { n: "透氣", i: "💨", a: "windows_vent" } };
-  var EXTRA = { unlock: "開門", lock: "鎖門", engine_start: "啟動", engine_stop: "熄火",
+  var EXTRA = { unlock: "Unlock", lock: "Lock", engine_start: "啟動", engine_stop: "熄火",
                 windows_open: "開窗", windows_vent: "透氣", windows_close: "關窗",
                 ac_on: "開冷氣", ac_off: "關冷氣" };
   var tg = window.Telegram && window.Telegram.WebApp;
@@ -198,7 +198,7 @@
     { id: "start_ac", n: "預冷", s: function () { return make(["start", "ac"], { start: ws }); } },
     { id: "start_vent_ac_lock", n: "透氣預冷", s: function () { return make(["start", "win", "ac", "lock"], { start: ws }, "vent"); } },
     { id: "start_open_ac_close", n: "散熱預冷", s: function () { return make(["start", "win", "ac", "close"], { start: ws, win: wv }); } },
-    { id: "start_unlocks", n: "開門啟動", s: function () { return make(["unlock1", "start", "unlock2"]); } }
+    { id: "start_unlocks", n: "Unlock 啟動", s: function () { return make(["unlock1", "start", "unlock2"]); } }
   ];
   var saved = [];   // [{n, s: state}]
   var current = null, state = null, pristine = "";
@@ -518,7 +518,7 @@
   function problems(steps) {
     var p = [], started = false, early = false;
     if (stale) p.push("組合頁和 Bot 的版本不同，請關掉再從「🧩 啟動組合」開啟。");
-    if (steps.length > MAX_STEPS) p.push("最多 " + MAX_STEPS + " 步（兩次開門算 2 步），請關掉幾行。");
+    if (steps.length > MAX_STEPS) p.push("最多 " + MAX_STEPS + " 步（兩次 Unlock 算 2 步），請關掉幾行。");
     steps.forEach(function (st) {
       if (st[0] === "engine_start") started = true;
       else if (st[0] === "engine_stop") started = false;
@@ -549,10 +549,30 @@
     if (!(tg && tg.sendData)) { alert("請從 Telegram 的「🧩 啟動組合」按鈕開啟這個頁面。"); return; }
     var done = false;
     function go() { if (!done) { done = true; tg.sendData(JSON.stringify(data)); } } // closes the page; the Bot runs it
+    var starts = steps.some(function (st) { return st[0] === "engine_start"; }), open = 0;
+    function kept() { if (--open <= 0) go(); }
+    if (starts) { open++; markStarted(kept); }
     if (cooling && cloud) {  // the ❄️ 冷氣 page opens with these next time
-      try { cloud.setItem("ac", JSON.stringify({ v: 1, t: ac.t, f: ac.f, c: ac.c }), go); setTimeout(go, 400); return; } catch (e) {}
+      open++; try { cloud.setItem("ac", JSON.stringify({ v: 1, t: ac.t, f: ac.f, c: ac.c }), kept); } catch (e) { kept(); }
     }
-    go();
+    if (open) setTimeout(go, 400); else go();
+  }
+  // The first start of the day opens on 預冷. After a start from this page the same day, Unlock 啟動 is chosen
+  // instead, unless something was tapped already. Starts by key or by someone else are not known here.
+  var touched = false, AGAIN = "start_unlocks";
+  document.addEventListener("pointerdown", function () { touched = true; }, true);
+  function markStarted(done) {
+    var day = new Date().toDateString();
+    try { if (cloud) { cloud.setItem("started", day, done); return; } localStorage.setItem("started", day); } catch (e) {}
+    setTimeout(done, 0);
+  }
+  function startedBefore(day) {
+    if (touched || starting || day !== new Date().toDateString()) return;
+    var at = -1, mine = -1;
+    BUILTIN.forEach(function (b, i) { if (b.id === AGAIN) at = i; });
+    saved.forEach(function (t, i) { if (t.n === BUILTIN[at].n) mine = i; });
+    if (mine >= 0) load("s", mine); else load("b", at);
+    render(); toast("今天已啟動過，預設改為「" + BUILTIN[at].n + "」", 2600);
   }
   // 長按啟動: held for HOLD ms it starts the engine with the default auto-stop time; letting go earlier
   // cancels. Telegram closes the page as it passes the request to the Bot; a page still open after 3 s
@@ -665,7 +685,7 @@
   function release(message) { starting = false; drawNow(); document.getElementById("toast").classList.remove("show"); nowMsg.textContent = message; }
   function startNow() {
     if (!(tg && tg.sendData)) { release("請從 Telegram 的「🧩 啟動組合」按鈕開啟這個頁面。"); return; }
-    starting = true; drawNow(); blast(); toast("✅ 已觸發啟動，結果關閉後查閱");
+    starting = true; markStarted(function () {}); drawNow(); blast(); toast("✅ 已觸發啟動，結果關閉後查閱");
     try { tg.HapticFeedback.impactOccurred("heavy"); } catch (e) {}
     setTimeout(function () {  // the page closes on sending: leave the toast long enough to read
       try { tg.sendData(JSON.stringify({ kind: "combo", v: VERSION, steps: [["engine_start", 0]] })); }
@@ -739,6 +759,7 @@
     try {
       var list = JSON.parse(raw || "[]");
       if (Array.isArray(list)) saved = list.filter(function (t) { return t && t.n && valid(t.s); });
+      saved.forEach(function (t) { if (t.n === "開門啟動") t.n = "Unlock 啟動"; });  // the preset's old name
     } catch (e) {}
     render();
   }
@@ -752,13 +773,16 @@
   if (!family) {
     try {
       if (cloud) {
-        cloud.getItem(KEY, function (err, val) { if (!err) accept(val); });
+        cloud.getItem(KEY, function (err, val) {
+          if (!err) accept(val);
+          cloud.getItem("started", function (e2, day) { if (!e2) startedBefore(day); });
+        });
         cloud.getItem("ac", function (err, val) {
           if (err || !val) return;
           try { var v = JSON.parse(val); ac.t = clampInt(v.t, 16, 31, ac.t); ac.f = clampInt(v.f, 1, 8, ac.f); ac.c = v.c == null ? null : v.c; render(); } catch (e) {}
         });
       }
-      else accept(localStorage.getItem(KEY));
+      else { accept(localStorage.getItem(KEY)); startedBefore(localStorage.getItem("started")); }
     } catch (e) { /* no storage: built-in templates only */ }
   }
 })();
