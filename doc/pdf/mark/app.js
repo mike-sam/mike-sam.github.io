@@ -424,6 +424,7 @@ st.addEventListener('pointerdown',e=>{
   if(e.target.closest('#nav')||!vp)return;e.preventDefault();
   ctxOff();lastKind=e.pointerType;lastTap=[e.clientX,e.clientY];
   if(penDown!==null&&e.pointerType==='touch')return; // the palm, while the pen is writing
+  if(e.pointerType==='touch'&&e.isPrimary&&ptr.size){ptr.clear();pinch=null;if(g){if(g.undo)g.undo();g=null;liveEnd();draw()}place()} // the first finger of a new touch: any other still listed was never reported as lifted
   if(/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName))document.activeElement.blur();
   if(e.pointerType==='pen'){if(!SET.pen){SET.pen=1;if(SET.finger===undefined){SET.finger=true;tip('侦测到触控笔：笔用来画，手指用来点选和移动画面。想用手指画，点右上的食指按钮',7000)}keep();fingerBtn();setTimeout(()=>{if(!g)panel()},300)}penDown=e.pointerId;if(g&&g.undo&&g.hid){g.undo();draw()}g=null;later=null;if(pinch){pinch=null;place()}for(const k of ptr.keys())ptr.delete(k);pinch=null} // the palm was there first
   try{st.setPointerCapture(e.pointerId)}catch(_){}ptr.set(e.pointerId,[e.clientX,e.clientY]);
@@ -471,8 +472,11 @@ function pinchTo(){
   if(!pinch||ptr.size<2)return;
   if(pinch.off)return;
   if(!pinch.go){ // fingers never land quite still: nothing moves until they mean it (more so just after an undo, when another tap is likely), then it starts from here without a jump
-    const [a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1])||1,m=[(a[0]+b[0])/2,(a[1]+b[1])/2];if(Math.abs(d-pinch.d)<(pinch.cool?30:8)&&Math.hypot(m[0]-pinch.m[0],m[1]-pinch.m[1])<(pinch.cool?36:8))return;pinch={d,m,v:{...V},go:true};return}
-  const [a,b]=[...ptr.values()],r=st.getBoundingClientRect(),m=[(a[0]+b[0])/2,(a[1]+b[1])/2],s=Math.max(.15,Math.min(12,pinch.v.s*Math.hypot(a[0]-b[0],a[1]-b[1])/pinch.d)),k=s/pinch.v.s;
+    const [a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1])||1,m=[(a[0]+b[0])/2,(a[1]+b[1])/2];if(Math.abs(d-pinch.d)<(pinch.cool?30:8)&&Math.hypot(m[0]-pinch.m[0],m[1]-pinch.m[1])<(pinch.cool?36:8))return;pinch={d,m,v:{...V},go:true,flat:Math.abs(d-pinch.d)<Math.hypot(m[0]-pinch.m[0],m[1]-pinch.m[1])*1.3};return}
+  const [a,b]=[...ptr.values()],r=st.getBoundingClientRect(),m=[(a[0]+b[0])/2,(a[1]+b[1])/2],d=Math.hypot(a[0]-b[0],a[1]-b[1])||1;
+  // sliding with two fingers: the gap between them always trembles a little, and that mustn't zoom; a clear spread or squeeze does, from where it is now
+  if(pinch.flat&&Math.abs(d-pinch.d)>Math.max(22,pinch.d*.16))pinch={d,m,v:{...V},go:true};
+  const s=pinch.flat?pinch.v.s:Math.max(.15,Math.min(12,pinch.v.s*d/pinch.d)),k=s/pinch.v.s;
   V={s,x:m[0]-r.left-(pinch.m[0]-r.left-pinch.v.x)*k,y:m[1]-r.top-(pinch.m[1]-r.top-pinch.v.y)*k};clampV();place();
 }
 function moveTo(e){
@@ -503,7 +507,9 @@ function lasso(poly){
     const A=prims(o,1).flatMap(q=>q.k==='l'?seg(q.close?[...q.pts,q.pts[0]]:q.pts):q.k==='f'?q.rings.flat():q.k==='i'?grid(q.x,q.y,q.w,q.h):q.k==='z'?grid(q.o.x-q.o.r*.7,q.o.y-q.o.r*.7,q.o.r*1.4,q.o.r*1.4):grid(q.x,q.y-q.z,tw(q.s,q.z),q.z));if(A.length&&half(A))S.push(o)}
   lastInk=null;draw();caught(S);if(!S.length)tip('圈里没有标注',1500)}
 function up(e){
-  if(e.pointerId===penDown){penDown=null;penUp=performance.now()}if(!ptr.has(e.pointerId))return;flush();ptr.delete(e.pointerId);if(pinch){if(!ptr.size){pinch=null;place();if(view&&V.s<fitS*1.08)glide(fit)}return}
+  if(e.pointerId===penDown){penDown=null;penUp=performance.now()}if(!ptr.has(e.pointerId))return;flush();ptr.delete(e.pointerId);
+  if(pinch&&pinch.go&&!pinch.off&&ptr.size===1&&!view){const c=[...ptr.values()][0],q=st.getBoundingClientRect();pinch=null;place();g={p:[0,0],c:[...c],mv:true,far:true,pen:[],r:[q.left,q.top,q.width],pan:{...V}};return} // one finger up: the other carries on moving the page
+  if(pinch){if(!ptr.size){pinch=null;place();if(view&&V.s<fitS*1.08)glide(fit)}return}
   perfEnd();const G=g;g=null;$('loupe').hidden=true;if(!G)return;liveEnd();if(e.type==='pointercancel'&&!(G.live&&G.mv)){if(G.undo)G.undo();draw();return}
   if(G.hid)draw();
   if(G.pk){if(!G.mv){unpick();const U=under(G.p);if(U.length>1)choose(U,G.c);else if(U.length)select(U[0])}return}
@@ -541,6 +547,7 @@ st.addEventListener('wheel',e=>{e.preventDefault();if(!vp)return;const r=st.getB
 let coolEnd=0; // until then two fingers are expected to tap again, not to zoom
 {let q=null,penT=-1e9;const on=new Map();
   st.addEventListener('pointerdown',e=>{if(e.target.closest('#nav'))return;const t=performance.now();if(e.pointerType==='pen'){penT=t;q=null;return}if(e.pointerType!=='touch'||view||SET.taps===false)return;
+    if(e.isPrimary)on.clear(); // one that was never reported as lifted
     if(!on.size)q={t,n:0,ok:t-penT>500,cool:t<coolEnd,V:{...V},fit:fitted};on.set(e.pointerId,[e.clientX,e.clientY]);if(!q)return;q.n++;if(t-q.t>Math.max(260,(SET.tapMs||500)*.55)||q.n>3||e.width>110||e.height>110||penDown!==null)q.ok=false;
     for(const p of on.values())if(Math.hypot(p[0]-e.clientX,p[1]-e.clientY)>560)q.ok=false});
   st.addEventListener('pointermove',e=>{if(e.pointerType==='pen'&&e.buttons)penT=performance.now();const p=on.get(e.pointerId);if(p&&q&&Math.hypot(p[0]-e.clientX,p[1]-e.clientY)>(q.cool?30:22))q.ok=false});
@@ -946,8 +953,8 @@ function panel(){
       +R(B('nx','下一格 →'),B('abc',SET.abc?'123':'Abc'),B('split','加断点'),o.vals.length>1?SW('tot','总长线',o.tot):'',pageN>1?B('send','到别页'):'',B('del','删除',undefined,'del'),B('more','更多',!!SET.more),'<span class="l" id="sum"></span>')
       +`<div class="sty"${SET.more?'':' hidden'}>`+R(B('side','数字换边'),B('tick','工字',o.st==='tick'),B('arrow','箭头',o.st==='arrow'),sizer(o),B('dup','复制'),tools2())+R(pal('pen',o.col))+'</div>';
   }else if(o.t==='fill')h=R(pal('hi',o.col))+R(B('all','这一色全部换（所有页）'),edit())+'<div class="l">拖圆点改形状</div>';
-  else if(o.t==='text')h=`<div class="tt"><div class="r"><textarea id="tx" rows="2" placeholder="打字…" ${noG} style="${asOn(o.col,o.bg)}">${esc(o.s)}</textarea></div>`+recents(o)+R('<span class="l">字</span>',pal('pen',o.col))+R('<span class="l">底</span>',pal('hi',o.bg,1))+R(sizer(o),edit())+'</div>';
-  else if(o.t==='leg')h=`<div class="tt"><div class="r" style="flex-wrap:nowrap"><textarea id="lx" rows="3" aria-label="部件" placeholder="部件" ${noG} style="${asOn(o.col,'')}">${esc(o.left)}</textarea><textarea id="tx" rows="3" aria-label="板材" placeholder="板材编号" ${noG} style="${asOn(o.col,o.bg)}">${esc(o.s)}</textarea></div>`+recents(o)+R('<span class="l">底色</span>',pal('hi',o.bg))+R(sizer(o),edit())+'</div>';
+  else if(o.t==='text')h=`<div class="tt"><div class="r"><textarea id="tx" rows="2" placeholder="打字…" ${noG} style="${asOn(o.col,o.bg,o.size)}">${esc(o.s)}</textarea></div>`+recents(o)+R('<span class="l">字</span>',pal('pen',o.col))+R('<span class="l">底</span>',pal('hi',o.bg,1))+R(sizer(o),edit())+'</div>';
+  else if(o.t==='leg')h=`<div class="tt"><div class="r" style="flex-wrap:nowrap"><textarea id="lx" rows="3" aria-label="部件" placeholder="部件" ${noG} style="${asOn(o.col,'',o.size,20)}">${esc(o.left)}</textarea><textarea id="tx" rows="3" aria-label="板材" placeholder="板材编号" ${noG} style="${asOn(o.col,o.bg,o.size,20)}">${esc(o.s)}</textarea></div>`+recents(o)+R('<span class="l">底色</span>',pal('hi',o.bg))+R(sizer(o),edit())+'</div>';
   else if(o.t==='zoom')h=R(...[2,3,4,6].map(k=>B('k-'+k,k+'×',o.k===k)),B('w-','细'),B('w+','粗'),edit())+R(pal('pen',o.col))+'<div class="l">拖圆圈换位置；拖箭头尖换指的地方；拖蓝方块改大小</div>';
   else if(o.t==='line')h=R(B('s-plain','直线',o.st==='plain'),B('s-a1','箭头',o.st==='a1'),B('s-a2','双箭头',o.st==='a2'),B('flip','反方向'),o.raw?B('raw','还原手绘'):'',B('m-dim','加尺寸 '+(more2==='dim'?'▴':'▾')))+R(pal('pen',o.col))+R(B('w-','细'),B('w+','粗'),`<span class="l">${r2(o.w||.9)}</span>`,o.st==='plain'?'':heads('h',hdOf(o)))+R(edit());
   else if(o.t==='img')h=R(B('crop','裁剪 / 去背'),B('m-op','◐ '+opVal()+'%',more2==='op'),B('rot','转 90°'),bent(o)?B('even','回到原比例'):'',B('wide','放到最大'),edit())+'<div class="l">蓝方块等比例改大小，四边的白点只拉宽或拉高</div>';
@@ -961,7 +968,8 @@ function panel(){
   palScroll();pop();sizeSoon(); // the box being typed in may just have gone, without a focusout
 }
 // the box typed in shows the words as they will be on the paper: their colour on their background
-const asOn=(c,bg)=>{const l=x=>{const v=[1,3,5].map(i=>parseInt(x.substr(i,2),16));return (v[0]*.3+v[1]*.59+v[2]*.11)/255},b=bg||(l(c)>.8?'#77716a':'#ffffff');return `color:${c};background:${b};caret-color:${l(b)>.5?'#000':'#fff'}`},noG='spellcheck="false" data-gramm="false" data-gramm_editor="false" data-enable-grammarly="false"';
+const asOn=(c,bg,z,most=44)=>{const f=Math.round(Math.max(16,Math.min(most,z*V.s))); // as large as on the drawing (16 at least, or an iPhone zooms in)
+  const l=x=>{const v=[1,3,5].map(i=>parseInt(x.substr(i,2),16));return (v[0]*.3+v[1]*.59+v[2]*.11)/255},b=bg||(l(c)>.8?'#77716a':'#ffffff');return `color:${c};background:${b};caret-color:${l(b)>.5?'#000':'#fff'};font-size:${f}px;line-height:1.25;min-height:${Math.round(f*1.25+18)}px`},noG='spellcheck="false" data-gramm="false" data-gramm_editor="false" data-enable-grammarly="false"';
 // words used before, offered while the box is still empty (tapping one fills it); kept on this device only
 const recents=o=>SET.recent.length&&!o.s.trim()?`<div class="rc"><small>最近用过</small><div>${SET.recent.map((s,i)=>`<button class="b" data-a="rec" data-i="${i}">${esc(s.replace(/\n/g,' '))}</button>`).join('')}</div><button class="b" data-a="recx" aria-label="清掉最近用过的字" title="清掉">✕</button></div>`:'';
 // total so far, and an estimate for the empty ones from the proportions on the drawing (grey, never saved)
