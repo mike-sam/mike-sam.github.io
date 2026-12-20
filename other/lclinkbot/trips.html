@@ -30,6 +30,7 @@
   .trip { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; margin-top: 6px;
           border: 2px solid transparent; border-radius: 12px; background: var(--card); color: var(--text);
           font: inherit; text-align: left; }
+  .hole { margin: 6px 4px 0 14px; padding-left: 10px; border-left: 3px dashed var(--hint); color: var(--hint); font-size: 13px; }
   .trip[aria-pressed=true] { border-color: var(--accent); }
   .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
   .trip b { font-variant-numeric: tabular-nums; }
@@ -445,6 +446,20 @@
       line.on("click", function (e) { tapRoute(i, e.latlng); });
       lines.push(line);
     });
+    // Road nobody recorded between two trips: a grey dashed straight line (the real way is unknown).
+    var holes = L.featureGroup().addTo(all), between = trips.map(function (t, i) {
+      var next = trips[i + 1];
+      if (!next) return null;
+      var pair = [t.points[t.points.length - 1], next.points[0]], km = map.distance(pair[0], pair[1]) / 1000;
+      if (km < 2) return null;
+      var minute = function (c) { return parseInt(c.slice(0, 2), 10) * 60 + parseInt(c.slice(3), 10); };
+      var mins = minute(next.clock) - minute(t.clock) - (t.cum ? t.cum[t.cum.length - 1] / 60 : t.minutes);
+      var took = mins > 0 ? (mins >= 60 ? Math.floor(mins / 60) + "h " : "") + Math.round(mins % 60) + "m" : "";
+      var text = took && km / mins * 60 >= 20 ? "📡 " + took + " 沒有訊號，直線相隔約 " + Math.round(km) + " km"
+                                              : "⏸️ " + (took ? "相隔 " + took + "，" : "") + "中間約 " + Math.round(km) + " km 沒有紀錄";
+      L.polyline(pair, { color: "#495057", weight: 4, opacity: 0.8, dashArray: "3 10" }).bindPopup(text + "<br>虛線是直線，不是實際路線").addTo(holes);
+      return text;
+    });
     map.on("popupopen", function (e) { // open Google Maps outside the mini app
       var a = e.popup.getElement().querySelector("a.gmaps");
       if (a) a.onclick = function (ev) { ev.preventDefault(); if (tg && tg.openLink) tg.openLink(a.href); else window.open(a.href, "_blank"); };
@@ -546,6 +561,7 @@
                     (t.top != null ? "｜最高約 " + Math.round(t.top) : "") + "</span>";
       b.addEventListener("click", function () { pick(i); });
       list.appendChild(b); buttons.push(b);
+      if (between[i]) { var note = document.createElement("div"); note.className = "hole"; note.textContent = between[i]; list.appendChild(note); }
     });
     // Show at most 3 trips under the pinned bar; the rest scroll. The map
     // gets the room that is left. Re-measured when the settings panel opens.
@@ -585,6 +601,7 @@
       ends.forEach(function (group, j) {
         if (picked < 0 || picked === j) all.addLayer(group); else all.removeLayer(group);
       });
+      if (picked < 0) all.addLayer(holes); else all.removeLayer(holes);
       arrowLayers.forEach(function (group, j) {
         if (PREFS.arrows && (picked < 0 || picked === j)) all.addLayer(group); else all.removeLayer(group);
       });
