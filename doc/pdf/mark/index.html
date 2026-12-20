@@ -123,7 +123,7 @@ body.view #top,body.view #dock,body.view #mini,body.view #pop,body.view #nav,bod
 @container (max-width:248px){body:not(.split) #rl{display:none}}@container (max-width:216px){body:not(.split) #rs{display:none}}
 #ctx{position:absolute;z-index:6;background:var(--pan);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.5);overflow:hidden;min-width:170px}#ctx button{display:block;width:100%;border:0;border-bottom:1px solid var(--line);background:none;padding:12px 16px;text-align:left;font-size:15px}#ctx button:last-child{border-bottom:0}#ctx button:active{background:var(--bg)}#ctx button:disabled{opacity:.4}
 #dock{transition:translate .2s ease-out}
-body.kb #bar,body.kb #pan:has(textarea)>.r:not(:has(textarea)),body.kb #pan .sty,body.kb #foldb{display:none} /* phone keyboard open: only what is being typed */
+body.kb #bar,body.kb #nav,body.kb #pan .tt>.r:has([data-a=dup]),body.kb #pan .sty,body.kb #foldb{display:none}body.kb #grip{height:16px}body.kb #pan .tt textarea{height:52px} /* phone keyboard open: only what is being typed */
 #crop{position:fixed;inset:0;z-index:10;background:#161412;color:#f0ece6;display:flex;flex-direction:column;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#crop button{border:1px solid #4a443d;background:#2a2622;color:inherit;border-radius:10px;height:40px;padding:0 12px;font-size:14px;white-space:nowrap}#crop button:disabled{opacity:.35}#crop button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}#crop button[aria-pressed=true]{background:#f0ece6;color:#161412}
 .ct{display:flex;gap:6px;align-items:center;padding:max(8px,env(safe-area-inset-top)) 8px 8px}.ct b{flex:1;font-size:15px;text-align:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.cv{flex:1;min-height:0;position:relative}.cv canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
 .cb{padding:8px 8px max(10px,env(safe-area-inset-bottom));border-top:1px solid #3a352f}.cb p{margin:0 0 8px;font-size:13px;color:#b9b1a6;text-align:center;min-height:20px}.co{display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap}.co:not(:empty){margin-bottom:10px}.co label{display:flex;gap:8px;align-items:center;font-size:13px}.co input{width:130px;accent-color:var(--acc)}.cm{display:flex;gap:6px;justify-content:safe center;overflow-x:auto;scrollbar-width:none}.cm button{flex:none}
@@ -202,6 +202,6 @@ body.split-v #stage{left:0;right:0;top:var(--tb);bottom:calc(var(--hh) + var(--b
 
 <script src="detect.js?v=4"></script>
 <script src="crop.js?v=2"></script>
-<script src="app.js?v=56"></script>
+<script src="app.js?v=57"></script>
 </body>
 </html>

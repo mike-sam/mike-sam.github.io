@@ -303,7 +303,7 @@ const dop=t=>(SET.ops||{})[t]??1; // the opacity a tool draws with
 function add(o,copy){if(!copy&&o.op===undefined&&dop(o.t)<1)o.op=dop(o.t);o.id=nid();list().push(o);return o}
 function remove(o){objs[cur]=list().filter(x=>x!==o);if(sel===o.id)sel=null}
 let full=false,qcol=false,qdim=false,qwid=false,autoFold=false; // beside a mark: all its options or only the short strip; its colour row; palette opened just for this mark
-function select(o,seg){if(!o||o.id!==sel)full=qcol=qdim=qwid=false;if(!o)dimNext=[];if(!o&&autoFold){autoFold=false;setTimeout(()=>{if(!selO())fold(true)})}if(!o||o.t!=='grp')grp=null;sel=o?o.id:null;segI=Math.max(0,seg||0);drawSel();panel()}
+function select(o,seg){if(!o||o.id!==sel)full=qcol=qdim=qwid=false;if(!o)dimNext=[];if(!o&&autoFold){autoFold=false;setTimeout(()=>{if(!selO())fold(true)})}if(!o||o.t!=='grp')grp=null;const fresh=o&&o.id!==sel;sel=o?o.id:null;segI=Math.max(0,seg||0);drawSel();panel();if(fresh&&PHONE&&!floats())setTimeout(()=>reveal(true),90)}
 let tipT;function tip(s,ms=2800,act){ // the ones that stay long can be closed: a tap anywhere on them
   const t=$('tip'),long=ms>=4000;t.textContent=s;t.hidden=!s;t.classList.toggle('long',long);if(act){const b=document.createElement('button');b.className='act';b.textContent=act[0];b.onclick=e=>{e.stopPropagation();clearTimeout(tipT);t.hidden=true;act[1]()};t.append(b)}if(long){const b=document.createElement('button');b.textContent='✕';b.setAttribute('aria-label','关掉提示');t.append(b)}
   {const d=$('dock').getBoundingClientRect(),a=$('app').getBoundingClientRect();t.style.top=s&&!view&&$('dock').classList.contains('up')&&!$('dock').hidden&&d.top-a.top<108+t.offsetHeight&&d.bottom-a.top>108?d.bottom-a.top+8+'px':''}
@@ -476,12 +476,12 @@ function pinchTo(){
   const [a,b]=[...ptr.values()],r=st.getBoundingClientRect(),m=[(a[0]+b[0])/2,(a[1]+b[1])/2],d=Math.hypot(a[0]-b[0],a[1]-b[1])||1;
   // sliding with two fingers: the gap between them always trembles a little, and that mustn't zoom; a clear spread or squeeze does, from where it is now
   if(pinch.flat&&Math.abs(d-pinch.d)>Math.max(22,pinch.d*.16))pinch={d,m,v:{...V},go:true};
-  const s=pinch.flat?pinch.v.s:Math.max(.15,Math.min(12,pinch.v.s*d/pinch.d)),k=s/pinch.v.s;
+  beforeKb=null;const s=pinch.flat?pinch.v.s:Math.max(.15,Math.min(12,pinch.v.s*d/pinch.d)),k=s/pinch.v.s;
   V={s,x:m[0]-r.left-(pinch.m[0]-r.left-pinch.v.x)*k,y:m[1]-r.top-(pinch.m[1]-r.top-pinch.v.y)*k};clampV();place();
 }
 function moveTo(e){
   if(!g)return;
-  if(g.pan){V.x=g.pan.x+e.clientX-g.c[0];V.y=g.pan.y+(g.vw&&g.fit?0:e.clientY-g.c[1]);clampV();if(g.vw&&g.fit)fitted=true;place();return} // a swipe between whole pages isn't a zoom
+  if(g.pan){beforeKb=null;V.x=g.pan.x+e.clientX-g.c[0];V.y=g.pan.y+(g.vw&&g.fit?0:e.clientY-g.c[1]);clampV();if(g.vw&&g.fit)fitted=true;place();return} // a swipe between whole pages isn't a zoom
   const p=[(e.clientX-g.r[0]-V.x)/V.s,(e.clientY-g.r[1]-V.y)/V.s];$('pop').hidden=$('ask').hidden=true;
   if(g.h){g.h([p[0]+g.off[0],p[1]+g.off[1]],g.s);liveFrame();if(!g.blue){const H=handles(g.o),q=[p[0]+g.off[0],p[1]+g.off[1]],d=h=>Math.hypot(h[0]-q[0],h[1]-q[1]);let h=H[g.hi];if(g.o.t==='shape'&&g.o.kind!=='poly'||g.o.t==='img')for(const x of H)if(!x[4]&&d(x)<d(h)-.5)h=x;loupe(h,e)}return} // turned inside out, the dot under the finger is another one
   if(g.las){if(g.las==='box')g.pen=rect(g.p[0],g.p[1],p[0]-g.p[0],p[1]-g.p[1]);liveFrame();return}
@@ -565,7 +565,7 @@ function ctxOpen(cx,cy){
   e.style.left=Math.max(8,Math.min(a.width-e.offsetWidth-8,cx-a.left-e.offsetWidth/2))+'px';const up=cy-a.top-e.offsetHeight-26;e.style.top=(up>60?up:Math.min(a.height-e.offsetHeight-8,cy-a.top+26))+'px';try{navigator.vibrate&&navigator.vibrate(12)}catch(_){}}
 $('ctx').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.x,p=ctxAt;ctxOff();
   if(k==='paste'){const n=cp(clip),q=bbox(n);shift(n,p[0]-(q.x0+q.x1)/2,p[1]-(q.y0+q.y1)/2);tool='sel';addCopy(n)}
-  else if(k==='text'){tidy();tool='text';const o=add({t:'text',x:p[0],y:p[1]-6,s:'',size:SET.size,col:pen('text'),bg:''});select(o);openFull();draw();const i=$('tx');if(i){i.focus({preventScroll:true});setTimeout(reveal,400)}}
+  else if(k==='text'){tidy();tool='text';const o=add({t:'text',x:p[0],y:p[1]-6,s:'',size:SET.size,col:pen('text'),bg:''});select(o);openFull();draw();const i=$('tx');if(i){i.focus({preventScroll:true});setTimeout(()=>reveal(),400)}}
   else{picAt=p;$(k).click()}};
 function pressing(G,e){ // started with every single touch; moving or a second finger ends it
   if(view||LP||PK||pend||e.pointerType==='mouse'||(e.pointerType==='pen'&&tool!=='sel'))return;const x=e.clientX,y=e.clientY;
@@ -796,7 +796,7 @@ function tapped(p){
   if(h){const U=under(p).filter(o=>o.t!=='fill'&&o.t!=='img');if(U.length>1&&tool!=='sel')return choose(U);select(h.o,h.seg);if(h.seg!==undefined)foc(segI);return}
   if(tool==='text'||tool==='leg'){
     tidy();const o=add(tool==='text'?{t:'text',x:p[0],y:p[1]-6,s:'',size:SET.size,col:pen(),bg:''}:{t:'leg',x:p[0],y:p[1]-8,left:SET.legL||'E/P\nS/H\nABS',s:'',size:SET.size,col:pen(),bg:SET.hi});
-    select(o);openFull();draw();const i=$('tx');if(i){i.focus({preventScroll:true});setTimeout(reveal,400)}return;
+    select(o);openFull();draw();const i=$('tx');if(i){i.focus({preventScroll:true});setTimeout(()=>reveal(),400)}return;
   }
   if(sel)return select(null);
   if(tool==='zoom'){ // put the circle near the point, where the page is emptiest
@@ -1043,12 +1043,19 @@ P.addEventListener('click',e=>{
   }
   keep();panel();drawSel();
 });
-function foc(j){openFull();const f=P.querySelector(`.seg input[data-i="${j}"]`);if(f){f.focus({preventScroll:true});f.select();f.scrollIntoView({inline:'center',block:'nearest'});reveal();setTimeout(reveal,400)}}
+function foc(j){openFull();const f=P.querySelector(`.seg input[data-i="${j}"]`);if(f){f.focus({preventScroll:true});f.select();f.scrollIntoView({inline:'center',block:'nearest'});reveal();setTimeout(()=>reveal(),400)}}
 // keep the part being filled in on screen (the panel or the keyboard may have covered it)
-function reveal(){const o=selO();if(!o||!vp)return;let q;if(o.t==='dim'){const g=dimGeo(o);q=g.at(((g.T[segI]||0)+(g.T[segI+1]??1))/2)}else{const b=bbox(o);q=[(b.x0+b.x1)/2,(b.y0+b.y1)/2]}
-  const r=st.getBoundingClientRect(),x=q[0]*V.s+V.x,y=q[1]*V.s+V.y,m=40;let dx=0,dy=0,top=m+(lift&&window.visualViewport?visualViewport.offsetTop:0),bot=Math.min(r.height,innerHeight-lift-r.top)-m;
-  if(lift&&!floats()&&!$('dock').hidden)bot=innerHeight-lift-$('dock').offsetHeight-r.top-m;if(bot<top+20)bot=top+20;
-  if(floats()&&!$('dock').hidden){const k=$('dock').getBoundingClientRect();if(x+r.left>k.left-20&&x+r.left<k.right+20){if($('dock').classList.contains('up'))top=k.bottom-r.top+m;else bot=k.top-r.top-m}if(bot<top)bot=top}if(x<m)dx=m-x;if(x>r.width-m)dx=r.width-m-x;if(y<top)dy=top-y;else if(y>bot)dy=bot-y;if(dx||dy){if(PHONE&&typing()&&!beforeKb)beforeKb={V:{...V},f:fitted,p:cur};glide(()=>{V.x+=dx;V.y+=dy;fitted=false;place()})}}
+/* Brings the chosen mark into what can really be seen: above the palette and the keyboard, below the buttons. A mark that fits is shown
+   whole, of a larger one the middle. loose = only when it is (nearly) out of sight, for a mark just picked. */
+function reveal(loose){
+  const o=selO();if(!o||!vp||g||pinch||view)return;let b;if(o.t==='dim'){const q=dimGeo(o),c=q.at(((q.T[segI]||0)+(q.T[segI+1]??1))/2);b={x0:c[0]-12/V.s,x1:c[0]+12/V.s,y0:c[1]-12/V.s,y1:c[1]+12/V.s}}else b=bbox(o);
+  const r=st.getBoundingClientRect(),v=window.visualViewport,vt=lift&&v?v.offsetTop:0,vb=lift&&v?vt+v.height:innerHeight,up=document.body.classList.contains('kb')?0:$('nav').getBoundingClientRect().bottom-r.top,d=$('dock').getBoundingClientRect(),dk=!$('dock').hidden;
+  let T=Math.max(up,vt-r.top)+12,B=Math.min(r.height,vb-r.top)-12,L=12,R=r.width-12;if(dk&&!floats())B=Math.min(B,d.top-r.top-12);
+  const X0=b.x0*V.s+V.x,X1=b.x1*V.s+V.x,Y0=b.y0*V.s+V.y,Y1=b.y1*V.s+V.y,cx=(X0+X1)/2;
+  if(dk&&floats()&&cx+r.left>d.left-20&&cx+r.left<d.right+20){if($('dock').classList.contains('up'))T=Math.max(T,d.bottom-r.top+12);else B=Math.min(B,d.top-r.top-12)}if(B<T+30)B=T+30;
+  if(loose){const w=Math.min(X1,R)-Math.max(X0,L),h=Math.min(Y1,B)-Math.max(Y0,T);if(w>Math.min(24,(X1-X0)*.6)&&h>Math.min(24,(Y1-Y0)*.6))return}
+  const go=(a,z,lo,hi)=>z-a<=hi-lo?(a<lo?lo-a:z>hi?hi-z:0):((a+z)/2<lo||(a+z)/2>hi?(lo+hi)/2-(a+z)/2:0),dx=go(X0,X1,L,R),dy=go(Y0,Y1,T,B);
+  if(Math.abs(dx)>1||Math.abs(dy)>1){if(PHONE&&typing()&&!beforeKb)beforeKb={V:{...V},f:fitted,p:cur};glide(()=>{V.x+=dx;V.y+=dy;fitted=false;place()})}}
 function recolor(from){ // pick a colour, then every fill and label of this one changes
   P.innerHTML=R('<span class="l">把所有页的</span>',`<span class="c" style="background:${from}"></span>`,'<span class="l">换成：</span>')+R(pal('hi','').replace(/data-c="hi"/g,'data-to="1"').replace('data-any="hi"','data-anyto="1"'),B('x','取消'));
   const go=c=>{let n=0;for(const L of objs)for(const o of L||[]){if(o.t==='fill'&&o.col===from){o.col=c;n++}if(o.bg===from){o.bg=c;n++}}commit();panel();tip('换了 '+n+' 处')};
@@ -1381,10 +1388,15 @@ addEventListener('keydown',e=>{
 // typing: iPadOS can keep reporting the short height after the keyboard is gone.
 const typing=()=>{const a=document.activeElement;return !!a&&(a.tagName==='TEXTAREA'||(a.tagName==='INPUT'&&a.type==='text'))};
 let lift=0,beforeKb=null;
+/* A phone browser slides the whole page up when the keyboard opens, so the top of the app leaves the screen. The app is moved down by the same
+   amount: then its top is the top of what can be seen, and the palette sits right above the keyboard. Some browsers make the page shorter instead. */
+let tallest=[0,0],slid=0;
 function size(){
-  const v=window.visualViewport,kb=v&&typing()&&v.scale<1.01&&innerHeight-v.height>100,n=kb?Math.max(0,Math.round(innerHeight-v.height-v.offsetTop)):0;
-  if(n!==lift){lift=n;document.body.classList.toggle('kb',!!lift&&!floats());$('dock').style.translate=lift&&!floats()?`0 ${-lift}px`:'';dock()}
-  if(!kb&&!typing()){if(scrollY||(v&&v.offsetTop))scrollTo(0,0);if(beforeKb&&!g){const b=beforeKb;beforeKb=null;if(vp&&b.p===cur)glide(()=>{V=b.V;fitted=b.f;place()})}}
+  const v=window.visualViewport,t=typing();if(tallest[0]!==innerWidth)tallest=[innerWidth,0];if(!t)tallest[1]=innerHeight;else tallest[1]=Math.max(tallest[1],innerHeight);
+  const kb=v&&t&&v.scale<1.01&&innerHeight-v.height>100,n=kb?Math.round(innerHeight-v.height):0,off=kb?Math.round(v.offsetTop):0,short=t&&PHONE&&tallest[1]-innerHeight>150,was=document.body.classList.contains('kb'),now=(!!n||short)&&!floats();
+  if(off!==slid){slid=off;$('app').style.transform=off?`translateY(${off}px)`:''}
+  if(n!==lift||now!==was){lift=n;document.body.classList.toggle('kb',now);$('dock').style.translate=lift&&!floats()?`0 ${-lift}px`:'';dock();if(n||now){clearTimeout(size.t);size.t=setTimeout(()=>reveal(),80);clearTimeout(size.t2);size.t2=setTimeout(()=>reveal(),330)}}
+  if(!kb&&!t){if(scrollY||(v&&v.offsetTop))scrollTo(0,0);if(beforeKb&&!g&&!pinch){const b=beforeKb;beforeKb=null;if(vp&&b.p===cur){glide(()=>{V=b.V;fitted=b.f;place()});setTimeout(()=>reveal(true),260)}}}
 }
 const sizeSoon=()=>{size();setTimeout(size,120);setTimeout(size,500)};
 if(window.visualViewport){visualViewport.addEventListener('resize',size);visualViewport.addEventListener('scroll',size)}
