@@ -25,7 +25,20 @@ const pen=t=>SET.pens[t||tool]||{dim:PEN[2],zoom:PEN[1]}[t||tool]||PEN[0]; // ev
 const LAY=[['img','图片'],['fill','涂色'],['dim','尺寸'],['door','开门线'],['note','文字和板材'],['ink','手写和线'],['zoom','放大图']],layOf=t=>t==='text'||t==='leg'?'note':t==='line'||t==='shape'?'ink':t;
 let lay={hide:{},lock:{},op:{}};const vis=o=>!lay.hide[layOf(o.t)],live=()=>list().filter(o=>vis(o)&&!o.lock&&!lay.lock[layOf(o.t)]);
 const alpha=o=>(o.op??1)*(lay.op[layOf(o.t)]??1); // a mark's own opacity times its layer's
-const list=()=>objs[cur]||(objs[cur]=[]),selO=()=>list().find(o=>o.id===sel)||null,nid=()=>Math.random().toString(36).slice(2,9);
+/* Several marks chosen at once: a stand-in {t:'grp', ids}, never in the list itself; copied ones carry their marks along ({marks}). */
+let grp=null;
+const items=o=>o.t!=='grp'?[o]:o.marks||list().filter(x=>o.ids.includes(x.id)),copyOf=o=>o.t==='grp'?{t:'grp',id:'grp',marks:cp(items(o))}:cp(o);
+function selectAll(A){if(A.length<2)return select(A[0]||null);grp={t:'grp',id:'grp',ids:A.map(o=>o.id)};select(grp)}
+/* What a loop caught, by kind: kinds switched off (SET.skip, remembered) are left out, but stay offered as buttons. If nothing would be left, all are taken. */
+const GK=[['ink','手写'],['shape','形状 / 线'],['dim','尺寸'],['fill','涂色'],['note','文字 / 板材'],['door','开门线'],['img','图片'],['zoom','放大图']],gkOf=o=>o.t==='line'?'shape':o.t==='text'||o.t==='leg'?'note':o.t;
+function caught(S,only){const skip=SET.skip||[],K=new Set(S.map(gkOf));if(K.size<2)return selectAll(S);let A=S.filter(o=>only?only.includes(gkOf(o)):!skip.includes(gkOf(o)));if(!A.length)A=S;grp={t:'grp',id:'grp',ids:A.map(o=>o.id),pool:S.map(o=>o.id)};select(grp)}
+const kinds=o=>{if(!o.pool)return '';const S=list().filter(x=>o.pool.includes(x.id)),on=new Set(items(o).map(gkOf));return R(...GK.filter(([k])=>S.some(x=>gkOf(x)===k)).map(([k,t])=>B('gk-'+k,t+' '+S.filter(x=>gkOf(x)===k).length,on.has(k))))};
+function toggleKind(o,k){const S=list().filter(x=>o.pool.includes(x.id)),on=new Set(items(o).map(gkOf)),skip=new Set(SET.skip||[]);if(on.has(k)){if(on.size<2)return tip('至少要留一类',1500);on.delete(k);skip.add(k)}else{on.add(k);skip.delete(k)}SET.skip=[...skip];keep();const f=full,q=qcol;caught(S,[...on]);full=f;qcol=q;panel()}
+function addCopy(c){if(c.t!=='grp'){const n=add(c,1);commit();select(n);return}const A=c.marks.map(m=>add(m,1));commit();selectAll(A)}
+function snapG(o){const A=items(o),C=cp(A);return ()=>A.forEach((x,i)=>{for(const k in x)if(!(k in C[i]))delete x[k];Object.assign(x,cp(C[i]))})} // call it to put the marks back as they were
+function scaleBy(o,k,fx,fy){const m=p=>{p[0]=r2(fx+(p[0]-fx)*k);p[1]=r2(fy+(p[1]-fy)*k)};for(const key of ['rings','strokes','raw'])if(o[key])o[key].forEach(q=>q.forEach(m));if(o.pts)o.pts.forEach(m);if(o.q)o.q.forEach(m);if(o.a){m(o.a);m(o.b)}
+  if('x' in o){const q=[o.x,o.y];m(q);[o.x,o.y]=q}if('tx' in o){const q=[o.tx,o.ty];m(q);[o.tx,o.ty]=q}for(const key of o.t==='img'?['w','h']:['rx','ry','r'])if(o[key])o[key]=r2(o[key]*k);if(o.t==='text'||o.t==='leg')o.size=Math.max(3,r2(o.size*k));delete o.nice}
+const list=()=>objs[cur]||(objs[cur]=[]),selO=()=>sel==='grp'?(grp&&items(grp).length?grp:null):list().find(o=>o.id===sel)||null,nid=()=>Math.random().toString(36).slice(2,9);
 
 /* ---------- shapes ---------- */
 const mctx=document.createElement('canvas').getContext('2d');
@@ -42,7 +55,7 @@ function dimGeo(o){
 const turnOf=o=>o.kind==='ellipse'&&Math.abs(o.rx-o.ry)<.5?0:o.rot||0; // a circle has no angle, so its dots stay up, down, left and right
 const spin=(o,x,y)=>{const c=Math.cos(turnOf(o)),s=Math.sin(turnOf(o));return [o.x+x*c-y*s,o.y+x*s+y*c]};
 const outlineOf=o=>o.kind==='poly'?o.pts:o.kind==='rect'?[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>spin(o,i*o.rx,j*o.ry)):Array.from({length:72},(_,i)=>spin(o,o.rx*Math.cos(i*Math.PI/36),o.ry*Math.sin(i*Math.PI/36)));
-function prims(o,screen){const P=shapes(o,screen),a=alpha(o);if(a<1)for(const p of P)p.al=a;return P}
+function prims(o,screen){if(o.t==='grp')return items(o).flatMap(x=>prims(x,screen));const P=shapes(o,screen),a=alpha(o);if(a<1)for(const p of P)p.al=a;return P}
 function shapes(o,screen){
   const P=[],ln=(pts,w=o.w||.9,close)=>P.push({k:'l',pts,col:o.col,w,close,sm:o.t==='ink'&&pts.length>2});
   if(o.t==='img')P.push({k:'i',key:o.key,x:o.x,y:o.y,w:o.w,h:o.h,top:o.top});
@@ -120,7 +133,7 @@ function hit(p,skipFill,L=live()){ // topmost mark under p: ink first, then fill
   for(let i=L.length-1;i>=0;i--){const q=L[i];if(q.t==='img'&&p[0]>q.x&&p[0]<q.x+q.w&&p[1]>q.y&&p[1]<q.y+q.h)return {o:q}}
   return null;
 }
-function shift(o,dx,dy){const m=p=>{p[0]+=dx;p[1]+=dy};if(o.rings)o.rings.forEach(r=>r.forEach(m));if(o.strokes)o.strokes.forEach(r=>r.forEach(m));if(o.raw)o.raw.forEach(r=>r.forEach(m));if(o.nice)shift(o.nice,dx,dy);if(o.pts)o.pts.forEach(m);if(o.q)o.q.forEach(m);if(o.a){m(o.a);m(o.b)}if('x' in o){o.x+=dx;o.y+=dy}}
+function shift(o,dx,dy){if(o.t==='grp')return items(o).forEach(x=>shift(x,dx,dy));const m=p=>{p[0]+=dx;p[1]+=dy};if(o.rings)o.rings.forEach(r=>r.forEach(m));if(o.strokes)o.strokes.forEach(r=>r.forEach(m));if(o.raw)o.raw.forEach(r=>r.forEach(m));if(o.nice)shift(o.nice,dx,dy);if(o.pts)o.pts.forEach(m);if(o.q)o.q.forEach(m);if(o.a){m(o.a);m(o.b)}if('x' in o){o.x+=dx;o.y+=dy}}
 
 /* ---------- drawing on screen ---------- */
 // where along a dimension the point p falls (0–1), pulled onto a drawing line near it; the dimension usually
@@ -136,6 +149,7 @@ function cutAt(o,p){
 // [x, y, setter, index of the break point, kind]: no kind = white dot, changes the form; 's' = blue square, whole size; 'r' = blue circle, turns
 function handles(o){
   const H=[];
+  if(o.t==='grp'){const b=bbox(o),g=13/V.s;return [[b.x1+g,b.y1+g,(q,s)=>{const z=s.b,w=z.x1-z.x0,h=z.y1-z.y0,k=Math.max(.08,((q[0]-g-z.x0)*w+(q[1]-g-z.y0)*h)/Math.max(1,w*w+h*h));s.back();items(o).forEach(x=>scaleBy(x,k,z.x0,z.y0))},undefined,'s']]}
   if(o.t==='shape'){
     if(o.star){ // one dot for how fat it is, one to turn it
       const mid=q=>[q.pts.reduce((a,p)=>a+p[0],0)/q.pts.length,q.pts.reduce((a,p)=>a+p[1],0)/q.pts.length],c=mid(o),t=o.pts[0],R=Math.hypot(t[0]-c[0],t[1]-c[1])||1,k=1+26/V.s/R;
@@ -187,6 +201,7 @@ function drawSel(){
   if(LP){$('sh').innerHTML=LP.frame();return}
   if(pend){$('sh').innerHTML=`<path d="${dstr(pend,1)}" fill="#e0241b" fill-opacity=".22" stroke="#e0241b" stroke-width="${2/V.s}" stroke-dasharray="${6/V.s} ${4/V.s}"/>`;return ask()}$('ask').hidden=true;
   let h='';const o=selO(),k=1/V.s;
+  if(o&&o.t==='grp')for(const x of items(o)){const b=bbox(x);h+=`<rect x="${b.x0-2*k}" y="${b.y0-2*k}" width="${b.x1-b.x0+4*k}" height="${b.y1-b.y0+4*k}" rx="${3*k}" fill="#1769e0" fill-opacity=".1"/>`}
   if(o){const b=bbox(o),m=4*k;h+=`<rect x="${b.x0-m}" y="${b.y0-m}" width="${b.x1-b.x0+2*m}" height="${b.y1-b.y0+2*m}" fill="none" stroke="#1769e0" stroke-width="${1.3*k}" stroke-dasharray="${5*k} ${4*k}"/>`;
     if(o.t==='dim'){const g=dimGeo(o),a=g.at(g.T[segI]??0),e=g.at(g.T[segI+1]??1);h+=`<path d="${dstr([a,e])}" stroke="#1769e0" stroke-width="${5*k}" opacity=".45"/>`}
     for(const q of handles(o))h+=q[4]?knob(q,k,o):`<circle cx="${q[0]}" cy="${q[1]}" r="${(PHONE?7:5)*k}" fill="#fff" stroke="#1769e0" stroke-width="${2*k}"/>`}
@@ -267,7 +282,7 @@ function zlive(x,o){ // quick version while something is being dragged
 function paintP(x,p){if(p.al!==undefined&&p.al<1){const g0=x.globalAlpha;x.globalAlpha=g0*p.al;paintQ(x,p);x.globalAlpha=g0}else paintQ(x,p)}
 function paintQ(x,p){if(p.k==='z')return zlive(x,p.o);if(p.k==='i'){const m=picOf(p.key);if(m&&m.complete&&m.naturalWidth)x.drawImage(m,p.x,p.y,p.w,p.h)}else if(p.k==='f'){x.fillStyle=p.col;x.fill(pathOf(p),'evenodd')}else if(p.k==='l'){x.strokeStyle=p.col;x.lineWidth=p.w;x.stroke(pathOf(p))}else{x.font=p.z+'px '+FONT;x.fillStyle=p.col;x.fillText(p.s,p.x,p.y)}}
 // what doesn't move during a drag, worked out once
-const still=G=>G.still||(G.still=list().filter(o=>vis(o)&&o.id!==(G.o&&G.o.id)).map(o=>({b:bbox(o),P:prims(o,1)})));
+const still=G=>G.still||(G.still=list().filter(o=>vis(o)&&!(G.o&&items(G.o).includes(o))).map(o=>({b:bbox(o),P:prims(o,1)})));
 function loupe(q,e){
   const L=$('loupe');if(!q||!base||!g||e.pointerType==='mouse'){L.hidden=true;return}
   const D=devicePixelRatio||1,W=132,z=Math.max(V.s*2.4,4),x=L.getContext('2d'),rw=g.r[2];L.hidden=false;
@@ -288,7 +303,7 @@ const dop=t=>(SET.ops||{})[t]??1; // the opacity a tool draws with
 function add(o,copy){if(!copy&&o.op===undefined&&dop(o.t)<1)o.op=dop(o.t);o.id=nid();list().push(o);return o}
 function remove(o){objs[cur]=list().filter(x=>x!==o);if(sel===o.id)sel=null}
 let full=false,qcol=false,qdim=false,autoFold=false; // beside a mark: all its options or only the short strip; its colour row; palette opened just for this mark
-function select(o,seg){if(!o||o.id!==sel)full=qcol=qdim=false;if(!o)dimNext=[];if(!o&&autoFold){autoFold=false;setTimeout(()=>{if(!selO())fold(true)})}sel=o?o.id:null;segI=Math.max(0,seg||0);drawSel();panel()}
+function select(o,seg){if(!o||o.id!==sel)full=qcol=qdim=false;if(!o)dimNext=[];if(!o&&autoFold){autoFold=false;setTimeout(()=>{if(!selO())fold(true)})}if(!o||o.t!=='grp')grp=null;sel=o?o.id:null;segI=Math.max(0,seg||0);drawSel();panel()}
 let tipT;function tip(s,ms=2800){ // the ones that stay long can be closed: a tap anywhere on them
   const t=$('tip'),long=ms>=4000;t.textContent=s;t.hidden=!s;t.classList.toggle('long',long);if(long){const b=document.createElement('button');b.textContent='✕';b.setAttribute('aria-label','关掉提示');t.append(b)}
   clearTimeout(tipT);if(s&&ms)tipT=setTimeout(()=>t.hidden=true,ms)}
@@ -382,11 +397,12 @@ function liveStart(p){
 function liveFrame(){
   liveClear();liveC.style.opacity=1;const k=1/V.s,x=lx,G=g;
   if(G.o){
-    if(!G.hid){G.hid=true;draw.sp=null;$('pg').querySelectorAll(`[data-o="${G.o.id}"]`).forEach(n=>n.style.display='none');$('sh').innerHTML=''}
+    if(!G.hid){G.hid=true;draw.sp=null;for(const m of items(G.o))$('pg').querySelectorAll(`[data-o="${m.id}"]`).forEach(n=>n.style.display='none');$('sh').innerHTML=''}
     const P=prims(G.o,1);x.globalAlpha=.6;for(const p of P)if(p.k==='f')paintP(x,p);x.globalAlpha=1;for(const p of P)if(p.k!=='f')paintP(x,p);
     if(G.h){x.strokeStyle='#1769e0';x.fillStyle='#fff';x.lineWidth=2*k;guides(x,G,k);for(const q of handles(G.o)){x.beginPath();if(q[4]){const R=KB()*k;if(q[4]==='s')x.rect(q[0]-R,q[1]-R,2*R,2*R);else x.arc(q[0],q[1],R,0,7);x.fillStyle='#1769e0';x.fill();x.fillStyle='#fff'}else{x.arc(q[0],q[1],(PHONE?7:5)*k,0,7);x.fill();x.stroke()}}}
   }
   x.strokeStyle='#1769e0';
+  if(G.las&&G.pen.length>1){x.save();x.beginPath();G.pen.forEach((q,i)=>x[i?'lineTo':'moveTo'](...q));x.fillStyle='rgba(23,105,224,.08)';x.fill();if(G.las==='box')x.closePath();x.lineWidth=2*k;x.setLineDash([7*k,5*k]);x.stroke();x.restore()}
   if(G.zo)for(const p of prims(G.zo))paintP(x,p);
   if(G.box){const [a,b,f]=G.box;x.lineWidth=1.5*k;if(f){x.globalAlpha=.25;x.fillStyle=f;x.fillRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);x.globalAlpha=1}x.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1])}
   if(G.pre){x.lineWidth=2*k;x.beginPath();x.moveTo(...G.pre[0]);x.lineTo(...G.pre[1]);x.stroke()}
@@ -418,7 +434,10 @@ st.addEventListener('pointerdown',e=>{
   if(!mine&&!fs&&(tool==='ink'||(tool==='rub'&&SET.rubMode!=='box')||brushing())){g.live=true;$('ask').hidden=true;if(sel)select(null);liveStart(p);return}
   const o=selO();
   if(o){const R=(PHONE?20:9)/V.s;let b=null,bd=R,bi=0;handles(o).forEach((h,i)=>{const d=Math.hypot(h[0]-p[0],h[1]-p[1]);if(d<bd){bd=d;b=h;bi=i}});
+    if(b&&o.t==='grp'){g.s={back:snapG(o),b:bbox(o)};g.h=b[2];g.o=o;g.undo=g.s.back;g.hi=bi;g.off=[b[0]-p[0],b[1]-p[1]];g.blue=true;return}
     if(b){const s=cp(o);g.h=b[2];g.ci=b[3];g.s=s;g.o=o;g.undo=()=>Object.assign(o,s);g.hi=bi;g.off=[b[0]-p[0],b[1]-p[1]];g.blue=!!b[4];if(!g.blue)loupe(b,e);return}} // the point keeps its distance from the finger
+  if(o&&o.t==='grp'&&(as==='sel'||tool==='ink')&&!g.palm){const b=bbox(o),m=8/V.s;if(p[0]>b.x0-m&&p[0]<b.x1+m&&p[1]>b.y0-m&&p[1]<b.y1+m){g.o=o;g.move=true;g.undo=snapG(o);return}}
+  if(tool==='sel'&&(SET.selMode==='lasso'||SET.selMode==='box')&&!(penSeen&&e.pointerType==='touch')&&!(o&&o.t!=='grp'&&hit(p,false,[o]))){g.las=SET.selMode;return} // round several marks; the chosen one can still be dragged
   let h=hit(p,as!=='sel');if(o&&h&&h.o!==o&&live().includes(o)){const m=hit(p,false,[o]);if(m)h=m} // the chosen one keeps the drag when others lie over it
   if(h&&(h.o.id===sel||tool==='sel')&&!g.palm){const G=g;g.o=h.o;g.seg=h.seg;g.s=cp(h.o);g.move=true;g.undo=()=>{const i=list().indexOf(G.o);if(i>=0)list()[i]=G.s}}
   else if(as==='sel')g.pan={...V};
@@ -433,6 +452,7 @@ st.addEventListener('pointermove',e=>{
     const E=e.getCoalescedEvents?e.getCoalescedEvents():[],P=g.pen;g.mv=true;resting(g,e);
     for(const c of E.length?E:[e]){const q=[(c.clientX-g.r[0]-V.x)/V.s,(c.clientY-g.r[1]-V.y)/V.s],l=P[P.length-1];if(q[0]===l[0]&&q[1]===l[1])continue;liveTo(l,q);P.push(q)}
     return}
+  if(g.las)for(const c of e.getCoalescedEvents&&e.getCoalescedEvents().length?e.getCoalescedEvents():[e])g.pen.push([(c.clientX-g.r[0]-V.x)/V.s,(c.clientY-g.r[1]-V.y)/V.s]);
   if(!g.mv&&Math.hypot(e.clientX-g.c[0],e.clientY-g.c[1])<(PHONE?8:4))return;g.mv=true;
   const ev={clientX:e.clientX,clientY:e.clientY,pointerType:e.pointerType};soon(()=>moveTo(ev));
 });
@@ -455,6 +475,8 @@ function moveTo(e){
   if(g.pan){V.x=g.pan.x+e.clientX-g.c[0];V.y=g.pan.y+(g.vw&&g.fit?0:e.clientY-g.c[1]);clampV();if(g.vw&&g.fit)fitted=true;place();return} // a swipe between whole pages isn't a zoom
   const p=[(e.clientX-g.r[0]-V.x)/V.s,(e.clientY-g.r[1]-V.y)/V.s];$('pop').hidden=$('ask').hidden=true;
   if(g.h){g.h([p[0]+g.off[0],p[1]+g.off[1]],g.s);liveFrame();if(!g.blue)loupe(handles(g.o)[g.hi],e);return}
+  if(g.las){if(g.las==='box')g.pen=rect(g.p[0],g.p[1],p[0]-g.p[0],p[1]-g.p[1]);liveFrame();return}
+  if(g.move&&g.o.t==='grp'){g.undo();shift(g.o,p[0]-g.p[0],p[1]-g.p[1]);liveFrame();return}
   if(g.move){const i=list().indexOf(g.o),o=cp(g.s);let dx=p[0]-g.p[0],dy=p[1]-g.p[1];
     if(o.t==='dim'){const n=dimGeo(o).n,d=dx*n[0]+dy*n[1],al=Math.hypot(dx-n[0]*d,dy-n[1]*d);if(al<12/V.s||al<Math.abs(d)*.35){dx=n[0]*d;dy=n[1]*d}} // keep facing what it measures
     shift(o,dx,dy);list()[i]=o;g.o=o;liveFrame();return}
@@ -467,6 +489,14 @@ function moveTo(e){
   else if(tool==='line'){g.pre=joinLine(g.p,p);at=g.pre[1]}
   liveFrame();if(at)loupe(at,e);
 }
+// what lies inside the loop, by more than half. Writing made in one go is one mark: only the strokes inside are taken, as a mark of their own
+function lasso(poly){
+  if(poly.length<3)return;const I=q=>inRings([poly],...q),half=A=>A.filter(I).length>A.length/2,S=[],seg=L=>L.slice(1).flatMap((b,i)=>{const a=L[i],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/3));return Array.from({length:n},(_,k)=>[a[0]+(b[0]-a[0])*(k+.5)/n,a[1]+(b[1]-a[1])*(k+.5)/n])}),grid=(x,y,w,h)=>Array.from({length:25},(_,i)=>[x+w*(i%5+.5)/5,y+h*((i/5|0)+.5)/5]);
+  for(const o of [...live()]){
+    if(o.t==='ink'&&o.strokes.length>1){const yes=o.strokes.map(q=>half(q.length>1?seg(q):q)),n=yes.filter(Boolean).length;if(!n)continue;if(n===o.strokes.length){S.push(o);continue}
+      const k={...cp(o),id:nid(),strokes:cp(o.strokes.filter((_,i)=>yes[i]))};if(o.cs){k.cs=cp(o.cs.filter((_,i)=>yes[i]));o.cs=o.cs.filter((_,i)=>!yes[i])}o.strokes=o.strokes.filter((_,i)=>!yes[i]);delete o.nice;delete k.nice;list().splice(list().indexOf(o)+1,0,k);S.push(k);continue}
+    const A=prims(o,1).flatMap(q=>q.k==='l'?seg(q.close?[...q.pts,q.pts[0]]:q.pts):q.k==='f'?q.rings.flat():q.k==='i'?grid(q.x,q.y,q.w,q.h):q.k==='z'?grid(q.o.x-q.o.r*.7,q.o.y-q.o.r*.7,q.o.r*1.4,q.o.r*1.4):grid(q.x,q.y-q.z,tw(q.s,q.z),q.z));if(A.length&&half(A))S.push(o)}
+  lastInk=null;draw();caught(S);if(!S.length)tip('圈里没有标注',1500)}
 function up(e){
   if(e.pointerId===penDown){penDown=null;penUp=performance.now()}if(!ptr.has(e.pointerId))return;flush();ptr.delete(e.pointerId);if(pinch){if(!ptr.size){pinch=null;place();if(view&&V.s<fitS*1.08)glide(fit)}return}
   perfEnd();const G=g;g=null;$('loupe').hidden=true;if(!G)return;liveEnd();if(e.type==='pointercancel'&&!(G.live&&G.mv)){if(G.undo)G.undo();draw();return}
@@ -485,6 +515,8 @@ function up(e){
   if(edgeOf&&!G.mv&&e.type!=='pointercancel'&&pickEdge(G.p))return;
   if(G.pan){if(!G.mv&&e.type!=='pointercancel'){if(G.fs){if(!G.palm){const U=under(G.p);if(U.length>1)choose(U,G.c);else select(U[0]||null)}}else if(tool==='sel')select(null);else if(G.tap)tapped(G.p)}return}
   clearTimeout(G.holdT);clearTimeout(G.pressT);if(tool==='ink'&&G.live)return G.shape?shaped(G):inked(G);if(tool==='rub'&&!G.fs)return rub(G);if(brushing()&&!G.fs)return brush(G);
+  if(G.las){if(G.mv)return lasso(G.pen);const U=under(G.p);return U.length>1?choose(U,G.c):select(U[0]||null)}
+  if(G.o&&G.o.t==='grp'){if(G.mv){commit();return select(G.o)}if(G.h)return;const U=under(G.p);return U.length>1?choose(U,G.c):select(U[0]||null)}
   if(G.h){if(G.mv){if(G.o.t==='zoom'){SET.zr=r2(G.o.r);keep()}return commit()}
     if(G.ci!==undefined){dropCut(G.o,G.ci);commit();panel();tip('断点已去掉（可以撤销）')}return}
   if(G.move){if(G.mv){commit();select(G.o,segI);return}
@@ -520,7 +552,7 @@ function ctxOpen(cx,cy){
   e.innerHTML=`<button data-x="paste"${clip?'':' disabled'}>${clip?'贴上（'+esc(kindOf(clip)).slice(0,14)+'）':'贴上（先复制一个标注）'}</button><button data-x="text">加文字</button><button data-x="pic">插入图片</button>${PHONE?'<button data-x="cam">拍照</button>':''}`;e.hidden=false;
   e.style.left=Math.max(8,Math.min(a.width-e.offsetWidth-8,cx-a.left-e.offsetWidth/2))+'px';const up=cy-a.top-e.offsetHeight-26;e.style.top=(up>60?up:Math.min(a.height-e.offsetHeight-8,cy-a.top+26))+'px';try{navigator.vibrate&&navigator.vibrate(12)}catch(_){}}
 $('ctx').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.x,p=ctxAt;ctxOff();
-  if(k==='paste'){const n=cp(clip),q=bbox(n);shift(n,p[0]-(q.x0+q.x1)/2,p[1]-(q.y0+q.y1)/2);add(n,1);commit();tool='sel';select(n)}
+  if(k==='paste'){const n=cp(clip),q=bbox(n);shift(n,p[0]-(q.x0+q.x1)/2,p[1]-(q.y0+q.y1)/2);tool='sel';addCopy(n)}
   else if(k==='text'){tidy();tool='text';const o=add({t:'text',x:p[0],y:p[1]-6,s:'',size:SET.size,col:pen('text'),bg:''});select(o);openFull();draw();const i=$('tx');if(i){i.focus({preventScroll:true});setTimeout(reveal,400)}}
   else{picAt=p;$(k).click()}};
 function pressing(G,e){ // started with every single touch; moving or a second finger ends it
@@ -852,6 +884,7 @@ let more2=''; // which extra row of the panel is open: op / ord
 const QI={crop:'<path d="M7 3v14h14M3 7h14v14"/>',type:'<path d="M5 6V4h14v2M12 4v16M9 20h6"/>',num:'<path d="M3 12h18M3 7v10M21 7v10"/><path d="M9 4l2-1v5"/>',dup:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',del:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>',more:'<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>'};
 function quick(o){
   const b=(a,i,t)=>`<button class="q${a==='del'?' qd':''}" data-a="${a}" aria-label="${t}" title="${t}"><svg viewBox="0 0 24 24" aria-hidden="true">${QI[i]}</svg></button>`,hi=o.t==='fill'||o.t==='leg',c=o.t==='leg'?o.bg:o.col;
+  if(o.t==='grp'){const A=items(o),k=A.every(x=>x.t==='fill')?'hi':'pen';return `<div class="qk"><span class="qn">${A.length} 个</span><button class="q" data-a="q-col" aria-label="颜色" title="颜色" aria-pressed="${qcol}"><i style="background:${A[0].col||'#888'}"></i></button>${b('dup','dup','复制')}${b('del','del','删除')}${b('q-more','more','更多选项')}</div>`+kinds(o)+(qcol?R(pal(k,A[0].col)):'')}
   return `<div class="qk">${o.t==='img'?b('crop','crop','裁剪 / 去背'):`<button class="q" data-a="q-col" aria-label="颜色" title="颜色" aria-pressed="${qcol}"><i style="background:${c}"></i></button>`}${o.t==='dim'?b('q-edit','num','填数字'):o.t==='text'||o.t==='leg'?b('q-edit','type','打字'):o.t==='shape'||o.t==='line'?b('q-dim','num','加尺寸'):''}${o.raw?'<button class="q qt" data-a="raw">还原</button>':o.nice&&niceOf(o)?'<button class="q qt" data-a="nice">变图形</button>':''}${b('dup','dup','复制')}${b('del','del','删除')}${b('q-more','more','更多选项')}</div>`+(qcol&&o.t!=='img'?R(pal(hi?'hi':'pen',c)):'')+(qdim&&(o.t==='shape'||o.t==='line')?measRow(o):'')}
 function palScroll(){
   $('pan').querySelectorAll('.ps').forEach(q=>{const c=q.querySelector('[aria-pressed=true]');if(c&&c.offsetLeft+c.offsetWidth>q.clientWidth-20)q.scrollLeft=c.offsetLeft-q.clientWidth/2;q.onwheel=e=>{if(!e.deltaX&&q.scrollWidth>q.clientWidth){q.scrollLeft+=e.deltaY;e.preventDefault()}}});}
@@ -862,8 +895,9 @@ function panel(){
   if($('pan').parentNode!==home){if(home===$('pop'))home.append($('pan'));else home.insertBefore($('pan'),$('bar'))}
   $('pop').classList.toggle('short',!!o&&home===$('pop')&&!full);
   if(o&&home===$('pop')&&!full){$('pan').innerHTML=quick(o);palScroll();pop();return sizeSoon()}
+  if(o&&o.t==='grp'){const A=items(o),k=A.every(x=>x.t==='fill')?'hi':'pen';h=R(`<span class="l">选了 ${A.length} 个</span>`,pal(k,A.every(x=>x.col===A[0].col)?A[0].col:''))+kinds(o)+R(canJoin(A)?B('join','合并'):'',B('sc-','缩小'),B('sc+','放大'),B('dup','复制'),pageN>1?B('send','到别页'):'',B('lock','锁定'),B('del','删除',undefined,'del'));$('pan').innerHTML=h;palScroll();pop();return sizeSoon()}
   if(!o){
-    if(tool==='sel')h=R('<span class="l">点一个标注来改；空白处拖动移动画面，双指放大。</span>',clip?B('paste','贴上'):'');
+    if(tool==='sel'){const m=SET.selMode||'tap';h=R(B('sm-tap','点选',m==='tap'),B('sm-lasso','圈选',m==='lasso'),B('sm-box','框选',m==='box'),clip?B('paste','贴上'):'')+`<div class="l">${{tap:'点一个标注来改；空白处拖动移动画面，双指放大。',lasso:'圈住要选的，可以一次选很多个；只圈到几笔字就只选那几笔。',box:'拉一个框，一次选很多个。'}[m]}${m==='tap'?'':penSeen?'手指拖动是移动画面。':'双指移动画面。'}</div>`}
     if(tool==='fill')h=R(pal('hi',SET.hi))+R(B('f-auto','整格',SET.fillMode==='auto'),B('f-pour','填色',SET.fillMode==='pour'),B('f-box','方框',SET.fillMode==='box'),B('f-pen','荧光笔',SET.fillMode==='pen'),brushing()?wid('h',SET.hiW):'')+`<div class="l">${{auto:'点一格就涂，再点取消；拉框一次涂多格',pour:'像油漆桶：点一下填满闭合的范围，你自己画的线和圈也算边；再点取消',box:'框多大就涂多大，边会贴到附近的线',pen:'像荧光笔那样划；横竖会自动拉直'}[SET.fillMode]}。涂多了用「橡皮」擦</div>`;
     if(tool==='dim')h=R(B('d-chain','自动分段',SET.dimMode==='chain'),B('d-one','单段 ↔',SET.dimMode==='one'),SET.dimMode==='chain'?B('thin','薄板也分',!!SET.thin):'')+R(pal('pen',pen()))+`<div class="l">${SET.dimMode==='chain'?'横着或竖着划过柜子；斜拉一个框住整个柜子，宽和高一次标好':'从一边拉到另一边，两头会贴到线上'}</div>`;
     if(tool==='door')h=R(pal('pen',pen()))+'<div class="l">点一扇门画开门线，再点换方向（左→右→上→下→取消）；拉框选几扇，自动两扇一对</div>';
@@ -898,7 +932,15 @@ const recents=()=>SET.recent.length?`<div class="seg" style="align-items:center"
 function sum(){const e=$('sum'),o=selO();if(!e||!o||o.t!=='dim')return;const T=[0,...o.cuts,1];let n=0,l=0,k=0;o.vals.forEach((v,i)=>{const x=num(v);if(x){n+=x;l+=T[i+1]-T[i];k++}});
   $('pan').querySelectorAll('.seg input').forEach((f,i)=>f.placeholder=l?'≈'+Math.round(n/l*(T[i+1]-T[i])):'第'+(i+1)+'段');
   e.textContent=k>1?'合计 '+r2(n)+(k<o.vals.length?`（还差 ${o.vals.length-k} 段）`:''):''}
+function grpAct(o,a){
+  const A=items(o);if(a.startsWith('gk-'))return toggleKind(o,a.slice(3));
+  if(a==='del'){A.forEach(remove);sel=grp=null;commit();panel();return tip('删掉了 '+A.length+' 个（可以撤销）')}
+  if(a==='dup'){clip=copyOf(o);const n=copyOf(o);shift(n,12,12);addCopy(n);return tip('已复制；换到别页后，在「选择」里可以贴上')}
+  if(a==='send')return pickPage(A);if(a==='join'){const M=joinMarks(A);if(M&&M.length)selectAll(M);return}
+  if(a==='lock'){A.forEach(x=>x.lock=1);commit();select(null);return tip('锁定了，不会再选到。要解锁：图层 → 清单 → 🔒',4500)}
+  if(a==='sc-'||a==='sc+'){const b=bbox(o);A.forEach(x=>scaleBy(x,a==='sc+'?1.1:1/1.1,(b.x0+b.x1)/2,(b.y0+b.y1)/2));commit();drawSel()}}
 const setCol=(kind,c)=>{const o=selO();
+  if(o&&o.t==='grp'){for(const x of items(o))if(kind==='hi'?x.t==='fill':x.t!=='fill'&&x.t!=='img'){x.col=c;delete x.cs}commit();return panel()}
   if(kind==='hi'){if(c)SET.hi=c;if(o){if(o.t==='fill')o.col=c;else if('bg' in o)o.bg=c}}else{SET.pens[o?o.t:tool]=c;if(o&&o.t!=='fill'){o.col=c;delete o.cs}}
   keep();if(o)commit();panel()};
 const P=$('pan');
@@ -912,6 +954,8 @@ P.addEventListener('click',e=>{
   if(b.dataset.any){const k=b.dataset.any;return colorPick(b.dataset.v,c=>{if(!(k==='hi'?HI:PEN).includes(c))SET.my[k]=[c,...own(k).filter(q=>q!==c)].slice(0,10);setCol(k,c)})}
   const a=b.dataset.a,o=selO(),i=+b.dataset.i;if(!a)return;
   if(a==='q-col'){qcol=!qcol;qdim=false;return panel()}if(a==='q-dim'){qdim=!qdim;qcol=false;return panel()}if(a==='q-more')return openFull();if(a==='q-edit'){openFull();const t=$('tx');if(o.t==='dim')foc(segI);else if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}return}
+  if(o&&o.t==='grp')return grpAct(o,a);
+  if(a.startsWith('sm-'))SET.selMode=a.slice(3);
   if(a.startsWith('f-'))SET.fillMode=a.slice(2);else if(a.startsWith('r-')){SET.rubMode=a.slice(2);unpend()}else if(a==='ask'){SET.rubAsk=SET.rubAsk===false;unpend()}else if(a.startsWith('d-')&&a!=='del')SET.dimMode=a.slice(2);else if(a.startsWith('l-'))SET.lineSt=a.slice(2);
   else if(/^[hr]w[-+]$/.test(a)){const k=a[0]==='h'?'hiW':'rubW';SET[k]=Math.max(2,Math.min(60,SET[k]+(a[2]==='+'?1:-1)*(SET[k]>=12?4:2)))}
   else if(a==='level')SET.level=SET.level===false;
@@ -922,7 +966,7 @@ P.addEventListener('click',e=>{
   else if(a==='m-op'||a==='m-ord'||a==='m-dim'){more2=more2===a.slice(2)?'':a.slice(2);if(more2)setTimeout(()=>$('pan').scrollTop=1e4)}
   else if(a==='more')SET.more=!SET.more;
   else if(a==='nx')return segI===o.vals.length-1&&nextDim()?0:foc((segI+1)%o.vals.length);
-  else if(a==='paste'&&clip){const n=add(cp(clip),1);commit();select(n);return}
+  else if(a==='paste'&&clip){addCopy(cp(clip));return}
   else if(o){
     if(a==='del'){remove(o);commit();return panel()}
     if(a==='crop')return cropPic(o);if(a==='even'){const m=picOf(o.key),h=o.w*m.naturalHeight/m.naturalWidth;o.y+=(o.h-h)/2;o.h=h;commit();return select(o)}if(a==='rot')return rotate(o);
@@ -1084,7 +1128,7 @@ function pickPage(send){ // send: the marks to put on the page chosen; without i
 function layBtn(){$('lay').classList.toggle('on',LAY.some(l=>lay.hide[l[0]]||lay.lock[l[0]]))}
 const icon=k=>k==='img'?'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="M4 18l5.5-5.5 4 4 3-3L21 17"/></svg>':`<svg viewBox="0 0 24 24" aria-hidden="true">${(TOOLS.find(t=>t[0]===(k==='note'?'text':k))||[])[2]||''}</svg>`;
 const shapeName=o=>o.t==='line'?'直线':o.kind==='ellipse'?(Math.abs(o.rx-o.ry)<.5?'圆形':'椭圆'):o.kind==='rect'?(Math.abs(o.rx-o.ry)<.5?'正方形':'长方形'):o.open?'折线':o.star?(o.star===5?'星形':o.star+' 角星'):o.pts.length===3?'三角形':o.pts.length+' 边形';
-const kindOf=o=>{const v=(o.vals||[]).filter(x=>String(x).trim());return {fill:()=>'涂色',dim:()=>'尺寸 '+(v.length?v.join(' / '):o.vals.length+' 段，没填数字'),door:()=>'开门线',text:()=>o.s.replace(/\n/g,' ')||'文字',leg:()=>(o.left+' → '+o.s).replace(/\n/g,' '),line:()=>o.st==='plain'?'直线':'箭头',shape:()=>shapeName(o),ink:()=>'手写 '+o.strokes.length+' 笔',img:()=>'图片',zoom:()=>'放大 '+o.k+'×'}[o.t]()};
+const kindOf=o=>{const v=(o.vals||[]).filter(x=>String(x).trim());return {grp:()=>items(o).length+' 个标注',fill:()=>'涂色',dim:()=>'尺寸 '+(v.length?v.join(' / '):o.vals.length+' 段，没填数字'),door:()=>'开门线',text:()=>o.s.replace(/\n/g,' ')||'文字',leg:()=>(o.left+' → '+o.s).replace(/\n/g,' '),line:()=>o.st==='plain'?'直线':'箭头',shape:()=>shapeName(o),ink:()=>'手写 '+o.strokes.length+' 笔',img:()=>'图片',zoom:()=>'放大 '+o.k+'×'}[o.t]()};
 /* The layer sheet doesn't block the drawing: with a list open its marks carry the list's numbers, and a tap on the drawing
    picks them (again at the same place = the next one underneath). LP is there while the sheet is open. */
 let LP=null;const LS={h:0,x:null,y:null}; // height on phones, place on tablets
@@ -1276,8 +1320,8 @@ addEventListener('keydown',e=>{
   if($('app').hidden)return;if(view){const k=e.key;if(k==='Escape')viewOn(false);else if(/^(ArrowRight|PageDown| )$/.test(k)){e.preventDefault();if(cur<pageN-1)goPage(cur+1)}else if(/^(ArrowLeft|PageUp)$/.test(k)){e.preventDefault();if(cur)goPage(cur-1)}return}
   if(!$('dlg').hidden){if(e.key==='Escape'){LP=null;$('dlg').hidden=true;drawSel()}return}if(/^(INPUT|TEXTAREA)$/.test(e.target.tagName))return;const c=e.ctrlKey||e.metaKey,k=e.key.toLowerCase(),o=selO();
   if(c&&k==='z'){e.preventDefault();step(e.shiftKey?1:-1)}else if(c&&k==='y'){e.preventDefault();step(1)}else if(c&&k==='s'){e.preventDefault();saveDlg()}
-  else if(c&&k==='c'&&o)clip=cp(o);else if(c&&k==='v'&&clip){const n=cp(clip);if(list().some(x=>JSON.stringify({...x,id:0})===JSON.stringify({...n,id:0})))shift(n,12,12);add(n,1);commit();select(n)}
-  else if((k==='delete'||k==='backspace')&&o){remove(o);commit();panel()}else if(k==='enter'&&pend)$('ask').firstElementChild.click();else if(k==='escape'){if(PK)unpick();else if(pend)unpend();else select(null)}
+  else if(c&&k==='c'&&o)clip=copyOf(o);else if(c&&k==='v'&&clip){const n=cp(clip),f=items(n)[0];if(list().some(x=>JSON.stringify({...x,id:0})===JSON.stringify({...f,id:0})))shift(n,12,12);addCopy(n)}
+  else if((k==='delete'||k==='backspace')&&o){if(o.t==='grp')return grpAct(o,'del');remove(o);commit();panel()}else if(k==='enter'&&pend)$('ask').firstElementChild.click();else if(k==='escape'){if(PK)unpick();else if(pend)unpend();else select(null)}
   else if(k==='pagedown')goPage(cur+1);else if(k==='pageup')goPage(cur-1);
   else if(o&&k.startsWith('arrow')){e.preventDefault();const d=e.shiftKey?5:.5;shift(o,k==='arrowleft'?-d:k==='arrowright'?d:0,k==='arrowup'?-d:k==='arrowdown'?d:0);commit()}
 });
@@ -1425,6 +1469,7 @@ recent();
 /* What the less obvious buttons are for: said the first time one is used, on holding it, and all together under ⓘ.
    Keys are element ids, or data-a of the option buttons. [name, text, quiet = says something of its own when used] */
 const HELP={
+  'sm-lasso':['圈选','像用笔圈重点那样圈一圈，圈到一半以上的都会选中；可以一起移动、放大缩小、换颜色、复制、删除。圈到不同种类时，可以点掉不要的（例如形状），下次会记得'],
   fgr:['手指选择','开启后，手指点一下就选中标注，选中的可以用手指拖动；触控笔还是用现在的工具画。手指拖空白处照样移动画面',1],
   refb:['参照','开一个小窗看别的页，一边看一边改这一页。小窗里只能看，可以移动、改大小、缩小到旁边'],
   lay:['图层','把涂色、尺寸、手写等分开管理：隐藏、锁定、调淡，或挑几个来删除、合并、移到别页'],
