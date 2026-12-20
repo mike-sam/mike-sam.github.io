@@ -36,8 +36,12 @@
   .trip b { font-variant-numeric: tabular-nums; }
   .trip span.meta { color: var(--hint); margin-left: auto; font-size: 13px; font-variant-numeric: tabular-nums; }
   .empty { padding: 24px 16px; color: var(--hint); }
-  .arrow div { font-size: 20px; line-height: 24px; font-weight: 900; text-align: center;
-               text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 2px #fff; }
+  .flow { animation: flow 1.4s linear infinite; } /* dashes run the way the car drove, faster where it drove faster */
+  .flow.f0 { animation-duration: 4s; } .flow.f1 { animation-duration: 2.6s; } .flow.f2 { animation-duration: 1.5s; }
+  .flow.f3 { animation-duration: 0.95s; } .flow.f4 { animation-duration: 0.7s; } .flow.f5 { animation-duration: 0.5s; }
+  .flow.f6 { animation-duration: 0.36s; } .flow.f7 { animation-duration: 0.26s; }
+  @keyframes flow { to { stroke-dashoffset: -18; } }
+  @media (prefers-reduced-motion: reduce) { .flow { animation: none; } }
   .datebar { display: flex; gap: 6px; margin-top: 8px; }
   .datebar button { flex: 1; padding: 8px 4px; border: 0; border-radius: 10px; background: var(--card);
                     color: var(--accent); font: inherit; font-size: 14px; }
@@ -561,10 +565,7 @@
                         return '<button type="button" data-band="' + k + '" aria-pressed="false"><i style="background:' + b[1] + '"></i>' + b[2] + "</button>"; }).join("") + "</div>" : "") +
                     '<div class="opts" id="every" hidden></div>' +
                     '<div class="panel" id="panel" hidden>' +
-                    '<label class="row"><span>方向箭頭</span><input type="checkbox" id="showArrows"' + (PREFS.arrows ? " checked" : "") + "></label>" +
-                    '<label class="row"><span>箭頭間距</span><b id="gapText"></b></label>' +
-                    '<input type="range" id="gap" min="0" max="50" step="1" value="' + Math.round(PREFS.arrowKm * 10) + '" aria-label="箭頭間距">' +
-                    '<div class="scale"><span>自動</span><span>5 km</span></div></div>';
+                    '<label class="row"><span>方向動畫</span><input type="checkbox" id="showArrows"' + (PREFS.arrows ? " checked" : "") + "></label></div>";
     list.appendChild(bar);
     var ctl = bar.querySelector(".seg2"); // moved onto the map so the bar under it stays short
     ctl.classList.add("onmap"); map.getContainer().appendChild(ctl); L.DomEvent.disableClickPropagation(ctl);
@@ -576,27 +577,10 @@
       panel.hidden = !panel.hidden;
       gear.setAttribute("aria-expanded", String(!panel.hidden));
     });
-    function gapLabel() {
-      document.getElementById("gapText").textContent = PREFS.arrowKm > 0 ? "每 " + PREFS.arrowKm.toFixed(1) + " km" : "自動（每趟約 8 個）";
-    }
-    gapLabel();
     document.getElementById("showArrows").addEventListener("change", function (e) {
       PREFS.arrows = e.target.checked; savePrefs();
       arrowLayers.forEach(function (group) { if (PREFS.arrows) all.addLayer(group); else all.removeLayer(group); });
     });
-    document.getElementById("gap").addEventListener("input", function (e) {
-      PREFS.arrowKm = +e.target.value === 0 ? 0 : Math.max(0.2, +e.target.value / 10);
-      gapLabel();
-    });
-    document.getElementById("gap").addEventListener("change", function () { savePrefs(); rebuildArrows(); });
-    function rebuildArrows() { // new spacing: draw the arrows again
-      arrowLayers.forEach(function (group, j) {
-        all.removeLayer(group);
-        arrowLayers[j] = arrows(trips[j]);
-        if (PREFS.arrows) all.addLayer(arrowLayers[j]);
-      });
-      restyle();
-    }
     trips.forEach(function (t, i) {
       var b = document.createElement("button");
       b.type = "button"; b.className = "trip";
@@ -752,32 +736,24 @@
       });
       if (picked < 0) all.addLayer(holes); else all.removeLayer(holes);
       arrowLayers.forEach(function (group, j) {
-        if (PREFS.arrows && (picked < 0 || picked === j)) all.addLayer(group); else all.removeLayer(group);
-      });
+        if (PREFS.arrows && (picked < 0 || picked === j)) { all.addLayer(group); group.bringToFront(); } else all.removeLayer(group);
+      }); // running dashes stay on top of either line style
     }
 
-    // Direction arrows along a trip: one about every 1/8 of its length
-    // (at least 300 m apart), pointing the way it was driven.
+    // Direction: light dashes that keep running along the trip the way it was driven, faster where the car was
+    // faster. One line per run of the same speed band keeps the number of moving lines small.
     function arrows(t) {
-      var group = L.featureGroup(), rad = Math.PI / 180, total = 0, dist = [0];
-      for (var i = 1; i < t.points.length; i++) {
-        var a = t.points[i - 1], b = t.points[i];
-        var x = (b[1] - a[1]) * Math.cos((a[0] + b[0]) / 2 * rad), y = b[0] - a[0];
-        total += Math.sqrt(x * x + y * y) * 111.32; // km
-        dist.push(total);
+      var group = L.featureGroup(), run = [t.points[0]], k = bandOf(t.speeds[0]);
+      function flush() {
+        if (run.length > 1) L.polyline(run, { className: "flow" + (k >= 0 ? " f" + k : ""), color: "#fff", weight: 3, opacity: 0.95,
+                                              dashArray: "2 16", lineCap: "round", interactive: false }).addTo(group);
       }
-      var gap = PREFS.arrowKm > 0 ? PREFS.arrowKm : Math.max(0.3, total / 8), next = gap / 2;
-      for (var j = 1; j < t.points.length && total > 0.2; j++) {
-        if (dist[j] < next) continue;
-        var p = t.points[j - 1], q2 = t.points[j];
-        var bearing = Math.atan2((q2[1] - p[1]) * Math.cos(p[0] * rad), q2[0] - p[0]) / rad; // 0 = north
-        L.marker([(p[0] + q2[0]) / 2, (p[1] + q2[1]) / 2], {
-          interactive: false, keyboard: false,
-          icon: L.divIcon({ className: "arrow", iconSize: [24, 24], iconAnchor: [12, 12],
-                            html: '<div style="transform:rotate(' + (bearing - 90).toFixed(0) + 'deg);color:' + t.color + '">➤</div>' })
-        }).addTo(group);
-        next = dist[j] + gap;
+      for (var j = 1; j < t.points.length; j++) {
+        var b = bandOf(t.speeds[j - 1]);
+        if (b !== k) { flush(); run = [t.points[j - 1]]; k = b; }
+        run.push(t.points[j]);
       }
+      flush();
       return group;
     }
 
