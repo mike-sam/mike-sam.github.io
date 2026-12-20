@@ -96,7 +96,7 @@
 </style>
 </head>
 <body>
-<h1>🧩 組合</h1>
+<h1>🧩 啟動組合</h1>
 <h2>預設啟動組合</h2>
 <div class="tpls" id="templates"></div>
 <h2 class="flowhead"><span>流程（由上到下執行）</span><button type="button" id="reset" class="edit" aria-label="還原這次的改動" title="還原" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 9.5A8 8 0 1 1 4 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M3 4.5v5.5h5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></h2>
@@ -442,7 +442,7 @@
   }
   function problems(steps) {
     var p = [], started = false, early = false;
-    if (stale) p.push("組合頁和 Bot 的版本不同，請關掉再從「🧩 組合」開啟。");
+    if (stale) p.push("組合頁和 Bot 的版本不同，請關掉再從「🧩 啟動組合」開啟。");
     if (steps.length > MAX_STEPS) p.push("最多 " + MAX_STEPS + " 步（兩次開門算 2 步），請關掉幾行。");
     steps.forEach(function (st) {
       if (st[0] === "engine_start") started = true;
@@ -471,7 +471,7 @@
     else data = { kind: "combo", v: VERSION, steps: steps, min: state.m };
     var cooling = steps.some(function (st) { return st[0] === "ac_on"; });
     if (cooling) data.ac = [ac.t, ac.f];
-    if (!(tg && tg.sendData)) { alert("請從 Telegram 的「🧩 組合」按鈕開啟這個頁面。"); return; }
+    if (!(tg && tg.sendData)) { alert("請從 Telegram 的「🧩 啟動組合」按鈕開啟這個頁面。"); return; }
     var done = false;
     function go() { if (!done) { done = true; tg.sendData(JSON.stringify(data)); } } // closes the page; the Bot runs it
     if (cooling && cloud) {  // the ❄️ 冷氣 page opens with these next time

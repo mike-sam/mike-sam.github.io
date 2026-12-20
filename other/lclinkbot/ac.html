@@ -131,7 +131,7 @@
 
   document.getElementById("t").addEventListener("input", function (e) { state.t = +e.target.value; render(); tick(); });
   document.getElementById("f").addEventListener("input", function (e) { state.f = +e.target.value; render(); tick(); });
-  // − / ＋ with a picture: thermometers (cold / hot) and fans (half / full), as on the 🧩 組合 page.
+  // − / ＋ with a picture: thermometers (cold / hot) and fans (half / full), as on the 🧩 啟動組合 page.
   (function () {
     function thermo(color, level) {
       return '<rect x="9.4" y="2.2" width="5.2" height="14" rx="2.6" fill="none" stroke="' + color + '" stroke-width="1.6"/>' +
