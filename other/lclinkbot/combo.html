@@ -22,7 +22,7 @@
   h1 { font-size: 18px; margin: 2px 0 10px; font-weight: 600; }
   .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
   .top h1 { margin: 0; flex: 1; min-width: 0; }
-  body.holding .top h1 { color: #fa5252; font-size: 15px; line-height: 1.3; font-variant-numeric: tabular-nums; }
+  body.holding .top h1 { color: #fff; }
   body.holding > *:not(.top) { pointer-events: none; }
   #toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); padding: 10px 18px; border-radius: 20px; z-index: 20;
            background: rgba(33,37,41,.94); color: #fff; font-size: 15px; white-space: nowrap; opacity: 0; transition: opacity .15s; pointer-events: none; }
@@ -47,6 +47,16 @@
   #run { background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 78%, #fff), var(--accent) 45%, color-mix(in srgb, var(--accent) 80%, #10207a));
          box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 38%, transparent), inset 0 1px 0 rgba(255,255,255,.35); letter-spacing: .5px; }
   #run:active { transform: scale(.96); }
+  /* 執行 pressed: the button's colour spreads from the finger over the whole page, then the page closes */
+  #cover { position: fixed; inset: 0; z-index: 40; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: var(--accent-text);
+           background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 78%, #fff), var(--accent) 45%, color-mix(in srgb, var(--accent) 80%, #10207a)); }
+  #cover.show { display: flex; }
+  #cover svg { width: 112px; height: 112px; fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+  #cover circle, #cover path { stroke-dasharray: 1; }
+  #cover.show circle { animation: draw .4s .15s ease-out backwards; } #cover.show path { animation: draw .25s .45s ease-out backwards; }
+  #cover b { font-size: 22px; } #cover small { font-size: 14px; opacity: .85; }
+  #cover.show b, #cover.show small { animation: rise .35s .2s ease-out backwards; }
+  @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
   #run .rip { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; background: rgba(255,255,255,.5); pointer-events: none; }
   #run { overflow: hidden; }
   #run:not(:disabled)::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 30%; pointer-events: none;
@@ -54,7 +64,8 @@
   body.enter .tpl, body.enter #flow { animation: rise .38s cubic-bezier(.2,.8,.3,1) backwards; }
   body.enter .tpl:nth-child(2) { animation-delay: .05s; } body.enter .tpl:nth-child(3) { animation-delay: .1s; }
   body.enter .tpl:nth-child(n+4) { animation-delay: .15s; } body.enter #flow { animation-delay: .2s; }
-  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } #fx { display: none; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } #fx { display: none; }
+    body.holding .top h1 { color: #fa5252; font-size: 15px; line-height: 1.3; font-variant-numeric: tabular-nums; } }  /* no big countdown then: it is here */
   #now { display: inline-flex; align-items: center; gap: 8px; padding: 5px 6px 5px 12px; border: 0; border-radius: 26px;
          background: var(--card); color: var(--text); font-size: 14px; font-weight: 600; flex: none; touch-action: none;
          user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -164,6 +175,7 @@
   <button type="button" id="save">💾 儲存</button>
   <button type="button" id="del" hidden>🗑</button>
 </div>
+<div id="cover" role="status" aria-live="polite"><svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="26" pathLength="1"/><path d="M18.5 31l8 8L42 22.5" pathLength="1"/></svg><b></b><small>送出中，結果關閉後查閱</small></div>
 <canvas id="fx" aria-hidden="true"></canvas>
 <div id="tip" role="status"><span>可調整流程內的選項並點擊執行</span></div>
 <div id="toast" role="status"></div>
@@ -563,10 +575,20 @@
     document.getElementById("warn").textContent = problems(steps).join(" ");
     var ok = steps.length > 0 && steps.length <= MAX_STEPS && !stale && (!family || (current && current.kind === "b"));
     var label = steps.length ? "▶ 執行（" + steps.length + " 步" + (secs ? "，約 " + secs + " 秒" : "") + "）" : "▶ 執行";
-    var run = document.getElementById("run"); run.textContent = sending ? "✓ 送出中…" : label; run.disabled = !ok || sending;
+    var run = document.getElementById("run"); run.textContent = label; run.disabled = !ok;
   }
 
-  var sending = false;
+  var sending = false, finger = null;
+  function spread(out) {
+    var cover = document.getElementById("cover"), r = document.getElementById("run").getBoundingClientRect();
+    var x = finger ? finger.x : r.left + r.width / 2, y = finger ? finger.y : r.top + r.height / 2;
+    var small = "circle(0px at " + x + "px " + y + "px)", full = "circle(" + Math.ceil(Math.hypot(innerWidth, innerHeight)) + "px at " + x + "px " + y + "px)";
+    hideTip();
+    if (out) { cover.querySelector("b").textContent = document.getElementById("name").value.trim() || "組合"; cover.classList.add("show"); }
+    if (calm || !cover.animate) { cover.classList.toggle("show", out); return; }
+    var move = cover.animate([{ clipPath: out ? small : full }, { clipPath: out ? full : small }], { duration: out ? 520 : 320, easing: "cubic-bezier(.4,0,.3,1)" });
+    if (!out) move.onfinish = function () { cover.classList.remove("show"); };
+  }
   function execute() {
     if (sending || starting) return;
     var steps = plan();
@@ -578,10 +600,10 @@
     if (cooling) data.ac = [ac.t, ac.f];
     if (!(tg && tg.sendData)) { alert("請從 Telegram 的「🧩 啟動組合」按鈕開啟這個頁面。"); return; }
     var done = false, pressed = performance.now();
-    sending = true; render();  // one press, one request
-    setTimeout(function () { sending = false; render(); }, 3000);  // still here: it was not passed on, allow another try
+    sending = true; spread(true);  // one press, one request
+    setTimeout(function () { sending = false; spread(false); toast("沒有送出，請再按一次。", 2600); }, 3500);  // still open: it was not passed on
     function go() {  // closes the page; the Bot runs it. The press effect gets a moment to show first.
-      var rest = 280 - (performance.now() - pressed);
+      var rest = 900 - (performance.now() - pressed);
       if (rest > 0) { setTimeout(go, rest); return; }
       if (!done) { done = true; tg.sendData(JSON.stringify(data)); }
     }
@@ -751,7 +773,7 @@
     if (!held) return;
     var left = HOLD - (performance.now() - held.t);
     if (left <= 0) { held = null; startNow(); return; }
-    title.textContent = "持續按壓 " + (left / 1000).toFixed(3) + " 秒啟動，釋放則取消";
+    if (calm) title.textContent = "持續按壓 " + (left / 1000).toFixed(3) + " 秒啟動，釋放則取消";
     requestAnimationFrame(countdown);
   }
   now.addEventListener("pointerdown", function (e) {
@@ -804,6 +826,7 @@
   document.getElementById("run").addEventListener("click", execute);
   document.getElementById("run").addEventListener("pointerdown", function (e) {  // a ripple and a few sparks where it was pressed
     if (calm || this.disabled || !this.animate) return;
+    finger = { x: e.clientX, y: e.clientY };
     var r = this.getBoundingClientRect(), dot = el("span", "rip");
     dot.style.left = e.clientX - r.left + "px"; dot.style.top = e.clientY - r.top + "px"; this.appendChild(dot);
     dot.animate([{ transform: "scale(0)", opacity: 1 }, { transform: "scale(" + r.width / 9 + ")", opacity: 0 }], { duration: 600, easing: "ease-out" }).onfinish = function () { dot.remove(); };
