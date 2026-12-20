@@ -25,7 +25,7 @@
   .sum.km100 { color: #1c7ed6; font-weight: 600; }
   .sum.km250 { color: #e67700; font-weight: 600; }
   .sum.km500 { color: #c92a2a; font-weight: 600; }
-  #map { flex: 1 1 auto; min-height: 40vh; }
+  #map { flex: 1 1 auto; min-height: 30vh; }
   #list { flex: 0 1 auto; max-height: 45vh; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 12px 16px; }
   .trip { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; margin-top: 6px;
           border: 2px solid transparent; border-radius: 12px; background: var(--card); color: var(--text);
@@ -42,11 +42,19 @@
   .datebar button { flex: 1; padding: 8px 4px; border: 0; border-radius: 10px; background: var(--card);
                     color: var(--accent); font: inherit; font-size: 14px; }
   .datebar button:disabled { opacity: 0.35; }
+  .datebar .ico { flex: none; width: 44px; padding: 0; display: flex; align-items: center; justify-content: center; font-size: 17px; }
+  .datebar .ico svg { width: 20px; height: 20px; }
+  header { position: relative; }
+  #dtoday { position: absolute; top: 9px; right: 12px; padding: 4px 10px; border: 0; border-radius: 999px; background: var(--card);
+            color: var(--accent); font: inherit; font-size: 13px; font-weight: 600; } /* beside the date in the title */
+  header h1 { padding-right: 70px; }
+  .datebar .spin svg { animation: dspin 0.8s linear infinite; }
+  @keyframes dspin { to { transform: rotate(360deg); } }
   .ask { padding: 12px 18px; border: 0; border-radius: 12px; background: var(--accent);
          color: var(--tg-theme-button-text-color, #fff); font: inherit; font-weight: 600; }
   .modes { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 8px 0 6px;
            box-shadow: 0 6px 6px -6px rgba(0, 0, 0, 0.18); }
-  .opts { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; color: var(--hint); font-size: 13px; }
+  .opts { margin-top: 6px; color: var(--hint); font-size: 12.5px; }
   .gear { border: 0; border-radius: 8px; background: var(--card); color: var(--text); font: inherit; font-size: 13px; padding: 5px 10px; }
   .gear[aria-expanded=true] { color: var(--accent); }
   .panel { margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: var(--card); font-size: 14px; }
@@ -68,12 +76,18 @@
   .seg2 { display: flex; gap: 6px; }
   .seg2 button { flex: 1; padding: 9px; border-radius: 10px; border: 2px solid transparent; background: var(--card);
                  color: var(--text); font: inherit; }
+  .seg2.onmap { position: absolute; top: 10px; right: 10px; z-index: 1000; gap: 2px; padding: 3px; border-radius: 12px;
+                background: var(--card); box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35); } /* 路線／車速／⚙️ float on the map */
+  .seg2.onmap button { flex: none; padding: 5px 11px; font-size: 14px; border-radius: 9px; }
+  .seg2.onmap button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--tg-theme-button-text-color, #fff); }
+  .seg2 .gear { flex: none; padding: 9px 13px; border: 2px solid transparent; border-radius: 10px; font-size: 15px; }
   .seg2 button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
   [hidden] { display: none !important; } /* the legend and panel use display: flex/block */
   .legend { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin-top: 8px;
             color: var(--hint); font-size: 12px; }
-  .legend { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
-  .legend button { display: flex; align-items: center; justify-content: center; gap: 4px; padding: 5px 0; font-size: 12.5px; white-space: nowrap; border: 2px solid transparent; border-radius: 9px; background: var(--card); color: var(--text); font-family: inherit; }
+  .legend { display: flex; flex-wrap: nowrap; gap: 5px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; } /* one row, slides sideways */
+  .legend::-webkit-scrollbar { display: none; }
+  .legend button { flex: none; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 5px 10px; font-size: 12.5px; white-space: nowrap; border: 2px solid transparent; border-radius: 9px; background: var(--card); color: var(--text); font-family: inherit; }
   .legend button[aria-pressed=true] { border-color: var(--accent); font-weight: 600; }
   .legend i { width: 11px; flex: none; height: 6px; border-radius: 3px; display: inline-block; }
   /* calendar view (?view=cal) */
@@ -327,20 +341,21 @@
     bar.className = "datebar";
     var todayText = localToday();
     bar.innerHTML = '<button type="button" id="dprev" aria-label="前一天">‹ ' + shift(dayText, -1).slice(5) + '</button>' +
-                    '<button type="button" id="dcal">📅 日曆</button>' +
+                    '<button type="button" class="ico" id="dcal" aria-label="日曆">📅</button>' +
                     '<button type="button" id="dnext" aria-label="後一天"' + (shift(dayText, 1) > todayText ? " disabled" : "") + ">" +
-                    shift(dayText, 1).slice(5) + " ›</button>";
+                    shift(dayText, 1).slice(5) + " ›</button>" +
+                    (BOT ? '<button type="button" class="ico" id="drefetch" aria-label="重新抓取這天">' +
+                      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">' +
+                      '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>' : ""); // one row: ‹ 📅 › 🔄
     var header = document.querySelector("header");
     header.appendChild(bar);
-    if (dayText !== todayText || BOT) {
-      var home = document.createElement("div");
-      home.className = "datebar";
-      home.innerHTML = (dayText !== todayText ? '<button type="button" id="dtoday">回到今日</button>' : "") +
-                       (BOT ? '<button type="button" id="drefetch">🔁 重新抓取</button>' : "");
+    if (dayText !== todayText) { // a past day: 回到今日 sits beside the date
+      var home = document.createElement("button");
+      home.type = "button"; home.id = "dtoday"; home.textContent = "↩ 今日"; home.setAttribute("aria-label", "回到今日");
+      home.onclick = function () { go({ d: todayText }); };
       header.appendChild(home);
-      if (dayText !== todayText) document.getElementById("dtoday").onclick = function () { go({ d: todayText }); };
-      if (BOT) document.getElementById("drefetch").onclick = function () { askBot(dayText, true); };
     }
+    if (BOT) document.getElementById("drefetch").onclick = function () { this.classList.add("spin"); askBot(dayText, true); };
     document.getElementById("dprev").onclick = function () { go({ d: shift(dayText, -1) }); };
     document.getElementById("dnext").onclick = function () { go({ d: shift(dayText, 1) }); };
     document.getElementById("dcal").onclick = function () { go({ view: "cal", m: dayText.slice(0, 7) }); };
@@ -539,19 +554,21 @@
     bar.innerHTML = '<div class="scrub" id="scrub" hidden><div class="now"><b id="atTime"></b><span id="atSpeed"></span>' +
                     '<button type="button" id="atMap" aria-label="在 Google Maps 開啟">📍</button><button type="button" id="atPrev" aria-label="上一個記錄點">‹</button>' +
                     '<button type="button" id="atNext" aria-label="下一個記錄點">›</button></div><div class="track" id="track"><canvas id="chart"></canvas><i id="cursor"></i></div>' +
-                    '<div class="ends"><span id="atStart"></span><span id="atTop"></span><span id="atEnd"></span></div></div>' + (hasSpeed ? '<div class="seg2"><button type="button" data-m="route" aria-pressed="true">路線</button>' +
-                      '<button type="button" data-m="speed" aria-pressed="false">車速</button></div>' +
+                    '<div class="ends"><span id="atStart"></span><span id="atTop"></span><span id="atEnd"></span></div></div>' + '<div class="seg2">' + (hasSpeed ? '<button type="button" data-m="route" aria-pressed="true">路線</button>' +
+                      '<button type="button" data-m="speed" aria-pressed="false">車速</button>' : '<span style="flex:1"></span>') +
+                    '<button type="button" class="gear" id="gear" aria-expanded="false" aria-label="地圖設定">⚙️</button></div>' + (hasSpeed ?
                       '<div class="legend" hidden>' + SPEED_BANDS.map(function (b, k) {
                         return '<button type="button" data-band="' + k + '" aria-pressed="false"><i style="background:' + b[1] + '"></i>' + b[2] + "</button>"; }).join("") + "</div>" : "") +
-                    '<div class="opts">' + (interval ? '<span id="every">每約 ' + interval + "一個記錄點｜點選一段看時間和車速</span>" : "<span></span>") +
-                    '<button type="button" class="gear" id="gear" aria-expanded="false" aria-label="地圖設定">⚙️ 設定</button></div>' +
+                    '<div class="opts" id="every" hidden></div>' +
                     '<div class="panel" id="panel" hidden>' +
                     '<label class="row"><span>方向箭頭</span><input type="checkbox" id="showArrows"' + (PREFS.arrows ? " checked" : "") + "></label>" +
                     '<label class="row"><span>箭頭間距</span><b id="gapText"></b></label>' +
                     '<input type="range" id="gap" min="0" max="50" step="1" value="' + Math.round(PREFS.arrowKm * 10) + '" aria-label="箭頭間距">' +
                     '<div class="scale"><span>自動</span><span>5 km</span></div></div>';
     list.appendChild(bar);
-    bar.querySelectorAll("[data-m]").forEach(function (b) {
+    var ctl = bar.querySelector(".seg2"); // moved onto the map so the bar under it stays short
+    ctl.classList.add("onmap"); map.getContainer().appendChild(ctl); L.DomEvent.disableClickPropagation(ctl);
+    ctl.querySelectorAll("[data-m]").forEach(function (b) {
       b.addEventListener("click", function () { setMode(b.getAttribute("data-m")); });
     });
     var gear = document.getElementById("gear"), panel = document.getElementById("panel");
@@ -613,7 +630,10 @@
       var name = SPEED_BANDS[band][2] + " km/h", where = picked < 0 ? "這天" : "這段";
       return secs ? where + " " + name + "：約 " + (secs < 60 ? secs + " 秒" : Math.round(secs / 60) + " 分鐘") + "，" + km.toFixed(1) + " km" : where + "沒有 " + name;
     }
-    bar.querySelectorAll("[data-band]").forEach(function (b) { b.addEventListener("click", function () { setBand(+b.getAttribute("data-band")); }); });
+    bar.querySelectorAll("[data-band]").forEach(function (b) { b.addEventListener("click", function () {
+      setBand(+b.getAttribute("data-band"));
+      if (b.scrollIntoView) b.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" }); // slide the picked colour into view
+    }); });
     var spot = -1, here = null, dots = L.layerGroup().addTo(map);
     function el(id) { return document.getElementById(id); }
     function speedAt(t, j) { var s = t.speeds[Math.max(0, j - 1)]; return s == null ? null : Math.round(s); }
@@ -657,7 +677,8 @@
     function drawDots() {
       dots.clearLayers();
       var t = trips[picked], near = map.getZoom() >= 13;
-      if (el("every")) el("every").textContent = band >= 0 ? bandText() : picked < 0 ? "每約 " + interval + "一個記錄點｜點選一段看時間和車速" : near ? "圓點＝記錄點，點一下看時間" : "拖動曲線看時間｜放大地圖看記錄點";
+      var hint = el("every"); // only a picked speed colour's total is shown here
+      if (hint) { var was = hint.hidden; hint.hidden = band < 0; hint.textContent = band >= 0 ? bandText() : ""; if (was !== hint.hidden) fitList(true); }
       if (!t || !t.cum || !near) return;
       var view = map.getBounds().pad(0.1);
       t.points.forEach(function (p, j) {
@@ -688,10 +709,10 @@
     })();
     // Show at most 3 trips (2 while one is picked, for its speed curve) under the pinned bar; the rest scroll. The map
     // gets the room that is left. Re-measured when the settings panel opens.
-    function fitList() {
-      if (buttons.length <= 3) list.style.maxHeight = "";
-      else list.style.maxHeight = (bar.offsetHeight + (buttons[0].offsetHeight + 6) * (el("scrub").hidden ? 3 : 2) + 10) + "px"; // 6 = .trip margin
-      refit(); // the map's visible area just changed
+    function fitList(keepView) {
+      var rows = Math.min(buttons.length, el("scrub").hidden ? 3 : 2); // the pinned bar alone must never fill the list
+      list.style.maxHeight = rows ? (bar.offsetHeight + (buttons[0].offsetHeight + 6) * rows + 10) + "px" : ""; // 6 = .trip margin
+      if (keepView === true) map.invalidateSize(); else refit(); // the map's visible area just changed
     }
     fitList();
     gear.addEventListener("click", function () { setTimeout(fitList, 0); });
