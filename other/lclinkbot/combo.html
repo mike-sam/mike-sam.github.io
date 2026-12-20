@@ -26,7 +26,27 @@
   body.holding > *:not(.top) { pointer-events: none; }
   #toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); padding: 10px 18px; border-radius: 20px; z-index: 20;
            background: rgba(33,37,41,.94); color: #fff; font-size: 15px; white-space: nowrap; opacity: 0; transition: opacity .15s; pointer-events: none; }
-  #toast.show { opacity: 1; }
+  #toast.show { opacity: 1; animation: pop .28s cubic-bezier(.2,1.5,.4,1); }
+  #fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 15; }
+  .top { position: relative; z-index: 16; }
+  body > * { transition: opacity .25s; }
+  #now .ic { will-change: transform; }
+  @keyframes pop { from { transform: translateX(-50%) scale(.7); } to { transform: translateX(-50%) scale(1); } }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  @keyframes breathe { 0%, 100% { box-shadow: 0 0 0 0 rgba(34,184,207,0); } 50% { box-shadow: 0 0 14px 2px rgba(34,184,207,.45); } }
+  @keyframes sheen { 0%, 70% { transform: translateX(-120%); } 100% { transform: translateX(320%); } }
+  #now:not(:disabled) { animation: breathe 2.6s ease-in-out infinite; }
+  body.holding #now { animation: none; }
+  .tpl, .adds button, .mini, .pm, .sub button, .row button, #reset, #run { transition: transform .12s, border-color .2s, opacity .2s; }
+  .tpl:active, .adds button:active, .mini:active, .pm:active, .sub button:active, .row button:active, #reset:active { transform: scale(.94); }
+  #run:active { transform: scale(.98); }
+  #run { overflow: hidden; }
+  #run:not(:disabled)::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 30%; pointer-events: none;
+         background: linear-gradient(100deg, transparent, rgba(255,255,255,.28), transparent); animation: sheen 4.5s ease-in-out infinite; }
+  body.enter .tpl, body.enter #flow { animation: rise .38s cubic-bezier(.2,.8,.3,1) backwards; }
+  body.enter .tpl:nth-child(2) { animation-delay: .05s; } body.enter .tpl:nth-child(3) { animation-delay: .1s; }
+  body.enter .tpl:nth-child(n+4) { animation-delay: .15s; } body.enter #flow { animation-delay: .2s; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } #fx { display: none; } }
   #now { display: inline-flex; align-items: center; gap: 8px; padding: 5px 6px 5px 12px; border: 0; border-radius: 26px;
          background: var(--card); color: var(--text); font-size: 14px; font-weight: 600; flex: none; touch-action: none;
          user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -35,7 +55,8 @@
   #now .ic { pointer-events: none; }
   body.holding #now { color: #fa5252; }
   body.starting #now { opacity: 1; color: #fa5252; }
-  body.starting > *:not(.top):not(#nowmsg):not(#toast) { pointer-events: none; opacity: .35; }
+  body.starting .top h1 { color: #fff; }
+  body.starting > *:not(.top):not(#nowmsg):not(#toast):not(#fx) { pointer-events: none; opacity: .35; }
   h2 { font-size: 13px; color: var(--hint); font-weight: 500; margin: 14px 4px 6px; }
   button { font: inherit; }
   .tpls { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
@@ -65,11 +86,15 @@
           font-size: 18px; touch-action: none; cursor: grab; }
   .name { flex: 1; font-size: 15.5px; }
   .name small { color: var(--hint); font-size: 12.5px; }
+  .still *, .still *::after { transition: none !important; }
+  .item .step { transition: padding .25s; }
+  .item .name { transition: color .25s, font-size .25s; }
+  .item .icon { transition: opacity .25s, filter .25s; }
   .item.off .step { padding: 2px 2px; }
   .item.off .name { color: var(--hint); font-size: 14px; }
   .item.off .icon { filter: grayscale(1); opacity: .55; }
-  .sw { width: 44px; height: 26px; border-radius: 13px; background: color-mix(in srgb, var(--hint) 45%, transparent); position: relative; flex: none; transition: background .15s; }
-  .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: left .15s; }
+  .sw { width: 44px; height: 26px; border-radius: 13px; background: color-mix(in srgb, var(--hint) 45%, transparent); position: relative; flex: none; transition: background .25s, transform .25s; }
+  .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: left .25s cubic-bezier(.3,1.4,.5,1); }
   .item.on .sw { background: var(--accent); }
   .item.on .sw::after { left: 21px; }
   .item.off .sw { transform: scale(.85); }
@@ -111,12 +136,12 @@
   .stepper b { min-width: 58px; text-align: center; font-weight: 600; font-size: 14.5px; }
 </style>
 </head>
-<body>
+<body class="enter">
 <div class="top"><h1 id="title">🧩 啟動組合</h1><button type="button" id="now" aria-label="長按啟動引擎"></button></div>
 <div class="warn" id="nowmsg" role="status"></div>
 <h2>預設啟動組合</h2>
 <div class="tpls" id="templates"></div>
-<h2 class="flowhead"><span>流程（由上到下執行）</span><button type="button" id="reset" class="edit" aria-label="還原這次的改動" title="還原" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 9.5A8 8 0 1 1 4 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M3 4.5v5.5h5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></h2>
+<h2 class="flowhead"><span>流程（由上到下，可開關調整）</span><button type="button" id="reset" class="edit" aria-label="還原這次的改動" title="還原" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 9.5A8 8 0 1 1 4 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M3 4.5v5.5h5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></h2>
 <div class="card" id="flow"></div>
 <div class="warn" id="warn"></div>
 <h2 class="edit">加動作（加在最後，可拖動）</h2>
@@ -127,6 +152,7 @@
   <button type="button" id="save">💾 儲存</button>
   <button type="button" id="del" hidden>🗑</button>
 </div>
+<canvas id="fx" aria-hidden="true"></canvas>
 <div id="toast" role="status"></div>
 <button type="button" id="run" disabled>▶ 執行</button>
 
@@ -294,13 +320,22 @@
     });
     return box;
   }
+  function guide() {  // a combo was picked: its switches slide (glide), then 執行 calls for the tap that sends it
+    toast("可調整下面的開關，按「執行」才會送出", 3200);
+    var run = document.getElementById("run");
+    if (calm || !run.animate) return;
+    if (calling) calling.cancel();
+    calling = run.animate([{ transform: "scale(1)", boxShadow: "0 0 0 0 rgba(34,184,207,.75)" }, { transform: "scale(1.035)", boxShadow: "0 0 0 7px rgba(34,184,207,.3)", offset: .45 },
+                           { transform: "scale(1)", boxShadow: "0 0 0 15px rgba(34,184,207,0)" }], { duration: 950, delay: 350, iterations: 4, easing: "ease-out" });
+  }
+  var calling = null;
   function renderTemplates() {
     var box = document.getElementById("templates"); box.textContent = "";
     function add(name, st, kind, i) {
       var b = el("button", "tpl"); b.type = "button";
       b.appendChild(el("b", null, name)); b.appendChild(icons(st));
       b.setAttribute("aria-pressed", String(!!current && current.kind === kind && current.index === i));
-      b.addEventListener("click", function () { load(kind, i); tick(); render(); });
+      b.addEventListener("click", function () { load(kind, i); tick(); render(); guide(); });
       box.appendChild(b);
     }
     // A preset saved under its own name replaces that preset here (🗑 brings the preset back).
@@ -324,8 +359,28 @@
     document.getElementById("reset").disabled = !changed;  // grey until something changed
   }
 
+  // The rows are drawn afresh on every change. Carry each one over from how it looked, so that a switch
+  // slides and a row grows or shrinks instead of the list jumping.
+  function looks(box) {
+    var seen = {};
+    [].forEach.call(box.children, function (row) { seen[row.dataset.key] = { on: row.classList.contains("on"), h: row.getBoundingClientRect().height }; });
+    return seen;
+  }
+  function glide(box, seen) {
+    if (calm || !box.animate) return;
+    box.classList.add("still");  // no transitions while the old look is put back
+    var rows = [].map.call(box.children, function (row) { return { row: row, was: seen[row.dataset.key], h: row.offsetHeight, on: row.classList.contains("on") }; });
+    rows.forEach(function (r) {
+      if (r.was && r.was.on !== r.on) { r.row.classList.toggle("on", r.was.on); r.row.classList.toggle("off", !r.was.on); r.flip = true; }
+    });
+    void box.offsetHeight; box.classList.remove("still"); void box.offsetHeight;  // start from the old look
+    rows.forEach(function (r) {
+      if (r.flip) { r.row.classList.toggle("on", r.on); r.row.classList.toggle("off", !r.on); }
+      if (r.was && Math.abs(r.was.h - r.h) > 1) r.row.animate([{ height: r.was.h + "px", overflow: "hidden" }, { height: r.h + "px", overflow: "hidden" }], { duration: 280, easing: "cubic-bezier(.3,.7,.3,1)" });
+    });
+  }
   function renderFlow() {
-    var box = document.getElementById("flow"); box.textContent = "";
+    var box = document.getElementById("flow"), seen = looks(box); box.textContent = "";
     var running = state.order.filter(function (k) { return state.on[k]; });
     state.order.forEach(function (k) {
       var on = !!state.on[k], it = look(state, k), wrap = el("div", "item " + (on ? "on" : "off"));
@@ -390,6 +445,7 @@
       }
       box.appendChild(wrap);
     });
+    glide(box, seen);
   }
 
   function renderAdds() {
@@ -501,13 +557,102 @@
   // 長按啟動: held for HOLD ms it starts the engine with the default auto-stop time; letting go earlier
   // cancels. Telegram closes the page as it passes the request to the Bot; a page still open after 3 s
   // means it was not passed on.
-  var HOLD = 1500, TAP = 300;
+  var HOLD = 5000, TAP = 300;
   var now = document.getElementById("now"), nowMsg = document.getElementById("nowmsg"), title = document.getElementById("title");
   var TITLE = title.textContent, held = null, starting = false, toastTimer = 0;
-  function toast(text) {
+  function toast(text, ms) {
     var t = document.getElementById("toast");
     t.textContent = text; t.classList.add("show");
-    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove("show"); }, 1800);
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove("show"); }, ms || 1800);
+  }
+  // Charging: the page goes dark and energy from every side feeds a core in the middle, with the seconds
+  // left inside its ring; cyan turns to red. Letting go scatters it; a start blasts shock waves over the
+  // whole page. One canvas, drawn only while something moves.
+  var calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var fx = document.getElementById("fx"), pen = fx.getContext("2d");
+  var bits = [], waves = [], drawing = false, last = 0, buzz = 0, dark = 0, flash = 0, spin = 0, left = 0;
+  var TAU = Math.PI * 2;
+  function middle() { return { x: innerWidth / 2, y: innerHeight * 0.47, r: Math.min(112, innerWidth * 0.29) }; }
+  function bit(x, y, vx, vy, hue, life) { if (bits.length < 420) bits.push({ x: x, y: y, vx: vx, vy: vy, h: hue, l: life, m: life }); }
+  function burst(count, speed, hue) {
+    var c = middle();
+    for (var i = 0; i < count; i++) {
+      var a = Math.random() * TAU, v = speed * (0.3 + Math.random());
+      bit(c.x + Math.cos(a) * c.r * 0.6, c.y + Math.sin(a) * c.r * 0.6, Math.cos(a) * v, Math.sin(a) * v, hue + Math.random() * 40, 0.5 + Math.random() * 0.6);
+    }
+    fxStart();
+  }
+  function blast() { bits = []; flash = 1; waves = [0, -0.1, -0.2, -0.32].map(function (t, i) { return { t: t, h: i * 16 }; }); burst(200, 780, 0); }
+  function scatter() { bits = []; waves = []; burst(70, 240, 190 * Math.max(0, left / HOLD)); }
+  function fxStart() { if (!calm && !drawing) { drawing = true; last = performance.now(); requestAnimationFrame(fxDraw); } }
+  function arc(c, r, from, to, width, color) { pen.lineWidth = width; pen.strokeStyle = color; pen.beginPath(); pen.arc(c.x, c.y, r, from, to); pen.stroke(); }
+  function ball(c, r, color, strength) {
+    var g = pen.createRadialGradient(c.x, c.y, 0, c.x, c.y, r);
+    g.addColorStop(0, "hsla(" + color + "," + strength + ")"); g.addColorStop(1, "hsla(" + color + ",0)");
+    pen.fillStyle = g; pen.beginPath(); pen.arc(c.x, c.y, r, 0, TAU); pen.fill();
+  }
+  function bolt(c, from, to, hue) {  // a jagged line outwards
+    var a = Math.random() * TAU, r = from;
+    pen.strokeStyle = "hsla(" + hue + ",100%,80%,.9)"; pen.lineWidth = 1 + Math.random() * 1.8;
+    pen.beginPath(); pen.moveTo(c.x + Math.cos(a) * r, c.y + Math.sin(a) * r);
+    while (r < to) { r += 10 + Math.random() * 18; a += (Math.random() - 0.5) * 0.28; pen.lineTo(c.x + Math.cos(a) * r, c.y + Math.sin(a) * r); }
+    pen.stroke();
+  }
+  function say(text, x, y, size, color) {
+    pen.font = "700 " + size + "px -apple-system, 'PingFang TC', 'Noto Sans TC', sans-serif";
+    pen.textAlign = "center"; pen.textBaseline = "middle"; pen.fillStyle = color; pen.fillText(text, x, y);
+  }
+  function fxDraw(t) {
+    var dt = Math.min(0.05, Math.max(0, (t - last) / 1000)), scale = Math.min(2, window.devicePixelRatio || 1), w = innerWidth, h = innerHeight; last = t;
+    if (fx.width !== Math.round(w * scale) || fx.height !== Math.round(h * scale)) { fx.width = Math.round(w * scale); fx.height = Math.round(h * scale); }
+    var aim = held || starting ? 0.93 : 0;
+    dark += (aim - dark) * Math.min(1, dt * (aim ? 7 : 10)); if (!aim && dark < 0.01) dark = 0;
+    pen.setTransform(scale, 0, 0, scale, 0, 0); pen.clearRect(0, 0, w, h);
+    if (dark) { pen.fillStyle = "rgba(5,8,20," + dark + ")"; pen.fillRect(0, 0, w, h); }
+    var c = middle(), reach = Math.hypot(w, h) / 2, face = now.querySelector(".ic");
+    pen.lineCap = "round";
+    if (held) {
+      left = Math.max(0, HOLD - (performance.now() - held.t));
+      var p = 1 - left / HOLD, hue = 190 * (1 - p), shake = 7 * p * p;
+      c.x += (Math.random() - 0.5) * shake; c.y += (Math.random() - 0.5) * shake;
+      spin += dt * (1 + 9 * p);
+      var beat = 1 + 0.05 * Math.sin(t / (150 - 100 * p));
+      ball(c, (c.r + reach * 0.75 * p) * beat, hue + ",95%,55%", 0.22 + 0.33 * p);
+      ball(c, c.r * (0.5 + 0.75 * p) * beat, hue + ",100%,62%", 0.35 + 0.5 * p);
+      arc(c, c.r, 0, TAU, 10, "rgba(255,255,255,.1)");
+      arc(c, c.r, -TAU / 4, -TAU / 4 + TAU * p, 10, "hsl(" + hue + ",95%,58%)");
+      for (var k = 0; k < 3; k++) {
+        arc(c, c.r + 18, spin + k * TAU / 3, spin + k * TAU / 3 + 0.9, 2.5, "hsla(" + hue + ",95%,70%,.75)");
+        arc(c, c.r + 30, -spin * 0.7 + k * TAU / 3, -spin * 0.7 + k * TAU / 3 + 0.5, 1.5, "hsla(" + hue + ",95%,75%,.5)");
+      }
+      for (var n = 0; n < 1 + p * 7; n++) {
+        var a = Math.random() * TAU, d = reach * (0.75 + Math.random() * 0.35), life = 0.85 - 0.45 * p, v = (d - c.r * 0.5) / life;
+        bit(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d, -Math.cos(a) * v, -Math.sin(a) * v, hue + Math.random() * 25, life);
+      }
+      if (p > 0.35) for (var z = 0; z < 4 * (p - 0.35); z++) if (Math.random() < 0.6) bolt(c, c.r + 6, c.r + 40 + 190 * p * Math.random(), hue);
+      if (face) face.style.transform = "translate(" + (Math.random() - 0.5) * shake * 0.6 + "px," + (Math.random() - 0.5) * shake * 0.6 + "px) scale(" + (1 + 0.14 * p) + ")";
+      if (p * 12 > buzz + 1) { buzz++; try { tg.HapticFeedback.impactOccurred(buzz < 5 ? "light" : buzz < 9 ? "medium" : "heavy"); } catch (e) {} }
+    }
+    bits = bits.filter(function (b) {
+      b.l -= dt; if (b.l <= 0) return false;
+      b.x += b.vx * dt; b.y += b.vy * dt;
+      pen.strokeStyle = "hsla(" + b.h + ",95%,66%," + Math.min(1, b.l / b.m * 1.4) + ")"; pen.lineWidth = 2.2;
+      pen.beginPath(); pen.moveTo(b.x, b.y); pen.lineTo(b.x - b.vx * 0.035, b.y - b.vy * 0.035); pen.stroke();
+      return true;
+    });
+    waves = waves.filter(function (s) {
+      s.t += dt; if (s.t < 0) return true; if (s.t > 0.8) return false;
+      var q = s.t / 0.8; arc(c, c.r * 0.6 + reach * 1.1 * (1 - Math.pow(1 - q, 2)), 0, TAU, 22 * (1 - q) + 1, "hsla(" + s.h + ",100%,62%," + (1 - q) + ")");
+      return true;
+    });
+    if (held) {
+      say((left / 1000).toFixed(3), c.x, c.y - 4, c.r * 0.44, "#fff"); say("秒後啟動", c.x, c.y + c.r * 0.38, 15, "rgba(255,255,255,.85)");
+      say("釋放則取消", c.x, c.y + c.r + 58, 15, "rgba(255,255,255,.6)");
+    } else if (starting) {
+      ball(c, c.r * 1.5, "8,100%,58%", 0.75); arc(c, c.r, 0, TAU, 10, "#fa5252"); say("啟動！", c.x, c.y, c.r * 0.42, "#fff");
+    }
+    if (flash > 0) { pen.fillStyle = "rgba(255,255,255," + flash * 0.9 + ")"; pen.fillRect(0, 0, w, h); flash -= dt * 3.2; }
+    if (held || starting || dark || bits.length || waves.length || flash > 0) requestAnimationFrame(fxDraw); else { drawing = false; pen.clearRect(0, 0, w, h); }
   }
   function drawNow() {
     now.textContent = starting ? "啟動中…" : "長按啟動";
@@ -520,7 +665,7 @@
   function release(message) { starting = false; drawNow(); document.getElementById("toast").classList.remove("show"); nowMsg.textContent = message; }
   function startNow() {
     if (!(tg && tg.sendData)) { release("請從 Telegram 的「🧩 啟動組合」按鈕開啟這個頁面。"); return; }
-    starting = true; drawNow(); toast("✅ 已觸發啟動，結果看聊天");
+    starting = true; drawNow(); blast(); toast("✅ 已觸發啟動，結果關閉後查閱");
     try { tg.HapticFeedback.impactOccurred("heavy"); } catch (e) {}
     setTimeout(function () {  // the page closes on sending: leave the toast long enough to read
       try { tg.sendData(JSON.stringify({ kind: "combo", v: VERSION, steps: [["engine_start", 0]] })); }
@@ -531,6 +676,7 @@
   function letGo() {
     if (!held) return;
     var time = performance.now() - held.t; held = null; drawNow();
+    if (time >= TAP) scatter(); else bits = [];
     toast(time < TAP ? "請長按以啟動" : "已取消");
   }
   function countdown() {
@@ -545,7 +691,7 @@
     e.preventDefault();
     held = { id: e.pointerId, t: performance.now() }; nowMsg.textContent = "";
     try { now.setPointerCapture(e.pointerId); } catch (err) {}
-    tick(); drawNow(); countdown();
+    buzz = 0; tick(); drawNow(); countdown(); fxStart();
   });
   now.addEventListener("pointermove", function (e) {  // sliding off the button lets go too
     if (!held || e.pointerId !== held.id) return;
@@ -597,6 +743,7 @@
     render();
   }
   load("b", 0); drawNow();
+  setTimeout(function () { document.body.classList.remove("enter"); }, 800);  // rows are redrawn on every change: play it once
   if (tg) {
     tg.ready(); tg.expand();
     if (tg.MainButton) tg.MainButton.hide();
