@@ -781,8 +781,9 @@ function tapped(p){
   if(tool==='door'){
     const d=live().find(o=>o.t==='door'&&inQ(o,p));
     if(d){const n='LRUD'.indexOf(d.dir)+1;if(n>3)remove(d);else d.dir='LRUD'[n];commit();panel();return}
+    if(SET.doorMode==='box')return tip('拉一个框来画一扇门');
     if(!det)return tip('还在分析图纸，请稍等一下');
-    const l=det.region(...p);if(!l)return tip('这里没有被线围起来，请拉一个框');
+    const l=det.region(...p);if(!l)return tip('这里找不到门的边线',5000,['改用画框',()=>{SET.doorMode='box';keep();panel()}]);
     add({t:'door',q:quad(l),dir:'L',col:pen(),w:SET.w});sel=null;commit();return;
   }
   if(h){const U=under(p).filter(o=>o.t!=='fill'&&o.t!=='img');if(U.length>1&&tool!=='sel')return choose(U);select(h.o,h.seg);if(h.seg!==undefined)foc(segI);return}
@@ -810,6 +811,10 @@ function dragged(G){
       const X0=s('h',x0,cy),X1=s('h',x1,cy),Y0=s('v',y0,cx),Y1=s('v',y1,cx);paintFill([[[X0,Y0],[X1,Y0],[X1,Y1],[X0,Y1]]])}
     sel=null;commit();drawSel();
   }else if(tool==='door'){
+    if(SET.doorMode==='box'){ // one box, one door; its sides go to lines of the drawing close by
+      let X0=Math.min(a[0],b[0]),X1=Math.max(a[0],b[0]),Y0=Math.min(a[1],b[1]),Y1=Math.max(a[1],b[1]);if(X1-X0<6||Y1-Y0<6)return;
+      const near=(d,at,v)=>{if(!det||SET.level===false)return v;const L=det.lines(d,at,v-9/V.s,v+9/V.s,8).sort((m,n)=>Math.abs(m.p-v)-Math.abs(n.p-v));return L.length?L[0].p:v},mx=(X0+X1)/2,my=(Y0+Y1)/2,q=[near('h',my,X0),near('h',my,X1),near('v',mx,Y0),near('v',mx,Y1)].map(r2);
+      if(q[1]-q[0]>4)[X0,X1]=q;if(q[3]-q[2]>4){Y0=q[2];Y1=q[3]}add({t:'door',q:[[X0,Y0],[X1,Y0],[X1,Y1],[X0,Y1]],dir:'L',col:pen(),w:SET.w});sel=null;commit();return}
     const L=det?det.regionsIn(x0-sl,y0-sl,x1+sl,y1+sl).map(l=>({l,b:det.box(l)})).filter(r=>Math.min(r.b.x1-r.b.x0,r.b.y1-r.b.y0)>10):[];
     if(!L.length){add({t:'door',q:[[x0,y0],[x1,y0],[x1,y1],[x0,y1]],dir:'L',col:pen(),w:SET.w});commit();return}
     L.sort((m,n)=>Math.abs(m.b.y0-n.b.y0)>6?m.b.y0-n.b.y0:m.b.x0-n.b.x0);let row=null,i=0,n=0;
@@ -833,7 +838,7 @@ function pal(kind,val,none){const F=kind==='hi'?HI:PEN,M=own(kind),b=(c,m)=>`<bu
   return '<div class="pal"><div class="ps">'+(none?`<button class="b" data-c="${kind}" data-v="" aria-pressed="${!val}">无底色</button>`:'')+F.map(c=>b(c)).join('')+(M.length||(val&&!F.includes(val))?'<i></i>':'')+(val&&!F.includes(val)&&!M.includes(val)?b(val):'')+M.map(c=>b(c,1)).join('')+`</div><button class="c any" data-any="${kind}" data-v="${val||(M[0]||F[0])}" title="自选颜色" aria-label="自选颜色"></button></div>`}
 // pictures for the text buttons, by what they do; the words stay
 const BI=(()=>{const w=d=>`<path d="${d}"/>`,f=(d,o)=>`<path d="${d}" fill="currentColor" stroke="none"${o?` fill-opacity="${o}"`:''}/>`,D=' stroke-dasharray="3.300 2.700"',circ='<circle cx="12" cy="12" r="8.500"/>',one='M3 12h18M3 8v8M21 8v8',a1='M4 20L20 4M11 4h9v9',a2='M4 20L20 4M12 4h8v8M12 20H4v-8',rot='M19 12a7 7 0 1 1-2.500-5.400M19.500 3v4.500H15',del='M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',dup='M8 8h12v12H8zM16 8V4H4v12h4',thin='<path d="M3 12h18" stroke-width="1"/>',fat='<path d="M3 12h18" stroke-width="5"/>';
-  return {'f-auto':w('M4 4h16v16H4zM12 4v16M4 12h16')+f('M4 4h8v8H4z'),'f-pour':w('M11 4l8 8-7 7a2 2 0 0 1-3 0l-5-5a2 2 0 0 1 0-3zM7.500 3l4 4')+f('M4 13h13.500L12 18.500 10 19z',.5)+f('M20.500 14.500c1.300 1.900 1.800 2.900 1.800 3.900a1.800 1.800 0 0 1-3.600 0c0-1 .5-2 1.800-3.900z'),'f-box':f('M4 6h16v12H4z',.3)+w('M4 6h16v12H4z'),'f-pen':w('M15 4l5 5-8 8-5-5zM7 12l-2 5 2 2 5-2')+'<path d="M3 22h11" stroke-width="3" opacity=".5"/>',
+  return {'dr-auto':w('M4 4h11v16H4zM15 4L4 12l11 8')+w('M20 3v4M18 5h4M20.500 11v3M19 12.500h3'),'dr-box':`<path d="M4 4h16v16H4z"${D}/>`+w('M20 4L4 12l16 8'),'f-auto':w('M4 4h16v16H4zM12 4v16M4 12h16')+f('M4 4h8v8H4z'),'f-pour':w('M11 4l8 8-7 7a2 2 0 0 1-3 0l-5-5a2 2 0 0 1 0-3zM7.500 3l4 4')+f('M4 13h13.500L12 18.500 10 19z',.5)+f('M20.500 14.500c1.300 1.900 1.800 2.900 1.800 3.900a1.800 1.800 0 0 1-3.600 0c0-1 .5-2 1.800-3.900z'),'f-box':f('M4 6h16v12H4z',.3)+w('M4 6h16v12H4z'),'f-pen':w('M15 4l5 5-8 8-5-5zM7 12l-2 5 2 2 5-2')+'<path d="M3 22h11" stroke-width="3" opacity=".5"/>',
    'd-chain':w('M3 12h18M3 7v10M21 7v10M9 9v6M15 9v6'),'d-one':w(one),thin:w('M6 4h4v16H6zM14 4v16M18 4v16'),'r-pen':w('M8 20l-5-5L14 4l6 6-10 10zM8 9l7 7'),'r-box':`<path d="M4 6h16v12H4z"${D}/>`,'r-lasso':`<path d="M8 18C5 17 3 14.500 3 11c0-4 4-7 9-7s9 3 9 7-4 7-9 7c-1 0-2 2-4 2"${D}/>`,ask:circ+w('M9.500 9.700a2.600 2.600 0 1 1 3.700 2.400c-.8.400-1.200.8-1.200 1.700M12 16.600v.1'),
    level:'<path d="M3 8c3-5 5 4 9 0s6 4 9 0" opacity=".5"/>'+w('M3 17h18'),paste:w('M9 3h6v4H9zM9 5H5v16h14V5h-4M9 12h6M9 16h4'),'sc-':w('M20 4l-6 6M14 5v5h5M4 20l6-6M5 14h5v5'),'sc+':w('M14 10l6-6M15 4h5v5M10 14l-6 6M4 15v5h5'),dup:w(dup),del:w(del),crop:w('M7 3v14h14M3 7h14v14'),send:w('M12 4H5v16h7M10 12h11M17 8l4 4-4 4'),'m-ord':w('M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4'),lock:w('M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3'),
    rot:w(rot),turn:w(rot),wide:w('M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5'),even:w('M3 6h18v12H3zM8 10v4M16 10v4M12 10.500v.1M12 13.500v.1'),sq:w('M5 4v15h15M5 14h5v5'),shut:w('M5 6h14v12H5')+`<path d="M5 6v12"${D}/>`,raw:w('M3 14c3-8 5-8 6-2s3 6 5 0 4-5 7-2'),nice:w('M9 4l5.500 9h-11z')+'<circle cx="16.500" cy="16.500" r="4"/>',join:w('M4 6c7 0 6 6 12 6h4M4 18c7 0 6-6 12-6M17 9l3 3-3 3'),
@@ -928,7 +933,7 @@ function panel(){
     if(tool==='sel'){const m=selMode();h=R(selBtn('lasso','圈选'),selBtn('tap','点选'),selBtn('box','框选'),clip?B('paste','贴上'):'')+`<div class="l">${{tap:'点一个标注来改；空白处拖动移动画面，双指放大。',lasso:'圈住要选的，可以一次选很多个；只圈到几笔字就只选那几笔。点一下也能选。',box:'拉一个框，一次选很多个。'}[m]}${m==='tap'?'':fm()?'手指拖动是移动画面。':'双指移动画面。'}</div>`}
     if(tool==='fill')h=R(pal('hi',SET.hi))+R(B('f-auto','整格',SET.fillMode==='auto'),B('f-pour','填色',SET.fillMode==='pour'),B('f-box','方框',SET.fillMode==='box'),B('f-pen','荧光笔',SET.fillMode==='pen'),brushing()?wid('h',SET.hiW):'')+`<div class="l">${{auto:'点一格就涂，再点取消；拉框一次涂多格',pour:'像油漆桶：点一下填满闭合的范围，你自己画的线和圈也算边；再点取消',box:'框多大就涂多大，边会贴到附近的线',pen:'像荧光笔那样划；横竖会自动拉直'}[SET.fillMode]}。涂多了用「橡皮」擦</div>`;
     if(tool==='dim')h=R(B('d-chain','自动分段',SET.dimMode==='chain'),B('d-one','单段',SET.dimMode==='one'),SET.dimMode==='chain'?SW('thin','薄板也分',SET.thin):'')+R(pal('pen',pen()))+`<div class="l">${SET.dimMode==='chain'?'横着或竖着划过柜子；斜拉一个框住整个柜子，宽和高一次标好':'从一边拉到另一边，两头会贴到线上'}</div>`;
-    if(tool==='door')h=R(pal('pen',pen()))+'<div class="l">点一扇门画开门线，再点换方向（左→右→上→下→取消）；拉框选几扇，自动两扇一对</div>';
+    if(tool==='door'){const x=SET.doorMode==='box';h=R(B('dr-auto','自动识别',!x),B('dr-box','画框',x))+R(pal('pen',pen()))+`<div class="l">${x?'拉一个框就是一扇门，框边会贴到图上的线。':'点图上的一扇门，就画上开门线；拉框可以一次画几扇，自动两扇一对。'}再点门里面，尖角换边：左 → 右 → 上 → 下 → 拿掉。</div>`}
     if(tool==='ink')h=R(pal('pen',pen()),B('i-','细'),B('i+','粗'),`<span class="l">${SET.inkW}</span>`,lev())+`<div class="l">${fm()?'笔直接写；手指点一下选中，拖动移动画面':'直接在图上写，手指和笔都可以。双指移动和放大'}</div>`;
     if(tool==='zoom')h=R(...[2,3,4,6].map(k=>B('k-'+k,k+'×',SET.zk===k)),pal('pen',pen()))+'<div class="l">按住要放大的地方，拖到空白处放手；或点一下自动放旁边</div>';
     if(tool==='rub'){const m=SET.rubMode||'pen';h=R(B('r-pen','涂擦',m==='pen'),B('r-box','拉框',m==='box'),B('r-lasso','圈选',m==='lasso'),m==='pen'?'<span class="l">大小</span>'+wid('r',SET.rubW):SW('ask','擦之前先确认',SET.rubAsk!==false))+`<div class="l">${{pen:'来回涂，擦掉碰到的涂色和手写',box:'拉一个框，擦掉框里的',lasso:'随手圈一块，擦掉圈里的'}[m]}${m==='pen'?'':'；尺寸、文字这类整个在里面才会删'}。点一下也能删掉一个标注</div>`}
@@ -941,8 +946,8 @@ function panel(){
       +R(B('nx','下一格 →'),B('abc',SET.abc?'123':'Abc'),B('split','加断点'),o.vals.length>1?SW('tot','总长线',o.tot):'',pageN>1?B('send','到别页'):'',B('del','删除',undefined,'del'),B('more','更多',!!SET.more),'<span class="l" id="sum"></span>')
       +`<div class="sty"${SET.more?'':' hidden'}>`+R(B('side','数字换边'),B('tick','工字',o.st==='tick'),B('arrow','箭头',o.st==='arrow'),sizer(o),B('dup','复制'),tools2())+R(pal('pen',o.col))+'</div>';
   }else if(o.t==='fill')h=R(pal('hi',o.col))+R(B('all','这一色全部换（所有页）'),edit())+'<div class="l">拖圆点改形状</div>';
-  else if(o.t==='text')h=`<div class="r"><textarea id="tx" rows="2" placeholder="打字…">${esc(o.s)}</textarea></div>`+recents()+R('<span class="l">字</span>',pal('pen',o.col))+R('<span class="l">底</span>',pal('hi',o.bg,1))+R(sizer(o),edit());
-  else if(o.t==='leg')h=`<div class="r" style="flex-wrap:nowrap"><textarea id="lx" rows="3" aria-label="部件" placeholder="部件">${esc(o.left)}</textarea><textarea id="tx" rows="3" aria-label="板材" placeholder="板材编号">${esc(o.s)}</textarea></div>`+recents()+R('<span class="l">底色</span>',pal('hi',o.bg))+R(sizer(o),edit());
+  else if(o.t==='text')h=`<div class="tt"><div class="r"><textarea id="tx" rows="2" placeholder="打字…" ${noG} style="${asOn(o.col,o.bg)}">${esc(o.s)}</textarea></div>`+recents(o)+R('<span class="l">字</span>',pal('pen',o.col))+R('<span class="l">底</span>',pal('hi',o.bg,1))+R(sizer(o),edit())+'</div>';
+  else if(o.t==='leg')h=`<div class="tt"><div class="r" style="flex-wrap:nowrap"><textarea id="lx" rows="3" aria-label="部件" placeholder="部件" ${noG} style="${asOn(o.col,'')}">${esc(o.left)}</textarea><textarea id="tx" rows="3" aria-label="板材" placeholder="板材编号" ${noG} style="${asOn(o.col,o.bg)}">${esc(o.s)}</textarea></div>`+recents(o)+R('<span class="l">底色</span>',pal('hi',o.bg))+R(sizer(o),edit())+'</div>';
   else if(o.t==='zoom')h=R(...[2,3,4,6].map(k=>B('k-'+k,k+'×',o.k===k)),B('w-','细'),B('w+','粗'),edit())+R(pal('pen',o.col))+'<div class="l">拖圆圈换位置；拖箭头尖换指的地方；拖蓝方块改大小</div>';
   else if(o.t==='line')h=R(B('s-plain','直线',o.st==='plain'),B('s-a1','箭头',o.st==='a1'),B('s-a2','双箭头',o.st==='a2'),B('flip','反方向'),o.raw?B('raw','还原手绘'):'',B('m-dim','加尺寸 '+(more2==='dim'?'▴':'▾')))+R(pal('pen',o.col))+R(B('w-','细'),B('w+','粗'),`<span class="l">${r2(o.w||.9)}</span>`,o.st==='plain'?'':heads('h',hdOf(o)))+R(edit());
   else if(o.t==='img')h=R(B('crop','裁剪 / 去背'),B('m-op','◐ '+opVal()+'%',more2==='op'),B('rot','转 90°'),bent(o)?B('even','回到原比例'):'',B('wide','放到最大'),edit())+'<div class="l">蓝方块等比例改大小，四边的白点只拉宽或拉高</div>';
@@ -955,7 +960,10 @@ function panel(){
   $('pan').innerHTML=h;sum();
   palScroll();pop();sizeSoon(); // the box being typed in may just have gone, without a focusout
 }
-const recents=()=>SET.recent.length?`<div class="seg" style="align-items:center">${SET.recent.map((s,i)=>`<button class="b" style="color:inherit;background:var(--bg);border:1px solid var(--line);font-size:14px;flex:none" data-a="rec" data-i="${i}">${esc(s.replace(/\n/g,' '))}</button>`).join('')}</div>`:'';
+// the box typed in shows the words as they will be on the paper: their colour on their background
+const asOn=(c,bg)=>{const l=x=>{const v=[1,3,5].map(i=>parseInt(x.substr(i,2),16));return (v[0]*.3+v[1]*.59+v[2]*.11)/255},b=bg||(l(c)>.8?'#77716a':'#ffffff');return `color:${c};background:${b};caret-color:${l(b)>.5?'#000':'#fff'}`},noG='spellcheck="false" data-gramm="false" data-gramm_editor="false" data-enable-grammarly="false"';
+// words used before, offered while the box is still empty (tapping one fills it); kept on this device only
+const recents=o=>SET.recent.length&&!o.s.trim()?`<div class="rc"><small>最近用过</small><div>${SET.recent.map((s,i)=>`<button class="b" data-a="rec" data-i="${i}">${esc(s.replace(/\n/g,' '))}</button>`).join('')}</div><button class="b" data-a="recx" aria-label="清掉最近用过的字" title="清掉">✕</button></div>`:'';
 // total so far, and an estimate for the empty ones from the proportions on the drawing (grey, never saved)
 function sum(){const e=$('sum'),o=selO();if(!e||!o||o.t!=='dim')return;const T=[0,...o.cuts,1];let n=0,l=0,k=0;o.vals.forEach((v,i)=>{const x=num(v);if(x){n+=x;l+=T[i+1]-T[i];k++}});
   $('pan').querySelectorAll('.seg input').forEach((f,i)=>f.placeholder=l?'≈'+Math.round(n/l*(T[i+1]-T[i])):'第'+(i+1)+'段');
@@ -970,7 +978,7 @@ function grpAct(o,a){
 const setCol=(kind,c)=>{const o=selO();
   if(o&&o.t==='grp'){for(const x of items(o))if(kind==='hi'?x.t==='fill':x.t!=='fill'&&x.t!=='img'){x.col=c;delete x.cs}commit();return panel()}
   if(kind==='hi'){if(c)SET.hi=c;if(o){if(o.t==='fill')o.col=c;else if('bg' in o)o.bg=c}}else{SET.pens[o?o.t:tool]=c;if(o&&o.t!=='fill'){o.col=c;delete o.cs}}
-  keep();if(o)commit();panel()};
+  const T=document.activeElement,at=T&&T.id==='tx'?[T.selectionStart,T.selectionEnd]:null;keep();if(o)commit();panel();if(at&&$('tx')){$('tx').focus({preventScroll:true});$('tx').setSelectionRange(...at)}};
 const P=$('pan');
 P.addEventListener('pointerdown',e=>{if(e.target.closest('button')&&/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName))e.preventDefault()}); // keep the keyboard up
 let holdT,held=false; // hold one of your own colours to drop it
@@ -983,7 +991,7 @@ P.addEventListener('click',e=>{
   const a=b.dataset.a,o=selO(),i=+b.dataset.i;if(!a)return;
   if(a==='q-col'){qcol=!qcol;qdim=qwid=false;return panel()}if(a==='q-dim'){qdim=!qdim;qcol=qwid=false;return panel()}if(a==='q-wid'){qwid=!qwid;qcol=qdim=false;return panel()}if(a==='q-more')return openFull();if(a==='q-edit'){openFull();const t=$('tx');if(o.t==='dim')foc(segI);else if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}return}
   if(o&&o.t==='grp')return grpAct(o,a);
-  if(a.startsWith('sm-'))SET.selMode=a.slice(3);
+  if(a.startsWith('sm-'))SET.selMode=a.slice(3);if(a.startsWith('dr-'))SET.doorMode=a.slice(3);
   if(a.startsWith('f-'))SET.fillMode=a.slice(2);else if(a.startsWith('r-')){SET.rubMode=a.slice(2);unpend()}else if(a==='ask'){SET.rubAsk=SET.rubAsk===false;unpend()}else if(a.startsWith('d-')&&a!=='del')SET.dimMode=a.slice(2);else if(a.startsWith('l-'))SET.lineSt=a.slice(2);
   else if(/^[hr]w[-+]$/.test(a)){const k=a[0]==='h'?'hiW':'rubW';SET[k]=Math.max(2,Math.min(60,SET[k]+(a[2]==='+'?1:-1)*(SET[k]>=12?4:2)))}
   else if(a==='level')SET.level=SET.level===false;
@@ -1021,7 +1029,8 @@ P.addEventListener('click',e=>{
     if(a==='h-'||a==='h+')SET.hd=o.hd=stepH(o.hd||6,a==='h+');
     if(a==='turn')o.dir='LRUD'[('LRUD'.indexOf(o.dir)+1)%4];
     if(a==='all')return recolor(o.col);
-    if(a==='rec'){$('tx').value=o.s=SET.recent[i];return commit()}
+    if(a==='rec'){o.s=SET.recent[i];commit();panel();const t=$('tx');t.focus({preventScroll:true});t.setSelectionRange(t.value.length,t.value.length);return}
+    if(a==='recx'){SET.recent=[];keep();return panel()}
     commit();
   }
   keep();panel();drawSel();
