@@ -505,7 +505,7 @@ let coolEnd=0; // until then two fingers are expected to tap again, not to zoom
   st.addEventListener('pointermove',e=>{if(e.pointerType==='pen'&&e.buttons)penT=performance.now();const p=on.get(e.pointerId);if(p&&q&&Math.hypot(p[0]-e.clientX,p[1]-e.clientY)>(q.cool?30:22))q.ok=false});
   const end=e=>{if(!on.delete(e.pointerId))return;const Q=q;q=null;if(!Q||!Q.ok||Q.n<2||e.type==='pointercancel'||performance.now()-Q.t>(SET.tapMs||500))return;
     on.clear();if(pinch)pinch.off=true;
-    coolEnd=performance.now()+(SET.coolMs??1000);later=null;V=Q.V;fitted=Q.fit;place();const d=Q.n===2?-1:1;if(hp+d<0||hp+d>=hist.length)return tip(d<0?'没有可以撤销的了':'没有可以重做的了',1500);step(d);tip(d<0?'↶ 撤销':'↷ 重做',1200)};
+    coolEnd=performance.now()+(SET.coolMs??1000);later=null;V=Q.V;fitted=Q.fit;place();const d=Q.n===2?-1:1;if(hp+d<0||hp+d>=hist.length)return tip(d<0?'没有可以撤销的了':'没有可以重做的了',1500);step(d);tip(d<0?'撤销':'重做',1200)};
   st.addEventListener('pointerup',end);st.addEventListener('pointercancel',end)}
 /* Long press on an empty spot: paste, picture or text right there. It needs a finger that hasn't moved, while 停住变形状 needs
    a stroke already drawn; a pen that writes never opens it. Right click does the same. */
@@ -952,7 +952,7 @@ P.addEventListener('input',e=>{const t=e.target,o=selO();if(t.id==='opr'){const 
 P.addEventListener('change',e=>{const t=e.target;if(t.id==='tx'&&t.value.trim()){SET.recent=[t.value.trim(),...SET.recent.filter(s=>s!==t.value.trim())].slice(0,12);keep()}commit()});
 P.addEventListener('focusin',e=>{if(e.target.dataset.i&&e.target.tagName==='INPUT'){segI=+e.target.dataset.i;drawSel()}});
 P.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.i){e.preventDefault();const o=selO();if(segI<o.vals.length-1)foc(segI+1);else{commit();if(!nextDim())e.target.blur()}}if(e.key==='Escape')e.target.blur()});
-$('bar').innerHTML='<button class="u" data-u="-1" aria-label="撤销">↶</button><button class="u" data-u="1" aria-label="重做">↷</button>'+TOOLS.map(([k,t,s])=>`<button data-t="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${s}</svg>${t}</button>`).join('');
+$('bar').innerHTML='<button class="u" data-u="-1" aria-label="撤销"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4.5L4 9l4.5 4.5M4.5 9H14a5 5 0 0 1 0 10h-3.5"/></svg></button><button class="u" data-u="1" aria-label="重做"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 4.5L20 9l-4.5 4.5M19.5 9H10a5 5 0 0 0 0 10h3.5"/></svg></button>'+TOOLS.map(([k,t,s])=>`<button data-t="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${s}</svg>${t}</button>`).join('');
 $('bar').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.u)return step(+b.dataset.u);if(b)unpick();if(b&&LP)LP.close();if(b){pend=null;autoFold=full=qcol=false;tool=b.dataset.t;sel=null;{const k=layOf(tool),n=(LAY.find(l=>l[0]===k)||[])[1];if(n&&(lay.hide[k]||lay.lock[k])){delete lay.hide[k];delete lay.lock[k];layBtn();tip('「'+n+'」图层已打开')}}lastInk=null;tidy();draw();panel()}};
 function tidy(){objs=objs.map(L=>(L||[]).filter(o=>!(o.t==='text'&&!o.s.trim())))} // text boxes left empty
 
@@ -1210,9 +1210,9 @@ function colorPick(from,done){
 // everything off one page or all of them, after asking; what is locked stays unless ticked
 function clearAll(all){
   const held=o=>o.lock||lay.lock[layOf(o.t)],in_=i=>all||i===cur,A=objs.flatMap((L,i)=>in_(i)?L||[]:[]),K=A.filter(held).length,H=A.filter(o=>!vis(o)).length,pages=objs.filter((L,i)=>in_(i)&&(L||[]).length).length;
-  dlg(`<h2>${all?'清空所有页的标注？':'清空这一页的标注？'}</h2><p style="margin:0 0 8px">${all?`${pages} 页，`:`第 ${cur+1} 页${pname(cur)?'（'+esc(pname(cur))+'）':''}，`}一共 ${A.length} 个${H?`，其中 ${H} 个现在是隐藏的`:''}。图纸本身不会动。</p>${K?`<label class="k"><input type="checkbox" id="ck"><span>锁定的 ${K} 个也清掉<small>不勾就保留</small></span></label>`:''}<p class="note" style="margin:0">清空后还可以按 ↶ 撤销；关掉这份图纸之后就不能了。</p><div class="r"><button class="btn" id="sx">取消</button><button class="btn pri" id="cy">清空</button></div>`);
+  dlg(`<h2>${all?'清空所有页的标注？':'清空这一页的标注？'}</h2><p style="margin:0 0 8px">${all?`${pages} 页，`:`第 ${cur+1} 页${pname(cur)?'（'+esc(pname(cur))+'）':''}，`}一共 ${A.length} 个${H?`，其中 ${H} 个现在是隐藏的`:''}。图纸本身不会动。</p>${K?`<label class="k"><input type="checkbox" id="ck"><span>锁定的 ${K} 个也清掉<small>不勾就保留</small></span></label>`:''}<p class="note" style="margin:0">清空后还可以按「撤销」；关掉这份图纸之后就不能了。</p><div class="r"><button class="btn" id="sx">取消</button><button class="btn pri" id="cy">清空</button></div>`);
   const N=()=>A.length-($('ck')&&$('ck').checked?0:K),upd=()=>{$('cy').textContent='清空 '+N()+' 个';$('cy').disabled=!N()};upd();if($('ck'))$('ck').onchange=upd;
-  $('sx').onclick=()=>$('dlg').hidden=true;$('cy').onclick=()=>{const too=$('ck')&&$('ck').checked,n=N();objs=objs.map((L,i)=>in_(i)?(L||[]).filter(o=>!too&&held(o)):L);sel=null;lastInk=null;draw.sp=null;$('dlg').hidden=true;commit();panel();tip('清空了 '+n+' 个（可以按 ↶ 撤销）',4500)}}
+  $('sx').onclick=()=>$('dlg').hidden=true;$('cy').onclick=()=>{const too=$('ck')&&$('ck').checked,n=N();objs=objs.map((L,i)=>in_(i)?(L||[]).filter(o=>!too&&held(o)):L);sel=null;lastInk=null;draw.sp=null;$('dlg').hidden=true;commit();panel();tip('清空了 '+n+' 个（可以按「撤销」）',4500)}}
 /* ---------- pictures and pages ---------- */
 $('ins').onclick=()=>{
   dlg(`<h2>插入</h2><div class="menu"><button class="btn" data-k="cam">拍照</button><button class="btn" data-k="pic">图片<small>从相册或档案选，可以选几张</small></button><button class="btn" data-k="blank">空白页<small>加在第 ${cur+1} 页后面，大小一样</small></button>${pageN>1?`<button class="btn" data-k="rm" style="color:light-dark(#b3261e,#ef7d6c)">删除第 ${cur+1} 页</button>`:''}</div><div class="r"><button class="btn" id="sx">取消</button></div>`);

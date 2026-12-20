@@ -9,7 +9,7 @@ async function open(o,done){
   const im=await load(o.src),W=im.naturalWidth,H=im.naturalHeight,M=mk(W,H),m=M.getContext('2d',{willReadFrequently:true});
   if(o.mask)m.drawImage(await load(o.mask),0,0,W,H);else{m.fillStyle='#000';m.fillRect(0,0,W,H)}
   const F=o.fr||[0,0,1,1];let B=[F[0]*W,F[1]*H,F[2]*W,F[3]*H],mode='box',pts=[],tol=32,size=Math.max(8,Math.round(Math.max(W,H)*.05)),hist=[],g=null,px=null,at=null;
-  const el=document.createElement('div');el.id='crop';el.innerHTML=`<div class="ct"><button data-a="x">取消</button><b>裁剪图片</b><button data-a="undo" aria-label="撤销">↶</button><button data-a="reset">还原原图</button><button data-a="ok" class="pri">好</button></div><div class="cv"><canvas></canvas></div><div class="cb"><p></p><div class="co"></div><div class="cm">${MODES.map(([k,t])=>`<button data-m="${k}">${t}</button>`).join('')}</div></div>`;document.body.append(el);
+  const el=document.createElement('div');el.id='crop';el.innerHTML=`<div class="ct"><button data-a="x">取消</button><b>裁剪图片</b><button data-a="undo" aria-label="撤销"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4.5L4 9l4.5 4.5M4.5 9H14a5 5 0 0 1 0 10h-3.5"/></svg></button><button data-a="reset">还原原图</button><button data-a="ok" class="pri">好</button></div><div class="cv"><canvas></canvas></div><div class="cb"><p></p><div class="co"></div><div class="cm">${MODES.map(([k,t])=>`<button data-m="${k}">${t}</button>`).join('')}</div></div>`;document.body.append(el);
   const cv=el.querySelector('canvas'),box=el.querySelector('.cv'),x=cv.getContext('2d'),comp=mk(W,H),cx=comp.getContext('2d');let S=1,D=1,OX=0,OY=0;
   const back=mk(16,16),bx=back.getContext('2d');bx.fillStyle='#fff';bx.fillRect(0,0,16,16);bx.fillStyle='#d5d5d5';bx.fillRect(0,0,8,8);bx.fillRect(8,8,8,8);
   const mix=()=>{cx.globalCompositeOperation='copy';cx.drawImage(M,0,0);cx.globalCompositeOperation='source-in';cx.drawImage(im,0,0)};
@@ -62,7 +62,7 @@ async function open(o,done){
   el.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.m){mode=b.dataset.m;pts=[];ui();return draw()}const a=b.dataset.a;
     if(a==='x')close();if(a==='undo')undo();if(a==='close')inside();if(a==='auto')flood(rim());
     if(a==='reset'){keep();m.globalCompositeOperation='copy';m.fillStyle='#000';m.fillRect(0,0,W,H);m.globalCompositeOperation='source-over';B=[0,0,W,H];pts=[];mix();ui();draw()}
-    if(a==='ok'){if(mode==='poly'&&pts.length>2)inside();if(!tight()){const q=el.querySelector('p');q.textContent='全部都裁掉了，没有东西可以留下。按 ↶ 退一步。';return}
+    if(a==='ok'){if(mode==='poly'&&pts.length>2)inside();if(!tight()){const q=el.querySelector('p');q.textContent='全部都裁掉了，没有东西可以留下。按上面的「撤销」退一步。';return}
       const b=B.map(Math.round),w=b[2]-b[0],h=b[3]-b[1],d=m.getImageData(b[0],b[1],w,h).data;let solid=true;for(let i=3;i<d.length;i+=4)if(d[i]<250){solid=false;break}
       if(solid&&w>=W-1&&h>=H-1){close();return done({whole:true})}
       const k=solid?1:Math.min(1,1200/Math.max(w,h)),c=mk(Math.max(1,Math.round(w*k)),Math.max(1,Math.round(h*k))),y=c.getContext('2d');y.imageSmoothingQuality='high';y.drawImage(comp,b[0],b[1],w,h,0,0,c.width,c.height); // see-through ones are PNG, kept smaller
