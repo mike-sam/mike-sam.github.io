@@ -141,7 +141,7 @@ function handles(o){
       const mid=q=>[q.pts.reduce((a,p)=>a+p[0],0)/q.pts.length,q.pts.reduce((a,p)=>a+p[1],0)/q.pts.length],c=mid(o),t=o.pts[0],R=Math.hypot(t[0]-c[0],t[1]-c[1])||1,k=1+26/V.s/R;
       H.push([...o.pts[1],(q,s)=>{const c=mid(s),d=p=>Math.hypot(p[0]-c[0],p[1]-c[1]),k=Math.max(.12,Math.min(.95,d(q)/d(s.pts[0])))*d(s.pts[0])/d(s.pts[1]);o.pts=s.pts.map((p,i)=>i%2?[r2(c[0]+(p[0]-c[0])*k),r2(c[1]+(p[1]-c[1])*k)]:p)}],
         [c[0]+(t[0]-c[0])*k,c[1]+(t[1]-c[1])*k,(q,s)=>{const c=mid(s),a0=Math.atan2(s.pts[0][1]-c[1],s.pts[0][0]-c[0]),a=snapTurn(Math.atan2(q[1]-c[1],q[0]-c[0])+Math.PI/2,.08)-Math.PI/2-a0,C=Math.cos(a),S=Math.sin(a);o.pts=s.pts.map(p=>{const x=p[0]-c[0],y=p[1]-c[1];return [r2(c[0]+x*C-y*S),r2(c[1]+x*S+y*C)]})},undefined,'r'])}
-    else if(o.kind==='poly')o.pts.forEach((p,i)=>H.push([...p,q=>{o.pts[i]=q}]));
+    else if(o.kind==='poly')o.pts.forEach((p,i)=>H.push([...p,q=>{o.pts[i]=SET.level===false?q:lineUp(o,i,q)}]));
     else{const C=o.kind==='rect'?[[-1,-1],[1,-1],[1,1],[-1,1]]:[[-1,0],[1,0],[0,-1],[0,1]]; // the far corner or end stays where it is
       for(const [i,j] of C)H.push([...spin(o,i*o.rx,j*o.ry),(q,s)=>{const f=spin(s,-i*s.rx,-j*s.ry),c=Math.cos(turnOf(s)),n=Math.sin(turnOf(s)),dx=q[0]-f[0],dy=q[1]-f[1],u=(dx*c+dy*n)*(i||0),v=(-dx*n+dy*c)*(j||0);
         o.rx=i?Math.max(2,u/2):s.rx;o.ry=j?Math.max(2,v/2):s.ry;const m=spin({x:f[0],y:f[1],rot:turnOf(s)},i*o.rx,j*o.ry);if(!turnOf(s))o.rot=0;o.x=m[0];o.y=m[1]}]);
@@ -383,7 +383,8 @@ function liveFrame(){
   if(G.o){
     if(!G.hid){G.hid=true;draw.sp=null;$('pg').querySelectorAll(`[data-o="${G.o.id}"]`).forEach(n=>n.style.display='none');$('sh').innerHTML=''}
     const P=prims(G.o,1);x.globalAlpha=.6;for(const p of P)if(p.k==='f')paintP(x,p);x.globalAlpha=1;for(const p of P)if(p.k!=='f')paintP(x,p);
-    if(G.h){x.strokeStyle='#1769e0';x.fillStyle='#fff';x.lineWidth=2*k;for(const q of handles(G.o)){x.beginPath();if(q[4]){const R=KB()*k;if(q[4]==='s')x.rect(q[0]-R,q[1]-R,2*R,2*R);else x.arc(q[0],q[1],R,0,7);x.fillStyle='#1769e0';x.fill();x.fillStyle='#fff'}else{x.arc(q[0],q[1],(PHONE?7:5)*k,0,7);x.fill();x.stroke()}}}
+    if(G.h){x.strokeStyle='#1769e0';x.fillStyle='#fff';x.lineWidth=2*k;if(G.o.kind==='poly'&&!G.o.star&&G.h&&G.o.pts[G.hi]&&SET.level!==false){const v=G.o.pts[G.hi];x.save();x.strokeStyle='#e0241b';x.lineWidth=1.3*k;x.setLineDash([5*k,4*k]);for(const i of [0,1]){const z=G.o.pts.filter((p,j)=>j!==G.hi&&Math.abs(p[i]-v[i])<.02).sort((a,b)=>Math.abs(b[1-i]-v[1-i])-Math.abs(a[1-i]-v[1-i]))[0];if(z){const e=Math.sign(v[1-i]-z[1-i])*14*k,a=[...z],b=[...v];a[1-i]-=e;b[1-i]+=e;x.beginPath();x.moveTo(...a);x.lineTo(...b);x.stroke()}}x.restore()} // dashed: level with or above another corner
+      for(const q of handles(G.o)){x.beginPath();if(q[4]){const R=KB()*k;if(q[4]==='s')x.rect(q[0]-R,q[1]-R,2*R,2*R);else x.arc(q[0],q[1],R,0,7);x.fillStyle='#1769e0';x.fill();x.fillStyle='#fff'}else{x.arc(q[0],q[1],(PHONE?7:5)*k,0,7);x.fill();x.stroke()}}}
   }
   x.strokeStyle='#1769e0';
   if(G.zo)for(const p of prims(G.zo))paintP(x,p);
@@ -476,6 +477,7 @@ function up(e){
     const R=W-(V.x+pw),L=V.x,side=Math.abs(dx)>Math.abs(dy);if(side&&dx<0&&R>70&&ok(cur+1))return void goPage(cur+1);if(side&&dx>0&&L>70&&ok(cur-1))return void goPage(cur-1); // pulled on past the edge
     const x=pw<=W?(W-pw)/2:Math.min(0,Math.max(W-pw,V.x)),y=ph<=H?(H-ph)/2:Math.min(0,Math.max(H-ph,V.y));if(x!==V.x||y!==V.y)glide(()=>{V.x=x;V.y=y;place()});return}
   if(G.lp){if(!G.mv&&LP&&e.type!=='pointercancel')LP.tap(G.p);return}
+  if(edgeOf&&!G.mv&&e.type!=='pointercancel'&&pickEdge(G.p))return;
   if(G.pan){if(!G.mv&&e.type!=='pointercancel'){if(tool==='sel')select(null);else if(G.tap)tapped(G.p)}return}
   clearTimeout(G.holdT);clearTimeout(G.pressT);if(tool==='ink'&&G.live)return G.shape?shaped(G):inked(G);if(tool==='rub')return rub(G);if(brushing())return brush(G);
   if(G.h){if(G.mv){if(G.o.t==='zoom'){SET.zr=r2(G.o.r);keep()}return commit()}
@@ -585,11 +587,29 @@ function measure(o,what){
   const mk=(a,b,out)=>{const L=Math.hypot(...out)||1,g=11/L,d=newDim([a[0]+out[0]*g,a[1]+out[1]*g],[b[0]+out[0]*g,b[1]+out[1]*g],[],1,'tick'),n=dimGeo(d).n;if(n[0]*out[0]+n[1]*out[1]<0)d.side=-1;return d},D=[];
   if(o.t==='line'){const [a,b]=o.pts,u=[b[0]-a[0],b[1]-a[1]];let n=[u[1],-u[0]];if(n[1]>0||(n[1]===0&&n[0]>0))n=[-n[0],-n[1]];D.push(mk(a,b,n))}
   else{let q;if(o.kind==='poly'){const b=bbox(o);q=[[b.x0,b.y0],[b.x1,b.y0],[b.x1,b.y1],[b.x0,b.y1]]}else q=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>spin(o,i*o.rx,j*o.ry));const v=(a,b)=>[a[0]-b[0],a[1]-b[1]];if(what.includes('w'))D.push(mk(q[0],q[1],v(q[0],q[3])));if(what.includes('h'))D.push(mk(q[0],q[3],v(q[0],q[1])))}
+  if(Array.isArray(what)){D.length=0;const c=outlineOf(o),n=c.length;let A=0;c.forEach((p,i)=>{const q=c[(i+1)%n];A+=p[0]*q[1]-q[0]*p[1]});for(const i of what){const a=c[i],b=c[(i+1)%n],z=A>0?1:-1;D.push(mk(a,b,[(b[1]-a[1])*z,(a[0]-b[0])*z]))}}
   D.forEach(d=>add(d));commit();dimNext=D.slice(1).map(d=>d.id);more2='';qdim=false;select(D[0]);foc(0)}
-const measRow=o=>o.t==='line'?R(B('d2-l','加长度')):R(B('d2-w','只加宽'),B('d2-h','只加高'),B('d2-wh','宽和高'));
+const measRow=o=>o.t==='line'?R(B('d2-l','加长度')):o.kind==='ellipse'&&Math.abs(o.rx-o.ry)<.5?R(B('d2-w','加直径')):R(B('d2-w','总宽'),B('d2-h','总高'),B('d2-wh','宽和高'),o.star||o.kind==='ellipse'?'':B('d2-pick','点选一条边')+B('d2-all','每条边'));
+let edgeOf=null; // the shape whose sides are being tapped to get a dimension
+function pickEdge(p){
+  const o=list().find(q=>q.id===edgeOf);if(!o||tool!=='sel'){edgeOf=null;return false}
+  const c=outlineOf(o),n=c.length;let b=-1,d=24/V.s;c.forEach((q,i)=>{const e=sd(p,q,c[(i+1)%n]);if(e<d){d=e;b=i}});if(b<0||list().some(q=>q.t==='dim'&&sd(p,q.a,q.b)<d)){edgeOf=null;return false} // a dimension nearer to the finger than any side was meant
+  measure(o,[b]);return true}
 function nextDim(){const id=dimNext.shift(),o=id&&list().find(q=>q.id===id);if(!o)return false;select(o);foc(0);return true}
 /* Hold still at the end of a stroke and it becomes the shape it was meant as: line, circle / oval, square / rectangle,
    other polygon. What isn't clearly one of these stays as written (null). */
+/* Puts a polygon straight: sides within tol of level or upright made so, corners nearly level with or above each other
+   lined up, and a tip between two lined-up corners put in the middle. */
+function squared(P,tol){
+  const C=P.map(p=>[...p]),n=C.length,D=Math.hypot(Math.max(...C.map(p=>p[0]))-Math.min(...C.map(p=>p[0])),Math.max(...C.map(p=>p[1]))-Math.min(...C.map(p=>p[1])));let any=false;
+  for(let t=0;t<2;t++)for(let k=0;k<n;k++){const p=C[k],q=C[(k+1)%n],a=Math.abs(Math.atan2(q[1]-p[1],q[0]-p[0])),i=Math.min(a,Math.PI-a)<tol?1:Math.abs(a-Math.PI/2)<tol?0:-1;if(i>=0){p[i]=q[i]=(p[i]+q[i])/2;any=true}}
+  if(!any)return C; // a tilted shape keeps its angles
+  const gap=tol>.2?.1:.065,side=k=>Math.hypot(C[k][0]-C[(k+1)%n][0],C[k][1]-C[(k+1)%n][1]);
+  for(const i of [0,1]){const O=C.map((_,k)=>k).sort((a,b)=>C[a][i]-C[b][i]);let G=[O[0]];const end=()=>{if(G.length>1){const old=G.map(k=>C[k][i]),m=(old[0]+old[old.length-1])/2;G.forEach(k=>C[k][i]=m);if(C.some((_,k)=>side(k)<D*.02))G.forEach((k,j)=>C[k][i]=old[j])}}; // never folds a short step away
+    for(const k of O.slice(1)){if(C[k][i]-C[G[0]][i]<D*gap)G.push(k);else{end();G=[k]}}end()}
+  for(let k=0;k<n;k++){const p=C[(k+n-1)%n],v=C[k],q=C[(k+1)%n];for(const i of [0,1]){const L=Math.abs(p[1-i]-q[1-i]),m=(p[1-i]+q[1-i])/2;if(Math.abs(p[i]-q[i])<.01&&Math.abs(v[i]-p[i])>.01&&Math.abs(v[1-i]-m)<L*(tol>.2?.2:.13))v[1-i]=m}}
+  return C.map(p=>p.map(r2))}
+const lineUp=(o,i,q)=>{const n=o.pts.length,t=8/V.s,a=o.pts[(i+n-1)%n],b=o.pts[(i+1)%n];return [0,1].map(k=>{const c=[...o.pts.filter((_,j)=>j!==i).map(p=>p[k]),(a[k]+b[k])/2].sort((x,y)=>Math.abs(x-q[k])-Math.abs(y-q[k]))[0];return Math.abs(c-q[k])<t?c:q[k]})}; // a dragged corner catches level with, above or midway between the others
 // a star, drawn round its outline or in one go with crossing lines: going round, the distance to the middle rises and falls the same number of times
 function starOf(Q,cx,cy){
   const N=Q.length,d0=Q.map(p=>Math.hypot(p[0]-cx,p[1]-cy)),d=d0.map((v,i)=>(d0[(i+N-1)%N]+v+d0[(i+1)%N])/3),big=Math.max(...d),s=d.indexOf(big),T=[],V=[];let up=false,hi=s,lo=s;
@@ -631,7 +651,7 @@ function recognise(P){
       const mx=C.reduce((q,p)=>q+p[0],0)/4,my=C.reduce((q,p)=>q+p[1],0)/4,u=C.map(p=>Math.abs((p[0]-mx)*Math.cos(t)+(p[1]-my)*Math.sin(t))),v=C.map(p=>Math.abs(-(p[0]-mx)*Math.sin(t)+(p[1]-my)*Math.cos(t)));let w=u.reduce((a,b)=>a+b)/4,g=v.reduce((a,b)=>a+b)/4;if(Math.max(w,g)/Math.min(w,g)<1.13)w=g=(w+g)/2;
       return {t:'shape',kind:'rect',x:r2(mx),y:r2(my),rx:r2(w),ry:r2(g),rot:t}}
     const lg=side.reduce((a,q)=>q[1]>a[1]?q:a),tz=snapTurn(lg[0],.1)-lg[0];if(tz){const x=C.reduce((q,p)=>q+p[0],0)/n,y=C.reduce((q,p)=>q+p[1],0)/n,c=Math.cos(tz),s=Math.sin(tz);C=C.map(p=>[x+(p[0]-x)*c-(p[1]-y)*s,y+(p[0]-x)*s+(p[1]-y)*c])} // the longest side level, upright or at 45°
-    if(n>3)for(let k=0;k<n;k++){const p=C[k],q=C[(k+1)%n],a=Math.abs(Math.atan2(q[1]-p[1],q[0]-p[0])),i=Math.min(a,Math.PI-a)<.14?1:Math.abs(a-Math.PI/2)<.14?0:-1;if(i>=0)p[i]=q[i]=(p[i]+q[i])/2} // nearly level or upright sides made so
+    if(n>3)C=squared(C,.14);
     return {t:'shape',kind:'poly',pts:C.map(p=>p.map(r2))}}
   if(eE>.035)return null;
   if(rx/ry<1.18){rx=ry=(rx+ry)/2;rot=0}else{const q=Math.PI/2,z=Math.round(rot/q)*q;if(Math.abs(rot-z)<.2)rot=z;else rot=snapTurn(rot,.1)}
@@ -817,7 +837,7 @@ function panel(){
   else if(o.t==='zoom')h=R(...[2,3,4,6].map(k=>B('k-'+k,k+'×',o.k===k)),B('w-','细'),B('w+','粗'),edit())+R(pal('pen',o.col))+'<div class="l">拖圆圈换位置；拖箭头尖换指的地方；拖蓝方块改大小</div>';
   else if(o.t==='line')h=R(B('s-plain','直线',o.st==='plain'),B('s-a1','箭头 →',o.st==='a1'),B('s-a2','双箭头 ↔',o.st==='a2'),B('flip','反方向'),B('m-dim','加尺寸 '+(more2==='dim'?'▴':'▾')))+R(pal('pen',o.col))+R(B('w-','细'),B('w+','粗'),edit());
   else if(o.t==='img')h=R(B('crop','裁剪 / 去背'),B('m-op','◐ '+opVal()+'%',more2==='op'),B('rot','↻ 转 90°'),bent(o)?B('even','回到原比例'):'',B('wide','放到最大'),edit())+'<div class="l">蓝方块等比例改大小，四边的白点只拉宽或拉高</div>';
-  else h=R(pal('pen',o.col))+R(o.t==='door'?B('turn','换方向'):'',o.t==='shape'?B('m-dim','加尺寸 '+(more2==='dim'?'▴':'▾')):'',o.t==='shape'||o.t==='ink'?B('sc-','缩小')+B('sc+','放大'):'',B('w-','细'),B('w+','粗'),edit());
+  else h=R(pal('pen',o.col))+R(o.t==='door'?B('turn','换方向'):'',o.t==='shape'?B('m-dim','加尺寸 '+(more2==='dim'?'▴':'▾')):'',o.t==='shape'&&!o.star&&(o.kind==='poly'||o.rot)?B('sq','摆正'):'',o.t==='shape'||o.t==='ink'?B('sc-','缩小')+B('sc+','放大'):'',B('w-','细'),B('w+','粗'),edit());
   if(o||['fill','dim','door','ink','text','zoom','line'].includes(tool)){const bt=B('m-op','◐ '+opVal()+'%',more2==='op'),i=h.indexOf('class="c any"');
     if(i>0){const j=h.indexOf('</button>',i)+9;h=h.slice(0,j)+bt+h.slice(j)}else if(!h.includes('data-a="m-op"'))h+=R(bt);
     if(more2==='op')h+=`<div class="r op"><span class="l">不透明度</span><input type="range" id="opr" min="10" max="100" step="5" value="${opVal()}" aria-label="不透明度"><span class="l" id="opv">${opVal()}%</span></div>`}
@@ -859,7 +879,9 @@ P.addEventListener('click',e=>{
   else if(o){
     if(a==='del'){remove(o);commit();return panel()}
     if(a==='crop')return cropPic(o);if(a==='even'){const m=picOf(o.key),h=o.w*m.naturalHeight/m.naturalWidth;o.y+=(o.h-h)/2;o.h=h;commit();return select(o)}if(a==='rot')return rotate(o);
-    if(a.startsWith('d2-'))return measure(o,a.slice(3));
+    if(a==='d2-pick'){edgeOf=o.id;tool='sel';qdim=false;more2='';panel();return tip('点要量的那条边，可以一条接一条；点别的地方就结束',4000)}
+    if(a==='d2-all')return measure(o,outlineOf(o).map((_,i)=>i));if(a.startsWith('d2-'))return measure(o,a.slice(3));
+    if(a==='sq'){if(o.kind==='poly')o.pts=squared(o.pts,.3);else o.rot=Math.round((o.rot||0)/(Math.PI/2))*(Math.PI/2);commit();return select(o)}
     if(a==='sc-'||a==='sc+'){const k=a==='sc+'?1.1:1/1.1,b=bbox(o),cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2,m=p=>{p[0]=r2(cx+(p[0]-cx)*k);p[1]=r2(cy+(p[1]-cy)*k)};if(o.strokes)o.strokes.forEach(q=>q.forEach(m));else if(o.pts)o.pts.forEach(m);else{o.rx*=k;o.ry*=k}}
     if(a==='wide'){const k=Math.min((vp.width-40)/o.w,(vp.height-40)/o.h);o.w*=k;o.h*=k;o.x=(vp.width-o.w)/2;o.y=(vp.height-o.h)/2}
     if(a==='dup'){clip=cp(o);const n=cp(o);shift(n,12,12);add(n,1);commit();select(n);return tip('已复制；换到别页后，在「选择」里可以贴上')}
@@ -1350,6 +1372,7 @@ const HELP={
   thin:['薄板也分','自动分段时，靠得很近的线（例如 16mm 的薄板）也各算一段'],tot:['总长线','在分段尺寸外面多加一条线，自动写上总和'],split:['＋断点','把选中的那一段分成两段，断点可以拖动'],
   level:['自动拉直','接近横或竖的线，自动变成全直，两头贴到图上的线'],'m-op':['不透明度','数字越小越淡，能透出下面的东西。没选物件时，调的是这支笔'],
   'm-ord':['层次','几个物件重叠时，决定谁在上面'],lock:['锁定','锁住以后不会被点到、移动或擦掉。到「图层 → 清单」点锁头解开',1],send:['到别页','把这个标注移动或复制到另一页，看着缩略图选'],
+  sq:['摆正','把差一点点的边变成横平竖直，角和角对齐，尖角放到正中间'],
   crop:['裁剪 / 去背','把图片裁成方形、圈选或多边形，或去掉背景。原图会留着，随时可以重裁或还原'],
   all:['这一色全部换','所有页里同样颜色的涂色，一次换成别的颜色'],ask:['先确认','拉框或圈选后先问过才擦；关掉就是放手直接擦'],'q-more':['更多选项','粗细、不透明度、层次、锁定、到别页等，都在这里']};
 const helpOf=e=>{const b=e.target.closest&&e.target.closest('button');return b?{b,k:HELP[b.id]?b.id:HELP[b.dataset.a]?b.dataset.a:null}:{}};
