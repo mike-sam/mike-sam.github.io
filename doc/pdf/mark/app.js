@@ -277,6 +277,7 @@ function loupe(q,e){
   const a=Math.max(0,X0),b=Math.max(0,Y0),c=Math.min(base.c.width/S,X1),d=Math.min(base.c.height/S,Y1);if(c>a&&d>b)x.drawImage(base.c,a*S,b*S,(c-a)*S,(d-b)*S,a,b,c-a,d-b); // only the piece in view
   x.lineCap=x.lineJoin='round';const A=still(g).filter(o=>o.b.x1>X0&&o.b.x0<X1&&o.b.y1>Y0&&o.b.y0<Y1).flatMap(o=>o.P).concat(g.o?prims(g.o,1):[]);
   for(const p of A)if(p.k==='i'&&!p.top)paintP(x,p);x.globalCompositeOperation='multiply';for(const p of A)if(p.k==='f')paintP(x,p);x.globalCompositeOperation='source-over';for(const p of A)if(p.k!=='f'&&(p.k!=='i'||p.top))paintP(x,p);
+  guides(x,g,1/z);
   if(g.pre){x.strokeStyle='#1769e0';x.lineWidth=1.6/z;x.beginPath();x.moveTo(...g.pre[0]);x.lineTo(...g.pre[1]);x.stroke()}
   x.strokeStyle='#e0241b';x.lineWidth=1.2/z;x.beginPath();const m=14/z,n=4/z;for(const [i,j] of [[1,0],[-1,0],[0,1],[0,-1]]){x.moveTo(q[0]+i*n,q[1]+j*n);x.lineTo(q[0]+i*m,q[1]+j*m)}x.stroke();
 }
@@ -383,8 +384,7 @@ function liveFrame(){
   if(G.o){
     if(!G.hid){G.hid=true;draw.sp=null;$('pg').querySelectorAll(`[data-o="${G.o.id}"]`).forEach(n=>n.style.display='none');$('sh').innerHTML=''}
     const P=prims(G.o,1);x.globalAlpha=.6;for(const p of P)if(p.k==='f')paintP(x,p);x.globalAlpha=1;for(const p of P)if(p.k!=='f')paintP(x,p);
-    if(G.h){x.strokeStyle='#1769e0';x.fillStyle='#fff';x.lineWidth=2*k;if(G.o.kind==='poly'&&!G.o.star&&G.h&&G.o.pts[G.hi]&&SET.level!==false){const v=G.o.pts[G.hi];x.save();x.strokeStyle='#e0241b';x.lineWidth=1.3*k;x.setLineDash([5*k,4*k]);for(const i of [0,1]){const z=G.o.pts.filter((p,j)=>j!==G.hi&&Math.abs(p[i]-v[i])<.02).sort((a,b)=>Math.abs(b[1-i]-v[1-i])-Math.abs(a[1-i]-v[1-i]))[0];if(z){const e=Math.sign(v[1-i]-z[1-i])*14*k,a=[...z],b=[...v];a[1-i]-=e;b[1-i]+=e;x.beginPath();x.moveTo(...a);x.lineTo(...b);x.stroke()}}x.restore()} // dashed: level with or above another corner
-      for(const q of handles(G.o)){x.beginPath();if(q[4]){const R=KB()*k;if(q[4]==='s')x.rect(q[0]-R,q[1]-R,2*R,2*R);else x.arc(q[0],q[1],R,0,7);x.fillStyle='#1769e0';x.fill();x.fillStyle='#fff'}else{x.arc(q[0],q[1],(PHONE?7:5)*k,0,7);x.fill();x.stroke()}}}
+    if(G.h){x.strokeStyle='#1769e0';x.fillStyle='#fff';x.lineWidth=2*k;guides(x,G,k);for(const q of handles(G.o)){x.beginPath();if(q[4]){const R=KB()*k;if(q[4]==='s')x.rect(q[0]-R,q[1]-R,2*R,2*R);else x.arc(q[0],q[1],R,0,7);x.fillStyle='#1769e0';x.fill();x.fillStyle='#fff'}else{x.arc(q[0],q[1],(PHONE?7:5)*k,0,7);x.fill();x.stroke()}}}
   }
   x.strokeStyle='#1769e0';
   if(G.zo)for(const p of prims(G.zo))paintP(x,p);
@@ -403,7 +403,7 @@ st.addEventListener('pointerdown',e=>{
   if(/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName))document.activeElement.blur();
   if(e.pointerType==='pen'){penSeen=true;penDown=e.pointerId;if(g&&g.undo&&g.hid){g.undo();draw()}g=null;later=null;if(pinch){pinch=null;place()}for(const k of ptr.keys())ptr.delete(k);pinch=null} // the palm was there first
   try{st.setPointerCapture(e.pointerId)}catch(_){}ptr.set(e.pointerId,[e.clientX,e.clientY]);
-  if(ptr.size===2){$('loupe').hidden=true;if(g&&g.live){g=null;liveEnd()}if(g&&g.undo)g.undo();g=null;later=null;liveEnd();draw();const [a,b]=[...ptr.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,m:[(a[0]+b[0])/2,(a[1]+b[1])/2],v:{...V},cool:performance.now()<coolEnd};return}
+  if(ptr.size===2){$('loupe').hidden=true;if(g&&g.live){g=null;liveEnd()}const was=g&&(g.hid||g.mv&&g.undo);if(g&&g.undo)g.undo();g=null;later=null;liveEnd();if(was)draw();const [a,b]=[...ptr.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,m:[(a[0]+b[0])/2,(a[1]+b[1])/2],v:{...V},cool:performance.now()<coolEnd};return}
   if(ptr.size>2||pinch)return;
   const p=pt(e),sr=st.getBoundingClientRect();g={p,c:[e.clientX,e.clientY],mv:false,pen:[p],r:[sr.left,sr.top,sr.width]};pressing(g,e);
   if(e.button===1||e.button===2||((tool==='ink'||tool==='rub'||brushing())&&penSeen&&e.pointerType==='touch')){g.pan={...V};return}
@@ -440,8 +440,9 @@ function perfEnd(){const a=x=>x.reduce((p,c)=>p+c,0)/x.length;if(perf.gap.length
 function flush(){const f=later;later=null;if(f)f()}
 function pinchTo(){
   if(!pinch||ptr.size<2)return;
-  if(pinch.cool){ // just undone: small movements are taps; a clear spread, squeeze or drag zooms after all, from here on
-    const [a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1])||1,m=[(a[0]+b[0])/2,(a[1]+b[1])/2];if(Math.abs(d-pinch.d)<Math.max(45,pinch.d*.22)&&Math.hypot(m[0]-pinch.m[0],m[1]-pinch.m[1])<60)return;pinch={d,m,v:{...V}};return}
+  if(pinch.off)return;
+  if(!pinch.go){ // fingers never land quite still: nothing moves until they mean it (more so just after an undo, when another tap is likely), then it starts from here without a jump
+    const [a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1])||1,m=[(a[0]+b[0])/2,(a[1]+b[1])/2];if(Math.abs(d-pinch.d)<(pinch.cool?30:8)&&Math.hypot(m[0]-pinch.m[0],m[1]-pinch.m[1])<(pinch.cool?36:8))return;pinch={d,m,v:{...V},go:true};return}
   const [a,b]=[...ptr.values()],r=st.getBoundingClientRect(),m=[(a[0]+b[0])/2,(a[1]+b[1])/2],s=Math.max(.15,Math.min(12,pinch.v.s*Math.hypot(a[0]-b[0],a[1]-b[1])/pinch.d)),k=s/pinch.v.s;
   V={s,x:m[0]-r.left-(pinch.m[0]-r.left-pinch.v.x)*k,y:m[1]-r.top-(pinch.m[1]-r.top-pinch.v.y)*k};clampV();place();
 }
@@ -495,14 +496,15 @@ st.addEventListener('wheel',e=>{e.preventDefault();if(!vp)return;const r=st.getB
   if(e.ctrlKey||e.metaKey||(!e.shiftKey&&Math.abs(e.deltaY)>=50&&!e.deltaX)){const s=Math.max(.15,Math.min(12,V.s*Math.exp(-e.deltaY*(e.ctrlKey&&Math.abs(e.deltaY)<50?.01:.0016)))),k=s/V.s;V={s,x:x-(x-V.x)*k,y:y-(y-V.y)*k}}else{V.x-=e.deltaX||(e.shiftKey?e.deltaY:0);V.y-=e.shiftKey?0:e.deltaY}clampV();place()},{passive:false});
 
 /* Two fingers tapped = undo, three = redo. Only a real tap counts: down together, up again at once, hardly moved, no palm
-   (wide contact, or a pen just used). The tiny zoom it may have caused is put back. */
+   (wide contact, or a pen that just wrote). It acts when the first finger lifts, not the last. The tiny zoom it may have caused is put back. */
 let coolEnd=0; // until then two fingers are expected to tap again, not to zoom
 {let q=null,penT=-1e9;const on=new Map();
   st.addEventListener('pointerdown',e=>{if(e.target.closest('#nav'))return;const t=performance.now();if(e.pointerType==='pen'){penT=t;q=null;return}if(e.pointerType!=='touch'||view||SET.taps===false)return;
-    if(!on.size)q={t,n:0,ok:t-penT>900,cool:t<coolEnd,V:{...V},fit:fitted};on.set(e.pointerId,[e.clientX,e.clientY]);if(!q)return;q.n++;if(t-q.t>(SET.tapMs||420)*.55||q.n>3||e.width>70||e.height>70||penDown!==null)q.ok=false;
-    for(const p of on.values())if(Math.hypot(p[0]-e.clientX,p[1]-e.clientY)>420)q.ok=false});
-  st.addEventListener('pointermove',e=>{if(e.pointerType==='pen')penT=performance.now();const p=on.get(e.pointerId);if(p&&q&&Math.hypot(p[0]-e.clientX,p[1]-e.clientY)>(q.cool?26:12))q.ok=false});
-  const end=e=>{if(!on.delete(e.pointerId)||on.size)return;const Q=q;q=null;if(!Q||!Q.ok||Q.n<2||e.type==='pointercancel'||performance.now()-Q.t>(SET.tapMs||420))return;
+    if(!on.size)q={t,n:0,ok:t-penT>500,cool:t<coolEnd,V:{...V},fit:fitted};on.set(e.pointerId,[e.clientX,e.clientY]);if(!q)return;q.n++;if(t-q.t>Math.max(260,(SET.tapMs||500)*.55)||q.n>3||e.width>110||e.height>110||penDown!==null)q.ok=false;
+    for(const p of on.values())if(Math.hypot(p[0]-e.clientX,p[1]-e.clientY)>560)q.ok=false});
+  st.addEventListener('pointermove',e=>{if(e.pointerType==='pen'&&e.buttons)penT=performance.now();const p=on.get(e.pointerId);if(p&&q&&Math.hypot(p[0]-e.clientX,p[1]-e.clientY)>(q.cool?30:22))q.ok=false});
+  const end=e=>{if(!on.delete(e.pointerId))return;const Q=q;q=null;if(!Q||!Q.ok||Q.n<2||e.type==='pointercancel'||performance.now()-Q.t>(SET.tapMs||500))return;
+    on.clear();if(pinch)pinch.off=true;
     coolEnd=performance.now()+(SET.coolMs??1000);later=null;V=Q.V;fitted=Q.fit;place();const d=Q.n===2?-1:1;if(hp+d<0||hp+d>=hist.length)return tip(d<0?'没有可以撤销的了':'没有可以重做的了',1500);step(d);tip(d<0?'↶ 撤销':'↷ 重做',1200)};
   st.addEventListener('pointerup',end);st.addEventListener('pointercancel',end)}
 /* Long press on an empty spot: paste, picture or text right there. It needs a finger that hasn't moved, while 停住变形状 needs
@@ -609,6 +611,15 @@ function squared(P,tol){
     for(const k of O.slice(1)){if(C[k][i]-C[G[0]][i]<D*gap)G.push(k);else{end();G=[k]}}end()}
   for(let k=0;k<n;k++){const p=C[(k+n-1)%n],v=C[k],q=C[(k+1)%n];for(const i of [0,1]){const L=Math.abs(p[1-i]-q[1-i]),m=(p[1-i]+q[1-i])/2;if(Math.abs(p[i]-q[i])<.01&&Math.abs(v[i]-p[i])>.01&&Math.abs(v[1-i]-m)<L*(tol>.2?.2:.13))v[1-i]=m}}
   return C.map(p=>p.map(r2))}
+// dashed lines while a corner is dragged: what it is level with or above, or that it is midway between its neighbours. k = one screen pixel
+function guides(x,G,k){
+  const o=G.o;if(!o||o.kind!=='poly'||o.star||!G.h||!G.mv||!o.pts[G.hi]||SET.level===false)return;
+  const n=o.pts.length,v=o.pts[G.hi],p=o.pts[(G.hi+n-1)%n],q=o.pts[(G.hi+1)%n],b=bbox(o),lo=[b.x0,b.y0],hi=[b.x1,b.y1];x.save();x.lineCap='butt';
+  const line=(a,c)=>{for(const [col,w,d] of [['rgba(255,255,255,.5)',2.6,[]],['#e6007e',1.8,[6*k,4*k]]]){x.strokeStyle=col;x.lineWidth=w*k;x.setLineDash(d);x.beginPath();x.moveTo(...a);x.lineTo(...c);x.stroke()}};
+  for(const i of [0,1]){const j=1-i,L=o.pts.filter((z,m)=>m!==G.hi&&Math.abs(z[i]-v[i])<.02),mid=!L.length&&Math.abs((p[i]+q[i])/2-v[i])<.02&&Math.abs(p[i]-q[i])>1;if(!L.length&&!mid)continue;
+    const m=mid?[lo[j],hi[j],v[j]]:[...L.map(z=>z[j]),v[j]],a=[...v],c=[...v];a[j]=Math.min(...m)-16*k;c[j]=Math.max(...m)+16*k;line(a,c);
+    if(mid){const t=[...v];t[j]=v[j]+(v[j]>(lo[j]+hi[j])/2?1:-1)*22*k;x.setLineDash([]);x.font=`600 ${13*k}px ${FONT}`;x.textAlign=i?(t[0]>v[0]?'left':'right'):'center';x.textBaseline='middle';x.lineWidth=4*k;x.lineJoin='round';x.strokeStyle='#fff';x.fillStyle='#e6007e';x.strokeText('正中',...t);x.fillText('正中',...t)}}
+  x.restore()}
 const lineUp=(o,i,q)=>{const n=o.pts.length,t=8/V.s,a=o.pts[(i+n-1)%n],b=o.pts[(i+1)%n];return [0,1].map(k=>{const c=[...o.pts.filter((_,j)=>j!==i).map(p=>p[k]),(a[k]+b[k])/2].sort((x,y)=>Math.abs(x-q[k])-Math.abs(y-q[k]))[0];return Math.abs(c-q[k])<t?c:q[k]})}; // a dragged corner catches level with, above or midway between the others
 // a star, drawn round its outline or in one go with crossing lines: going round, the distance to the middle rises and falls the same number of times
 function starOf(Q,cx,cy){
@@ -1385,7 +1396,7 @@ const helpOf=e=>{const b=e.target.closest&&e.target.closest('button');return b?{
 $('info').onclick=()=>helpAll();
 // gesture settings, shown both under ⓘ and ⚙
 const gestHtml=()=>{const sl=(id,v,a,b,t,n)=>`<label class="gt">${t} <b id="${id}v">${(v/1000).toFixed(2)} 秒</b><input type="range" id="${id}" min="${a}" max="${b}" step="20" value="${v}"><small>${n}</small></label>`;
-  return `<label class="k" style="margin:10px 0 2px"><input type="checkbox" id="tp"${SET.taps===false?'':' checked'}><span>两指点一下撤销，三指点一下重做</span></label>${sl('tm',SET.tapMs||420,200,900,'多快离开才算「点」','误触多就调短；常常点了没反应就调长')}${sl('cm',SET.coolMs??1000,0,2000,'撤销 / 重做后，多久内不缩放','方便接着再点；手指明显张开或拖动，还是会缩放')}
+  return `<label class="k" style="margin:10px 0 2px"><input type="checkbox" id="tp"${SET.taps===false?'':' checked'}><span>两指点一下撤销，三指点一下重做</span></label>${sl('tm',SET.tapMs||500,200,900,'多快离开才算「点」','误触多就调短；常常点了没反应就调长')}${sl('cm',SET.coolMs??1000,0,2000,'撤销 / 重做后，多久内不缩放','方便接着再点；手指明显张开或拖动，还是会缩放')}
   <label class="k" style="margin:12px 0 2px"><input type="checkbox" id="hp"${SET.hold===false?'':' checked'}><span>手写画完停住，自动变成形状<small>直线、圆、椭圆、方形、多边形、星星；认不出来就保留手绘</small></span></label>${sl('hm',SET.holdMs||600,300,1500,'停住多久才变','写字时常常误变就调长')}<button class="btn" id="gr" style="margin-top:6px">时间改回预设</button>`};
 function gestBind(){
   const row=()=>{$('tm').disabled=$('cm').disabled=!$('tp').checked;$('hm').disabled=!$('hp').checked},show=(id,v)=>{$(id).value=v;$(id+'v').textContent=(v/1000).toFixed(2)+' 秒'};row();
