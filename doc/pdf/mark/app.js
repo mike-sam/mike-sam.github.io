@@ -39,7 +39,8 @@ function dimGeo(o){
   const L=Math.hypot(o.b[0]-o.a[0],o.b[1]-o.a[1])||1,u=[(o.b[0]-o.a[0])/L,(o.b[1]-o.a[1])/L],n=[u[1]*o.side,-u[0]*o.side],T=[0,...o.cuts,1];
   return {L,u,n,T,at:t=>[o.a[0]+u[0]*L*t,o.a[1]+u[1]*L*t]};
 }
-const spin=(o,x,y)=>{const c=Math.cos(o.rot||0),s=Math.sin(o.rot||0);return [o.x+x*c-y*s,o.y+x*s+y*c]};
+const turnOf=o=>o.kind==='ellipse'&&Math.abs(o.rx-o.ry)<.5?0:o.rot||0; // a circle has no angle, so its dots stay up, down, left and right
+const spin=(o,x,y)=>{const c=Math.cos(turnOf(o)),s=Math.sin(turnOf(o));return [o.x+x*c-y*s,o.y+x*s+y*c]};
 const outlineOf=o=>o.kind==='poly'?o.pts:o.kind==='rect'?[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>spin(o,i*o.rx,j*o.ry)):Array.from({length:72},(_,i)=>spin(o,o.rx*Math.cos(i*Math.PI/36),o.ry*Math.sin(i*Math.PI/36)));
 function prims(o,screen){const P=shapes(o,screen),a=alpha(o);if(a<1)for(const p of P)p.al=a;return P}
 function shapes(o,screen){
@@ -132,18 +133,23 @@ function cutAt(o,p){
   for(let k=0;k<14;k++)for(const s of [-1,1]){const L=det.lines(d,q[1-i]+s*(k*6+1),q[i]-R,q[i]+R,14);if(L.length){L.sort((a,b)=>Math.abs(a.p-q[i])-Math.abs(b.p-q[i]));const r=[...q];r[i]=L[0].p;return along(r)}}
   return t;
 }
-function handles(o){ // [x, y, setter, index of the break point]
+// [x, y, setter, index of the break point, kind]: no kind = white dot, changes the form; 's' = blue square, whole size; 'r' = blue circle, turns
+function handles(o){
   const H=[];
   if(o.t==='shape'){
     if(o.kind==='poly')o.pts.forEach((p,i)=>H.push([...p,q=>{o.pts[i]=q}]));
     else{const C=o.kind==='rect'?[[-1,-1],[1,-1],[1,1],[-1,1]]:[[-1,0],[1,0],[0,-1],[0,1]]; // the far corner or end stays where it is
-      for(const [i,j] of C)H.push([...spin(o,i*o.rx,j*o.ry),(q,s)=>{const f=spin(s,-i*s.rx,-j*s.ry),c=Math.cos(s.rot||0),n=Math.sin(s.rot||0),dx=q[0]-f[0],dy=q[1]-f[1],u=(dx*c+dy*n)*(i||0),v=(-dx*n+dy*c)*(j||0);
-        o.rx=i?Math.max(2,u/2):s.rx;o.ry=j?Math.max(2,v/2):s.ry;const m=spin({x:f[0],y:f[1],rot:s.rot},i*o.rx,j*o.ry);o.x=m[0];o.y=m[1]}]);
-      if(o.kind==='rect'||Math.abs(o.rx-o.ry)>.5)H.push([...spin(o,0,-o.ry-26/V.s),(q,s)=>{o.rot=snapTurn(Math.atan2(q[1]-s.y,q[0]-s.x)+Math.PI/2,.08)}]); // the loose one above turns it
-      if(o.kind==='ellipse')H.push([...spin(o,o.rx*.7071,o.ry*.7071),(q,s)=>{const k=Math.max(.05,Math.hypot(q[0]-s.x,q[1]-s.y)/(Math.hypot(s.rx,s.ry)*.7071));o.rx=s.rx*k;o.ry=s.ry*k}])}} // this one keeps the proportions
-  if(o.t==='zoom')H.push([o.tx,o.ty,q=>{o.tx=q[0];o.ty=q[1]}],[o.x+o.r*.7071,o.y+o.r*.7071,q=>{o.r=Math.max(15,Math.min(400,Math.hypot(q[0]-o.x,q[1]-o.y)))}]);
+      for(const [i,j] of C)H.push([...spin(o,i*o.rx,j*o.ry),(q,s)=>{const f=spin(s,-i*s.rx,-j*s.ry),c=Math.cos(turnOf(s)),n=Math.sin(turnOf(s)),dx=q[0]-f[0],dy=q[1]-f[1],u=(dx*c+dy*n)*(i||0),v=(-dx*n+dy*c)*(j||0);
+        o.rx=i?Math.max(2,u/2):s.rx;o.ry=j?Math.max(2,v/2):s.ry;const m=spin({x:f[0],y:f[1],rot:turnOf(s)},i*o.rx,j*o.ry);if(!turnOf(s))o.rot=0;o.x=m[0];o.y=m[1]}]);
+      if(o.kind==='rect'||Math.abs(o.rx-o.ry)>.5)H.push([...spin(o,0,-o.ry-26/V.s),(q,s)=>{o.rot=snapTurn(Math.atan2(q[1]-s.y,q[0]-s.x)+Math.PI/2,.08)},undefined,'r']);
+}
+  }
+  if(o.t==='shape'||o.t==='ink'){const b=bbox(o),g=13/V.s; // everything bigger or smaller from the top left corner
+    H.push([b.x1+g,b.y1+g,(q,s)=>{const z=bbox(s),w=z.x1-z.x0,h=z.y1-z.y0,k=Math.max(.08,((q[0]-g-z.x0)*w+(q[1]-g-z.y0)*h)/Math.max(1,w*w+h*h)),m=p=>[r2(z.x0+(p[0]-z.x0)*k),r2(z.y0+(p[1]-z.y0)*k)];
+      if(s.strokes)o.strokes=s.strokes.map(q=>q.map(m));else if(s.pts)o.pts=s.pts.map(m);else{[o.x,o.y]=m([s.x,s.y]);o.rx=r2(s.rx*k);o.ry=r2(s.ry*k)}},undefined,'s'])}
+  if(o.t==='zoom')H.push([o.tx,o.ty,q=>{o.tx=q[0];o.ty=q[1]}],[o.x+o.r*.7071,o.y+o.r*.7071,q=>{o.r=Math.max(15,Math.min(400,Math.hypot(q[0]-o.x,q[1]-o.y)))},undefined,'s']);
   if(o.t==='img')for(const [i,j] of [[0,0],[1,0],[1,1],[0,1]])H.push([o.x+i*o.w,o.y+j*o.h,(q,s)=>{ // corners, the shape kept
-    const fx=s.x+(1-i)*s.w,fy=s.y+(1-j)*s.h,k=Math.max(.03,Math.max(Math.abs(q[0]-fx)/s.w,Math.abs(q[1]-fy)/s.h));o.w=s.w*k;o.h=s.h*k;o.x=i?fx:fx-o.w;o.y=j?fy:fy-o.h}]);
+    const fx=s.x+(1-i)*s.w,fy=s.y+(1-j)*s.h,k=Math.max(.03,Math.max(Math.abs(q[0]-fx)/s.w,Math.abs(q[1]-fy)/s.h));o.w=s.w*k;o.h=s.h*k;o.x=i?fx:fx-o.w;o.y=j?fy:fy-o.h},undefined,'s']);
   if(o.t==='fill')o.rings.forEach(r=>{if(r.length<=40)r.forEach((p,i)=>H.push([p[0],p[1],q=>{r[i]=q}]))});
   else if(o.t==='line')o.pts.forEach((p,i)=>H.push([...p,q=>{const f=o.pts[1-i],d=ortho(f,q,4),k=d==='h'?0:1;q=[...snapLine(f,q)];if(d&&det){const L=det.lines(d,q[1-k],q[k]-5/V.s,q[k]+5/V.s,8).sort((m,n)=>Math.abs(m.p-q[k])-Math.abs(n.p-q[k]));if(L.length)q[k]=L[0].p}const j=joinAt(q,true);if(j&&SET.level!==false)q=j;o.pts[i]=q}]));
   else if(o.t==='door')o.q.forEach((p,i)=>H.push([...p,q=>{o.q[i]=q}]));
@@ -166,6 +172,10 @@ function draw(){
 function undoBtns(){
   $('undo').disabled=hp<=0;$('redo').disabled=hp>=hist.length-1;{const [a,b]=document.querySelectorAll('#bar .u');a.disabled=$('undo').disabled;b.disabled=$('redo').disabled}
 }
+const KB=()=>PHONE?11:9; // half the size of the blue ones
+function knob(q,k,o){
+  const R=KB()*k,at=`transform="translate(${q[0]} ${q[1]}) scale(${k*KB()/12})"`;let stem='';if(q[4]==='r'){const t=spin(o,0,-o.ry);stem=`<path d="${dstr([t,[q[0],q[1]]])}" stroke="#1769e0" stroke-width="${1.5*k}"/>`}
+  return stem+`<g ${at}>${q[4]==='s'?'<rect x="-12" y="-12" width="24" height="24" rx="6" fill="#1769e0" stroke="#fff" stroke-width="2"/><path d="M-5.5-5.5L5.5 5.5M-5.5-.5V-5.5H-.5M5.5.5V5.5H.5"':'<circle r="12" fill="#1769e0" stroke="#fff" stroke-width="2"/><path d="M5.6 2.6A6.2 6.2 0 1 1 4.4-4.4M5-8V-3.8H.8"'} fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g>`}
 function drawSel(){
   if(PK){$('sh').innerHTML=pickFrame();return}
   if(LP){$('sh').innerHTML=LP.frame();return}
@@ -173,7 +183,7 @@ function drawSel(){
   let h='';const o=selO(),k=1/V.s;
   if(o){const b=bbox(o),m=4*k;h+=`<rect x="${b.x0-m}" y="${b.y0-m}" width="${b.x1-b.x0+2*m}" height="${b.y1-b.y0+2*m}" fill="none" stroke="#1769e0" stroke-width="${1.3*k}" stroke-dasharray="${5*k} ${4*k}"/>`;
     if(o.t==='dim'){const g=dimGeo(o),a=g.at(g.T[segI]??0),e=g.at(g.T[segI+1]??1);h+=`<path d="${dstr([a,e])}" stroke="#1769e0" stroke-width="${5*k}" opacity=".45"/>`}
-    for(const q of handles(o))h+=`<circle cx="${q[0]}" cy="${q[1]}" r="${(PHONE?7:5)*k}" fill="#fff" stroke="#1769e0" stroke-width="${2*k}"/>`}
+    for(const q of handles(o))h+=q[4]?knob(q,k,o):`<circle cx="${q[0]}" cy="${q[1]}" r="${(PHONE?7:5)*k}" fill="#fff" stroke="#1769e0" stroke-width="${2*k}"/>`}
   $('sh').innerHTML=h;
   if(!o&&$('pan').parentNode===$('pop'))panel();else pop();
 }
@@ -367,7 +377,7 @@ function liveFrame(){
   if(G.o){
     if(!G.hid){G.hid=true;draw.sp=null;$('pg').querySelectorAll(`[data-o="${G.o.id}"]`).forEach(n=>n.style.display='none');$('sh').innerHTML=''}
     const P=prims(G.o,1);x.globalAlpha=.6;for(const p of P)if(p.k==='f')paintP(x,p);x.globalAlpha=1;for(const p of P)if(p.k!=='f')paintP(x,p);
-    if(G.h){x.strokeStyle='#1769e0';x.fillStyle='#fff';x.lineWidth=2*k;for(const q of handles(G.o)){x.beginPath();x.arc(q[0],q[1],(PHONE?7:5)*k,0,7);x.fill();x.stroke()}}
+    if(G.h){x.strokeStyle='#1769e0';x.fillStyle='#fff';x.lineWidth=2*k;for(const q of handles(G.o)){x.beginPath();if(q[4]){const R=KB()*k;if(q[4]==='s')x.rect(q[0]-R,q[1]-R,2*R,2*R);else x.arc(q[0],q[1],R,0,7);x.fillStyle='#1769e0';x.fill();x.fillStyle='#fff'}else{x.arc(q[0],q[1],(PHONE?7:5)*k,0,7);x.fill();x.stroke()}}}
   }
   x.strokeStyle='#1769e0';
   if(G.zo)for(const p of prims(G.zo))paintP(x,p);
@@ -397,7 +407,7 @@ st.addEventListener('pointerdown',e=>{
   if(!mine&&(tool==='ink'||(tool==='rub'&&SET.rubMode!=='box')||brushing())){g.live=true;$('ask').hidden=true;if(sel)select(null);liveStart(p);return}
   const o=selO();
   if(o){const R=(PHONE?20:9)/V.s;let b=null,bd=R,bi=0;handles(o).forEach((h,i)=>{const d=Math.hypot(h[0]-p[0],h[1]-p[1]);if(d<bd){bd=d;b=h;bi=i}});
-    if(b){const s=cp(o);g.h=b[2];g.ci=b[3];g.s=s;g.o=o;g.undo=()=>Object.assign(o,s);g.hi=bi;g.off=[b[0]-p[0],b[1]-p[1]];loupe(b,e);return}} // the point keeps its distance from the finger
+    if(b){const s=cp(o);g.h=b[2];g.ci=b[3];g.s=s;g.o=o;g.undo=()=>Object.assign(o,s);g.hi=bi;g.off=[b[0]-p[0],b[1]-p[1]];g.blue=!!b[4];if(!g.blue)loupe(b,e);return}} // the point keeps its distance from the finger
   let h=hit(p,tool!=='sel');if(o&&h&&h.o!==o&&live().includes(o)){const m=hit(p,false,[o]);if(m)h=m} // the chosen one keeps the drag when others lie over it
   if(h&&(h.o.id===sel||tool==='sel')){const G=g;g.o=h.o;g.seg=h.seg;g.s=cp(h.o);g.move=true;g.undo=()=>{const i=list().indexOf(G.o);if(i>=0)list()[i]=G.s}}
   else if(tool==='sel')g.pan={...V};
@@ -431,7 +441,7 @@ function moveTo(e){
   if(!g)return;
   if(g.pan){V.x=g.pan.x+e.clientX-g.c[0];V.y=g.pan.y+(g.vw&&g.fit?0:e.clientY-g.c[1]);clampV();if(g.vw&&g.fit)fitted=true;place();return} // a swipe between whole pages isn't a zoom
   const p=[(e.clientX-g.r[0]-V.x)/V.s,(e.clientY-g.r[1]-V.y)/V.s];$('pop').hidden=$('ask').hidden=true;
-  if(g.h){g.h([p[0]+g.off[0],p[1]+g.off[1]],g.s);liveFrame();loupe(handles(g.o)[g.hi],e);return}
+  if(g.h){g.h([p[0]+g.off[0],p[1]+g.off[1]],g.s);liveFrame();if(!g.blue)loupe(handles(g.o)[g.hi],e);return}
   if(g.move){const i=list().indexOf(g.o),o=cp(g.s);let dx=p[0]-g.p[0],dy=p[1]-g.p[1];
     if(o.t==='dim'){const n=dimGeo(o).n,d=dx*n[0]+dy*n[1],al=Math.hypot(dx-n[0]*d,dy-n[1]*d);if(al<12/V.s||al<Math.abs(d)*.35){dx=n[0]*d;dy=n[1]*d}} // keep facing what it measures
     shift(o,dx,dy);list()[i]=o;g.o=o;liveFrame();return}
@@ -618,7 +628,7 @@ function shapeDrag(G,q){
   shapeLive(G)}
 function shaped(G){ // two steps in the history: as written, then the shape; so one undo gives the handwriting back
   lastInk=null;G.raw=true;inked(G);const k=list()[list().length-1];lastInk=null;const o=G.shape;o.id=nid();objs[cur]=list().map(x=>x===k?o:x);commit();select(o);
-  tip('变成'+shapeName(o)+'了。拖圆点改大小；撤销一次，就变回手绘的样子',SET.seen&&SET.seen.hold?2200:5500);(SET.seen=SET.seen||{}).hold=1;keep()}
+  tip('变成'+shapeName(o)+'了。白点改形状，蓝方块改大小；撤销一次就变回手绘',SET.seen&&SET.seen.hold?2200:5500);(SET.seen=SET.seen||{}).hold=1;keep()}
 function inked(G){ // strokes written close together and soon after each other become one mark
   const o=[G.pen[0]];for(const p of G.pen)if(Math.hypot(p[0]-o[o.length-1][0],p[1]-o[o.length-1][1])>.8/V.s)o.push(p);if(o.length<2)o.push([o[0][0]+.1,o[0][1]]);
   let z=o;const A=o[0],E=o[o.length-1],len=Math.hypot(E[0]-A[0],E[1]-A[1]);if(!G.raw&&SET.level!==false&&len>70&&o.every(p=>sd(p,A,E)<len*.035))z=straight(A,E); // a long stroke meant as a line
@@ -783,9 +793,9 @@ function panel(){
   }else if(o.t==='fill')h=R(pal('hi',o.col))+R(B('all','这一色全部换（所有页）'),edit())+'<div class="l">拖圆点改形状</div>';
   else if(o.t==='text')h=`<div class="r"><textarea id="tx" rows="2" placeholder="打字…">${esc(o.s)}</textarea></div>`+recents()+R('<span class="l">字</span>',pal('pen',o.col))+R('<span class="l">底</span>',pal('hi',o.bg,1))+R(sizer(o),edit());
   else if(o.t==='leg')h=`<div class="r" style="flex-wrap:nowrap"><textarea id="lx" rows="3" aria-label="部件" placeholder="部件">${esc(o.left)}</textarea><textarea id="tx" rows="3" aria-label="板材" placeholder="板材编号">${esc(o.s)}</textarea></div>`+recents()+R('<span class="l">底色</span>',pal('hi',o.bg))+R(sizer(o),edit());
-  else if(o.t==='zoom')h=R(...[2,3,4,6].map(k=>B('k-'+k,k+'×',o.k===k)),B('w-','细'),B('w+','粗'),edit())+R(pal('pen',o.col))+'<div class="l">拖圆圈换位置；拖箭头尖换指的地方；拖圆边的点改大小</div>';
+  else if(o.t==='zoom')h=R(...[2,3,4,6].map(k=>B('k-'+k,k+'×',o.k===k)),B('w-','细'),B('w+','粗'),edit())+R(pal('pen',o.col))+'<div class="l">拖圆圈换位置；拖箭头尖换指的地方；拖蓝方块改大小</div>';
   else if(o.t==='line')h=R(B('s-plain','直线',o.st==='plain'),B('s-a1','箭头 →',o.st==='a1'),B('s-a2','双箭头 ↔',o.st==='a2'),B('flip','反方向'),B('m-dim','加尺寸 '+(more2==='dim'?'▴':'▾')))+R(pal('pen',o.col))+R(B('w-','细'),B('w+','粗'),edit());
-  else if(o.t==='img')h=R(B('rot','↻ 转 90°'),B('wide','放到最大'),edit())+'<div class="l">拖圆点改大小，拖图片移动；可以在上面标注</div>';
+  else if(o.t==='img')h=R(B('rot','↻ 转 90°'),B('wide','放到最大'),edit())+'<div class="l">拖蓝方块改大小，拖图片移动；可以在上面标注</div>';
   else h=R(pal('pen',o.col))+R(o.t==='door'?B('turn','换方向'):'',o.t==='shape'?B('m-dim','加尺寸 '+(more2==='dim'?'▴':'▾')):'',o.t==='shape'||o.t==='ink'?B('sc-','缩小')+B('sc+','放大'):'',B('w-','细'),B('w+','粗'),edit());
   if(o||['fill','dim','door','ink','text','zoom','line'].includes(tool)){const bt=B('m-op','◐ '+opVal()+'%',more2==='op'),i=h.indexOf('class="c any"');
     if(i>0){const j=h.indexOf('</button>',i)+9;h=h.slice(0,j)+bt+h.slice(j)}else h+=R(bt);
@@ -1332,7 +1342,7 @@ function gestBind(){
   $('cm').oninput=e=>{SET.coolMs=+e.target.value;show('cm',SET.coolMs);keep()};
   $('gr').onclick=()=>{SET.tapMs=420;SET.holdMs=600;SET.coolMs=1000;show('tm',420);show('hm',600);show('cm',1000);keep()}}
 function helpAll(){
-  dlg(`<h2>手势和按钮说明</h2><div class="hs"><div class="gs">${[['两指点一下','撤销'],['三指点一下','重做'],['手写画完，停住不抬笔','变成直线、圆、方形、多边形；继续拖可改大小和角度'],['长按空白处','在那里贴上、加文字、插入图片'],['双指张合 / 拖动','放大缩小、移动画面'],['长按特别的按钮','看它的说明'],['用触控笔时，单指','移动画面，不会误画'],['全屏里点两下','放大，再点两下还原'],['长按自选的颜色','把它拿掉']].map(x=>`<span>${x[0]}</span><b>${x[1]}</b>`).join('')}</div><p class="note" style="margin:10px 0 0">刚才在图上用的是：<b>${{pen:'触控笔（防手掌有效）',touch:'手指（普通电容笔也会算成手指）',mouse:'鼠标'}[lastKind]||'还没画过'}</b></p>${gestHtml()}<div style="height:14px"></div><div class="hl">${Object.entries(HELP).map(([k,h])=>{const b=$(k),g=b&&b.querySelector('svg');return `<div><i>${g?g.outerHTML:k==='q-more'?'⋯':k==='m-op'?'◐':k==='rs'?'⇄':k==='ri'?'–':k==='fit'?'%':''}</i><p><b>${h[0]}</b>${h[1]}</p></div>`}).join('')}</div></div><div class="r"><button class="btn pri" id="sx">好</button></div>`);$('dlg').classList.add('wide');$('sx').onclick=()=>$('dlg').hidden=true;gestBind()}
+  dlg(`<h2>手势和按钮说明</h2><div class="hs"><div class="gs">${[['两指点一下','撤销'],['三指点一下','重做'],['手写画完，停住不抬笔','变成直线、圆、方形、多边形；继续拖可改大小和角度'],['长按空白处','在那里贴上、加文字、插入图片'],['选中后：白点 / 蓝方块 / 蓝圈','改形状 / 整个放大缩小 / 转角度'],['双指张合 / 拖动','放大缩小、移动画面'],['长按特别的按钮','看它的说明'],['用触控笔时，单指','移动画面，不会误画'],['全屏里点两下','放大，再点两下还原'],['长按自选的颜色','把它拿掉']].map(x=>`<span>${x[0]}</span><b>${x[1]}</b>`).join('')}</div><p class="note" style="margin:10px 0 0">刚才在图上用的是：<b>${{pen:'触控笔（防手掌有效）',touch:'手指（普通电容笔也会算成手指）',mouse:'鼠标'}[lastKind]||'还没画过'}</b></p>${gestHtml()}<div style="height:14px"></div><div class="hl">${Object.entries(HELP).map(([k,h])=>{const b=$(k),g=b&&b.querySelector('svg');return `<div><i>${g?g.outerHTML:k==='q-more'?'⋯':k==='m-op'?'◐':k==='rs'?'⇄':k==='ri'?'–':k==='fit'?'%':''}</i><p><b>${h[0]}</b>${h[1]}</p></div>`}).join('')}</div></div><div class="r"><button class="btn pri" id="sx">好</button></div>`);$('dlg').classList.add('wide');$('sx').onclick=()=>$('dlg').hidden=true;gestBind()}
 
 /* GitHub Pages lets the browser keep a page for 10 minutes: look past that for a newer version and offer it */
 const VER=+(((document.querySelector('script[src*="app.js"]')||{}).src||'').match(/v=(\d+)/)||[])[1]||0;$('ver').textContent='版本 '+VER;
