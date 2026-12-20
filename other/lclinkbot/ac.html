@@ -337,6 +337,14 @@
     pen.textAlign = "center"; pen.textBaseline = "middle"; pen.fillStyle = color; pen.fillText(text, x, y);
   }
   function ring(x, y, r, from, to, width, color) { pen.lineWidth = width; pen.strokeStyle = color; pen.beginPath(); pen.arc(x, y, r, from, to); pen.stroke(); }
+  function clock(ms, x, y, size) {  // seconds left: every digit has its own fixed place, so nothing shifts while it runs
+    var text = (ms / 1000).toFixed(3), small = size * 0.42, wide = size * 0.62, thin = small * 0.62, at = x - (wide + thin * 3.5) / 2;
+    pen.textAlign = "center"; pen.textBaseline = "alphabetic"; pen.fillStyle = "#fff";
+    pen.font = "700 " + size + "px -apple-system, 'PingFang TC', 'Noto Sans TC', sans-serif"; pen.fillText(text[0], at + wide / 2, y + size * 0.36);
+    pen.font = "600 " + small + "px -apple-system, 'PingFang TC', 'Noto Sans TC', sans-serif"; pen.fillStyle = "rgba(255,255,255,.6)";
+    pen.fillText(".", at + wide + thin * 0.25, y + size * 0.36);
+    for (var i = 2; i < 5; i++) pen.fillText(text[i], at + wide + thin * (i - 1), y + size * 0.36);
+  }
   function fxDraw(t) {
     var dt = Math.min(0.05, Math.max(0, (t - last) / 1000)), scale = Math.min(2, window.devicePixelRatio || 1), w = innerWidth, h = innerHeight; last = t;
     if (fx.width !== Math.round(w * scale) || fx.height !== Math.round(h * scale)) { fx.width = Math.round(w * scale); fx.height = Math.round(h * scale); }
@@ -351,7 +359,7 @@
       pen.fillStyle = glow; pen.beginPath(); pen.arc(x, y, r * (2.4 - p), 0, TAU); pen.fill();
       ring(x, y, r, 0, TAU, 10, "rgba(255,255,255,.1)"); ring(x, y, r, -TAU / 4, -TAU / 4 + TAU * Math.max(0.001, 1 - p), 10, "#fa5252");
       for (var n = 0; n < 3; n++) { var a = Math.random() * TAU, v = 60 + Math.random() * 190; flake(x + Math.cos(a) * r, y + Math.sin(a) * r, Math.cos(a) * v, Math.sin(a) * v, 4 + Math.random() * 6, 0.9 + Math.random() * 0.6, cold); }
-      say((left / 1000).toFixed(3), x, y - 4, r * 0.44, "#fff"); say("秒後關冷氣", x, y + r * 0.38, 15, "rgba(255,255,255,.85)"); say("釋放則取消", x, y + r + 46, 15, "rgba(255,255,255,.6)");
+      clock(left, x, y - 10, r * 0.72); say("秒後關冷氣", x, y + r * 0.46, 15, "rgba(255,255,255,.85)"); say("釋放則取消", x, y + r + 46, 15, "rgba(255,255,255,.6)");
       if (p * 6 > buzz + 1) { buzz++; knock(buzz < 4 ? "light" : "medium"); }
     } else if (sending && snow && flakes.length < 90) {
       flake(Math.random() * w, -12, (Math.random() - 0.5) * 60, 160 + Math.random() * 260, 5 + Math.random() * 9, 3, "rgba(255,255,255,.85)");
