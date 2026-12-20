@@ -138,6 +138,11 @@
   .vbad { margin: 4px 4px 10px; font-size: 14px; font-variant-numeric: tabular-nums; }
   .vbad div { display: flex; gap: 10px; padding: 6px 0; border-bottom: 1px solid rgba(128, 128, 128, 0.2); }
   .vbad b { width: 62px; } .vbad span { color: var(--hint); margin-left: auto; }
+  .chip { display: inline-block; padding: 1px 9px; border-radius: 999px; color: #fff; font-size: 13px; font-weight: 600; margin-left: 6px; vertical-align: 1px; }
+  .gauge { position: relative; margin: 14px 4px 4px; }
+  .gauge .bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; }
+  .gauge .bar i { flex: 1; } .gauge .lab { display: flex; color: var(--hint); font-size: 12px; margin-top: 4px; }
+  .gauge .lab span { flex: 1; text-align: center; } .gauge b { position: absolute; top: -13px; font-size: 12px; transform: translateX(-50%); }
   div#volt { padding: 0 12px 16px; } /* the voltage view, not the 🔋 電壓 button that shares its id */
   .day.km500 .c { color: #c92a2a; }
   .day.km250 .n, .day.km500 .n { font-weight: 700; }
@@ -838,11 +843,26 @@
       }
       box.innerHTML = bar + svg + list +
         '<div class="vlegend"><span><i class="park"></i>熄火</span><span><i class="run"></i>運轉</span><span><i class="warn"></i>提醒線 ' + alert.toFixed(1) + " V</span></div>" +
-        '<div class="tot"><b>最新</b>：' + (last[1] / 10).toFixed(1) + " V（" + (last[2] ? "運轉" : "熄火") + "）" +
+        '<div class="tot"><b>最新</b>：' + (last[1] / 10).toFixed(1) + " V（" + (last[2] ? "運轉" : "熄火") + "）" + chip(last) + " " +
         (when.getMonth() + 1) + "/" + when.getDate() + " " + ("0" + when.getHours()).slice(-2) + ":" + ("0" + when.getMinutes()).slice(-2) + "</div>" +
         '<div class="tot sub"><b>熄火</b> ' + stat(parked) + "｜<b>運轉</b> " + stat(running) + "｜" + pts.length + " 筆</div>" +
-        '<p class="calnote">停車時約 12.6 V 滿電、12.4 V 約 75%、12.2 V 約一半，12.0 V 以下可能發動困難；剛熄火的讀值會偏高。運轉時 13.5–14.5 V 表示正在充電。電壓約每小時更新到這頁。</p>';
+        gauge(pts);
       bind();
+    }
+    // Parked: how full the battery is. Running: whether it charges.
+    var LEVELS = [[12.0, "#c92a2a", "難發動"], [12.2, "#f76707", "偏低"], [12.4, "#fab005", "一半"], [12.6, "#82c91e", "約 75%"], [99, "#2f9e44", "滿電"]];
+    function chip(p) {
+      var v = p[1] / 10, c;
+      if (p[2]) c = v >= 13.5 ? ["#2f9e44", "充電中"] : v >= CHARGE ? ["#fab005", "充電偏弱"] : ["#c92a2a", "未充電"];
+      else for (var i = 0; i < LEVELS.length; i++) if (v < LEVELS[i][0]) { c = [LEVELS[i][1], LEVELS[i][2]]; break; }
+      return '<span class="chip" style="background:' + c[0] + '">' + c[1] + "</span>";
+    }
+    function gauge(pts) { // a bar from 12.0 to 12.8 V with ▼ at the latest parked reading
+      var parked = pts.filter(function (p) { return !p[2]; }), v = parked.length ? parked[parked.length - 1][1] / 10 : null;
+      var at = v == null ? -1 : Math.max(0, Math.min(1, (v - 11.8) / 1.0)) * 100;
+      return '<div class="gauge">' + (at >= 0 ? '<b style="left:' + at.toFixed(1) + '%">▼</b>' : "") + '<div class="bar">' +
+        LEVELS.map(function (l) { return '<i style="background:' + l[1] + '"></i>'; }).join("") + '</div><div class="lab">' +
+        LEVELS.map(function (l) { return "<span>" + l[2] + "</span>"; }).join("") + "</div></div>";
     }
     function bind() {
       Array.prototype.forEach.call(box.querySelectorAll("[data-r]"), function (b) {
