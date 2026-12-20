@@ -652,6 +652,7 @@
       if (!here) here = L.circleMarker(p, { radius: 9, color: "#111", weight: 3, fillColor: "#fff", fillOpacity: 1, interactive: false })
         .bindTooltip("", { permanent: true, direction: "top", offset: [0, -10], className: "here" }).addTo(map);
       here.setLatLng(p).setTooltipContent(clock + "<br>" + words).bringToFront();
+      map.closePopup(); // a start/end popup would only cover the moving point
       if (show) map.panInside(p, { paddingTopLeft: [60, 70], paddingBottomRight: [60, 30], animate: false });
     }
     function openTrip() {  // the picked trip changed
