@@ -623,7 +623,7 @@
         if (picked < 0 || picked === j) t.speeds.forEach(function (kmh, s) { if (bandOf(kmh) === band) lit.push(t.points[s], t.points[s + 1]); });
       });
       if (lit.length) map.fitBounds(L.latLngBounds(lit), { padding: [40, 40], maxZoom: 15 }); else if (band < 0) refit();
-      drawDots();
+      showHint();
     }
     function bandText() {
       var secs = 0, km = 0;
@@ -637,7 +637,7 @@
       setBand(+b.getAttribute("data-band"));
       if (b.scrollIntoView) b.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" }); // slide the picked colour into view
     }); });
-    var spot = -1, here = null, dots = L.layerGroup().addTo(map);
+    var spot = -1, here = null;
     function el(id) { return document.getElementById(id); }
     function speedAt(t, j) { var s = t.speeds[Math.max(0, j - 1)]; return s == null ? null : Math.round(s); }
     function when(t, j) { return (t.cum[j] - t.cum[0]) / Math.max(1, t.cum[t.cum.length - 1] - t.cum[0]); }
@@ -664,7 +664,7 @@
         el("atTop").textContent = t.top == null ? "" : "最高約 " + Math.round(t.top) + " km/h";
         chart(t); setSpot(0);
       }
-      drawDots();
+      showHint();
     }
     function chart(t) {
       var box = el("chart"), w = box.clientWidth, h = box.clientHeight, scale = window.devicePixelRatio || 1, top = Math.max(60, t.top || 0) * 1.05;
@@ -677,22 +677,11 @@
         pen.fillStyle = speedColor(kmh); pen.fillRect(x, h - tall, Math.max(1, when(t, j + 1) * w - x + 0.4), tall);
       });
     }
-    function drawDots() {
-      dots.clearLayers();
-      var t = trips[picked], near = map.getZoom() >= 13;
+    // No record dots on the map: a picked trip has the speed curve for that, and tapping the line finds the point.
+    function showHint() {
       var hint = el("every"); // only a picked speed colour's total is shown here
       if (hint) { var was = hint.hidden; hint.hidden = band < 0; hint.textContent = band >= 0 ? bandText() : ""; if (was !== hint.hidden) fitList(true); }
-      if (!t || !t.cum || !near) return;
-      var view = map.getBounds().pad(0.1);
-      t.points.forEach(function (p, j) {
-        if (!view.contains(p)) return;
-        var kmh = speedAt(t, j);
-        L.circleMarker(p, { radius: 5, color: "#fff", weight: 2, fillColor: speedColor(kmh), fillOpacity: band < 0 || bandOf(kmh) === band ? 1 : 0.15 })
-          .on("click", function (e) { L.DomEvent.stop(e); setSpot(j); }).addTo(dots);
-      });
-      if (here) here.bringToFront();
     }
-    map.on("moveend zoomend", drawDots);
     el("atPrev").onclick = function () { setSpot(spot - 1, true); };
     el("atNext").onclick = function () { setSpot(spot + 1, true); };
     el("atMap").onclick = function () {
