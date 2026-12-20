@@ -27,6 +27,11 @@
   #toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); padding: 10px 18px; border-radius: 20px; z-index: 20;
            background: rgba(33,37,41,.94); color: #fff; font-size: 15px; white-space: nowrap; opacity: 0; transition: opacity .15s; pointer-events: none; }
   #toast.show { opacity: 1; animation: pop .28s cubic-bezier(.2,1.5,.4,1); }
+  /* after a combo is picked: the hint over its heading; meteors (canvas) fall from it to 執行 */
+  #tip { position: fixed; left: 0; right: 0; z-index: 12; pointer-events: none; display: flex; flex-direction: column; align-items: center;
+         opacity: 0; visibility: hidden; transition: opacity .2s, visibility .2s; }
+  #tip.show { opacity: 1; visibility: visible; }
+  #tip span { padding: 6px 16px; border-radius: 17px; background: rgba(33,37,41,.96); color: #fff; font-size: 14px; white-space: nowrap; }
   #fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 15; }
   .top { position: relative; z-index: 16; }
   body > * { transition: opacity .25s; }
@@ -39,7 +44,10 @@
   body.holding #now { animation: none; }
   .tpl, .adds button, .mini, .pm, .sub button, .row button, #reset, #run { transition: transform .12s, border-color .2s, opacity .2s; }
   .tpl:active, .adds button:active, .mini:active, .pm:active, .sub button:active, .row button:active, #reset:active { transform: scale(.94); }
-  #run:active { transform: scale(.98); }
+  #run { background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 78%, #fff), var(--accent) 45%, color-mix(in srgb, var(--accent) 80%, #10207a));
+         box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 38%, transparent), inset 0 1px 0 rgba(255,255,255,.35); letter-spacing: .5px; }
+  #run:active { transform: scale(.96); }
+  #run .rip { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; background: rgba(255,255,255,.5); pointer-events: none; }
   #run { overflow: hidden; }
   #run:not(:disabled)::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 30%; pointer-events: none;
          background: linear-gradient(100deg, transparent, rgba(255,255,255,.28), transparent); animation: sheen 4.5s ease-in-out infinite; }
@@ -157,6 +165,7 @@
   <button type="button" id="del" hidden>🗑</button>
 </div>
 <canvas id="fx" aria-hidden="true"></canvas>
+<div id="tip" role="status"><span>可調整流程內的選項並點擊執行</span></div>
 <div id="toast" role="status"></div>
 <button type="button" id="run" disabled>▶ 執行</button>
 
@@ -325,18 +334,29 @@
     return box;
   }
   function guide() {  // a combo was picked: its switches slide (glide), then 執行 calls for the tap that sends it
-    toast("可調整流程內的選項並點擊執行", 3200);
-    var run = document.getElementById("run");
+    var run = document.getElementById("run"), tip = document.getElementById("tip");
+    var head = document.querySelector(".flowhead").getBoundingClientRect();  // over the heading, so no step is covered
+    var end = run.getBoundingClientRect().top, at = Math.max(8, Math.min(end - 120, head.top + (head.height - tip.firstElementChild.offsetHeight) / 2));
+    document.getElementById("toast").classList.remove("show");
+    tip.style.top = at + "px"; tip.classList.add("show");
+    clearTimeout(tipTimer); tipTimer = setTimeout(hideTip, SHOW);
     if (calm || !run.animate) return;
+    // Hint and running lights together; then meteors fall from the hint to 執行, which lights up as they land.
+    var from = at + tip.firstElementChild.offsetHeight, mid = innerWidth / 2;
+    stars = [[-70, 0.45], [60, 0.58], [-15, 0.72]].map(function (m) { return { t: -m[1], x0: mid + m[0], y0: from, x1: mid + m[0] * 0.25, y1: end + 3 }; });
+    fxStart();
     var trace = document.getElementById("trace");
     trace.getAnimations({ subtree: true }).forEach(function (a) { a.cancel(); });
-    trace.animate([{ opacity: 0 }, { opacity: 1, offset: .1 }, { opacity: 1, offset: .85 }, { opacity: 0 }], { duration: 3200 });
-    trace.firstElementChild.animate([{ strokeDashoffset: 0 }, { strokeDashoffset: -150 }], { duration: 3200, easing: "linear" });
+    trace.animate([{ opacity: 0 }, { opacity: 1, offset: .1 }, { opacity: 1, offset: .85 }, { opacity: 0 }], { duration: SHOW });
+    trace.firstElementChild.animate([{ strokeDashoffset: 0 }, { strokeDashoffset: -100 }], { duration: SHOW, easing: "linear" });
     if (calling) calling.cancel();
     calling = run.animate([{ transform: "scale(1)", boxShadow: "0 0 0 0 rgba(34,184,207,.75)" }, { transform: "scale(1.035)", boxShadow: "0 0 0 7px rgba(34,184,207,.3)", offset: .45 },
-                           { transform: "scale(1)", boxShadow: "0 0 0 15px rgba(34,184,207,0)" }], { duration: 950, delay: 350, iterations: 4, easing: "ease-out" });
+                           { transform: "scale(1)", boxShadow: "0 0 0 15px rgba(34,184,207,0)" }], { duration: 700, delay: 850, iterations: 2, easing: "ease-out" });
   }
-  var calling = null;
+  var calling = null, tipTimer = 0, SHOW = 1800;
+  function hideTip() { clearTimeout(tipTimer); stars = []; document.getElementById("tip").classList.remove("show"); }
+  window.addEventListener("scroll", hideTip, { passive: true });  // the meteors aim at where the page stood
+  document.addEventListener("pointerdown", hideTip, true);
   function renderTemplates() {
     var box = document.getElementById("templates"); box.textContent = "";
     function add(name, st, kind, i) {
@@ -543,10 +563,12 @@
     document.getElementById("warn").textContent = problems(steps).join(" ");
     var ok = steps.length > 0 && steps.length <= MAX_STEPS && !stale && (!family || (current && current.kind === "b"));
     var label = steps.length ? "▶ 執行（" + steps.length + " 步" + (secs ? "，約 " + secs + " 秒" : "") + "）" : "▶ 執行";
-    var run = document.getElementById("run"); run.textContent = label; run.disabled = !ok;
+    var run = document.getElementById("run"); run.textContent = sending ? "✓ 送出中…" : label; run.disabled = !ok || sending;
   }
 
+  var sending = false;
   function execute() {
+    if (sending || starting) return;
     var steps = plan();
     if (!steps.length || steps.length > MAX_STEPS) return;
     var data;
@@ -555,8 +577,14 @@
     var cooling = steps.some(function (st) { return st[0] === "ac_on"; });
     if (cooling) data.ac = [ac.t, ac.f];
     if (!(tg && tg.sendData)) { alert("請從 Telegram 的「🧩 啟動組合」按鈕開啟這個頁面。"); return; }
-    var done = false;
-    function go() { if (!done) { done = true; tg.sendData(JSON.stringify(data)); } } // closes the page; the Bot runs it
+    var done = false, pressed = performance.now();
+    sending = true; render();  // one press, one request
+    setTimeout(function () { sending = false; render(); }, 3000);  // still here: it was not passed on, allow another try
+    function go() {  // closes the page; the Bot runs it. The press effect gets a moment to show first.
+      var rest = 280 - (performance.now() - pressed);
+      if (rest > 0) { setTimeout(go, rest); return; }
+      if (!done) { done = true; tg.sendData(JSON.stringify(data)); }
+    }
     var starts = steps.some(function (st) { return st[0] === "engine_start"; }), open = 0;
     function kept() { if (--open <= 0) go(); }
     if (starts) { open++; markStarted(kept); }
@@ -598,7 +626,7 @@
   // whole page. One canvas, drawn only while something moves.
   var calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   var fx = document.getElementById("fx"), pen = fx.getContext("2d");
-  var bits = [], waves = [], drawing = false, last = 0, buzz = 0, dark = 0, flash = 0, spin = 0, left = 0;
+  var bits = [], waves = [], stars = [], drawing = false, last = 0, buzz = 0, dark = 0, flash = 0, spin = 0, left = 0;
   var TAU = Math.PI * 2;
   function middle() { return { x: innerWidth / 2, y: innerHeight * 0.47, r: Math.min(112, innerWidth * 0.29) }; }
   function bit(x, y, vx, vy, hue, life) { if (bits.length < 420) bits.push({ x: x, y: y, vx: vx, vy: vy, h: hue, l: life, m: life }); }
@@ -668,6 +696,18 @@
       pen.beginPath(); pen.moveTo(b.x, b.y); pen.lineTo(b.x - b.vx * 0.035, b.y - b.vy * 0.035); pen.stroke();
       return true;
     });
+    stars = stars.filter(function (m) {
+      m.t += dt; if (m.t < 0) return true;
+      var q = Math.min(1, m.t / 0.42), go = q * q, back = Math.max(0, go - 0.34);  // speeds up as it falls
+      var x = m.x0 + (m.x1 - m.x0) * go, y = m.y0 + (m.y1 - m.y0) * go, bx = m.x0 + (m.x1 - m.x0) * back, by = m.y0 + (m.y1 - m.y0) * back;
+      var tail = pen.createLinearGradient(bx, by, x, y);
+      tail.addColorStop(0, "rgba(51,154,240,0)"); tail.addColorStop(0.75, "rgba(51,154,240,.75)"); tail.addColorStop(1, "#e7f5ff");
+      pen.strokeStyle = tail; pen.lineWidth = 5; pen.beginPath(); pen.moveTo(bx, by); pen.lineTo(x, y); pen.stroke();
+      ball({ x: x, y: y }, 17, "208,100%,66%", 0.85); ball({ x: x, y: y }, 5, "205,100%,97%", 1);
+      if (q < 1) return true;
+      for (var i = 0; i < 16; i++) { var a = -Math.PI * Math.random(), v = 60 + Math.random() * 190; bit(x, y, Math.cos(a) * v, Math.sin(a) * v, 200 + Math.random() * 20, 0.25 + Math.random() * 0.3); }
+      return false;
+    });
     waves = waves.filter(function (s) {
       s.t += dt; if (s.t < 0) return true; if (s.t > 0.8) return false;
       var q = s.t / 0.8; arc(c, c.r * 0.6 + reach * 1.1 * (1 - Math.pow(1 - q, 2)), 0, TAU, 22 * (1 - q) + 1, "hsla(" + s.h + ",100%,62%," + (1 - q) + ")");
@@ -680,7 +720,7 @@
       ball(c, c.r * 1.5, "8,100%,58%", 0.75); arc(c, c.r, 0, TAU, 10, "#fa5252"); say("啟動！", c.x, c.y, c.r * 0.42, "#fff");
     }
     if (flash > 0) { pen.fillStyle = "rgba(255,255,255," + flash * 0.9 + ")"; pen.fillRect(0, 0, w, h); flash -= dt * 3.2; }
-    if (held || starting || dark || bits.length || waves.length || flash > 0) requestAnimationFrame(fxDraw); else { drawing = false; pen.clearRect(0, 0, w, h); }
+    if (held || starting || dark || bits.length || waves.length || stars.length || flash > 0) requestAnimationFrame(fxDraw); else { drawing = false; pen.clearRect(0, 0, w, h); }
   }
   function drawNow() {
     now.textContent = starting ? "啟動中…" : "長按啟動";
@@ -715,7 +755,7 @@
     requestAnimationFrame(countdown);
   }
   now.addEventListener("pointerdown", function (e) {
-    if (held || starting || stale || (e.pointerType === "mouse" && e.button !== 0)) return;
+    if (held || starting || sending || stale || (e.pointerType === "mouse" && e.button !== 0)) return;
     e.preventDefault();
     held = { id: e.pointerId, t: performance.now() }; nowMsg.textContent = "";
     try { now.setPointerCapture(e.pointerId); } catch (err) {}
@@ -762,6 +802,14 @@
   document.getElementById("del").addEventListener("click", remove);
   document.getElementById("name").addEventListener("input", renderTemplates);
   document.getElementById("run").addEventListener("click", execute);
+  document.getElementById("run").addEventListener("pointerdown", function (e) {  // a ripple and a few sparks where it was pressed
+    if (calm || this.disabled || !this.animate) return;
+    var r = this.getBoundingClientRect(), dot = el("span", "rip");
+    dot.style.left = e.clientX - r.left + "px"; dot.style.top = e.clientY - r.top + "px"; this.appendChild(dot);
+    dot.animate([{ transform: "scale(0)", opacity: 1 }, { transform: "scale(" + r.width / 9 + ")", opacity: 0 }], { duration: 600, easing: "ease-out" }).onfinish = function () { dot.remove(); };
+    for (var i = 0; i < 22; i++) { var a = -Math.PI * Math.random(), v = 80 + Math.random() * 240; bit(e.clientX, r.top + 4, Math.cos(a) * v, Math.sin(a) * v, 195 + Math.random() * 30, 0.25 + Math.random() * 0.35); }
+    fxStart(); try { tg.HapticFeedback.impactOccurred("medium"); } catch (err) {}
+  });
 
   function accept(raw) {
     try {
