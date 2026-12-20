@@ -134,7 +134,7 @@
   .vlegend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
   .vlegend i.run { background: #f76707; } .vlegend i.park { background: #1c7ed6; }
   .vlegend i.warn { background: none; border-top: 2px dashed #f08c00; border-radius: 0; height: 0; width: 14px; }
-  #volt { padding: 0 12px 16px; }
+  div#volt { padding: 0 12px 16px; } /* the voltage view, not the 🔋 電壓 button that shares its id */
   .day.km500 .c { color: #c92a2a; }
   .day.km250 .n, .day.km500 .n { font-weight: 700; }
   .day.none .c { color: var(--hint); font-weight: 500; }
@@ -143,7 +143,9 @@
   .tot.sub { color: var(--hint); font-size: 13px; }
   .calbar { display: flex; gap: 8px; margin: 8px 4px 10px; }
   .calbar button { padding: 7px 12px; border: 2px solid transparent; border-radius: 10px; background: var(--card);
-                   color: var(--text); font: inherit; font-size: 13px; }
+                   color: var(--text); font: inherit; font-size: 13px; line-height: 20px;
+                   display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+  .calbar button .e { font-size: 15px; line-height: 1; } /* an emoji is taller than the text: keep both centred */
   .calbar button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
   .day.chosen { background: var(--accent); color: var(--tg-theme-button-text-color, #fff); box-shadow: none; }
   .day.chosen .c { color: inherit; }
@@ -920,7 +922,7 @@
                  '<button type="button" id="next" aria-label="下個月">›</button></div>' + summary +
                  '<div class="calbar"><button type="button" id="multi" aria-pressed="' + multi + '">' + (multi ? "✓ 多選中" : "☑ 多選加總") + "</button>" +
                  (thisMonth ? "" : '<button type="button" id="today">回到今日</button>') +
-                 (KEY ? '<button type="button" id="volt">🔋 電壓</button>' : "") +
+                 (KEY ? '<button type="button" id="volt"><span class="e">🔋</span>電壓</button>' : "") +
                  (multi && picked.length ? '<button type="button" id="clear">清除</button>' : "") + '</div><div class="grid">';
       "日一二三四五六".split("").forEach(function (w, i) { html += '<div class="wd' + (i === 0 ? " sun" : "") + '">' + w + "</div>"; });
       var lead = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate();
