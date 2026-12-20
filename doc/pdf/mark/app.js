@@ -162,7 +162,7 @@ function cutAt(o,p){
 // [x, y, setter, index of the break point, kind]: no kind = white dot, changes the form; 's' = blue square, whole size; 'r' = blue circle, turns
 // Locked marks can't be tapped, moved, changed or deleted; the one just locked stays chosen with its panel open, where the same button lets it go again
 const lk=o=>!!o&&items(o).length>0&&items(o).every(x=>x.lock);
-function toggleLock(o){if(more2==='ord')more2='';const L=lk(o);for(const x of items(o))if(L)delete x.lock;else x.lock=1;adding=false;commit();drawSel();panel();tip(L?'解锁了':`锁定了，再点一次「解锁」就放开。以后${PHONE?'长按':'右键点'}它也能解锁`,L?1500:4500)}
+function toggleLock(o){if(more2==='ord')more2='';const L=lk(o);for(const x of items(o))if(L)delete x.lock;else x.lock=1;adding=false;commit();drawSel();panel();tip(L?'解锁了':`锁定了，再点一次「解锁」就放开。以后${mouse?'右键点':'长按'}它也能解锁`,L?1500:4500)}
 function handles(o){
   if(lk(o))return [];
   const H=[];
@@ -573,7 +573,7 @@ function up(e){
   if(G.mv)dragged(G);else tapped(G.p);
 }
 st.addEventListener('pointerup',up);st.addEventListener('pointercancel',up);
-st.addEventListener('contextmenu',e=>{e.preventDefault();if(e.pointerType!=='touch'&&!PHONE&&vp&&!view&&!LP&&!PK&&!e.target.closest('#nav'))ctxOpen(e.clientX,e.clientY)});
+st.addEventListener('contextmenu',e=>{e.preventDefault();const k=e.pointerType||lastKind;if((k==='mouse'||(k!=='touch'&&!PHONE))&&vp&&!view&&!LP&&!PK&&!e.target.closest('#nav'))ctxOpen(e.clientX,e.clientY)});
 /* The mouse wheel: where the pointer shows a size (brush, eraser, text about to be put down) or is on the chosen mark, it turns that size;
    with Ctrl, and everywhere else, it zooms. SET.whZoom swaps the two. Touchpads slide and pinch as before. */
 const CT=/Mac|iPhone|iPad/.test(navigator.platform)?'⌘':'Ctrl';
@@ -588,7 +588,9 @@ function turnSize(mark,up){
   const q=mark?bySize(selO()):toolSize(),c=$('whb'),h=lastHover;if(!h)return;const b=st.getBoundingClientRect();SET.whN=(SET.whN||0)+1;keep();
   c.innerHTML=`<b>${q[1]} ${q[2]}</b>`+(SET.whN<60&&!SET.whZoom?`<small>${CT} + 滚轮：缩放页面</small>`:'');c.hidden=false;c.style.transform=`translate(${Math.max(6,Math.min(b.width-c.offsetWidth-6,h.x-b.left+18))}px,${Math.max(6,Math.min(b.height-c.offsetHeight-6,h.y-b.top-c.offsetHeight-14))}px)`;
   clearTimeout(turnSize.h);turnSize.h=setTimeout(()=>c.hidden=true,1300)}
-const whHint=()=>PHONE?'':`<div class="l wh">${SET.whZoom?`${CT} + 滚轮：调大小　滚轮：缩放页面`:`滚轮：调大小　${CT} + 滚轮：缩放页面`}</div>`;
+// a computer with a touch screen calls itself a touch device (PHONE): what counts for the mouse's own things is that one is being used
+let mouse=!PHONE;if(!mouse){const f=e=>{if(e.pointerType!=='mouse')return;mouse=true;removeEventListener('pointermove',f,true);removeEventListener('pointerdown',f,true);if(vp&&!g&&!typing())panel()};addEventListener('pointermove',f,true);addEventListener('pointerdown',f,true)}
+const whHint=()=>!mouse?'':`<div class="l wh">${SET.whZoom?`${CT} + 滚轮：调大小　滚轮：缩放页面`:`滚轮：调大小　${CT} + 滚轮：缩放页面`}</div>`;
 let wh={t:-1e9,m:null,n:0}; // one turn stays with what it began on, even when that shrinks away from under the pointer
 st.addEventListener('wheel',e=>{e.preventDefault();if(!vp)return;const r=st.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,dy=e.deltaY*(e.deltaMode===1?33:1),C=e.ctrlKey||e.metaKey,notch=Math.abs(dy)>=50&&!e.deltaX&&!e.shiftKey;
   if(notch&&!view&&!LP&&!PK&&!pend&&!e.target.closest('#nav')&&C===!!SET.whZoom){lastHover={x:e.clientX,y:e.clientY};const now=performance.now();
@@ -1016,7 +1018,7 @@ const selMode=()=>SET.selMode||(SET.pen?'lasso':'tap'),ARW='<path d="M12.500 11.
   lasso:'<path d="M9.500 17C5.500 16.300 3 13.700 3 10.300 3 6.300 6.900 3.500 11.700 3.500c4.600 0 8.300 2.300 8.300 6" stroke-dasharray="3.300 2.700"/>'+ARW,box:'<path d="M10 18H4V4h15v6" stroke-dasharray="3.300 2.700"/>'+ARW};
 const selBtn=(k,t)=>B('sm-'+k,`<svg class="ic si" viewBox="0 0 24 24" aria-hidden="true">${SELI[k]}</svg>${t}`,selMode()===k);
 const newEnds=()=>endsOf({st:SET.lineSt,e0:SET.e0,e1:SET.e1});
-const plusQ=()=>`<button class="q" data-a="q-add" aria-pressed="${adding}" aria-label="加选" title="加选${PHONE?'':'（或按住 '+CT+' 点）'}"><svg viewBox="0 0 24 24" aria-hidden="true">${QI.add}</svg></button>`;
+const plusQ=()=>`<button class="q" data-a="q-add" aria-pressed="${adding}" aria-label="加选" title="加选${!mouse?'':'（或按住 '+CT+' 点）'}"><svg viewBox="0 0 24 24" aria-hidden="true">${QI.add}</svg></button>`;
 function quick(o){
   const b=(a,i,t)=>`<button class="q${a==='del'?' qd':''}" data-a="${a}" aria-label="${t}" title="${t}"><svg viewBox="0 0 24 24" aria-hidden="true">${QI[i]}</svg></button>`,hi=o.t==='fill'||o.t==='leg',c=o.t==='leg'?o.bg:o.col;
   if(lk(o))return `<div class="qk"><span class="qn">锁定了</span><button class="q qt" data-a="lock">解锁</button>${b('dup','dup','复制')}${b('q-more','more','更多选项')}</div>`;
@@ -1045,7 +1047,7 @@ function panelDraw(){
   if(o&&home===$('pop')&&!full){$('pan').innerHTML=quick(o);palScroll();pop();return sizeSoon()}
   if(o&&o.t==='grp'){const A=items(o),k=A.every(x=>x.t==='fill')?'hi':'pen';h=R(`<span class="l">选了 ${A.length} 个</span>`,pal(k,A.every(x=>x.col===A[0].col)?A[0].col:''))+kinds(o)+R(canJoin(A)?B('join','合并'):'',B('sc-','缩小'),B('sc+','放大'));h=leaf(o,h)+acts(o);$('pan').innerHTML=h;palScroll();pop();return sizeSoon()}
   if(!o){
-    if(tool==='sel'){const m=selMode();h=R(SG(selBtn('lasso','圈选'),selBtn('tap','点选'),selBtn('box','框选')),clip?B('paste','贴上'):'')+`<div class="l">${{tap:'点一个标注来改；空白处拖动移动画面，双指放大。'+(PHONE?'选中后按方框 ＋，可以再加选别的':`按住 ${CT} 或 Shift 点，可以加选；按住再拖是拉框`),lasso:'圈住要选的，可以一次选很多个；只圈到几笔字就只选那几笔。点一下也能选。',box:'拉一个框，一次选很多个。'}[m]}${m==='tap'?'':fm()?'手指拖动是移动画面。':'双指移动画面。'}</div>`}
+    if(tool==='sel'){const m=selMode();h=R(SG(selBtn('lasso','圈选'),selBtn('tap','点选'),selBtn('box','框选')),clip?B('paste','贴上'):'')+`<div class="l">${{tap:'点一个标注来改；空白处拖动移动画面，双指放大。'+(!mouse?'选中后按方框 ＋，可以再加选别的':`按住 ${CT} 或 Shift 点，可以加选；按住再拖是拉框`),lasso:'圈住要选的，可以一次选很多个；只圈到几笔字就只选那几笔。点一下也能选。',box:'拉一个框，一次选很多个。'}[m]}${m==='tap'?'':fm()?'手指拖动是移动画面。':'双指移动画面。'}</div>`}
     if(tool==='fill')h=R(pal('hi',SET.hi))+R(SG(B('f-auto','整格',SET.fillMode==='auto'),B('f-pour','填色',SET.fillMode==='pour'),B('f-box','方框',SET.fillMode==='box'),B('f-pen','荧光笔',SET.fillMode==='pen')),brushing()?wid('h',SET.hiW):'')+`<div class="l">${{auto:'点一格就涂，再点取消；拉框一次涂多格',pour:'像油漆桶：点一下填满闭合的范围，你自己画的线和圈也算边；再点取消',box:'框多大就涂多大，边会贴到附近的线',pen:'像荧光笔那样划；横竖会自动拉直'}[SET.fillMode]}。涂多了用「橡皮」擦</div>`;
     if(tool==='dim')h=R(SG(B('d-chain','自动分段',SET.dimMode==='chain'),B('d-one','单段',SET.dimMode==='one')),SET.dimMode==='chain'?SW('thin','薄板也分',SET.thin):'')+R(pal('pen',pen()))+`<div class="l">${SET.dimMode==='chain'?'横着或竖着划过柜子；斜拉一个框住整个柜子，宽和高一次标好':'从一边拉到另一边，两头会贴到线上'}</div>`;
     if(tool==='door'){const x=SET.doorMode==='box';h=R(SG(B('dr-auto','自动识别',!x),B('dr-box','画框',x)))+R(pal('pen',pen()))+`<div class="l">${x?'拉一个框就是一扇门，框边会贴到图上的线。':'点图上的一扇门，就画上开门线；拉框可以一次画几扇，自动两扇一对。'}再点门里面，尖角换边：左 → 右 → 上 → 下 → 拿掉。</div>`}
@@ -1071,7 +1073,7 @@ function panelDraw(){
     if(i>0){const j=h.indexOf('</button>',i)+9;h=h.slice(0,j)+bt+h.slice(j)}else if(!h.includes('data-a="m-op"'))h+=R(bt);
     if(more2==='op')h+=`<div class="r op"><span class="l">不透明度</span><input type="range" id="opr" min="10" max="100" step="5" value="${opVal()}" aria-label="不透明度"><span class="l" id="opv">${opVal()}%</span></div>`}
   if(o&&more2==='dim'&&(o.t==='shape'||o.t==='line'))h+=measRow(o);
-  if(o?bySize(o):toolSize())h+=o?PHONE||o.t==='leg'||o.t==='text'&&!floats()?'':whHint().replace('滚轮：调大小','鼠标放在它上面滚轮：调大小'):whHint();
+  if(o?bySize(o):toolSize())h+=o?!mouse||o.t==='leg'||o.t==='text'&&!floats()?'':whHint().replace('滚轮：调大小','鼠标放在它上面滚轮：调大小'):whHint();
   // phones: what a tool does is spelled out the first few times, then the room goes to the drawing (tapping the tool again says it once more)
   {const k=o?'o-'+o.t:tool+(tool==='fill'?SET.fillMode:tool==='rub'?SET.rubMode:''),N=SET.hn=SET.hn||{};if(k!==hintK){hintK=k;N[k]=Math.min(9,(N[k]||0)+1);keep()}P.classList.toggle('few',N[k]>3)}
   if(o)h=leaf(o,h)+acts(o);
@@ -1722,7 +1724,7 @@ const helpOf=e=>{const b=e.target.closest&&e.target.closest('button');return b?{
   A.addEventListener('click',e=>{const {k}=helpOf(e);if(!k||HELP[k][2]||(k==='refb'&&!REF)||(k==='vc'&&!REF))return;const S=SET.seen=SET.seen||{};if(S[k])return;S[k]=(S[k]||0)+1;keep();say(k)})}
 $('info').onclick=()=>helpAll();
 // gesture settings, shown both under ⓘ and ⚙
-const gestHtml=()=>{const wz=PHONE?'':`<label class="k" style="margin:10px 0 2px"><input type="checkbox" id="wz"${SET.whZoom?'':' checked'}><span>鼠标滚轮直接调大小<small>开：滚轮调笔刷、橡皮、文字的大小，${CT} + 滚轮缩放页面。关：两个对调</small></span></label>`;const sl=(id,v,a,b,t,n)=>`<label class="gt">${t} <b id="${id}v">${(v/1000).toFixed(2)} 秒</b><input type="range" id="${id}" min="${a}" max="${b}" step="20" value="${v}"><small>${n}</small></label>`;
+const gestHtml=()=>{const wz=!mouse?'':`<label class="k" style="margin:10px 0 2px"><input type="checkbox" id="wz"${SET.whZoom?'':' checked'}><span>鼠标滚轮直接调大小<small>开：滚轮调笔刷、橡皮、文字的大小，${CT} + 滚轮缩放页面。关：两个对调</small></span></label>`;const sl=(id,v,a,b,t,n)=>`<label class="gt">${t} <b id="${id}v">${(v/1000).toFixed(2)} 秒</b><input type="range" id="${id}" min="${a}" max="${b}" step="20" value="${v}"><small>${n}</small></label>`;
   return wz+`<label class="k" style="margin:10px 0 2px"><input type="checkbox" id="tp"${SET.taps===false?'':' checked'}><span>两指点一下撤销，三指点一下重做</span></label>${sl('tm',SET.tapMs||500,200,900,'多快离开才算「点」','误触多就调短；常常点了没反应就调长')}${sl('cm',SET.coolMs??1000,0,2000,'撤销 / 重做后，多久内不缩放','方便接着再点；手指明显张开或拖动，还是会缩放')}
   <label class="k" style="margin:12px 0 2px"><input type="checkbox" id="hp"${SET.hold===false?'':' checked'}><span>手写画完停住，自动变成形状<small>直线、折线、圆、椭圆、方形、多边形、星星；认不出来就保留手绘</small></span></label>${sl('hm',SET.holdMs||600,300,1500,'停住多久才变','写字时常常误变就调长')}<button class="btn" id="gr" style="margin-top:6px">时间改回预设</button>`};
 function gestBind(){
@@ -1733,7 +1735,7 @@ function gestBind(){
   $('cm').oninput=e=>{SET.coolMs=+e.target.value;show('cm',SET.coolMs);keep()};
   $('gr').onclick=()=>{SET.tapMs=500;SET.holdMs=600;SET.coolMs=1000;show('tm',500);show('hm',600);show('cm',1000);keep()}}
 function helpAll(){
-  dlg(`<h2>手势和按钮说明</h2><div class="hs"><div class="gs">${[['两指点一下','撤销'],['三指点一下','重做'],['手写画完，停住不抬笔','变成直线、折线、圆、方形、多边形、星星；继续拖可改大小和角度'],['长按空白处','在那里贴上、加文字、插入图片'],['选中后：白点 / 蓝方块 / 蓝圈','改形状 / 整个放大缩小 / 转角度'],['双指张合 / 拖动','放大缩小、移动画面'],...(PHONE?[]:[[SET.whZoom?CT+' + 滚轮，或 [ ] 键':'滚轮，或 [ ] 键','调笔刷、橡皮、文字、选中的标注的大小；其他工具滚轮是缩放'],[SET.whZoom?'滚轮':CT+' + 滚轮','放大缩小页面']]),PHONE?['选中后按方框 ＋','一个一个加选，再点一下就拿掉']:['按住 '+CT+' 或 Shift 点','加选，再点一下就拿掉；按住再拖是拉框'],['长按特别的按钮','看它的说明'],['文字、板材、填色时，单指拖','移动画面'],...(SET.pen?[['食指按钮：开','手指点选和移动画面，笔用来画'],['食指按钮：关','手指和笔一样，直接写、画、圈选']]:[]),['全屏里点两下','放大，再点两下还原'],['长按自选的颜色','把它拿掉']].map(x=>`<span>${x[0]}</span><b>${x[1]}</b>`).join('')}</div><p class="note" style="margin:10px 0 0">刚才在图上用的是：<b>${{pen:'触控笔（防手掌有效）',touch:'手指（普通电容笔也会算成手指）',mouse:'鼠标'}[lastKind]||'还没画过'}</b></p>${gestHtml()}<div style="height:14px"></div><div class="hl">${Object.entries(HELP).map(([k,h])=>{const b=$(k),g=b&&b.querySelector('svg');return `<div><i>${g?g.outerHTML:k==='q-more'?'⋯':k==='m-op'?'◐':k==='rs'?'⇄':k==='ri'?'–':k==='fit'?'%':''}</i><p><b>${h[0]}</b>${h[1]}</p></div>`}).join('')}</div></div><div class="r"><button class="btn pri" id="sx">好</button></div>`);$('dlg').classList.add('wide');$('sx').onclick=()=>$('dlg').hidden=true;gestBind()}
+  dlg(`<h2>手势和按钮说明</h2><div class="hs"><div class="gs">${[['两指点一下','撤销'],['三指点一下','重做'],['手写画完，停住不抬笔','变成直线、折线、圆、方形、多边形、星星；继续拖可改大小和角度'],['长按空白处','在那里贴上、加文字、插入图片'],['选中后：白点 / 蓝方块 / 蓝圈','改形状 / 整个放大缩小 / 转角度'],['双指张合 / 拖动','放大缩小、移动画面'],...(!mouse?[]:[[SET.whZoom?CT+' + 滚轮，或 [ ] 键':'滚轮，或 [ ] 键','调笔刷、橡皮、文字、选中的标注的大小；其他工具滚轮是缩放'],[SET.whZoom?'滚轮':CT+' + 滚轮','放大缩小页面']]),!mouse?['选中后按方框 ＋','一个一个加选，再点一下就拿掉']:['按住 '+CT+' 或 Shift 点','加选，再点一下就拿掉；按住再拖是拉框'],['长按特别的按钮','看它的说明'],['文字、板材、填色时，单指拖','移动画面'],...(SET.pen?[['食指按钮：开','手指点选和移动画面，笔用来画'],['食指按钮：关','手指和笔一样，直接写、画、圈选']]:[]),['全屏里点两下','放大，再点两下还原'],['长按自选的颜色','把它拿掉']].map(x=>`<span>${x[0]}</span><b>${x[1]}</b>`).join('')}</div><p class="note" style="margin:10px 0 0">刚才在图上用的是：<b>${{pen:'触控笔（防手掌有效）',touch:'手指（普通电容笔也会算成手指）',mouse:'鼠标'}[lastKind]||'还没画过'}</b></p>${gestHtml()}<div style="height:14px"></div><div class="hl">${Object.entries(HELP).map(([k,h])=>{const b=$(k),g=b&&b.querySelector('svg');return `<div><i>${g?g.outerHTML:k==='q-more'?'⋯':k==='m-op'?'◐':k==='rs'?'⇄':k==='ri'?'–':k==='fit'?'%':''}</i><p><b>${h[0]}</b>${h[1]}</p></div>`}).join('')}</div></div><div class="r"><button class="btn pri" id="sx">好</button></div>`);$('dlg').classList.add('wide');$('sx').onclick=()=>$('dlg').hidden=true;gestBind()}
 
 /* GitHub Pages lets the browser keep a page for 10 minutes: look past that for a newer version and offer it */
 const VER=+(((document.querySelector('script[src*="app.js"]')||{}).src||'').match(/v=(\d+)/)||[])[1]||0;$('ver').textContent='版本 '+VER;
