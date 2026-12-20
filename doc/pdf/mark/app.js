@@ -420,7 +420,7 @@ st.addEventListener('pointerdown',e=>{
   ctxOff();lastKind=e.pointerType;lastTap=[e.clientX,e.clientY];
   if(penDown!==null&&e.pointerType==='touch')return; // the palm, while the pen is writing
   if(/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName))document.activeElement.blur();
-  if(e.pointerType==='pen'){penSeen=true;if(!SET.pen){SET.pen=1;keep();fingerBtn()}penDown=e.pointerId;if(g&&g.undo&&g.hid){g.undo();draw()}g=null;later=null;if(pinch){pinch=null;place()}for(const k of ptr.keys())ptr.delete(k);pinch=null} // the palm was there first
+  if(e.pointerType==='pen'){penSeen=true;if(!SET.pen){SET.pen=1;keep();fingerBtn();if(tool==='sel')setTimeout(panel)}penDown=e.pointerId;if(g&&g.undo&&g.hid){g.undo();draw()}g=null;later=null;if(pinch){pinch=null;place()}for(const k of ptr.keys())ptr.delete(k);pinch=null} // the palm was there first
   try{st.setPointerCapture(e.pointerId)}catch(_){}ptr.set(e.pointerId,[e.clientX,e.clientY]);
   if(ptr.size===2){$('loupe').hidden=true;if(g&&g.live){g=null;liveEnd()}const was=g&&(g.hid||g.mv&&g.undo);if(g&&g.undo)g.undo();g=null;later=null;liveEnd();if(was)draw();const [a,b]=[...ptr.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,m:[(a[0]+b[0])/2,(a[1]+b[1])/2],v:{...V},cool:performance.now()<coolEnd};return}
   if(ptr.size>2||pinch)return;
@@ -437,7 +437,7 @@ st.addEventListener('pointerdown',e=>{
     if(b&&o.t==='grp'){g.s={back:snapG(o),b:bbox(o)};g.h=b[2];g.o=o;g.undo=g.s.back;g.hi=bi;g.off=[b[0]-p[0],b[1]-p[1]];g.blue=true;return}
     if(b){const s=cp(o);g.h=b[2];g.ci=b[3];g.s=s;g.o=o;g.undo=()=>Object.assign(o,s);g.hi=bi;g.off=[b[0]-p[0],b[1]-p[1]];g.blue=!!b[4];if(!g.blue)loupe(b,e);return}} // the point keeps its distance from the finger
   if(o&&o.t==='grp'&&(as==='sel'||tool==='ink')&&!g.palm){const b=bbox(o),m=8/V.s;if(p[0]>b.x0-m&&p[0]<b.x1+m&&p[1]>b.y0-m&&p[1]<b.y1+m){g.o=o;g.move=true;g.undo=snapG(o);return}}
-  if(tool==='sel'&&(SET.selMode==='lasso'||SET.selMode==='box')&&!(penSeen&&e.pointerType==='touch')&&!(o&&o.t!=='grp'&&hit(p,false,[o]))){g.las=SET.selMode;return} // round several marks; the chosen one can still be dragged
+  if(tool==='sel'&&selMode()!=='tap'&&!(penSeen&&e.pointerType==='touch')&&!(o&&o.t!=='grp'&&hit(p,false,[o]))){g.las=selMode();return} // round several marks; the chosen one can still be dragged
   let h=hit(p,as!=='sel');if(o&&h&&h.o!==o&&live().includes(o)){const m=hit(p,false,[o]);if(m)h=m} // the chosen one keeps the drag when others lie over it
   if(h&&(h.o.id===sel||tool==='sel')&&!g.palm){const G=g;g.o=h.o;g.seg=h.seg;g.s=cp(h.o);g.move=true;g.undo=()=>{const i=list().indexOf(G.o);if(i>=0)list()[i]=G.s}}
   else if(as==='sel')g.pan={...V};
@@ -882,6 +882,10 @@ function order(o,how){
 let more2=''; // which extra row of the panel is open: op / ord
 /* the short strip beside a mark: what is needed most. ⋯ opens everything: in place on tablets, in the palette below on phones */
 const QI={crop:'<path d="M7 3v14h14M3 7h14v14"/>',type:'<path d="M5 6V4h14v2M12 4v16M9 20h6"/>',num:'<path d="M3 12h18M3 7v10M21 7v10"/><path d="M9 4l2-1v5"/>',dup:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',del:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>',more:'<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>'};
+// how 选择 picks: one by one, a loop, a box. With a pen the loop is the usual one; a finger alone needs dragging to move the page
+const selMode=()=>SET.selMode||(SET.pen?'lasso':'tap'),ARW='<path d="M12.500 11.500l8 3.200-3.500 1.300-1.300 3.500z" fill="currentColor" stroke-width="1.500"/>',SELI={tap:'<path d="M5 3l14 8-6 1.500L9.500 19z"/>',
+  lasso:'<path d="M9.500 17C5.500 16.300 3 13.700 3 10.300 3 6.300 6.900 3.500 11.700 3.500c4.600 0 8.300 2.300 8.300 6" stroke-dasharray="3.300 2.700"/>'+ARW,box:'<path d="M10 18H4V4h15v6" stroke-dasharray="3.300 2.700"/>'+ARW};
+const selBtn=(k,t)=>B('sm-'+k,`<svg class="ic si" viewBox="0 0 24 24" aria-hidden="true">${SELI[k]}</svg>${t}`,selMode()===k);
 function quick(o){
   const b=(a,i,t)=>`<button class="q${a==='del'?' qd':''}" data-a="${a}" aria-label="${t}" title="${t}"><svg viewBox="0 0 24 24" aria-hidden="true">${QI[i]}</svg></button>`,hi=o.t==='fill'||o.t==='leg',c=o.t==='leg'?o.bg:o.col;
   if(o.t==='grp'){const A=items(o),k=A.every(x=>x.t==='fill')?'hi':'pen';return `<div class="qk"><span class="qn">${A.length} 个</span><button class="q" data-a="q-col" aria-label="颜色" title="颜色" aria-pressed="${qcol}"><i style="background:${A[0].col||'#888'}"></i></button>${b('dup','dup','复制')}${b('del','del','删除')}${b('q-more','more','更多选项')}</div>`+kinds(o)+(qcol?R(pal(k,A[0].col)):'')}
@@ -890,6 +894,7 @@ function palScroll(){
   $('pan').querySelectorAll('.ps').forEach(q=>{const c=q.querySelector('[aria-pressed=true]');if(c&&c.offsetLeft+c.offsetWidth>q.clientWidth-20)q.scrollLeft=c.offsetLeft-q.clientWidth/2;q.onwheel=e=>{if(!e.deltaX&&q.scrollWidth>q.clientWidth){q.scrollLeft+=e.deltaY;e.preventDefault()}}});}
 function openFull(){if(!selO()||!beside()||full)return;if(floats())full=true;else{autoFold=true;fold(false)}panel()}
 function panel(){
+  {const q=$('bar').querySelector('[data-t=sel] svg'),m=selMode();if(q.dataset.m!==m){q.dataset.m=m;q.innerHTML=SELI[m]}}
   $('mini').innerHTML=$('bar').querySelector(`[data-t=${tool}] svg`).outerHTML;$('bar').querySelectorAll('[data-t]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===tool));st.classList.toggle('pan',tool==='sel');
   const o=selO(),home=o&&beside()?$('pop'):$('dock');let h='';
   if($('pan').parentNode!==home){if(home===$('pop'))home.append($('pan'));else home.insertBefore($('pan'),$('bar'))}
@@ -897,7 +902,7 @@ function panel(){
   if(o&&home===$('pop')&&!full){$('pan').innerHTML=quick(o);palScroll();pop();return sizeSoon()}
   if(o&&o.t==='grp'){const A=items(o),k=A.every(x=>x.t==='fill')?'hi':'pen';h=R(`<span class="l">选了 ${A.length} 个</span>`,pal(k,A.every(x=>x.col===A[0].col)?A[0].col:''))+kinds(o)+R(canJoin(A)?B('join','合并'):'',B('sc-','缩小'),B('sc+','放大'),B('dup','复制'),pageN>1?B('send','到别页'):'',B('lock','锁定'),B('del','删除',undefined,'del'));$('pan').innerHTML=h;palScroll();pop();return sizeSoon()}
   if(!o){
-    if(tool==='sel'){const m=SET.selMode||'tap';h=R(B('sm-tap','点选',m==='tap'),B('sm-lasso','圈选',m==='lasso'),B('sm-box','框选',m==='box'),clip?B('paste','贴上'):'')+`<div class="l">${{tap:'点一个标注来改；空白处拖动移动画面，双指放大。',lasso:'圈住要选的，可以一次选很多个；只圈到几笔字就只选那几笔。',box:'拉一个框，一次选很多个。'}[m]}${m==='tap'?'':penSeen?'手指拖动是移动画面。':'双指移动画面。'}</div>`}
+    if(tool==='sel'){const m=selMode();h=R(selBtn('lasso','圈选'),selBtn('tap','点选'),selBtn('box','框选'),clip?B('paste','贴上'):'')+`<div class="l">${{tap:'点一个标注来改；空白处拖动移动画面，双指放大。',lasso:'圈住要选的，可以一次选很多个；只圈到几笔字就只选那几笔。点一下也能选。',box:'拉一个框，一次选很多个。'}[m]}${m==='tap'?'':penSeen?'手指拖动是移动画面。':'双指移动画面。'}</div>`}
     if(tool==='fill')h=R(pal('hi',SET.hi))+R(B('f-auto','整格',SET.fillMode==='auto'),B('f-pour','填色',SET.fillMode==='pour'),B('f-box','方框',SET.fillMode==='box'),B('f-pen','荧光笔',SET.fillMode==='pen'),brushing()?wid('h',SET.hiW):'')+`<div class="l">${{auto:'点一格就涂，再点取消；拉框一次涂多格',pour:'像油漆桶：点一下填满闭合的范围，你自己画的线和圈也算边；再点取消',box:'框多大就涂多大，边会贴到附近的线',pen:'像荧光笔那样划；横竖会自动拉直'}[SET.fillMode]}。涂多了用「橡皮」擦</div>`;
     if(tool==='dim')h=R(B('d-chain','自动分段',SET.dimMode==='chain'),B('d-one','单段 ↔',SET.dimMode==='one'),SET.dimMode==='chain'?B('thin','薄板也分',!!SET.thin):'')+R(pal('pen',pen()))+`<div class="l">${SET.dimMode==='chain'?'横着或竖着划过柜子；斜拉一个框住整个柜子，宽和高一次标好':'从一边拉到另一边，两头会贴到线上'}</div>`;
     if(tool==='door')h=R(pal('pen',pen()))+'<div class="l">点一扇门画开门线，再点换方向（左→右→上→下→取消）；拉框选几扇，自动两扇一对</div>';
