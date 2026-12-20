@@ -3,7 +3,7 @@
    Sent: which page, where from (site only), device, browser, screen, language, which button (its id in the code, never its text), time spent.
    Never sent: anything typed, file names or contents, the part of the address after ? or #. The IP is used by PostHog for the country / city, then dropped.
    Pages add their own with window.stat?.('name', {…}): fixed words and numbers only, nothing a person wrote.
-   Off for a device: the link at the foot of the page, or ?stats=off (?stats=on undoes it); also when the browser asks not to be tracked. */
+   Off for a device (the user's own ones): ?stats=off, ?stats=on undoes it; also when the browser asks not to be tracked. */
 (() => {
   if (window.stat) return;
   const KEY = 'phc_uBFVbmN6XJinxAQhTapSsEpWmdkszr8SHFhcXi6VXBoX', URL_ = 'https://us.i.posthog.com/batch/', OFF = 'stats-off';
@@ -36,7 +36,7 @@
   const ok = v => v && /^[a-z][\w+-]{0,23}$/i.test(v), names = ['a', 't', 'm', 'k', 'x', 'h', 'l', 'for', 'info', 'as', 'clr', 'mv', 'theme'];
   const nameOf = e => { if (e.id && ok(e.id)) return e.id; for (const k of names) { const v = e.dataset && e.dataset[k]; if (v !== undefined && ok(v) && v.length < 14 && !/^(?=.*\d)[a-z0-9]{7}$/.test(v)) return k + ':' + v }
     if (e.tagName === 'A') { try { const l = new URL(e.href); return 'link:' + (l.hostname === location.hostname ? l.pathname : l.hostname) } catch (_) { return 'link' } } const c = [...(e.classList || [])].find(ok), p = e.closest('[id]'); return (p && ok(p.id) ? '#' + p.id + ' ' : '') + (c ? '.' + c : e.tagName.toLowerCase()) };
-  addEventListener('click', e => { const t = e.target.closest && e.target.closest('button,a[href],summary,input[type=checkbox],input[type=radio],[role=button],[role=switch]'); if (t && !t.closest('.stats-note')) stat('click', { button: nameOf(t) }) }, true);
+  addEventListener('click', e => { const t = e.target.closest && e.target.closest('button,a[href],summary,input[type=checkbox],input[type=radio],[role=button],[role=switch]'); if (t) stat('click', { button: nameOf(t) }) }, true);
   addEventListener('change', e => { const t = e.target; if (t.tagName === 'SELECT') stat('click', { button: nameOf(t) }) }, true);
   addEventListener('error', e => { if (e.filename && e.error) stat('page error', { where: e.filename.split('?')[0].replace(location.origin, '') + ':' + e.lineno + ':' + e.colno, what: String(e.error.name) }) });
 
@@ -46,10 +46,9 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); else since = Date.now() }); addEventListener('pagehide', leave);
   stat('$pageview');
 
-  // said openly at the foot of the page, with the way out
+  // said openly at the foot of the page
   const note = () => { const home = document.querySelector('[data-stats-note]') || document.querySelector('main#view #empty') || [...document.querySelectorAll('main')].find(m => m.id !== 'view'); if (!home || asked) return;
-    const p = document.createElement('p'), b = document.createElement('button'); p.className = 'stats-note'; p.style.cssText = 'margin:28px 0 8px;font-size:12px;line-height:1.6;text-align:center;opacity:.65'; b.type = 'button'; b.style.cssText = 'border:0;background:none;color:inherit;font:inherit;text-decoration:underline;cursor:pointer;padding:6px';
-    const show = () => { const off = L(OFF) === '1'; p.replaceChildren(off ? '这台设备没有统计。' : '有匿名统计：看了哪页、用了哪些按钮、设备和大概城市。不含你的文件和输入的内容。', b); b.textContent = off ? '重新开启' : '不要统计我' };
-    b.onclick = () => { const off = L(OFF) === '1'; S(OFF, off ? null : '1'); on = off && location.hostname === 'mike-sam.github.io' && !navigator.webdriver; if (!on) Q = []; show() }; show(); home.append(p) };
+    const p = document.createElement('p'); p.className = 'stats-note'; p.style.cssText = 'margin:28px 0 8px;font-size:12px;line-height:1.6;text-align:center;opacity:.65';
+    p.textContent = L(OFF) === '1' ? '这台设备没有统计。' : '有匿名统计：看了哪页、用了哪些按钮、设备和大概城市。不含你的文件和输入的内容。'; home.append(p) };
   note();
 })();
