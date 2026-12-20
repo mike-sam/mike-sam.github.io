@@ -198,7 +198,7 @@
     { id: "start_ac", n: "預冷", s: function () { return make(["start", "ac"], { start: ws }); } },
     { id: "start_vent_ac_lock", n: "透氣預冷", s: function () { return make(["start", "win", "ac", "lock"], { start: ws }, "vent"); } },
     { id: "start_open_ac_close", n: "散熱預冷", s: function () { return make(["start", "win", "ac", "close"], { start: ws, win: wv }); } },
-    { id: "start_unlocks", n: "Unlock 啟動", s: function () { return make(["unlock1", "start", "unlock2"]); } }
+    { id: "start_unlocks", n: "解鎖啟動", s: function () { return make(["unlock1", "start", "unlock2"]); } }
   ];
   var saved = [];   // [{n, s: state}]
   var current = null, state = null, pristine = "";
@@ -557,7 +557,7 @@
     }
     if (open) setTimeout(go, 400); else go();
   }
-  // The first start of the day opens on 預冷. After a start from this page the same day, Unlock 啟動 is chosen
+  // The first start of the day opens on 預冷. After a start from this page the same day, 解鎖啟動 is chosen
   // instead, unless something was tapped already. Starts by key or by someone else are not known here.
   var touched = false, AGAIN = "start_unlocks";
   document.addEventListener("pointerdown", function () { touched = true; }, true);
@@ -759,7 +759,7 @@
     try {
       var list = JSON.parse(raw || "[]");
       if (Array.isArray(list)) saved = list.filter(function (t) { return t && t.n && valid(t.s); });
-      saved.forEach(function (t) { if (t.n === "開門啟動") t.n = "Unlock 啟動"; });  // the preset's old name
+      saved.forEach(function (t) { if (t.n === "開門啟動" || t.n === "Unlock 啟動") t.n = "解鎖啟動"; });  // the preset's old names
     } catch (e) {}
     render();
   }
