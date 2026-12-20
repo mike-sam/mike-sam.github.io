@@ -95,7 +95,7 @@ function shapes(o,screen){
     ln(o.pts);const n=o.pts.length;if(o.st==='a1'||o.st==='a2'){const dir=(p,q)=>{const l=Math.hypot(q[0]-p[0],q[1]-p[1])||1;return [(q[0]-p[0])/l,(q[1]-p[1])/l]};
       const z=Math.max(2,Math.min(o.hd||6,Math.hypot(o.pts[1][0]-o.pts[0][0],o.pts[1][1]-o.pts[0][1])*(o.st==='a2'?.48:.9)));ln(head(o.pts[n-1],dir(o.pts[n-1],o.pts[n-2]),z));if(o.st==='a2')ln(head(o.pts[0],dir(o.pts[0],o.pts[1]),z))}
   }else if(o.t==='text'){
-    const m=tsz(o.s,o.size);if(o.bg)P.push({k:'f',rings:[rect(o.x-3,o.y-2,m.w+6,m.h+4)],col:o.bg});P.push(...txt(o.s,o.x,o.y,o.size,o.col));
+    const m=tsz(o.s,o.size),T=txt(o.s,o.x,o.y,o.size,o.col),cut=o.ko&&o.bg&&o.s.trim();if(o.bg)P.push({k:'f',rings:[rect(o.x-3,o.y-2,m.w+6,m.h+4)],col:o.bg,...(cut?{cut:T}:{})});if(!cut)P.push(...T); // 镂空: the letters are holes in the background
   }else if(o.t==='leg'){ // 部件 } 板材
     const a=tsz(o.left,o.size),b=tsz(o.s,o.size),h=Math.max(a.h,b.h),my=o.y+h/2,x1=o.x+a.w+4,many=o.left.includes('\n'),x2=x1+(many?9:15);
     P.push(...txt(o.left,o.x,my-a.h/2,o.size,o.col));
@@ -108,7 +108,8 @@ function shapes(o,screen){
 const dstr=(pts,close)=>pts.map((p,i)=>(i?'L':'M')+r2(p[0])+' '+r2(p[1])).join('')+(close?'Z':'');
 // handwriting: a curve through the middles of its points
 const mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2],lstr=p=>!p.sm?dstr(p.pts,p.close):p.pts.map((q,i,A)=>!i?'M'+r2(q[0])+' '+r2(q[1]):i===A.length-1?'L'+r2(q[0])+' '+r2(q[1]):'Q'+[...q,...mid(q,A[i+1])].map(r2).join(' ')).join('');
-const svgOf=p=>p.k==='z'?zsvg(p.o):p.k==='i'?`<image href="${imgs[p.key]||''}" x="${r2(p.x)}" y="${r2(p.y)}" width="${r2(p.w)}" height="${r2(p.h)}" preserveAspectRatio="none"/>`:p.k==='f'?`<path d="${p.rings.map(r=>dstr(r,1)).join('')}" fill="${p.col}" fill-rule="evenodd"/>`
+let cutN=0;const svgCut=p=>{const id='kc'+(++cutN),[a,,c]=p.rings[0],{cut,...q}=p,at=`x="${r2(a[0])}" y="${r2(a[1])}" width="${r2(c[0]-a[0])}" height="${r2(c[1]-a[1])}"`;return `<mask id="${id}" maskUnits="userSpaceOnUse" ${at}><rect ${at} fill="#fff"/>${cut.map(t=>svgOf({...t,col:'#000'})).join('')}</mask><g mask="url(#${id})">${svgOf(q)}</g>`};
+const svgOf=p=>p.cut?svgCut(p):p.k==='z'?zsvg(p.o):p.k==='i'?`<image href="${imgs[p.key]||''}" x="${r2(p.x)}" y="${r2(p.y)}" width="${r2(p.w)}" height="${r2(p.h)}" preserveAspectRatio="none"/>`:p.k==='f'?`<path d="${p.rings.map(r=>dstr(r,1)).join('')}" fill="${p.col}" fill-rule="evenodd"/>`
   :p.k==='l'?`<path d="${lstr(p)}" fill="none" stroke="${p.col}" stroke-width="${p.w}" stroke-linecap="round" stroke-linejoin="round"/>`
   :`<text x="${r2(p.x)}" y="${r2(p.y)}" font-size="${p.z}" fill="${p.col}" font-family='${FONT}' xml:space="preserve">${esc(p.s)}</text>`;
 function bbox(o){
@@ -280,7 +281,9 @@ function zlive(x,o){ // quick version while something is being dragged
   x.restore();
 }
 function paintP(x,p){if(p.al!==undefined&&p.al<1){const g0=x.globalAlpha;x.globalAlpha=g0*p.al;paintQ(x,p);x.globalAlpha=g0}else paintQ(x,p)}
-function paintQ(x,p){if(p.k==='z')return zlive(x,p.o);if(p.k==='i'){const m=picOf(p.key);if(m&&m.complete&&m.naturalWidth)x.drawImage(m,p.x,p.y,p.w,p.h)}else if(p.k==='f'){x.fillStyle=p.col;x.fill(pathOf(p),'evenodd')}else if(p.k==='l'){x.strokeStyle=p.col;x.lineWidth=p.w;x.stroke(pathOf(p))}else{x.font=p.z+'px '+FONT;x.fillStyle=p.col;x.fillText(p.s,p.x,p.y)}}
+// the background with the letters cut out, as a picture of its own: k = pixels per point
+function cutPic(p,k){const [a,,c]=p.rings[0],w=c[0]-a[0],h=c[1]-a[1];k=Math.min(k,3000/Math.max(w,h));const v=document.createElement('canvas');v.width=Math.max(1,Math.ceil(w*k));v.height=Math.max(1,Math.ceil(h*k));const y=v.getContext('2d');y.setTransform(v.width/w,0,0,v.height/h,-a[0]*v.width/w,-a[1]*v.height/h);y.fillStyle=p.col;y.fillRect(a[0],a[1],w,h);y.globalCompositeOperation='destination-out';for(const t of p.cut)paintQ(y,{...t,col:'#000'});return {v,x:a[0],y:a[1],w,h}}
+function paintQ(x,p){if(p.cut){const c=cutPic(p,Math.max(1,Math.abs(x.getTransform().a)));x.drawImage(c.v,c.x,c.y,c.w,c.h);return}if(p.k==='z')return zlive(x,p.o);if(p.k==='i'){const m=picOf(p.key);if(m&&m.complete&&m.naturalWidth)x.drawImage(m,p.x,p.y,p.w,p.h)}else if(p.k==='f'){x.fillStyle=p.col;x.fill(pathOf(p),'evenodd')}else if(p.k==='l'){x.strokeStyle=p.col;x.lineWidth=p.w;x.stroke(pathOf(p))}else{x.font=p.z+'px '+FONT;x.fillStyle=p.col;x.fillText(p.s,p.x,p.y)}}
 // what doesn't move during a drag, worked out once
 const still=G=>G.still||(G.still=list().filter(o=>vis(o)&&!(G.o&&items(G.o).includes(o))).map(o=>({b:bbox(o),P:prims(o,1)})));
 function loupe(q,e){
@@ -845,7 +848,7 @@ function pal(kind,val,none){const F=kind==='hi'?HI:PEN,M=own(kind),b=(c,m)=>`<bu
   return '<div class="pal"><div class="ps">'+(none?`<button class="b" data-c="${kind}" data-v="" aria-pressed="${!val}">无底色</button>`:'')+F.map(c=>b(c)).join('')+(M.length||(val&&!F.includes(val))?'<i></i>':'')+(val&&!F.includes(val)&&!M.includes(val)?b(val):'')+M.map(c=>b(c,1)).join('')+`</div><button class="c any" data-any="${kind}" data-v="${val||(M[0]||F[0])}" title="自选颜色" aria-label="自选颜色"></button></div>`}
 // pictures for the text buttons, by what they do; the words stay
 const BI=(()=>{const w=d=>`<path d="${d}"/>`,f=(d,o)=>`<path d="${d}" fill="currentColor" stroke="none"${o?` fill-opacity="${o}"`:''}/>`,D=' stroke-dasharray="3.300 2.700"',circ='<circle cx="12" cy="12" r="8.500"/>',one='M3 12h18M3 8v8M21 8v8',a1='M4 20L20 4M11 4h9v9',a2='M4 20L20 4M12 4h8v8M12 20H4v-8',rot='M19 12a7 7 0 1 1-2.500-5.400M19.500 3v4.500H15',del='M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',dup='M8 8h12v12H8zM16 8V4H4v12h4',thin='<path d="M3 12h18" stroke-width="1"/>',fat='<path d="M3 12h18" stroke-width="5"/>';
-  return {'dr-auto':w('M4 4h11v16H4zM15 4L4 12l11 8')+w('M20 3v4M18 5h4M20.500 11v3M19 12.500h3'),'dr-box':`<path d="M4 4h16v16H4z"${D}/>`+w('M20 4L4 12l16 8'),'f-auto':w('M4 4h16v16H4zM12 4v16M4 12h16')+f('M4 4h8v8H4z'),'f-pour':w('M11 4l8 8-7 7a2 2 0 0 1-3 0l-5-5a2 2 0 0 1 0-3zM7.500 3l4 4')+f('M4 13h13.500L12 18.500 10 19z',.5)+f('M20.500 14.500c1.300 1.900 1.800 2.900 1.800 3.900a1.800 1.800 0 0 1-3.600 0c0-1 .5-2 1.800-3.900z'),'f-box':f('M4 6h16v12H4z',.3)+w('M4 6h16v12H4z'),'f-pen':w('M15 4l5 5-8 8-5-5zM7 12l-2 5 2 2 5-2')+'<path d="M3 22h11" stroke-width="3" opacity=".5"/>',
+  return {ko:f('M3 4h18v16H3zM7 8v2h3.600v7h2.800v-7H17V8z').replace('<path','<path fill-rule="evenodd"'),'dr-auto':w('M4 4h11v16H4zM15 4L4 12l11 8')+w('M20 3v4M18 5h4M20.500 11v3M19 12.500h3'),'dr-box':`<path d="M4 4h16v16H4z"${D}/>`+w('M20 4L4 12l16 8'),'f-auto':w('M4 4h16v16H4zM12 4v16M4 12h16')+f('M4 4h8v8H4z'),'f-pour':w('M11 4l8 8-7 7a2 2 0 0 1-3 0l-5-5a2 2 0 0 1 0-3zM7.500 3l4 4')+f('M4 13h13.500L12 18.500 10 19z',.5)+f('M20.500 14.500c1.300 1.900 1.800 2.900 1.800 3.900a1.800 1.800 0 0 1-3.600 0c0-1 .5-2 1.800-3.900z'),'f-box':f('M4 6h16v12H4z',.3)+w('M4 6h16v12H4z'),'f-pen':w('M15 4l5 5-8 8-5-5zM7 12l-2 5 2 2 5-2')+'<path d="M3 22h11" stroke-width="3" opacity=".5"/>',
    'd-chain':w('M3 12h18M3 7v10M21 7v10M9 9v6M15 9v6'),'d-one':w(one),thin:w('M6 4h4v16H6zM14 4v16M18 4v16'),'r-pen':w('M8 20l-5-5L14 4l6 6-10 10zM8 9l7 7'),'r-box':`<path d="M4 6h16v12H4z"${D}/>`,'r-lasso':`<path d="M8 18C5 17 3 14.500 3 11c0-4 4-7 9-7s9 3 9 7-4 7-9 7c-1 0-2 2-4 2"${D}/>`,ask:circ+w('M9.500 9.700a2.600 2.600 0 1 1 3.700 2.400c-.8.400-1.200.8-1.200 1.700M12 16.600v.1'),
    level:'<path d="M3 8c3-5 5 4 9 0s6 4 9 0" opacity=".5"/>'+w('M3 17h18'),paste:w('M9 3h6v4H9zM9 5H5v16h14V5h-4M9 12h6M9 16h4'),'sc-':w('M20 4l-6 6M14 5v5h5M4 20l6-6M5 14h5v5'),'sc+':w('M14 10l6-6M15 4h5v5M10 14l-6 6M4 15v5h5'),dup:w(dup),del:w(del),crop:w('M7 3v14h14M3 7h14v14'),send:w('M12 4H5v16h7M10 12h11M17 8l4 4-4 4'),'m-ord':w('M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4'),lock:w('M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3'),
    rot:w(rot),turn:w(rot),wide:w('M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5'),even:w('M3 6h18v12H3zM8 10v4M16 10v4M12 10.500v.1M12 13.500v.1'),sq:w('M5 4v15h15M5 14h5v5'),shut:w('M5 6h14v12H5')+`<path d="M5 6v12"${D}/>`,raw:w('M3 14c3-8 5-8 6-2s3 6 5 0 4-5 7-2'),nice:w('M9 4l5.500 9h-11z')+'<circle cx="16.500" cy="16.500" r="4"/>',join:w('M4 6c7 0 6 6 12 6h4M4 18c7 0 6-6 12-6M17 9l3 3-3 3'),
@@ -962,7 +965,7 @@ function panelDraw(){
       +R(B('nx','下一格 →'),B('abc',SET.abc?'123':'Abc'),B('split','加断点'),o.vals.length>1?SW('tot','总长线',o.tot):'',pageN>1?B('send','到别页'):'',B('del','删除',undefined,'del'),B('more','更多',!!SET.more),'<span class="l" id="sum"></span>')
       +`<div class="sty"${SET.more?'':' hidden'}>`+R(B('side','数字换边'),B('tick','工字',o.st==='tick'),B('arrow','箭头',o.st==='arrow'),sizer(o),B('dup','复制'),tools2())+R(pal('pen',o.col))+'</div>';
   }else if(o.t==='fill')h=R(pal('hi',o.col))+R(B('all','这一色全部换（所有页）'),edit())+'<div class="l">拖圆点改形状</div>';
-  else if(o.t==='text')h=`<div class="tt"><div class="r one"><textarea id="tx" rows="1" placeholder="打字…" ${noG}>${esc(o.s)}</textarea>${sizer(o)}</div>`+recents(o)+R('<span class="l">字</span>',pal('pen',o.col))+R('<span class="l">底</span>',pal('hi',o.bg,1))+R(edit())+'</div>';
+  else if(o.t==='text')h=`<div class="tt"><div class="r one"><textarea id="tx" rows="1" placeholder="打字…" ${noG}>${esc(o.s)}</textarea>${sizer(o)}</div>`+recents(o)+R('<span class="l">字</span>',o.bg?B('ko','镂空',!!o.ko):'',pal('pen',o.ko&&o.bg?'':o.col))+R('<span class="l">底</span>',pal('hi',o.bg,1))+R(edit())+'</div>';
   else if(o.t==='leg')h=`<div class="tt"><div class="r" style="flex-wrap:nowrap"><textarea id="lx" rows="3" aria-label="部件" placeholder="部件" ${noG}>${esc(o.left)}</textarea><textarea id="tx" rows="3" aria-label="板材" placeholder="板材编号" ${noG}>${esc(o.s)}</textarea></div>`+recents(o)+R('<span class="l">底色</span>',pal('hi',o.bg))+R(sizer(o),edit())+'</div>';
   else if(o.t==='zoom')h=R(...[2,3,4,6].map(k=>B('k-'+k,k+'×',o.k===k)),B('w-','细'),B('w+','粗'),edit())+R(pal('pen',o.col))+'<div class="l">拖圆圈换位置；拖箭头尖换指的地方；拖蓝方块改大小</div>';
   else if(o.t==='line')h=R(B('s-plain','直线',o.st==='plain'),B('s-a1','箭头',o.st==='a1'),B('s-a2','双箭头',o.st==='a2'),B('flip','反方向'),o.raw?B('raw','还原手绘'):'',B('m-dim','加尺寸 '+(more2==='dim'?'▴':'▾')))+R(pal('pen',o.col))+R(B('w-','细'),B('w+','粗'),`<span class="l">${r2(o.w||.9)}</span>`,o.st==='plain'?'':heads('h',hdOf(o)))+R(edit());
@@ -992,7 +995,7 @@ function grpAct(o,a){
   if(a==='sc-'||a==='sc+'){const b=bbox(o);A.forEach(x=>scaleBy(x,a==='sc+'?1.1:1/1.1,(b.x0+b.x1)/2,(b.y0+b.y1)/2));commit();drawSel()}}
 const setCol=(kind,c)=>{const o=selO();
   if(o&&o.t==='grp'){for(const x of items(o))if(kind==='hi'?x.t==='fill':x.t!=='fill'&&x.t!=='img'){x.col=c;delete x.cs}commit();return panel()}
-  if(kind==='hi'){if(c)SET.hi=c;if(o){if(o.t==='fill')o.col=c;else if('bg' in o)o.bg=c}}else{SET.pens[o?o.t:tool]=c;if(o&&o.t!=='fill'){o.col=c;delete o.cs}}
+  if(kind==='hi'){if(c)SET.hi=c;if(o){if(o.t==='fill')o.col=c;else if('bg' in o)o.bg=c}}else{SET.pens[o?o.t:tool]=c;if(o&&o.t!=='fill'){o.col=c;delete o.cs;delete o.ko}}
   keep();if(o)commit();panel()};
 const P=$('pan');
 P.addEventListener('pointerdown',e=>{if(e.target.closest('button')&&/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName))e.preventDefault()}); // keep the keyboard up
@@ -1042,6 +1045,7 @@ P.addEventListener('click',e=>{
     if(a==='z-'||a==='z+'){const up=a==='z+',k=o.size-(up?0:1),d=k<20?1:k<40?2:4;o.size=Math.max(4,Math.min(96,o.size+(up?d:-d)));SET.size=o.size;if(typing())setTimeout(()=>reveal(),30)}
     if((a==='w-'||a==='w+')&&o.t!=='img'){o.w=Math.max(.3,Math.min(8,r2(o.w+(a==='w+'?.3:-.3))));if(o.cs)o.cs=o.cs.map(c=>[c[0],Math.max(.3,Math.min(8,r2(c[1]+(a==='w+'?.3:-.3)))),c[2]]);if(o.t!=='ink')SET.w=o.w}
     if(a==='h-'||a==='h+')SET.hd=o.hd=stepH(o.hd||6,a==='h+');
+    if(a==='ko'){if(o.ko)delete o.ko;else o.ko=1}
     if(a==='turn')o.dir='LRUD'[('LRUD'.indexOf(o.dir)+1)%4];
     if(a==='all')return recolor(o.col);
     if(a==='rec'){o.s=SET.recent[i];commit();panel();const t=$('tx');t.focus({preventScroll:true});t.setSelectionRange(t.value.length,t.value.length);return}
@@ -1430,7 +1434,7 @@ async function build(editable,as=lay){
     const embI=async p=>{const ref=emb[p.key]||(emb[p.key]=await (imgs[p.key].startsWith('data:image/png')?pdf.embedPng(imgs[p.key]):pdf.embedJpg(imgs[p.key]))),key='MsMp'+p.key;await ref.embed();node.setXObject(N(key),ref.ref);ops.push(`q ${n(p.w)} 0 0 ${n(-p.h)} ${n(p.x)} ${n(p.y+p.h)} cm /${key} Do Q`)};
     const gone=base<=0&&!editable;if(base<1&&!gone)ops.push(`q ${gs(1-base)} 1 1 1 rg -2 -2 ${n(vw.width+4)} ${n(vw.height+4)} re f Q`);
     for(const p of A)if(p.k==='i'&&!p.top&&imgs[p.key]){if(p.al<1)ops.push('q '+gs(p.al));await embI(p);if(p.al<1)ops.push('Q')} // pictures first, under the marks
-    for(const p of A)if(p.k==='f')ops.push('q '+gs(p.al??1,1)+' '+hex(p.col)+' rg '+p.rings.map(r=>path(r,1)).join(' ')+' f* Q');
+    for(const p of A)if(p.cut){const c=cutPic(p,8),im=await pdf.embedPng(c.v.toDataURL('image/png')),key='MsMk'+i+'_'+fk++;await im.embed();node.setXObject(N(key),im.ref);ops.push(`q ${gs(p.al??1,1)} ${n(c.w)} 0 0 ${n(-c.h)} ${n(c.x)} ${n(c.y+c.h)} cm /${key} Do Q`)}else if(p.k==='f')ops.push('q '+gs(p.al??1,1)+' '+hex(p.col)+' rg '+p.rings.map(r=>path(r,1)).join(' ')+' f* Q');
     const embZ=async o=>{const im=await pdf.embedPng((await zcrop(o,i)).toDataURL('image/png')),key='MsMz'+o.id;await im.embed();node.setXObject(N(key),im.ref);
       const R=o.r,c=.5523*R,q=(...v)=>v.map(n).join(' ');ops.push(`q ${q(o.x+R,o.y)} m ${q(o.x+R,o.y+c,o.x+c,o.y+R,o.x,o.y+R)} c ${q(o.x-c,o.y+R,o.x-R,o.y+c,o.x-R,o.y)} c ${q(o.x-R,o.y-c,o.x-c,o.y-R,o.x,o.y-R)} c ${q(o.x+c,o.y-R,o.x+R,o.y-c,o.x+R,o.y)} c h W n ${n(2*R)} 0 0 ${n(-2*R)} ${n(o.x-R)} ${n(o.y+R)} cm /${key} Do Q`)};
     for(const o of O){const from=ops.length;for(const p of prims(o)){
@@ -1546,6 +1550,7 @@ recent();
 /* What the less obvious buttons are for: said the first time one is used, on holding it, and all together under ⓘ.
    Keys are element ids, or data-a of the option buttons. [name, text, quiet = says something of its own when used] */
 const HELP={
+  ko:['镂空','字变成透明，从字里看到底下的图纸。再点一下，或选一个字色，就变回实心'],
   'sm-lasso':['圈选','像用笔圈重点那样圈一圈，圈到一半以上的都会选中；可以一起移动、放大缩小、换颜色、复制、删除。圈到不同种类时，可以点掉不要的（例如形状），下次会记得'],
   fgr:['手指选择','开（红色）：手指点一下选中标注、拖动移动画面，笔用现在的工具画。关：手指和笔一样，直接写、画、圈选；移动画面用两指',1],
   refb:['参照','开一个小窗看别的页，一边看一边改这一页。小窗里只能看，可以移动、改大小、缩小到旁边'],
