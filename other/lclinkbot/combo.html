@@ -20,6 +20,14 @@
   body { margin: 0; padding: 14px 14px 110px; background: var(--bg); color: var(--text);
          font: 16px/1.4 -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif; }
   h1 { font-size: 18px; margin: 2px 0 10px; font-weight: 600; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
+  .top h1 { margin: 0; }
+  #now { display: inline-flex; align-items: center; gap: 8px; padding: 5px 6px 5px 12px; border: 0; border-radius: 26px;
+         background: var(--card); color: var(--text); font-size: 14px; font-weight: 600; }
+  #now .ic { width: 42px; height: 42px; }
+  #now:disabled { opacity: .45; }
+  body.starting #now { opacity: 1; color: #fa5252; }
+  body.starting > *:not(.top):not(#nowmsg) { pointer-events: none; opacity: .35; }
   h2 { font-size: 13px; color: var(--hint); font-weight: 500; margin: 14px 4px 6px; }
   button { font: inherit; }
   .tpls { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
@@ -96,7 +104,8 @@
 </style>
 </head>
 <body>
-<h1>🧩 啟動組合</h1>
+<div class="top"><h1>🧩 啟動組合</h1><button type="button" id="now" aria-label="立刻啟動引擎"></button></div>
+<div class="warn" id="nowmsg" role="status"></div>
 <h2>預設啟動組合</h2>
 <div class="tpls" id="templates"></div>
 <h2 class="flowhead"><span>流程（由上到下執行）</span><button type="button" id="reset" class="edit" aria-label="還原這次的改動" title="還原" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 9.5A8 8 0 1 1 4 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M3 4.5v5.5h5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></h2>
@@ -218,6 +227,7 @@
     unlock: '<rect x="2.5" y="10.5" width="13" height="10.5" rx="2.2" fill="#f4511e"/><path d="M12.6 10.6V7.2a3.9 3.9 0 0 1 7.8 0V9" fill="none" stroke="#f4511e" stroke-width="2.3" stroke-linecap="round"/>',
     lock: '<rect x="5" y="10.5" width="14" height="10.5" rx="2.2" style="fill:currentColor"/><path d="M8.1 10.6V7.4a3.9 3.9 0 0 1 7.8 0v3.2" fill="none" style="stroke:currentColor" stroke-width="2.3"/>',
     engine_start: button3("#22b8cf", "START"),
+    engine_starting: button3("#fff", "START").replace("#212529", "#e03131"),  // pressed: all red
     engine_stop: button3("#fa5252", "STOP"),
     windows_close: door(5, true),
     windows_vent: door(8.2, false),
@@ -479,6 +489,27 @@
     }
     go();
   }
+  // 立刻啟動: one tap starts the engine with the default auto-stop time. Telegram closes the page as it
+  // passes the request to the Bot; a page still open after 3 s means it was not passed on.
+  var now = document.getElementById("now"), nowMsg = document.getElementById("nowmsg"), starting = false;
+  function drawNow(text) {
+    now.textContent = text;
+    now.appendChild(icon(starting ? "engine_starting" : "engine_start"));
+    now.disabled = starting || !!stale;
+    document.body.classList.toggle("starting", starting);
+  }
+  function release(message) { starting = false; drawNow("立刻啟動"); nowMsg.textContent = message; }
+  now.addEventListener("click", function () {
+    if (starting || stale) return;
+    if (!(tg && tg.sendData)) { release("請從 Telegram 的「🧩 啟動組合」按鈕開啟這個頁面。"); return; }
+    starting = true; nowMsg.textContent = ""; drawNow("啟動中…");
+    try { tg.HapticFeedback.impactOccurred("heavy"); } catch (e) {}
+    setTimeout(function () {  // let the red button show first
+      try { tg.sendData(JSON.stringify({ kind: "combo", v: VERSION, steps: [["engine_start", 0]] })); }
+      catch (e) { release("沒有送出，請再按一次。"); return; }
+      setTimeout(function () { release("沒有送出，請再按一次。"); }, 3000);
+    }, 350);
+  });
   // Saved templates live in this person's Telegram cloud storage (synced across their devices).
   var cloud = tg && tg.CloudStorage && tg.isVersionAtLeast && tg.isVersionAtLeast("6.9") ? tg.CloudStorage : null;
   function persist() {
@@ -516,7 +547,7 @@
     } catch (e) {}
     render();
   }
-  load("b", 0);
+  load("b", 0); drawNow("立刻啟動");
   if (tg) {
     tg.ready(); tg.expand();
     if (tg.MainButton) tg.MainButton.hide();
