@@ -404,7 +404,7 @@ let lastHover=null;
 function hover(e){
   if(e)lastHover=e.pointerType==='touch'?null:{x:e.clientX,y:e.clientY};const c=$('cur'),h=lastHover,off=()=>{c.hidden=true};if(!h||!vp||view||LP||PK||pend||pinch||(g&&!g.live)){off();if(!g)st.style.cursor='';return}
   const r=st.getBoundingClientRect(),x=h.x-r.left,y=h.y-r.top,p=[(x-V.x)/V.s,(y-V.y)/V.s];
-  const brush=tool==='ink'?[SET.inkW,pen(),dop('ink')]:brushing()?[SET.hiW,SET.hi,.6]:tool==='rub'&&(SET.rubMode||'pen')==='pen'?[SET.rubW,'',1]:null;
+  const brush=tool==='ink'?[SET.inkW,pen(),dop('ink')]:brushing()?[SET.hiW,SET.hi,.6]:tool==='rub'&&(SET.rubMode||'pen')==='pen'?[SET.rubW,'',1]:sld&&tool==='line'?[SET.w,pen(),1]:null;
   if(brush){const d=brush[0]*V.s;st.style.cursor=d<9?'crosshair':'none';c.className=brush[1]?'':'rub';c.innerHTML='';c.style.cssText=`width:${d}px;height:${d}px;transform:translate(${x-d/2}px,${y-d/2}px);${brush[1]?`background:${brush[1]};opacity:${Math.max(.35,brush[2]*.8)}`:''}`;c.hidden=false;return}
   if((tool==='text'||tool==='leg')&&!hit(p,true)){const L=tool==='leg'?legFor(legBg(p)):null;c.className='ghost';c.style.cssText=`font:${SET.size*V.s}px/1.22 ${FONT.replace(/"/g,"'")};color:${pen()};transform:translate(${x}px,${y-(L?8:6)*V.s}px)`;c.innerHTML=L?`<span>${esc(L.left)}</span><b>}</b><i style="background:${legBg(p)}">${esc(L.s||'编号')}</i>`:'文字';c.hidden=false;st.style.cursor='crosshair';return}
   off();const m=tool==='sel'?selMode():tool==='rub'?SET.rubMode:'';
@@ -579,7 +579,7 @@ const toolSize=()=>tool==='ink'?['i','粗细',SET.inkW]:brushing()?['hw','粗细
 function sizeAt(p){const o=selO();if(o&&bySize(o)&&((hit(p,true)||{}).o===o||(tool==='line'&&o.t==='line')))return true;if(!toolSize())return null;return (tool==='text'||tool==='leg')&&hit(p,true)?null:false}
 function turnSize(mark,up){
   const o=selO();if(mark&&(!o||!bySize(o)))return;const a=(mark?bySize(o):toolSize())[0]+(up?'+':'-'),h0=hp,now=performance.now();
-  if(a.startsWith('sz')){SET.size=stepT(SET.size,up);keep();hoverSoon()}else{const b=document.createElement('button');b.hidden=true;b.dataset.a=a;P.append(b);b.click();b.remove()}
+  {const b=document.createElement('button');b.hidden=true;b.dataset.a=a;P.append(b);b.click();b.remove()}
   if(mark&&turnSize.id===o.id&&now-turnSize.t<900&&hp===h0+1&&hp>1){hist.splice(hp-1,1);hp--;undoBtns()}turnSize.id=mark?o.id:null;turnSize.t=now;
   const q=mark?bySize(selO()):toolSize(),c=$('whb'),h=lastHover;if(!h)return;const b=st.getBoundingClientRect();SET.whN=(SET.whN||0)+1;keep();
   c.innerHTML=`<b>${q[1]} ${q[2]}</b>`+(SET.whN<60&&!SET.whZoom?`<small>${CT} + 滚轮：缩放页面</small>`:'');c.hidden=false;c.style.transform=`translate(${Math.max(6,Math.min(b.width-c.offsetWidth-6,h.x-b.left+18))}px,${Math.max(6,Math.min(b.height-c.offsetHeight-6,h.y-b.top-c.offsetHeight-14))}px)`;
@@ -918,12 +918,19 @@ const EYE=on=>pic('<path d="M2.500 12C5 7.700 8.300 5.500 12 5.500s7 2.200 9.500
 const SW=(a,t,on)=>`<button class="b tg" data-a="${a}" role="switch" aria-checked="${!!on}"><i></i>${t}</button>`;
 const SG=(...b)=>`<div class="sg" role="group">${b.join('')}</div>`; // a choice of one, in one piece
 const B=(a,t,on,cls='')=>`<button class="b ${cls}" data-a="${a}"${on===undefined?'':` aria-pressed="${!!on}"`}>${BI[a]?pic(BI[a]):''}${t}</button>`,R=(...x)=>`<div class="r">${x.join('')}</div>`;
-const sizer=o=>B('z-','A−')+B('z+','A＋')+`<span class="l" style="min-width:42px">${o.size} pt</span>`;
-const sendB=()=>pageN>1?B('send','移到另一页'):B('send','移到另一页').replace('<button ','<button disabled title="这份只有一页" ');
-const addB=()=>tool==='sel'||fm()?B('q-add','加选',adding):'',edit=()=>addB()+B('dup','复制')+sendB()+ordB()+B('del','删除',undefined,'del')+lockB(),ordB=()=>B('m-ord','层次 '+(more2==='ord'?'▴':'▾')),lockB=()=>B('lock','锁定'),tools2=()=>addB()+ordB()+lockB();
+/* A size, as one slider: small at the left, big at the right, finer steps near the small end. The pictures at its ends are buttons for a single step. */
+const SL={w:[.3,8],t:[.3,8],i:[.4,8],h:[3,60],th:[3,60],z:[4,96],sz:[4,96],hw:[2,60],rw:[2,60]};
+const slT=(k,v)=>Math.sqrt(Math.max(0,Math.min(1,(v-SL[k][0])/(SL[k][1]-SL[k][0])))),slV=(k,t)=>{const [a,b]=SL[k],v=a+(b-a)*t*t;return b>8?Math.round(v):Math.round(v*10)/10};
+const SLN={h:'箭头大小',th:'箭头大小',z:'字的大小',sz:'字的大小',hw:'笔的粗细',rw:'橡皮大小'};
+const slide=(k,v,u='')=>{const n=SLN[k]||'粗细',z=k==='z'||k==='sz',ic=q=>z?`<em style="font-size:${q==='-'?12:19}px">A</em>`:/w$/.test(k)&&k!=='w'?pic(`<circle cx="12" cy="12" r="${q==='-'?3:8}" fill="currentColor" stroke="none"/>`):pic(BI[k+q]);
+  return `<span class="sl" data-k="${k}"><button class="sb" data-a="${k}-" aria-label="${n}：小一点" title="小一点">${ic('-')}</button><span class="sd" role="slider" tabindex="0" aria-label="${n}" title="${n}" aria-valuemin="${SL[k][0]}" aria-valuemax="${SL[k][1]}" aria-valuenow="${v}" style="--t:${slT(k,v).toFixed(3)}"><i></i></span><button class="sb" data-a="${k}+" aria-label="${n}：大一点" title="大一点">${ic('+')}</button><b data-u="${u}">${r2(v)}${u}</b></span>`};
+const sizer=o=>slide('z',o.size,' pt');
+/* What every mark can have done to it: always the same six, in the same order, as the last row of the panel, so the hand learns where they are. Delete is the corner. */
+const acts=o=>{const c=(a,t,x='',k='')=>`<button class="${k}" data-a="${a}"${x}>${pic(BI[a],'ic')}<span>${t}</span></button>`;
+  return `<div class="ab">${c('q-add','加选',` aria-pressed="${adding}"`)}${c('dup','复制')}${c('send','移到另一页',pageN>1?'':' disabled title="这份只有一页"')}${c('m-ord','层次',o.t==='grp'?' disabled title="一次只能调一个的层次"':` aria-pressed="${more2==='ord'}"`)}${c('lock','锁定')}${c('del','删除','','del')}</div>`};
 const opVal=()=>{const o=selO();return Math.round((o?o.op??1:dop(tool))*100)};
 const lev=()=>SW('level','自动拉直',SET.level!==false);
-const wid=(k,v)=>B(k+'w-','−')+`<span class="l">${v}</span>`+B(k+'w+','＋');
+const wid=(k,v)=>slide(k+'w',v);
 const num=v=>/^\s*\d+(\.\d+)?\s*$/.test(v)?parseFloat(v):NaN;
 // several marks under one tap: ask which
 const under=p=>stack().filter(o=>live().includes(o)&&hit(p,false,[o])).reverse();
@@ -977,7 +984,7 @@ function order(o,how){
 let more2=''; // which extra row of the panel is open: op / ord
 /* the short strip beside a mark: what is needed most. ⋯ opens everything: in place on tablets, in the palette below on phones */
 // thickness, and for arrows the size of the head
-const stepT=(v,up)=>{const k=v-(up?0:1),d=k<20?1:k<40?2:4;return Math.max(4,Math.min(96,v+(up?d:-d)))},hdOf=o=>r2(o.hd||6),heads=(k,v)=>B(k+'-','箭头小')+B(k+'+','箭头大')+`<span class="l">${v}</span>`,widRow0=o=>R(B('w-','细'),B('w+','粗'),`<span class="l">${r2(o.w||.9)}</span>`)+(''),stepH=(v,up)=>Math.max(3,Math.min(60,Math.round(v*(up?1.25:.8)*2)/2));
+const stepT=(v,up)=>{const k=v-(up?0:1),d=k<20?1:k<40?2:4;return Math.max(4,Math.min(96,v+(up?d:-d)))},hdOf=o=>r2(o.hd||6),heads=(k,v)=>slide(k,v),widRow0=o=>R(slide('w',o.w||.9)),stepH=(v,up)=>Math.max(3,Math.min(60,Math.round(v*(up?1.25:.8)*2)/2));
 // how a line ends, for either end: the pictures point the way the end does
 const EI={'':'<path d="M4 12h16"/>',open:'<path d="M4 12h16M14 6l6 6-6 6"/>',solid:'<path d="M4 12h9"/><path d="M12 6.500l9 5.500-9 5.500z" fill="currentColor"/>',hollow:'<path d="M4 12h8"/><path d="M12 6.500l9 5.500-9 5.500z"/>',bar:'<path d="M4 12h16M20 6v12"/>',dot:'<path d="M4 12h12"/><circle cx="18" cy="12" r="3" fill="currentColor"/>'},EN={'':'没有',open:'箭头',solid:'实心箭头',hollow:'空心箭头',bar:'短线',dot:'圆点'};
 const endRow=(E,pre)=>R(...[0,1].map(i=>`<span class="nw"><span class="l">${i?'终点':'起点'}</span>`+SG(...Object.keys(EI).map(k=>`<button class="b e" data-a="${pre}${i}-${k||'none'}" aria-pressed="${E[i]===k}" aria-label="${i?'终点':'起点'}：${EN[k]}" title="${EN[k]}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${i?EI[k]:`<g transform="matrix(-1 0 0 1 24 0)">${EI[k]}</g>`}</svg></button>`))+'</span>'));
@@ -1014,36 +1021,37 @@ function panelDraw(){
   if($('pan').parentNode!==home){if(home===$('pop'))home.append($('pan'));else home.insertBefore($('pan'),$('bar'))}
   $('pop').classList.toggle('short',!!o&&home===$('pop')&&!full);
   if(o&&home===$('pop')&&!full){$('pan').innerHTML=quick(o);palScroll();pop();return sizeSoon()}
-  if(o&&o.t==='grp'){const A=items(o),k=A.every(x=>x.t==='fill')?'hi':'pen';h=R(`<span class="l">选了 ${A.length} 个</span>`,pal(k,A.every(x=>x.col===A[0].col)?A[0].col:''))+kinds(o)+R(canJoin(A)?B('join','合并'):'',B('sc-','缩小'),B('sc+','放大'),addB(),B('dup','复制'),sendB(),B('lock','锁定'),B('del','删除',undefined,'del'));$('pan').innerHTML=h;palScroll();pop();return sizeSoon()}
+  if(o&&o.t==='grp'){const A=items(o),k=A.every(x=>x.t==='fill')?'hi':'pen';h=R(`<span class="l">选了 ${A.length} 个</span>`,pal(k,A.every(x=>x.col===A[0].col)?A[0].col:''))+kinds(o)+R(canJoin(A)?B('join','合并'):'',B('sc-','缩小'),B('sc+','放大'))+acts(o);$('pan').innerHTML=h;palScroll();pop();return sizeSoon()}
   if(!o){
     if(tool==='sel'){const m=selMode();h=R(SG(selBtn('lasso','圈选'),selBtn('tap','点选'),selBtn('box','框选')),clip?B('paste','贴上'):'')+`<div class="l">${{tap:'点一个标注来改；空白处拖动移动画面，双指放大。'+(PHONE?'选中后按方框 ＋，可以再加选别的':`按住 ${CT} 或 Shift 点，可以加选；按住再拖是拉框`),lasso:'圈住要选的，可以一次选很多个；只圈到几笔字就只选那几笔。点一下也能选。',box:'拉一个框，一次选很多个。'}[m]}${m==='tap'?'':fm()?'手指拖动是移动画面。':'双指移动画面。'}</div>`}
     if(tool==='fill')h=R(pal('hi',SET.hi))+R(SG(B('f-auto','整格',SET.fillMode==='auto'),B('f-pour','填色',SET.fillMode==='pour'),B('f-box','方框',SET.fillMode==='box'),B('f-pen','荧光笔',SET.fillMode==='pen')),brushing()?wid('h',SET.hiW):'')+`<div class="l">${{auto:'点一格就涂，再点取消；拉框一次涂多格',pour:'像油漆桶：点一下填满闭合的范围，你自己画的线和圈也算边；再点取消',box:'框多大就涂多大，边会贴到附近的线',pen:'像荧光笔那样划；横竖会自动拉直'}[SET.fillMode]}。涂多了用「橡皮」擦</div>`;
     if(tool==='dim')h=R(SG(B('d-chain','自动分段',SET.dimMode==='chain'),B('d-one','单段',SET.dimMode==='one')),SET.dimMode==='chain'?SW('thin','薄板也分',SET.thin):'')+R(pal('pen',pen()))+`<div class="l">${SET.dimMode==='chain'?'横着或竖着划过柜子；斜拉一个框住整个柜子，宽和高一次标好':'从一边拉到另一边，两头会贴到线上'}</div>`;
     if(tool==='door'){const x=SET.doorMode==='box';h=R(SG(B('dr-auto','自动识别',!x),B('dr-box','画框',x)))+R(pal('pen',pen()))+`<div class="l">${x?'拉一个框就是一扇门，框边会贴到图上的线。':'点图上的一扇门，就画上开门线；拉框可以一次画几扇，自动两扇一对。'}再点门里面，尖角换边：左 → 右 → 上 → 下 → 拿掉。</div>`}
-    if(tool==='ink')h=R(pal('pen',pen()),B('i-','细'),B('i+','粗'),`<span class="l">${SET.inkW}</span>`,lev())+`<div class="l">${fm()?'笔直接写；手指点一下选中，拖动移动画面':'直接在图上写，手指和笔都可以。双指移动和放大'}</div>`;
+    if(tool==='ink')h=R(pal('pen',pen()),slide('i',SET.inkW),lev())+`<div class="l">${fm()?'笔直接写；手指点一下选中，拖动移动画面':'直接在图上写，手指和笔都可以。双指移动和放大'}</div>`;
     if(tool==='zoom')h=R(zks(SET.zk),pal('pen',pen()))+'<div class="l">按住要放大的地方，拖到空白处放手；或点一下自动放旁边</div>';
-    if(tool==='rub'){const m=SET.rubMode||'pen';h=R(SG(B('r-pen','涂擦',m==='pen'),B('r-box','拉框',m==='box'),B('r-lasso','圈选',m==='lasso')),m==='pen'?'<span class="l">大小</span>'+wid('r',SET.rubW):SW('ask','擦之前先确认',SET.rubAsk!==false))+`<div class="l">${{pen:'来回涂，擦掉碰到的涂色和手写',box:'拉一个框，擦掉框里的',lasso:'随手圈一块，擦掉圈里的'}[m]}${m==='pen'?'':'；尺寸、文字这类整个在里面才会删'}。点一下也能删掉一个标注</div>`}
-    if(tool==='text')h=R(pal('pen',pen()))+'<div class="l">点图上的位置，然后打字；拖动就是移动画面</div>';
-    if(tool==='leg')h=R('<span class="l">底色</span>',pal('hi',SET.hi))+'<div class="l">点图上放一个「部件 → 板材编号」。点在涂了色的地方，底色会跟着它；同色用过的编号会自动填上</div>';
-    if(tool==='line')h=R(SG(...[['plain','直线'],['a1','箭头'],['a2','双箭头']].map(([k,t])=>B('l-'+k,t,SET.e1===undefined&&SET.lineSt===k))),lev())+endRow(newEnds(),'te')+R(pal('pen',pen()),B('t-','细'),B('t+','粗'),`<span class="l">${r2(SET.w)}</span>`,newEnds().some(Boolean)?heads('th',SET.hd||6):'')+'<div class="l">画完可以马上改样式、拖两端；再拉就是下一条。接近横或竖会自动变成全直，两头贴到图上的线</div>';
+    if(tool==='rub'){const m=SET.rubMode||'pen';h=R(SG(B('r-pen','涂擦',m==='pen'),B('r-box','拉框',m==='box'),B('r-lasso','圈选',m==='lasso')),m==='pen'?wid('r',SET.rubW):SW('ask','擦之前先确认',SET.rubAsk!==false))+`<div class="l">${{pen:'来回涂，擦掉碰到的涂色和手写',box:'拉一个框，擦掉框里的',lasso:'随手圈一块，擦掉圈里的'}[m]}${m==='pen'?'':'；尺寸、文字这类整个在里面才会删'}。点一下也能删掉一个标注</div>`}
+    if(tool==='text')h=R(pal('pen',pen()),slide('sz',SET.size,' pt'))+'<div class="l">点图上的位置，然后打字；拖动就是移动画面</div>';
+    if(tool==='leg')h=R('<span class="l">底色</span>',pal('hi',SET.hi),slide('sz',SET.size,' pt'))+'<div class="l">点图上放一个「部件 → 板材编号」。点在涂了色的地方，底色会跟着它；同色用过的编号会自动填上</div>';
+    if(tool==='line')h=R(SG(...[['plain','直线'],['a1','箭头'],['a2','双箭头']].map(([k,t])=>B('l-'+k,t,SET.e1===undefined&&SET.lineSt===k))),lev())+endRow(newEnds(),'te')+R(pal('pen',pen()),slide('t',SET.w),newEnds().some(Boolean)?heads('th',SET.hd||6):'')+'<div class="l">画完可以马上改样式、拖两端；再拉就是下一条。接近横或竖会自动变成全直，两头贴到图上的线</div>';
   }else if(o.t==='dim'){
     const g=dimGeo(o);
     h=`<div class="seg">${o.vals.map((v,i)=>`<div><input type="text" inputmode="${SET.abc?'text':'decimal'}" enterkeyhint="next" autocomplete="off" data-i="${i}" value="${esc(v)}" aria-label="第 ${i+1} 段"><button class="fx" data-a="segx" data-i="${i}" tabindex="-1" hidden></button>${i<o.vals.length-1?`<button data-a="join" data-i="${i}" title="把第 ${i+1} 段和第 ${i+2} 段合成一段">合并</button>`:''}</div>`).join('')}</div>`
-      +R(B('nx','下一格 →'),B('abc',SET.abc?'123':'Abc'),B('cutpick','点图加断点'),B('split','这段分一半'),o.cuts.length?B('nocut','只留一段'):'',o.vals.length>1?SW('tot','计算总长',o.tot):'',B('del','删除',undefined,'del'),B('more','其他设定 '+(SET.more?'▴':'▾')),'<span class="l" id="sum"></span>')
-      +`<div class="sty"${SET.more?'':' hidden'}>`+R(B('side','数字换边'),SG(B('tick','工字',o.st==='tick'),B('arrow','箭头',o.st==='arrow')),sizer(o),B('dup','复制'),sendB(),tools2())+R(pal('pen',o.col))+'</div>';
-  }else if(o.t==='fill')h=R(pal('hi',o.col))+R(B('legfor','加板材'),B('all','这一色全部换（所有页）'),edit())+'<div class="l">拖圆点改形状</div>';
-  else if(o.t==='text')h=`<div class="tt"><div class="r one"><textarea id="tx" rows="1" placeholder="打字…" ${noG}>${esc(o.s)}</textarea>${sizer(o)}</div>`+recents(o)+R('<span class="l">字</span>',pal('pen',o.ko&&o.bg?'':o.col,0,o.bg?`<button class="c ck" data-a="ko" aria-pressed="${!!o.ko}" aria-label="透明字" title="透明字：从字里看到底下的图纸"></button>`:''))+R('<span class="l">底</span>',pal('hi',o.bg,1))+R(edit())+'</div>';
-  else if(o.t==='leg')h=`<div class="tt"><div class="r" style="flex-wrap:nowrap"><textarea id="lx" rows="3" aria-label="部件" placeholder="部件" ${noG}>${esc(o.left)}</textarea><textarea id="tx" rows="3" aria-label="板材" placeholder="板材编号" ${noG}>${esc(o.s)}</textarea></div>`+recents(o)+R('<span class="l">底色</span>',pal('hi',o.bg))+R(sizer(o),edit())+'</div>';
-  else if(o.t==='zoom')h=R(zks(o.k),B('w-','细'),B('w+','粗'),edit())+R(pal('pen',o.col))+'<div class="l">拖圆圈换位置；拖箭头尖换指的地方；拖蓝方块改大小</div>';
-  else if(o.t==='line')h=endRow(endsOf(o),'e')+R(B('flip','反方向'),o.raw?B('raw','还原手绘'):'',B('m-dim','加尺寸 '+(more2==='dim'?'▴':'▾')))+R(pal('pen',o.col))+R(B('w-','细'),B('w+','粗'),`<span class="l">${r2(o.w||.9)}</span>`,ended(o)?heads('h',hdOf(o)):'')+R(edit());
-  else if(o.t==='img')h=R(B('crop','裁剪 / 去背'),B('m-op','◐ '+opVal()+'%',more2==='op'),B('rot','转 90°'),bent(o)?B('even','回到原比例'):'',B('wide','放到最大'),edit())+'<div class="l">蓝方块等比例改大小，四边的白点只拉宽或拉高</div>';
-  else h=R(pal('pen',o.col))+R(o.t==='door'?B('turn','换方向'):'',o.raw?B('raw','还原手绘'):o.t==='ink'&&niceOf(o)?B('nice','变图形'):'',o.t==='shape'?B('m-dim','加尺寸 '+(more2==='dim'?'▴':'▾')):'',o.t==='shape'&&!o.star&&(o.kind==='poly'||o.rot)?B('sq','摆正'):'',o.open?B('shut','闭合'):'',o.t==='shape'||o.t==='ink'?B('sc-','缩小')+B('sc+','放大'):'',B('w-','细'),B('w+','粗'),edit());
+      +R(B('nx','下一格 →'),B('abc',SET.abc?'123':'Abc'),B('cutpick','点图加断点'),B('split','这段分一半'),o.cuts.length?B('nocut','只留一段'):'',o.vals.length>1?SW('tot','计算总长',o.tot):'',B('more','其他设定 '+(SET.more?'▴':'▾')),'<span class="l" id="sum"></span>')
+      +`<div class="sty"${SET.more?'':' hidden'}>`+R(B('side','数字换边'),SG(B('tick','工字',o.st==='tick'),B('arrow','箭头',o.st==='arrow')),sizer(o))+R(pal('pen',o.col))+'</div>';
+  }else if(o.t==='fill')h=R(pal('hi',o.col))+R(B('legfor','加板材'),B('all','这一色全部换（所有页）'))+'<div class="l">拖圆点改形状</div>';
+  else if(o.t==='text')h=`<div class="tt"><div class="r one"><textarea id="tx" rows="1" placeholder="打字…" ${noG}>${esc(o.s)}</textarea>${sizer(o)}</div>`+recents(o)+R('<span class="l">字</span>',pal('pen',o.ko&&o.bg?'':o.col,0,o.bg?`<button class="c ck" data-a="ko" aria-pressed="${!!o.ko}" aria-label="透明字" title="透明字：从字里看到底下的图纸"></button>`:''))+R('<span class="l">底</span>',pal('hi',o.bg,1))+'</div>';
+  else if(o.t==='leg')h=`<div class="tt"><div class="r" style="flex-wrap:nowrap"><textarea id="lx" rows="3" aria-label="部件" placeholder="部件" ${noG}>${esc(o.left)}</textarea><textarea id="tx" rows="3" aria-label="板材" placeholder="板材编号" ${noG}>${esc(o.s)}</textarea></div>`+recents(o)+R('<span class="l">底色</span>',pal('hi',o.bg))+R(sizer(o))+'</div>';
+  else if(o.t==='zoom')h=R(zks(o.k),slide('w',o.w||.9))+R(pal('pen',o.col))+'<div class="l">拖圆圈换位置；拖箭头尖换指的地方；拖蓝方块改大小</div>';
+  else if(o.t==='line')h=endRow(endsOf(o),'e')+R(B('flip','反方向'),o.raw?B('raw','还原手绘'):'',B('m-dim','加尺寸 '+(more2==='dim'?'▴':'▾')))+R(pal('pen',o.col))+R(slide('w',o.w||.9),ended(o)?heads('h',hdOf(o)):'');
+  else if(o.t==='img')h=R(B('crop','裁剪 / 去背'),B('m-op','◐ '+opVal()+'%',more2==='op'),B('rot','转 90°'),bent(o)?B('even','回到原比例'):'',B('wide','放到最大'))+'<div class="l">蓝方块等比例改大小，四边的白点只拉宽或拉高</div>';
+  else h=R(pal('pen',o.col))+R(o.t==='door'?B('turn','换方向'):'',o.raw?B('raw','还原手绘'):o.t==='ink'&&niceOf(o)?B('nice','变图形'):'',o.t==='shape'?B('m-dim','加尺寸 '+(more2==='dim'?'▴':'▾')):'',o.t==='shape'&&!o.star&&(o.kind==='poly'||o.rot)?B('sq','摆正'):'',o.open?B('shut','闭合'):'',o.t==='shape'||o.t==='ink'?B('sc-','缩小')+B('sc+','放大'):'',slide('w',o.w||.9));
   if(o||['fill','dim','door','ink','text','zoom','line'].includes(tool)){const bt=B('m-op','◐ '+opVal()+'%',more2==='op'),i=h.indexOf('class="c any"');
     if(i>0){const j=h.indexOf('</button>',i)+9;h=h.slice(0,j)+bt+h.slice(j)}else if(!h.includes('data-a="m-op"'))h+=R(bt);
     if(more2==='op')h+=`<div class="r op"><span class="l">不透明度</span><input type="range" id="opr" min="10" max="100" step="5" value="${opVal()}" aria-label="不透明度"><span class="l" id="opv">${opVal()}%</span></div>`}
   if(o&&more2==='dim'&&(o.t==='shape'||o.t==='line'))h+=measRow(o);
   if(o&&more2==='ord')h+=R(B('z-front','移到最前'),B('z-up','上移'),B('z-down','下移'),B('z-back','移到最后'));
   if(o?bySize(o):toolSize())h+=o?PHONE||o.t==='leg'||o.t==='text'&&!floats()?'':whHint().replace('滚轮：调大小','鼠标放在它上面滚轮：调大小'):whHint();
+  if(o)h+=acts(o);
   setPan(h);sum();
   palScroll();pop();sizeSoon(); // the box being typed in may just have gone, without a focusout
 }
@@ -1074,7 +1082,7 @@ P.addEventListener('pointerdown',e=>{if(e.target.closest('button')&&/^(INPUT|TEX
 /* 5 the mouse wheel over a size or thickness, its buttons or its number, turns it up and down. One turn is one step back in 撤销 */
 let whAt=0,whKey='',whT=0;
 P.addEventListener('wheel',e=>{
-  if(!e.deltaY)return;let b=e.target.closest('[data-a]'),z=e.target.closest('.num'),k='';const pm=x=>x&&x.dataset&&/^(.+)[-+]$/.exec(x.dataset.a||'');
+  if(!e.deltaY)return;let b=(e.target.closest('.sl')||{querySelector(){}}).querySelector('[data-a]')||e.target.closest('[data-a]'),z=e.target.closest('.num'),k='';const pm=x=>x&&x.dataset&&/^(.+)[-+]$/.exec(x.dataset.a||'');
   if(e.defaultPrevented)return; // a row of colours that slides
   if(!z){if(!b&&e.target.classList.contains('l')){b=e.target.previousElementSibling;if(!pm(b))b=null}const two=m=>m&&P.querySelector(`[data-a="${m[1]}+"]`)&&P.querySelector(`[data-a="${m[1]}-"]`);let m=pm(b);
     if(!two(m)){ // anywhere else on a chosen mark's panel: its first size
@@ -1084,6 +1092,19 @@ P.addEventListener('wheel',e=>{
   e.preventDefault();const now=performance.now(),same=whKey===k&&now-whT<900;if(!same)whAt=0;whAt+=e.deltaY;if(Math.abs(whAt)<(e.deltaMode?1:40))return;const up=whAt<0;whAt=0;whKey=k;whT=now;const h0=hp;
   if(z){const o=selO();setZk(Math.max(1,Math.min(20,Math.round(((o&&o.t==='zoom'?o.k:SET.zk)+(up?.1:-.1))*10)/10)));if(o)commit();panel()}else P.querySelector(`[data-a="${k}${up?'+':'-'}"]`).click();
   if(same&&hp===h0+1&&hp>1){hist.splice(hp-1,1);hp--;undoBtns()}},{passive:false});
+/* dragging it: the mark (or the size shown on the drawing) follows at once, one step in 撤销 when let go */
+let sld=null;
+function slideTo(x){
+  const S=sld,b=S.el.getBoundingClientRect(),v=slV(S.k,Math.max(0,Math.min(1,(x-b.left-11)/(b.width-22)))),o=S.o,k=S.k;if(v===S.v)return;S.v=v;
+  S.el.style.setProperty('--t',slT(k,v).toFixed(3));S.el.setAttribute('aria-valuenow',v);const n=S.el.parentNode.querySelector('b');n.textContent=v+n.dataset.u;
+  if(k==='w'){o.w=v;if(S.cs)o.cs=S.cs.map(c=>[c[0],Math.max(.3,Math.min(8,r2(c[1]+v-S.w))),c[2]]);if(o.t!=='ink')SET.w=v}else if(k==='h')SET.hd=o.hd=v;else if(k==='z')SET.size=o.size=v;
+  else SET[{t:'w',i:'inkW',th:'hd',sz:'size',hw:'hiW',rw:'rubW'}[k]]=v;
+  if(o){pinPop();clearTimeout(pinT);soon(draw)}else{const r=st.getBoundingClientRect();lastHover={x:r.left+r.width/2,y:r.top+r.height*.36};hoverSoon()}}
+P.addEventListener('pointerdown',e=>{const el=e.target.closest('.sd');if(!el||e.button)return;e.preventDefault(); // the keyboard stays up
+  const k=el.parentNode.dataset.k,o=/^[whz]$/.test(k)?selO():null;sld={el,k,o,v:null,w:o&&(o.w||.9),cs:o&&o.cs&&cp(o.cs),id:e.pointerId};try{el.setPointerCapture(e.pointerId)}catch(_){}el.classList.add('on');slideTo(e.clientX)});
+P.addEventListener('pointermove',e=>{if(sld&&e.pointerId===sld.id)slideTo(e.clientX)});
+for(const t of ['pointerup','pointercancel'])P.addEventListener(t,e=>{if(!sld||e.pointerId!==sld.id)return;const o=sld.o;sld.el.classList.remove('on');sld=null;flush();keep();if(o){commit();pinPop()}else{lastHover=null;hoverSoon()}panel();if(o&&typing())setTimeout(()=>reveal(),30)});
+P.addEventListener('keydown',e=>{const el=e.target.closest('.sd'),u={ArrowRight:1,ArrowUp:1,ArrowLeft:-1,ArrowDown:-1}[e.key];if(!el||!u)return;e.preventDefault();e.stopPropagation();const k=el.parentNode.dataset.k;P.querySelector(`[data-a="${k}${u>0?'+':'-'}"]`).click();const n=P.querySelector(`.sl[data-k="${k}"] .sd`);if(n)n.focus()});
 let holdT,held=false; // hold one of your own colours to drop it
 P.addEventListener('pointerdown',e=>{held=false;const b=e.target.closest('[data-my]');clearTimeout(holdT);if(b)holdT=setTimeout(()=>{held=true;const k=b.dataset.c;SET.my[k]=own(k).filter(c=>c!==b.dataset.v);keep();panel();tip('拿掉了这个颜色')},650)});
 for(const t of ['pointerup','pointercancel','pointerleave'])P.addEventListener(t,()=>clearTimeout(holdT));P.addEventListener('pointermove',e=>{if(Math.abs(e.movementX)>3)clearTimeout(holdT)});P.addEventListener('contextmenu',e=>{if(e.target.closest('.ps'))e.preventDefault()});
@@ -1092,7 +1113,7 @@ P.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;if(b.dataset.c)return setCol(b.dataset.c,b.dataset.v);
   if(b.dataset.any){const k=b.dataset.any;return colorPick(b.dataset.v,c=>{if(!(k==='hi'?HI:PEN).includes(c))SET.my[k]=[c,...own(k).filter(q=>q!==c)].slice(0,10);setCol(k,c)})}
   const a=b.dataset.a,o=selO(),i=+b.dataset.i;if(!a)return;
-  if(a==='q-add'){adding=!adding;panel();return tip(adding?'点别的标注，一个一个加进来；再点一下就拿掉。按一次 ＋ 结束':'加选结束了，选中的还在',adding?5000:1800)}if(a==='q-col'){qcol=!qcol;qdim=qwid=false;return panel()}if(a==='q-dim'){qdim=!qdim;qcol=qwid=false;return panel()}if(a==='q-wid'){qwid=!qwid;qcol=qdim=false;return panel()}if(a==='q-more')return openFull();if(a==='q-edit'){openFull();const t=$('tx');if(o.t==='dim')foc(segI);else if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}return}
+  if(a==='q-add'){adding=!adding;if(adding&&tool!=='sel'&&!fm())tool='sel';panel();return tip(adding?'点别的标注，一个一个加进来；再点一下就拿掉。按一次 ＋ 结束':'加选结束了，选中的还在',adding?5000:1800)}if(a==='q-col'){qcol=!qcol;qdim=qwid=false;return panel()}if(a==='q-dim'){qdim=!qdim;qcol=qwid=false;return panel()}if(a==='q-wid'){qwid=!qwid;qcol=qdim=false;return panel()}if(a==='q-more')return openFull();if(a==='q-edit'){openFull();const t=$('tx');if(o.t==='dim')foc(segI);else if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}return}
   if(o&&o.t==='grp')return grpAct(o,a);
   if(a.startsWith('sm-'))SET.selMode=a.slice(3);if(a.startsWith('dr-'))SET.doorMode=a.slice(3);
   if(a.startsWith('f-'))SET.fillMode=a.slice(2);else if(a.startsWith('r-')){SET.rubMode=a.slice(2);unpend()}else if(a==='ask'){SET.rubAsk=SET.rubAsk===false;unpend()}else if(a.startsWith('d-')&&a!=='del')SET.dimMode=a.slice(2);else if(a.startsWith('l-')){SET.lineSt=a.slice(2);delete SET.e0;delete SET.e1}else if(/^te[01]-/.test(a)){const t={st:SET.lineSt,e0:SET.e0,e1:SET.e1},v=a.slice(4);setEnd(t,+a[2],v==='none'?'':v);SET.lineSt=t.st;SET.e0=t.e0;SET.e1=t.e1}
@@ -1102,6 +1123,7 @@ P.addEventListener('click',e=>{
   else if(a==='thin')SET.thin=!SET.thin;
   else if(a==='i-'||a==='i+')SET.inkW=Math.max(.4,Math.min(8,r2(SET.inkW+(a==='i+'?.4:-.4))));
   else if(a==='t-'||a==='t+')SET.w=Math.max(.3,Math.min(8,r2(SET.w+(a==='t+'?.3:-.3))));
+  else if(a==='sz-'||a==='sz+')SET.size=stepT(SET.size,a==='sz+');
   else if(a==='th-'||a==='th+')SET.hd=stepH(SET.hd||6,a==='th+');
   else if(a==='abc'){SET.abc=!SET.abc;keep();panel();return foc(segI)}
   else if(a==='m-op'||a==='m-ord'||a==='m-dim'){more2=more2===a.slice(2)?'':a.slice(2);if(more2)setTimeout(()=>$('pan').scrollTop=1e4)}
