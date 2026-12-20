@@ -52,7 +52,7 @@ h1{font-size:22px;margin:6px 0 2px}h2{font-size:17px;margin:20px 0 8px}
 #lb{overflow:auto;padding:10px 14px 16px;-webkit-overflow-scrolling:touch}
 .lys em{font-style:normal;font-weight:700;font-size:13px;min-width:24px;height:24px;border-radius:12px;background:#222;color:#fff;border:1px solid #fff;display:grid;place-items:center}.lys svg{width:56px;height:38px;background:#fff;border:1px solid var(--line);border-radius:6px;flex:none}.lys label{padding:4px 0}
 @media (max-width:699px){#dlg.side>div{left:8px;right:8px;top:auto;bottom:8px;width:auto}}
-.ly .btn[data-h][aria-pressed=false],.ly .btn[data-l][aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.ly .btn[data-base][aria-pressed=false],.ly .btn[data-h][aria-pressed=false],.ly .btn[data-l][aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
 #pan{background:var(--pan);border-top:1px solid var(--line);padding:8px 10px;max-height:38dvh;overflow:auto}
 #pan .r{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}#pan .r:last-child{margin-bottom:0}
 #pan .b{height:38px;min-width:38px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:0 11px;font-size:14px;white-space:nowrap}
@@ -116,7 +116,7 @@ body.view #top,body.view #dock,body.view #mini,body.view #pop,body.view #nav,bod
 #pop.short{border-radius:16px}#pop.short #pan{padding:3px!important;overflow:visible}.qk{display:flex}.q{width:42px;height:38px;border:0;background:none;border-radius:12px;display:grid;place-items:center;padding:0}.q:active,.q[aria-pressed=true]{background:var(--bg)}.q svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.q i{width:22px;height:22px;border-radius:50%;border:2px solid rgba(160,160,160,.9)}.si{display:inline-block!important;width:20px!important;height:20px!important;vertical-align:-5px;margin:0 5px 0 0!important;stroke-width:1.9!important}.qn{align-self:center;padding:0 4px 0 12px;font-size:14px;white-space:nowrap;color:var(--mut)}.qt{width:auto;padding:0 10px;font-size:14px;font-weight:600;color:var(--acc);white-space:nowrap}.qd{color:light-dark(#b3261e,#ef7d6c)}#pop.short .r{margin:4px 3px 5px!important}#pop.short .pal{max-width:300px;flex-basis:260px}#pop.short .c{width:30px;height:30px}
 .hs{overflow:auto;-webkit-overflow-scrolling:touch}.gs{display:grid;grid-template-columns:auto 1fr;gap:7px 16px;font-size:14px;background:var(--bg);border-radius:12px;padding:12px 14px}.gs span{color:var(--mut)}.gs b{font-weight:600}.gt{display:block;font-size:14px;margin:4px 0 0 30px}.gt input{display:block}.gt input:disabled{opacity:.35}#dlg .gt small{display:block}.gsx{border-top:1px solid var(--line);margin-top:12px}#dlg.clear>div{max-height:calc(100dvh - 90px);overflow:auto}.hl{display:grid;gap:4px 18px}@media (min-width:700px){.hl{grid-template-columns:1fr 1fr}}.hl div{display:flex;gap:12px;padding:8px 2px;border-bottom:1px solid var(--line)}.hl i{font-style:normal;flex:none;width:26px;text-align:center;color:var(--acc);font-size:18px}.hl svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.hl p{margin:0;font-size:14px;color:var(--mut)}.hl b{display:block;color:var(--ink);font-size:15px}
 @media (max-width:420px){#nav{gap:3px;right:6px}#nav button{padding:0 7px;min-width:33px;font-size:13px}#nav #lay svg{margin-right:3px}#nav #fit{min-width:50px!important}}
-#tip.long{display:flex;gap:10px;align-items:center;text-align:left;padding:8px 6px 8px 14px;pointer-events:auto;cursor:pointer}#tip.long[hidden]{display:none}#tip button{flex:none;width:34px;height:34px;border:0;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;font-size:14px;padding:0}
+#tip.long{display:flex;gap:10px;align-items:center;text-align:left;padding:8px 6px 8px 14px;pointer-events:auto;cursor:pointer}#tip.long[hidden]{display:none}#tip button.act{width:auto;padding:0 14px;border-radius:17px;background:var(--acc);font-weight:600;white-space:nowrap}#tip button{flex:none;width:34px;height:34px;border:0;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;font-size:14px;padding:0}
 #ref{container-type:inline-size} /* always one row with – and ✕ at its right end: when narrow the name goes first, then 同步, then 对调 */
 @container (max-width:268px){body:not(.split) #rh #rt span{display:none}}
 @container (max-width:248px){body:not(.split) #rl{display:none}}@container (max-width:216px){body:not(.split) #rs{display:none}}
@@ -201,6 +201,6 @@ body.split-v #stage{left:0;right:0;top:var(--tb);bottom:calc(var(--hh) + var(--b
 
 <script src="detect.js?v=4"></script>
 <script src="crop.js?v=2"></script>
-<script src="app.js?v=50"></script>
+<script src="app.js?v=51"></script>
 </body>
 </html>

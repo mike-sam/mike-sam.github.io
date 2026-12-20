@@ -288,8 +288,8 @@ function loupe(q,e){
   const D=devicePixelRatio||1,W=132,z=Math.max(V.s*2.4,4),x=L.getContext('2d'),rw=g.r[2];L.hidden=false;
   if(L.width!==W*D)L.width=L.height=W*D;
   const fx=e.clientX-g.r[0],fy=e.clientY-g.r[1],up=fy-W-44;L.style.transform=`translate(${Math.max(4,Math.min(rw-W-4,up<4?(fx>rw/2?fx-W-50:fx+50):fx-W/2))}px,${Math.max(4,up)}px)`;
-  const k=z*D,h=W/2/z,X0=q[0]-h,Y0=q[1]-h,X1=q[0]+h,Y1=q[1]+h,S=base.S;x.setTransform(1,0,0,1,0,0);x.fillStyle='#999';x.fillRect(0,0,L.width,L.height);x.setTransform(k,0,0,k,-X0*k,-Y0*k);
-  const a=Math.max(0,X0),b=Math.max(0,Y0),c=Math.min(base.c.width/S,X1),d=Math.min(base.c.height/S,Y1);if(c>a&&d>b)x.drawImage(base.c,a*S,b*S,(c-a)*S,(d-b)*S,a,b,c-a,d-b); // only the piece in view
+  const k=z*D,h=W/2/z,X0=q[0]-h,Y0=q[1]-h,X1=q[0]+h,Y1=q[1]+h,S=base.S;x.setTransform(1,0,0,1,0,0);x.fillStyle='#999';x.fillRect(0,0,L.width,L.height);const dim=lay.base??1;x.setTransform(k,0,0,k,-X0*k,-Y0*k);
+  const a=Math.max(0,X0),b=Math.max(0,Y0),c=Math.min(base.c.width/S,X1),d=Math.min(base.c.height/S,Y1);if(c>a&&d>b){if(dim<1){x.fillStyle='#fff';x.fillRect(a,b,c-a,d-b);x.globalAlpha=dim}x.drawImage(base.c,a*S,b*S,(c-a)*S,(d-b)*S,a,b,c-a,d-b);x.globalAlpha=1} // only the piece in view
   x.lineCap=x.lineJoin='round';const A=still(g).filter(o=>o.b.x1>X0&&o.b.x0<X1&&o.b.y1>Y0&&o.b.y0<Y1).flatMap(o=>o.P).concat(g.o?prims(g.o,1):[]);
   for(const p of A)if(p.k==='i'&&!p.top)paintP(x,p);x.globalCompositeOperation='multiply';for(const p of A)if(p.k==='f')paintP(x,p);x.globalCompositeOperation='source-over';for(const p of A)if(p.k!=='f'&&(p.k!=='i'||p.top))paintP(x,p);
   guides(x,g,1/z);
@@ -304,8 +304,8 @@ function add(o,copy){if(!copy&&o.op===undefined&&dop(o.t)<1)o.op=dop(o.t);o.id=n
 function remove(o){objs[cur]=list().filter(x=>x!==o);if(sel===o.id)sel=null}
 let full=false,qcol=false,qdim=false,autoFold=false; // beside a mark: all its options or only the short strip; its colour row; palette opened just for this mark
 function select(o,seg){if(!o||o.id!==sel)full=qcol=qdim=false;if(!o)dimNext=[];if(!o&&autoFold){autoFold=false;setTimeout(()=>{if(!selO())fold(true)})}if(!o||o.t!=='grp')grp=null;sel=o?o.id:null;segI=Math.max(0,seg||0);drawSel();panel()}
-let tipT;function tip(s,ms=2800){ // the ones that stay long can be closed: a tap anywhere on them
-  const t=$('tip'),long=ms>=4000;t.textContent=s;t.hidden=!s;t.classList.toggle('long',long);if(long){const b=document.createElement('button');b.textContent='✕';b.setAttribute('aria-label','关掉提示');t.append(b)}
+let tipT;function tip(s,ms=2800,act){ // the ones that stay long can be closed: a tap anywhere on them
+  const t=$('tip'),long=ms>=4000;t.textContent=s;t.hidden=!s;t.classList.toggle('long',long);if(act){const b=document.createElement('button');b.className='act';b.textContent=act[0];b.onclick=e=>{e.stopPropagation();clearTimeout(tipT);t.hidden=true;act[1]()};t.append(b)}if(long){const b=document.createElement('button');b.textContent='✕';b.setAttribute('aria-label','关掉提示');t.append(b)}
   {const d=$('dock').getBoundingClientRect(),a=$('app').getBoundingClientRect();t.style.top=s&&!view&&$('dock').classList.contains('up')&&!$('dock').hidden&&d.top-a.top<108+t.offsetHeight&&d.bottom-a.top>108?d.bottom-a.top+8+'px':''}
   clearTimeout(tipT);if(s&&ms)tipT=setTimeout(()=>t.hidden=true,ms)}
 $('tip').onclick=()=>{clearTimeout(tipT);$('tip').hidden=true};
@@ -622,7 +622,10 @@ function rub(G){
         const f=[s[0]];for(let i=1;i<s.length;i++){const k=Math.ceil(Math.hypot(s[i][0]-s[i-1][0],s[i][1]-s[i-1][1])/(R/2));for(let j=1;j<=k;j++)f.push([r2(s[i-1][0]+(s[i][0]-s[i-1][0])*j/k),r2(s[i-1][1]+(s[i][1]-s[i-1][1])*j/k)])}
         if(!f.some(near)){put(s);continue}n++;let c=[];for(const q of f){if(near(q)){if(c.length>1)put(c);c=[]}else c.push(q)}if(c.length>1)put(c)}
       if(out.length){o.strokes=out;if(o.cs)o.cs=cs}else remove(o)}}
-  sel=null;commit();draw();if(poly)tip(n||gone?'擦掉了（可以撤销）':'这一块没有可以擦的标注');
+  sel=null;commit();draw();
+  if(!poly&&G.mv&&!n){const T=new Set();for(let i=0;i<p.length;i+=3)for(const o of under(p[i]))if(o.t!=='ink'&&o.t!=='fill'&&(o.t!=='img'||o.top))T.add(o.id); // 形状, lines, dimensions, words: whole or not at all
+    const A=list().filter(o=>T.has(o.id));if(A.length)tip((A.length>1?A.length+' 个标注':'「'+kindOf(A[0]).slice(0,10)+'」')+'不能只擦一部分，只能整个删掉',6000,['删掉',()=>{let k=0;for(const o of A){const q=list().find(x=>x.id===o.id);if(q){remove(q);k++}}commit();draw();panel();tip('删掉了 '+k+' 个（可以撤销）')}])}
+  if(poly)tip(n||gone?'擦掉了（可以撤销）':'这一块没有可以擦的标注');
 }
 /* Dimensions for a shape or line, only when asked: what = w, h, wh or l. They sit outside it, empty, the first ready to type in. */
 let dimNext=[];
@@ -1135,7 +1138,7 @@ function pickPage(send){ // send: the marks to put on the page chosen; without i
   if(v!=='num')(async()=>{for(const i of N.sort((a,b)=>Math.abs(a-cur)-Math.abs(b-cur))){if(D.hidden||D.firstElementChild!==open)return;const q=await thumbOf(i).catch(()=>null),b=open.querySelector(`[data-t="${i}"]`);if(q&&b)b.replaceChildren(q)}})();
 };
 
-function layBtn(){$('lay').classList.toggle('on',LAY.some(l=>lay.hide[l[0]]||lay.lock[l[0]]))}
+function layBtn(){$('cv').style.opacity=lay.base??1;$('lay').classList.toggle('on',(lay.base??1)<1||LAY.some(l=>lay.hide[l[0]]||lay.lock[l[0]]))}
 const icon=k=>k==='img'?'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="M4 18l5.5-5.5 4 4 3-3L21 17"/></svg>':`<svg viewBox="0 0 24 24" aria-hidden="true">${(TOOLS.find(t=>t[0]===(k==='note'?'text':k))||[])[2]||''}</svg>`;
 const shapeName=o=>o.t==='line'?'直线':o.kind==='ellipse'?(Math.abs(o.rx-o.ry)<.5?'圆形':'椭圆'):o.kind==='rect'?(Math.abs(o.rx-o.ry)<.5?'正方形':'长方形'):o.open?'折线':o.star?(o.star===5?'星形':o.star+' 角星'):o.pts.length===3?'三角形':o.pts.length+' 边形';
 const kindOf=o=>{const v=(o.vals||[]).filter(x=>String(x).trim());return {grp:()=>items(o).length+' 个标注',fill:()=>'涂色',dim:()=>'尺寸 '+(v.length?v.join(' / '):o.vals.length+' 段，没填数字'),door:()=>'开门线',text:()=>o.s.replace(/\n/g,' ')||'文字',leg:()=>(o.left+' → '+o.s).replace(/\n/g,' '),line:()=>o.st==='plain'?'直线':'箭头',shape:()=>shapeName(o),ink:()=>'手写 '+o.strokes.length+' 笔',img:()=>'图片',zoom:()=>'放大 '+o.k+'×'}[o.t]()};
@@ -1169,11 +1172,14 @@ $('lay').onclick=()=>{
       +LAY.map(([k,n])=>{const M=mine(k),A=has(k),lk=lay.lock[k];return `<div class="ly">${icon(k)}<b>${n}</b><small>${M.length}</small><button class="btn" data-h="${k}" aria-pressed="${!lay.hide[k]}">${lay.hide[k]?'已隐藏':'显示'}</button><button class="btn" data-l="${k}" aria-pressed="${!!lk}">${lk?'已锁定':'锁定'}</button><button class="btn" data-o="${k}" aria-expanded="${open===k}"${A?'':' disabled'}>清单 ${open===k?'▴':'▾'}</button></div>`
       +(open===k&&A?`<div class="lys"><div class="op"><small>整层不透明度</small><input type="range" data-lop="${k}" min="10" max="100" step="5" value="${Math.round((lay.op[k]??1)*100)}" aria-label="整层不透明度"><small>${Math.round((lay.op[k]??1)*100)}%</small></div>${M.map((o,i)=>`<label><input type="checkbox" data-id="${o.id}"${lk||o.lock?' disabled':''}><em>${i+1}</em>${picto(o)}<span>${esc(kindOf(o))}</span><button class="lk" data-k="${o.id}" aria-label="${o.lock?'解锁':'锁定'}" aria-pressed="${!!o.lock}">${o.lock?'🔒':'🔓'}</button></label>`).join('')||'<small>这一页没有</small>'}
         ${lk?'<small>锁定了，先解锁才能删除</small>':`<div class="r">${M.length>1?`<button class="btn" id="al">全选</button>`:''}${M.length?`<button class="btn x" id="dp">删这页整层（${M.length}）</button>`:''}${A>M.length?`<button class="btn x" id="da">删所有页（${A}）</button>`:''}</div>`}</div>`:'')}).join('')
+      +(()=>{const v=Math.round((lay.base??1)*100);return `<div class="ly" style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7"/></svg><b>原图纸</b><small></small><button class="btn" data-base aria-pressed="${v>0}" data-h0="${v?'':1}">${v?'显示':'已隐藏'}</button></div><div class="lys"><div class="op"><small>不透明度</small><input type="range" id="bop" min="0" max="100" step="5" value="${v}" aria-label="原图纸不透明度"><small>${v}%</small></div><small>调淡或隐藏，方便看自己的标注。只影响画面，储存的 PDF 里图纸照常。</small></div>`})()
       +'<p class="note" style="margin:10px 0 0">隐藏和锁定对所有页有效。隐藏的不会印进扁平版；锁定的不会被选到、移动或擦掉。</p>'+(()=>{const a=list().length,b=objs.reduce((n,L)=>n+(L||[]).length,0);return b?`<div class="r clr"><button class="btn x" data-clr="page"${a?'':' disabled'}>清空这一页（${a}）</button><button class="btn x" data-clr="all">清空所有页（${b}）</button></div>`:''})()+'</div>');
     LP=me;$('dlg').classList.add('side');$('lb').scrollTop=top;size();cnt();
     const on=(q,f)=>$('dlg').querySelectorAll(q).forEach(b=>b.onclick=()=>f(b));
     $('dlg').querySelectorAll('[data-lop]').forEach(q=>{q.oninput=()=>{const v=q.value/100;if(v<1)lay.op[q.dataset.lop]=v;else delete lay.op[q.dataset.lop];q.nextElementSibling.textContent=q.value+'%';draw.sp=null;draw()};q.onchange=autosave});
     $('dlg').querySelectorAll('[data-k]').forEach(b=>b.onclick=e=>{e.preventDefault();const o=list().find(q=>q.id===b.dataset.k);if(!o)return;if(o.lock)delete o.lock;else{o.lock=1;pick.delete(o.id)}commit();show()});
+    const base=v=>{if(v<1)lay.base=v;else delete lay.base;layBtn()};$('bop').oninput=e=>{const v=+e.target.value;base(v/100);e.target.nextElementSibling.textContent=v+'%'};$('bop').onchange=()=>{autosave();show()};
+    on('[data-base]',()=>{if((lay.base??1)>0){lay.base0=lay.base??1;base(0)}else{base(lay.base0||1);delete lay.base0}autosave();show()});
     $('sx').onclick=me.close;$('lm').onclick=()=>{small=!small;size()};
     on('[data-h],[data-l]',b=>{const w=b.dataset.h?'hide':'lock',k=b.dataset.h||b.dataset.l;if(lay[w][k])delete lay[w][k];else lay[w][k]=1;if(lay.lock[k])pick.clear();sel=null;layBtn();draw();panel();autosave();show()});
     on('[data-o]',b=>{open=open===b.dataset.o?'':b.dataset.o;pick.clear();show();const q=$('dlg').querySelector('.lys');if(q)$('lb').scrollTop+=q.previousElementSibling.getBoundingClientRect().top-$('lb').getBoundingClientRect().top-6});
@@ -1388,7 +1394,7 @@ async function build(editable){
     const mk=s=>X.register(X.flateStream(s,editable?{MsMark:true}:{})),old=node.get(N('Contents')),oc=old&&X.lookup(old),arr=X.obj([mk('q\n')]);
     if(oc instanceof L.PDFArray)for(let j=0;j<oc.size();j++)arr.push(oc.get(j));else if(old)arr.push(old);arr.push(mk('\nQ\n'+ops.join('\n')+'\n'));node.set(N('Contents'),arr);
   }
-  if(editable)pdf.catalog.set(N('MsMarkData'),X.register(X.flateStream(new TextEncoder().encode(JSON.stringify({v:1,name,pnames,objs,lay,imgs:Object.fromEntries(Object.entries(imgs).filter(([k])=>objs.some(l=>l.some(o=>o.key===k||o.key0===k||o.mk===k))))})))));
+  if(editable)pdf.catalog.set(N('MsMarkData'),X.register(X.flateStream(new TextEncoder().encode(JSON.stringify({v:1,name,pnames,objs,lay:{...lay,base:undefined,base0:undefined},imgs:Object.fromEntries(Object.entries(imgs).filter(([k])=>objs.some(l=>l.some(o=>o.key===k||o.key0===k||o.mk===k))))})))));
   return pdf.save();
 }
 // take our own drawing off again, so the marks can be edited
