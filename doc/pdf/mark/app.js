@@ -893,7 +893,7 @@ const EYE=on=>pic('<path d="M2.500 12C5 7.700 8.300 5.500 12 5.500s7 2.200 9.500
 const SW=(a,t,on)=>`<button class="b tg" data-a="${a}" role="switch" aria-checked="${!!on}"><i></i>${t}</button>`;
 const SG=(...b)=>`<div class="sg" role="group">${b.join('')}</div>`; // a choice of one, in one piece
 const B=(a,t,on,cls='')=>`<button class="b ${cls}" data-a="${a}"${on===undefined?'':` aria-pressed="${!!on}"`}>${BI[a]?pic(BI[a]):''}${t}</button>`,R=(...x)=>`<div class="r">${x.join('')}</div>`;
-const sizer=o=>B('z-','A−')+B('z+','A＋')+`<span class="l">${o.size} pt</span>`;
+const sizer=o=>B('z-','A−')+B('z+','A＋')+`<span class="l" style="min-width:42px">${o.size} pt</span>`;
 const sendB=()=>pageN>1?B('send','移到另一页'):B('send','移到另一页').replace('<button ','<button disabled title="这份只有一页" ');
 const edit=()=>B('dup','复制')+sendB()+ordB()+B('del','删除',undefined,'del')+lockB(),ordB=()=>B('m-ord','层次 '+(more2==='ord'?'▴':'▾')),lockB=()=>B('lock','锁定'),tools2=()=>ordB()+lockB();
 const opVal=()=>{const o=selO();return Math.round((o?o.op??1:dop(tool))*100)};
@@ -1048,7 +1048,12 @@ P.addEventListener('pointerdown',e=>{if(e.target.closest('button')&&/^(INPUT|TEX
 let whAt=0,whKey='',whT=0;
 P.addEventListener('wheel',e=>{
   if(!e.deltaY)return;let b=e.target.closest('[data-a]'),z=e.target.closest('.num'),k='';const pm=x=>x&&x.dataset&&/^(.+)[-+]$/.exec(x.dataset.a||'');
-  if(!z){if(!b&&e.target.classList.contains('l')){b=e.target.previousElementSibling;if(!pm(b))b=null}const m=pm(b);if(!m||!P.querySelector(`[data-a="${m[1]}+"]`)||!P.querySelector(`[data-a="${m[1]}-"]`))return;k=m[1]}else k='%';
+  if(e.defaultPrevented)return; // a row of colours that slides
+  if(!z){if(!b&&e.target.classList.contains('l')){b=e.target.previousElementSibling;if(!pm(b))b=null}const two=m=>m&&P.querySelector(`[data-a="${m[1]}+"]`)&&P.querySelector(`[data-a="${m[1]}-"]`);let m=pm(b);
+    if(!two(m)){ // anywhere else on a chosen mark's panel: its first size
+      const t=e.target.closest('textarea,input');if(!selO()||P.scrollHeight>P.clientHeight+1||(t&&(t.type==='range'||t.scrollHeight>t.clientHeight+2)))return;m=[...P.querySelectorAll('[data-a$="-"]')].map(pm).find(two);if(!m)return}
+    k=m[1]}else k='%';
+  pinPop();
   e.preventDefault();const now=performance.now(),same=whKey===k&&now-whT<900;if(!same)whAt=0;whAt+=e.deltaY;if(Math.abs(whAt)<(e.deltaMode?1:40))return;const up=whAt<0;whAt=0;whKey=k;whT=now;const h0=hp;
   if(z){const o=selO();setZk(Math.max(1,Math.min(20,Math.round(((o&&o.t==='zoom'?o.k:SET.zk)+(up?.1:-.1))*10)/10)));if(o)commit();panel()}else P.querySelector(`[data-a="${k}${up?'+':'-'}"]`).click();
   if(same&&hp===h0+1&&hp>1){hist.splice(hp-1,1);hp--;undoBtns()}},{passive:false});
@@ -1152,12 +1157,20 @@ function dock(){
   if(floats()){d.classList.toggle('up',DK.y<.4);set(d,DK.x,DK.y)}else{d.classList.remove('up');d.style.left=d.style.top=''}
 }
 // the chosen mark's options sit beside it: above if there is room, else below, right, left; away while it is being moved
+// while a size is being changed the panel stays where it is, so its buttons don't slide away from the pointer: until the mouse leaves it, or a moment after the last tap
+let pin=null,pinT=0,inPop=false;
+function pinPop(){if(P.parentNode!==$('pop')||$('pop').hidden||!sel)return;pin=sel;clearTimeout(pinT);if(!inPop)pinT=setTimeout(unpin,1500)}
+function unpin(){if(!pin)return;clearTimeout(pinT);pin=null;const e=$('pop'),x=e.offsetLeft,y=e.offsetTop;pop();const dx=x-e.offsetLeft,dy=y-e.offsetTop;if(!e.hidden&&(dx||dy)&&!calm.matches)e.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],{duration:180,easing:'ease-out'})}
+$('pop').addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'){inPop=true;clearTimeout(pinT)}});
+$('pop').addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'){inPop=false;if(pin){clearTimeout(pinT);pinT=setTimeout(unpin,250)}}});
+P.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&/[-+]$/.test(b.dataset.a))pinPop();else if(b&&/^(q-|m-)/.test(b.dataset.a)){pin=null;clearTimeout(pinT)}},true);
 function pop(){
   if(pend)ask();
-  const e=$('pop'),o=vp&&selO(),on=o&&$('pan').parentNode===e&&!(g&&g.mv)&&!pinch;e.hidden=!on;if(!on)return;
+  const e=$('pop'),o=vp&&selO(),on=o&&$('pan').parentNode===e&&!(g&&g.mv)&&!pinch;e.hidden=!on;if(!on){pin=null;return}
   const a=$('app').getBoundingClientRect(),r=st.getBoundingClientRect(),A=area(),b=bbox(o),X=r.left-a.left+V.x,Y=r.top-a.top+V.y,w=e.offsetWidth,h=e.offsetHeight,G=PHONE?20:14,M=8,top=$('top').offsetHeight+M;
   const lim=(v,lo,hi)=>Math.max(lo,Math.min(Math.max(lo,hi),v)),R={l:X+b.x0*V.s,r:X+b.x1*V.s,t:Y+b.y0*V.s,b:Y+b.y1*V.s},cx=(R.l+R.r)/2,cy=(R.t+R.b)/2;
   const boxes=[[R.l-6,R.t-6,R.r+6,R.b+6],...[DK.mini?'mini':'dock','nav'].map(i=>{const q=$(i).getBoundingClientRect();return [q.left-a.left,q.top-a.top,q.right-a.left,q.bottom-a.top]})];
+  if(pin===sel){e.style.left=lim(e.offsetLeft,M,A.w-w-M)+'px';e.style.top=lim(e.offsetTop,top,A.h-h-M)+'px';return}pin=null;
   let best=null;for(const [x,y] of [[cx-w/2,R.t-h-G],[cx-w/2,R.b+G],[R.r+G,cy-h/2],[R.l-w-G,cy-h/2]]){
     const l=lim(x,M,A.w-w-M),t=lim(y,top,A.h-h-M),s=boxes.reduce((n,q)=>n+Math.max(0,Math.min(l+w,q[2])-Math.max(l,q[0]))*Math.max(0,Math.min(t+h,q[3])-Math.max(t,q[1])),0);
     if(!best||s<best.s-1)best={s,l,t}}
