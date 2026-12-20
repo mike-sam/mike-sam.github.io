@@ -580,7 +580,8 @@ const CT=/Mac|iPhone|iPad/.test(navigator.platform)?'⌘':'Ctrl';
 const bySize=o=>lk(o)?null:o.t==='text'||o.t==='leg'?['z','大小',o.size+' pt']:/^(line|shape|ink|door)$/.test(o.t)?['w','粗细',r2(o.w||.9)]:null;
 const toolSize=()=>tool==='ink'?['i','粗细',SET.inkW]:brushing()?['hw','粗细',SET.hiW]:tool==='rub'&&(SET.rubMode||'pen')==='pen'?['rw','大小',SET.rubW]:tool==='line'?['t','粗细',r2(SET.w)]:tool==='text'||tool==='leg'?['sz','大小',SET.size+' pt']:null;
 // what a size change at this spot is about: true = the chosen mark, false = the tool in hand, null = nothing
-function sizeAt(p){const o=selO();if(o&&bySize(o)&&((hit(p,true)||{}).o===o||(tool==='line'&&o.t==='line')))return true;if(!toolSize())return null;return (tool==='text'||tool==='leg')&&hit(p,true)?null:false}
+function sizeAt(p){const o=selO();if(o&&bySize(o)&&(toolSize()||(hit(p,true)||{}).o===o))return true; // the panel shows the chosen mark's size: that is the one to turn, also while its text is still empty
+  if(!toolSize())return null;return (tool==='text'||tool==='leg')&&hit(p,true)?null:false}
 function turnSize(mark,up){
   const o=selO();if(mark&&(!o||!bySize(o)))return;const a=(mark?bySize(o):toolSize())[0]+(up?'+':'-'),h0=hp,now=performance.now();
   {const b=document.createElement('button');b.hidden=true;b.dataset.a=a;P.append(b);b.click();b.remove()}
