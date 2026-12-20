@@ -120,7 +120,7 @@ function hit(p,skipFill,L=live()){ // topmost mark under p: ink first, then fill
   for(let i=L.length-1;i>=0;i--){const q=L[i];if(q.t==='img'&&p[0]>q.x&&p[0]<q.x+q.w&&p[1]>q.y&&p[1]<q.y+q.h)return {o:q}}
   return null;
 }
-function shift(o,dx,dy){const m=p=>{p[0]+=dx;p[1]+=dy};if(o.rings)o.rings.forEach(r=>r.forEach(m));if(o.strokes)o.strokes.forEach(r=>r.forEach(m));if(o.raw)o.raw.forEach(r=>r.forEach(m));if(o.pts)o.pts.forEach(m);if(o.q)o.q.forEach(m);if(o.a){m(o.a);m(o.b)}if('x' in o){o.x+=dx;o.y+=dy}}
+function shift(o,dx,dy){const m=p=>{p[0]+=dx;p[1]+=dy};if(o.rings)o.rings.forEach(r=>r.forEach(m));if(o.strokes)o.strokes.forEach(r=>r.forEach(m));if(o.raw)o.raw.forEach(r=>r.forEach(m));if(o.nice)shift(o.nice,dx,dy);if(o.pts)o.pts.forEach(m);if(o.q)o.q.forEach(m);if(o.a){m(o.a);m(o.b)}if('x' in o){o.x+=dx;o.y+=dy}}
 
 /* ---------- drawing on screen ---------- */
 // where along a dimension the point p falls (0–1), pulled onto a drawing line near it; the dimension usually
@@ -654,11 +654,14 @@ function openPoly(P,D){
 function recognise(P){
   const px=1/V.s,pts=[P[0]];for(const p of P)if(Math.hypot(p[0]-pts[pts.length-1][0],p[1]-pts[pts.length-1][1])>1.5*px)pts.push(p);if(pts.length<4)return null;
   { // the pen trembles where it lands and where it is held: those little knots aren't part of the stroke
-    const X=pts.map(p=>p[0]),Y=pts.map(p=>p[1]),R=Math.min(10*px,.15*Math.hypot(Math.max(...X)-Math.min(...X),Math.max(...Y)-Math.min(...Y))),far=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1])>R;
-    let i=1,j=pts.length-2;while(i<pts.length-1&&!far(pts[i],pts[0]))i++;while(j>i&&!far(pts[j],pts[pts.length-1]))j--;pts.splice(j+1,pts.length-2-j);pts.splice(1,i-1)}
+    const X=pts.map(p=>p[0]),Y=pts.map(p=>p[1]),R=Math.min(16*px,.2*Math.hypot(Math.max(...X)-Math.min(...X),Math.max(...Y)-Math.min(...Y))),far=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1])>R;
+    let i=1,j=pts.length-2;while(i<pts.length-1&&!far(pts[i],pts[0]))i++;while(j>i&&!far(pts[j],pts[pts.length-1]))j--;const mean=A=>[A.reduce((t,p)=>t+p[0],0)/A.length,A.reduce((t,p)=>t+p[1],0)/A.length],E=pts.slice(j+1);
+    if(E.length>6)E.splice(0,E.length>>1,); // the first half of the knot still belongs to arriving there
+    pts.splice(j+1,pts.length-1-j,mean(E));pts.splice(1,i-1)}
   const a=pts[0],b=pts[pts.length-1],chord=Math.hypot(b[0]-a[0],b[1]-a[1]);let L=0;for(let i=1;i<pts.length;i++)L+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);
   const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),D=Math.hypot(Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys));if(D<22*px)return null;
-  if(chord>L*.75&&chord>D*.9&&pts.every(p=>sd(p,a,b)<Math.max(5*px,chord*.07)))return {t:'line',pts:joinLine(a,b).map(p=>p.map(r2)),st:'plain'};
+  let LL=0,q0=a;for(const p of [...pts,b]){const z=Math.hypot(p[0]-q0[0],p[1]-q0[1]);if(z>Math.max(6*px,D*.08)||p===b){LL+=z;q0=p}} // its length without the shaking
+  if(chord>LL*.8&&chord>D*.85&&pts.every(p=>sd(p,a,b)<Math.max(7*px,chord*.08))&&pts.reduce((t,p)=>t+sd(p,a,b),0)/pts.length<Math.max(3.5*px,chord*.04))return {t:'line',pts:joinLine(a,b).map(p=>p.map(r2)),st:'plain'};
   if(chord>L*.2)return openPoly(pts,D); // not closed
   // evenly spaced points round the ring
   const ring=[...pts,a],N=96,Q=[];let tot=L+chord,k=1,d0=0;for(let i=0;i<N;i++){const want=tot*i/N;for(;;){const s=Math.hypot(ring[k][0]-ring[k-1][0],ring[k][1]-ring[k-1][1]);if(d0+s>=want||k===ring.length-1){const t=s?(want-d0)/s:0;Q.push([ring[k-1][0]+(ring[k][0]-ring[k-1][0])*t,ring[k-1][1]+(ring[k][1]-ring[k-1][1])*t]);break}d0+=s;k++}}
@@ -690,8 +693,13 @@ function recognise(P){
   return {t:'shape',kind:'ellipse',x:r2(cx),y:r2(cy),rx:r2(rx),ry:r2(ry),rot}}
 // the pen rests: after SET.holdMs the stroke turns into its shape; carrying on without lifting makes it bigger or smaller
 function resting(G,e){
-  if(SET.hold===false||tool!=='ink')return;const p=[e.clientX,e.clientY];if(G.rest&&Math.hypot(p[0]-G.rest[0],p[1]-G.rest[1])<8)return;G.rest=p;clearTimeout(G.holdT);
-  G.holdT=setTimeout(()=>{if(g!==G||G.shape||!G.mv)return;const o=recognise(G.pen);if(!o)return;G.shape=Object.assign(o,{col:pen(),w:SET.inkW});if(dop('ink')<1)G.shape.op=dop('ink');G.shape0=cp(G.shape);G.from=G.pen[G.pen.length-1];shapeLive(G);try{navigator.vibrate&&navigator.vibrate(12)}catch(_){}},SET.holdMs||600)}
+  if(SET.hold===false||tool!=='ink')return;const T=SET.holdMs||600,now=performance.now();(G.tr=G.tr||[{t:now,x:e.clientX,y:e.clientY}]).push({t:now,x:e.clientX,y:e.clientY});if(G.look){if(now>G.next)G.look();return}
+  // at rest = the average place has stopped moving, however much the hand shakes around it
+  const still=()=>{const t0=performance.now()-T,A=G.tr;if(A[0].t>t0)return false;while(A.length>1&&A[1].t<=t0)A.shift();
+    const at=t=>{let k=0;while(k<A.length-1&&A[k+1].t<=t)k++;return A[k]},n=24,Q=Array.from({length:n},(_,i)=>at(t0+T*(i+.5)/n)),m=(a,b,k)=>Q.slice(a,b).reduce((s,q)=>s+q[k],0)/(b-a),x=m(0,n,'x'),y=m(0,n,'y');
+    return Math.hypot(m(0,n/2,'x')-m(n/2,n,'x'),m(0,n/2,'y')-m(n/2,n,'y'))<5&&Q.every(q=>Math.hypot(q.x-x,q.y-y)<16)};
+  const again=ms=>{G.next=performance.now()+ms;clearTimeout(G.holdT);G.holdT=setTimeout(look,ms+20)},look=()=>{if(g!==G||G.shape)return;if(!G.mv||!still())return again(50); // looked at with every move; the timer is for a pen so still that nothing is reported
+    const o=recognise(G.pen);if(!o)return again(200);G.shape=Object.assign(o,{col:pen(),w:SET.inkW});if(dop('ink')<1)G.shape.op=dop('ink');G.shape0=cp(G.shape);G.from=G.pen[G.pen.length-1];shapeLive(G);try{navigator.vibrate&&navigator.vibrate(12)}catch(_){}};G.look=look;again(50)}
 function shapeLive(G){liveClear();liveC.style.opacity=1;for(const p of prims(G.shape))paintP(lx,p)}
 function shapeDrag(G,q){
   const s=G.shape0,o=G.shape;if(o.t==='line')o.pts=joinLine(s.pts[0],[s.pts[1][0]+q[0]-G.from[0],s.pts[1][1]+q[1]-G.from[1]],true);
@@ -699,6 +707,9 @@ function shapeDrag(G,q){
     let t=Math.atan2(q[1]-c[1],q[0]-c[0])-Math.atan2(f[1]-c[1],f[0]-c[0]);t=Math.atan2(Math.sin(t),Math.cos(t));if(!G.turn&&Math.abs(t)<.16)t=0;else G.turn=true; // turning starts after about 9°, so plain sizing stays level
     if(o.pts){t=snapTurn(t,.1);const C=Math.cos(t),S=Math.sin(t);o.pts=s.pts.map(p=>{const x=(p[0]-c[0])*k,y=(p[1]-c[1])*k;return [r2(c[0]+x*C-y*S),r2(c[1]+x*S+y*C)]})}else{o.rx=r2(s.rx*k);o.ry=r2(s.ry*k);if(G.turn&&!(o.kind==='ellipse'&&s.rx===s.ry))o.rot=snapTurn((s.rot||0)+t,.1)}}
   shapeLive(G)}
+// the shape a piece of handwriting was before 还原, as long as the writing itself is unchanged; else what it looks like
+const inkSig=o=>{const b=bbox(o);return [o.strokes.length,o.strokes[0].length,Math.round((b.x1-b.x0)*2),Math.round((b.y1-b.y0)*2)].join()};
+function niceOf(o){if(o.t!=='ink'||o.cs)return null;if(o.nice&&o.nice.of===inkSig(o)){const k=cp(o.nice);delete k.of;return k}return o.strokes.length===1?recognise(o.strokes[0]):null}
 function shaped(G){ // two steps in the history: as written, then the shape; so one undo gives the handwriting back
   lastInk=null;G.raw=true;inked(G);const k=list()[list().length-1];lastInk=null;const o=G.shape;o.id=nid();o.raw=k.strokes;objs[cur]=list().map(x=>x===k?o:x);commit();select(o);
   tip('变成'+shapeName(o)+'了。白点改形状，蓝方块改大小；不要就点「还原手绘」',SET.seen&&SET.seen.hold?2200:5500);(SET.seen=SET.seen||{}).hold=1;keep()}
@@ -837,7 +848,7 @@ let more2=''; // which extra row of the panel is open: op / ord
 const QI={crop:'<path d="M7 3v14h14M3 7h14v14"/>',type:'<path d="M5 6V4h14v2M12 4v16M9 20h6"/>',num:'<path d="M3 12h18M3 7v10M21 7v10"/><path d="M9 4l2-1v5"/>',dup:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',del:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>',more:'<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>'};
 function quick(o){
   const b=(a,i,t)=>`<button class="q${a==='del'?' qd':''}" data-a="${a}" aria-label="${t}" title="${t}"><svg viewBox="0 0 24 24" aria-hidden="true">${QI[i]}</svg></button>`,hi=o.t==='fill'||o.t==='leg',c=o.t==='leg'?o.bg:o.col;
-  return `<div class="qk">${o.t==='img'?b('crop','crop','裁剪 / 去背'):`<button class="q" data-a="q-col" aria-label="颜色" title="颜色" aria-pressed="${qcol}"><i style="background:${c}"></i></button>`}${o.t==='dim'?b('q-edit','num','填数字'):o.t==='text'||o.t==='leg'?b('q-edit','type','打字'):o.t==='shape'||o.t==='line'?b('q-dim','num','加尺寸'):''}${o.raw?'<button class="q qt" data-a="raw">还原</button>':''}${b('dup','dup','复制')}${b('del','del','删除')}${b('q-more','more','更多选项')}</div>`+(qcol&&o.t!=='img'?R(pal(hi?'hi':'pen',c)):'')+(qdim&&(o.t==='shape'||o.t==='line')?measRow(o):'')}
+  return `<div class="qk">${o.t==='img'?b('crop','crop','裁剪 / 去背'):`<button class="q" data-a="q-col" aria-label="颜色" title="颜色" aria-pressed="${qcol}"><i style="background:${c}"></i></button>`}${o.t==='dim'?b('q-edit','num','填数字'):o.t==='text'||o.t==='leg'?b('q-edit','type','打字'):o.t==='shape'||o.t==='line'?b('q-dim','num','加尺寸'):''}${o.raw?'<button class="q qt" data-a="raw">还原</button>':o.nice&&niceOf(o)?'<button class="q qt" data-a="nice">变图形</button>':''}${b('dup','dup','复制')}${b('del','del','删除')}${b('q-more','more','更多选项')}</div>`+(qcol&&o.t!=='img'?R(pal(hi?'hi':'pen',c)):'')+(qdim&&(o.t==='shape'||o.t==='line')?measRow(o):'')}
 function palScroll(){
   $('pan').querySelectorAll('.ps').forEach(q=>{const c=q.querySelector('[aria-pressed=true]');if(c&&c.offsetLeft+c.offsetWidth>q.clientWidth-20)q.scrollLeft=c.offsetLeft-q.clientWidth/2;q.onwheel=e=>{if(!e.deltaX&&q.scrollWidth>q.clientWidth){q.scrollLeft+=e.deltaY;e.preventDefault()}}});}
 function openFull(){if(!selO()||!beside()||full)return;if(floats())full=true;else{autoFold=true;fold(false)}panel()}
@@ -869,7 +880,7 @@ function panel(){
   else if(o.t==='zoom')h=R(...[2,3,4,6].map(k=>B('k-'+k,k+'×',o.k===k)),B('w-','细'),B('w+','粗'),edit())+R(pal('pen',o.col))+'<div class="l">拖圆圈换位置；拖箭头尖换指的地方；拖蓝方块改大小</div>';
   else if(o.t==='line')h=R(B('s-plain','直线',o.st==='plain'),B('s-a1','箭头 →',o.st==='a1'),B('s-a2','双箭头 ↔',o.st==='a2'),B('flip','反方向'),o.raw?B('raw','还原手绘'):'',B('m-dim','加尺寸 '+(more2==='dim'?'▴':'▾')))+R(pal('pen',o.col))+R(B('w-','细'),B('w+','粗'),edit());
   else if(o.t==='img')h=R(B('crop','裁剪 / 去背'),B('m-op','◐ '+opVal()+'%',more2==='op'),B('rot','↻ 转 90°'),bent(o)?B('even','回到原比例'):'',B('wide','放到最大'),edit())+'<div class="l">蓝方块等比例改大小，四边的白点只拉宽或拉高</div>';
-  else h=R(pal('pen',o.col))+R(o.t==='door'?B('turn','换方向'):'',o.raw?B('raw','还原手绘'):'',o.t==='shape'?B('m-dim','加尺寸 '+(more2==='dim'?'▴':'▾')):'',o.t==='shape'&&!o.star&&(o.kind==='poly'||o.rot)?B('sq','摆正'):'',o.open?B('shut','闭合'):'',o.t==='shape'||o.t==='ink'?B('sc-','缩小')+B('sc+','放大'):'',B('w-','细'),B('w+','粗'),edit());
+  else h=R(pal('pen',o.col))+R(o.t==='door'?B('turn','换方向'):'',o.raw?B('raw','还原手绘'):o.t==='ink'&&niceOf(o)?B('nice','变图形'):'',o.t==='shape'?B('m-dim','加尺寸 '+(more2==='dim'?'▴':'▾')):'',o.t==='shape'&&!o.star&&(o.kind==='poly'||o.rot)?B('sq','摆正'):'',o.open?B('shut','闭合'):'',o.t==='shape'||o.t==='ink'?B('sc-','缩小')+B('sc+','放大'):'',B('w-','细'),B('w+','粗'),edit());
   if(o||['fill','dim','door','ink','text','zoom','line'].includes(tool)){const bt=B('m-op','◐ '+opVal()+'%',more2==='op'),i=h.indexOf('class="c any"');
     if(i>0){const j=h.indexOf('</button>',i)+9;h=h.slice(0,j)+bt+h.slice(j)}else if(!h.includes('data-a="m-op"'))h+=R(bt);
     if(more2==='op')h+=`<div class="r op"><span class="l">不透明度</span><input type="range" id="opr" min="10" max="100" step="5" value="${opVal()}" aria-label="不透明度"><span class="l" id="opv">${opVal()}%</span></div>`}
@@ -913,7 +924,9 @@ P.addEventListener('click',e=>{
     if(a==='crop')return cropPic(o);if(a==='even'){const m=picOf(o.key),h=o.w*m.naturalHeight/m.naturalWidth;o.y+=(o.h-h)/2;o.h=h;commit();return select(o)}if(a==='rot')return rotate(o);
     if(a==='d2-pick'){edgeOf=o.id;tool='sel';qdim=false;more2='';panel();return tip('点要量的那条边，可以一条接一条；点别的地方就结束',4000)}
     if(a==='d2-all')return measure(o,outlineOf(o).map((_,i)=>i).slice(0,o.open?-1:undefined));if(a.startsWith('d2-'))return measure(o,a.slice(3));
-    if(a==='raw'){const k={t:'ink',strokes:o.raw,col:o.col,w:o.w,id:nid()};if(o.op!==undefined)k.op=o.op;objs[cur]=list().map(x=>x===o?k:x);lastInk=null;commit();select(k);return tip('变回手绘了（可以撤销）')}
+    if(a==='raw'){const k={t:'ink',strokes:o.raw,col:o.col,w:o.w,id:nid()};if(o.op!==undefined)k.op=o.op;k.nice=cp(o);delete k.nice.raw;k.nice.of=inkSig(k);
+      objs[cur]=list().map(x=>x===o?k:x);lastInk=null;commit();select(k);return tip('变回手绘了；点「变图形」可以再换回来')}
+    if(a==='nice'){const k=niceOf(o);if(!k)return;k.id=nid();k.raw=o.strokes;k.col=o.col;k.w=o.w;delete k.op;if(o.op!==undefined)k.op=o.op;objs[cur]=list().map(x=>x===o?k:x);lastInk=null;commit();select(k);return tip('变成'+shapeName(k)+'了')}
     if(a==='shut'){delete o.open;commit();return select(o)}
     if(a==='sq'){if(o.kind==='poly')o.pts=squared(o.pts,.3,o.open);else o.rot=Math.round((o.rot||0)/(Math.PI/2))*(Math.PI/2);commit();return select(o)}
     if(a==='sc-'||a==='sc+'){const k=a==='sc+'?1.1:1/1.1,b=bbox(o),cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2,m=p=>{p[0]=r2(cx+(p[0]-cx)*k);p[1]=r2(cy+(p[1]-cy)*k)};if(o.strokes)o.strokes.forEach(q=>q.forEach(m));else if(o.pts)o.pts.forEach(m);else{o.rx*=k;o.ry*=k}}
@@ -1419,6 +1432,7 @@ const HELP={
   level:['自动拉直','接近横或竖的线，自动变成全直，两头贴到图上的线'],'m-op':['不透明度','数字越小越淡，能透出下面的东西。没选物件时，调的是这支笔'],
   'm-ord':['层次','几个物件重叠时，决定谁在上面'],lock:['锁定','锁住以后不会被点到、移动或擦掉。到「图层 → 清单」点锁头解开',1],send:['到别页','把这个标注移动或复制到另一页，看着缩略图选'],
   raw:['还原手绘','不要自动整理的形状，变回你原来画的样子',1],
+  nice:['变图形','把手绘的换成整齐的形状；不喜欢再点「还原」',1],
   shut:['闭合','把折线的头和尾连起来，变成封闭的形状'],
   sq:['摆正','把差一点点的边变成横平竖直，角和角对齐，尖角放到正中间'],
   crop:['裁剪 / 去背','把图片裁成方形、圈选或多边形，或去掉背景。原图会留着，随时可以重裁或还原'],
