@@ -598,7 +598,7 @@
     });
     document.getElementById("showArrows").addEventListener("change", function (e) {
       PREFS.arrows = e.target.checked; savePrefs();
-      arrowLayers.forEach(function (group) { if (PREFS.arrows) all.addLayer(group); else all.removeLayer(group); });
+      restyle(); // shows the light only on the picked trip (or every trip when none is picked)
     });
     trips.forEach(function (t, i) {
       var b = document.createElement("button");
