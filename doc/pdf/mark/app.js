@@ -322,7 +322,7 @@ const dop=t=>(SET.ops||{})[t]??1; // the opacity a tool draws with
 function add(o,copy){window.stat?.('mark add',{type:o.t+(o.kind?' '+o.kind:''),copy:!!copy});if(!copy&&o.op===undefined&&dop(o.t)<1)o.op=dop(o.t);o.id=nid();if(copy)delete o.lock;list().push(o);return o}
 function remove(o){objs[cur]=list().filter(x=>x!==o);if(sel===o.id)sel=null}
 let full=false,qcol=false,qdim=false,qwid=false,autoFold=false; // beside a mark: all its options or only the short strip; its colour row; palette opened just for this mark
-function select(o,seg){epick=null;if(paged()&&!keepAdd&&!keepLeaf&&(!o||o.id!==sel))more2='';if(!o||o.id!==drawn)drawn=null;if(!keepAdd)adding=false;if(!o||o.id!==sel)full=qcol=qdim=qwid=false;if(!o)dimNext=[];if(!o&&autoFold){autoFold=false;setTimeout(()=>{if(!selO())fold(true)})}if(!o||o.t!=='grp')grp=null;const fresh=o&&o.id!==sel;sel=o?o.id:null;segI=Math.max(0,seg||0);drawSel();panel();if(fresh&&PHONE&&!floats())setTimeout(()=>reveal(true),90)}
+function select(o,seg){if(o?o.t!=='line':tool!=='line')epick=null;if(paged()&&!keepAdd&&!keepLeaf&&(!o||o.id!==sel))more2='';if(!o||o.id!==drawn)drawn=null;if(!keepAdd)adding=false;if(!o||o.id!==sel)full=qcol=qdim=qwid=false;if(!o)dimNext=[];if(!o&&autoFold){autoFold=false;setTimeout(()=>{if(!selO())fold(true)})}if(!o||o.t!=='grp')grp=null;const fresh=o&&o.id!==sel;sel=o?o.id:null;segI=Math.max(0,seg||0);drawSel();panel();if(fresh&&PHONE&&!floats())setTimeout(()=>reveal(true),90)}
 let tipT;function tip(s,ms=2800,act){ // the ones that stay long can be closed: a tap anywhere on them
   const t=$('tip'),long=ms>=4000;t.textContent=s;t.hidden=!s;t.classList.toggle('long',long);if(act){const b=document.createElement('button');b.className='act';b.textContent=act[0];b.onclick=e=>{e.stopPropagation();clearTimeout(tipT);t.hidden=true;act[1]()};t.append(b)}if(long){const b=document.createElement('button');b.textContent='✕';b.setAttribute('aria-label','关掉提示');t.append(b)}
   {const d=$('dock').getBoundingClientRect(),a=$('app').getBoundingClientRect();t.style.top=s&&!view&&$('dock').classList.contains('up')&&!$('dock').hidden&&d.top-a.top<108+t.offsetHeight&&d.bottom-a.top>108?d.bottom-a.top+8+'px':''}
@@ -1139,7 +1139,7 @@ P.addEventListener('click',e=>{
   if(o&&a==='m-cp'){more2=more2==='cp'?'':'cp';return panel()}
   if(o&&o.t==='grp')return grpAct(o,a);
   if(a.startsWith('sm-'))SET.selMode=a.slice(3);if(a.startsWith('dr-'))SET.doorMode=a.slice(3);
-  if(a.startsWith('ep-')){const i=+a[3];epick=epick===i?null:i;return panel()}if(/^t?e[01]-/.test(a))epick=null;
+  if(a.startsWith('ep-')){const i=+a[3];epick=epick===i?null:i;return panel()}
   if(a.startsWith('f-'))SET.fillMode=a.slice(2);else if(a.startsWith('r-')){SET.rubMode=a.slice(2);unpend()}else if(a==='ask'){SET.rubAsk=SET.rubAsk===false;unpend()}else if(a.startsWith('d-')&&a!=='del')SET.dimMode=a.slice(2);else if(a.startsWith('l-')){SET.lineSt=a.slice(2);delete SET.e0;delete SET.e1}else if(/^te[01]-/.test(a)){const t={st:SET.lineSt,e0:SET.e0,e1:SET.e1},v=a.slice(4);setEnd(t,+a[2],v==='none'?'':v);SET.lineSt=t.st;SET.e0=t.e0;SET.e1=t.e1}
   else if(/^[hr]w[-+]$/.test(a)){const k=a[0]==='h'?'hiW':'rubW';SET[k]=Math.max(2,Math.min(60,SET[k]+(a[2]==='+'?1:-1)*(SET[k]>=12?4:2)))}
   else if(a==='level')SET.level=SET.level===false;
