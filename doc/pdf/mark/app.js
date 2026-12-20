@@ -93,7 +93,7 @@ function shapes(o,screen){
   else if(o.t==='ink')o.strokes.forEach((s,i)=>{const c=o.cs&&o.cs[i];P.push({k:'l',pts:s,col:c?c[0]:o.col,w:c?c[1]:o.w,sm:(!c||c[2])&&s.length>2})});
   else if(o.t==='line'){
     ln(o.pts);const n=o.pts.length;if(o.st==='a1'||o.st==='a2'){const dir=(p,q)=>{const l=Math.hypot(q[0]-p[0],q[1]-p[1])||1;return [(q[0]-p[0])/l,(q[1]-p[1])/l]};
-      ln(head(o.pts[n-1],dir(o.pts[n-1],o.pts[n-2]),6));if(o.st==='a2')ln(head(o.pts[0],dir(o.pts[0],o.pts[1]),6))}
+      const z=Math.max(2,Math.min(o.hd||6,Math.hypot(o.pts[1][0]-o.pts[0][0],o.pts[1][1]-o.pts[0][1])*(o.st==='a2'?.48:.9)));ln(head(o.pts[n-1],dir(o.pts[n-1],o.pts[n-2]),z));if(o.st==='a2')ln(head(o.pts[0],dir(o.pts[0],o.pts[1]),z))}
   }else if(o.t==='text'){
     const m=tsz(o.s,o.size);if(o.bg)P.push({k:'f',rings:[rect(o.x-3,o.y-2,m.w+6,m.h+4)],col:o.bg});P.push(...txt(o.s,o.x,o.y,o.size,o.col));
   }else if(o.t==='leg'){ // 部件 } 板材
@@ -156,9 +156,9 @@ function handles(o){
       H.push([...o.pts[1],(q,s)=>{const c=mid(s),d=p=>Math.hypot(p[0]-c[0],p[1]-c[1]),k=Math.max(.12,Math.min(.95,d(q)/d(s.pts[0])))*d(s.pts[0])/d(s.pts[1]);o.pts=s.pts.map((p,i)=>i%2?[r2(c[0]+(p[0]-c[0])*k),r2(c[1]+(p[1]-c[1])*k)]:p)}],
         [c[0]+(t[0]-c[0])*k,c[1]+(t[1]-c[1])*k,(q,s)=>{const c=mid(s),a0=Math.atan2(s.pts[0][1]-c[1],s.pts[0][0]-c[0]),a=snapTurn(Math.atan2(q[1]-c[1],q[0]-c[0])+Math.PI/2,.08)-Math.PI/2-a0,C=Math.cos(a),S=Math.sin(a);o.pts=s.pts.map(p=>{const x=p[0]-c[0],y=p[1]-c[1];return [r2(c[0]+x*C-y*S),r2(c[1]+x*S+y*C)]})},undefined,'r'])}
     else if(o.kind==='poly')o.pts.forEach((p,i)=>H.push([...p,q=>{o.pts[i]=SET.level===false?q:lineUp(o,i,q)}]));
-    else{const C=o.kind==='rect'?[[-1,-1],[1,-1],[1,1],[-1,1]]:[[-1,0],[1,0],[0,-1],[0,1]]; // the far corner or end stays where it is
-      for(const [i,j] of C)H.push([...spin(o,i*o.rx,j*o.ry),(q,s)=>{const f=spin(s,-i*s.rx,-j*s.ry),c=Math.cos(turnOf(s)),n=Math.sin(turnOf(s)),dx=q[0]-f[0],dy=q[1]-f[1],u=(dx*c+dy*n)*(i||0),v=(-dx*n+dy*c)*(j||0);
-        o.rx=i?Math.max(2,u/2):s.rx;o.ry=j?Math.max(2,v/2):s.ry;const m=spin({x:f[0],y:f[1],rot:turnOf(s)},i*o.rx,j*o.ry);if(!turnOf(s))o.rot=0;o.x=m[0];o.y=m[1]}]);
+    else{const C=o.kind==='rect'?[[-1,-1],[1,-1],[1,1],[-1,1]]:[[-1,0],[1,0],[0,-1],[0,1]]; // the far corner or end stays where it is; pulled past it, the shape opens on the other side
+      for(const [i,j] of C)H.push([...spin(o,i*o.rx,j*o.ry),(q,s)=>{const f=spin(s,-i*s.rx,-j*s.ry),c=Math.cos(turnOf(s)),n=Math.sin(turnOf(s)),dx=q[0]-f[0],dy=q[1]-f[1],u=dx*c+dy*n,v=-dx*n+dy*c,gx=u<0?-1:1,gy=v<0?-1:1;
+        o.rx=i?Math.max(1.5,Math.abs(u)/2):s.rx;o.ry=j?Math.max(1.5,Math.abs(v)/2):s.ry;const m=spin({x:f[0],y:f[1],rot:turnOf(s)},i?gx*o.rx:0,j?gy*o.ry:0);if(!turnOf(s))o.rot=0;o.x=m[0];o.y=m[1]}]);
       if(o.kind==='rect'||Math.abs(o.rx-o.ry)>.5)H.push([...spin(o,0,-o.ry-26/V.s),(q,s)=>{o.rot=snapTurn(Math.atan2(q[1]-s.y,q[0]-s.x)+Math.PI/2,.08)},undefined,'r']);
 }
   }
@@ -167,9 +167,9 @@ function handles(o){
       if(s.strokes)o.strokes=s.strokes.map(q=>q.map(m));else if(s.pts)o.pts=s.pts.map(m);else{[o.x,o.y]=m([s.x,s.y]);o.rx=r2(s.rx*k);o.ry=r2(s.ry*k)}},undefined,'s'])}
   if(o.t==='zoom')H.push([o.tx,o.ty,q=>{o.tx=q[0];o.ty=q[1]}],[o.x+o.r*.7071,o.y+o.r*.7071,q=>{o.r=Math.max(15,Math.min(400,Math.hypot(q[0]-o.x,q[1]-o.y)))},undefined,'s']);
   if(o.t==='img')for(const [i,j] of [[.5,0],[1,.5],[.5,1],[0,.5]])H.push([o.x+i*o.w,o.y+j*o.h,(q,s)=>{ // sides: only wider or only taller, the far side stays
-    if(j===.5){const f=s.x+(i?0:s.w);o.w=Math.max(8,i?q[0]-f:f-q[0]);o.x=i?f:f-o.w}else{const f=s.y+(j?0:s.h);o.h=Math.max(8,j?q[1]-f:f-q[1]);o.y=j?f:f-o.h}}]);
+    if(j===.5){const f=s.x+(i?0:s.w);o.w=Math.max(8,Math.abs(q[0]-f));o.x=q[0]>f?f:f-o.w}else{const f=s.y+(j?0:s.h);o.h=Math.max(8,Math.abs(q[1]-f));o.y=q[1]>f?f:f-o.h}}]);
   if(o.t==='img')for(const [i,j] of [[0,0],[1,0],[1,1],[0,1]])H.push([o.x+i*o.w,o.y+j*o.h,(q,s)=>{ // corners, the shape kept
-    const fx=s.x+(1-i)*s.w,fy=s.y+(1-j)*s.h,k=Math.max(.03,Math.max(Math.abs(q[0]-fx)/s.w,Math.abs(q[1]-fy)/s.h));o.w=s.w*k;o.h=s.h*k;o.x=i?fx:fx-o.w;o.y=j?fy:fy-o.h},undefined,'s']);
+    const fx=s.x+(1-i)*s.w,fy=s.y+(1-j)*s.h,k=Math.max(.03,Math.max(Math.abs(q[0]-fx)/s.w,Math.abs(q[1]-fy)/s.h));o.w=s.w*k;o.h=s.h*k;o.x=q[0]>fx?fx:fx-o.w;o.y=q[1]>fy?fy:fy-o.h},undefined,'s']);
   if(o.t==='fill')o.rings.forEach(r=>{if(r.length<=40)r.forEach((p,i)=>H.push([p[0],p[1],q=>{r[i]=q}]))});
   else if(o.t==='line')o.pts.forEach((p,i)=>H.push([...p,q=>{const f=o.pts[1-i],d=ortho(f,q,4),k=d==='h'?0:1;q=[...snapLine(f,q)];if(d&&det){const L=det.lines(d,q[1-k],q[k]-5/V.s,q[k]+5/V.s,8).sort((m,n)=>Math.abs(m.p-q[k])-Math.abs(n.p-q[k]));if(L.length)q[k]=L[0].p}const j=joinAt(q,true);if(j&&SET.level!==false)q=j;o.pts[i]=q}]));
   else if(o.t==='door')o.q.forEach((p,i)=>H.push([...p,q=>{o.q[i]=q}]));
@@ -302,8 +302,8 @@ function step(d){if(hp+d<0||hp+d>=hist.length)return;unpick();pend=null;hp+=d;ob
 const dop=t=>(SET.ops||{})[t]??1; // the opacity a tool draws with
 function add(o,copy){if(!copy&&o.op===undefined&&dop(o.t)<1)o.op=dop(o.t);o.id=nid();list().push(o);return o}
 function remove(o){objs[cur]=list().filter(x=>x!==o);if(sel===o.id)sel=null}
-let full=false,qcol=false,qdim=false,autoFold=false; // beside a mark: all its options or only the short strip; its colour row; palette opened just for this mark
-function select(o,seg){if(!o||o.id!==sel)full=qcol=qdim=false;if(!o)dimNext=[];if(!o&&autoFold){autoFold=false;setTimeout(()=>{if(!selO())fold(true)})}if(!o||o.t!=='grp')grp=null;sel=o?o.id:null;segI=Math.max(0,seg||0);drawSel();panel()}
+let full=false,qcol=false,qdim=false,qwid=false,autoFold=false; // beside a mark: all its options or only the short strip; its colour row; palette opened just for this mark
+function select(o,seg){if(!o||o.id!==sel)full=qcol=qdim=qwid=false;if(!o)dimNext=[];if(!o&&autoFold){autoFold=false;setTimeout(()=>{if(!selO())fold(true)})}if(!o||o.t!=='grp')grp=null;sel=o?o.id:null;segI=Math.max(0,seg||0);drawSel();panel()}
 let tipT;function tip(s,ms=2800,act){ // the ones that stay long can be closed: a tap anywhere on them
   const t=$('tip'),long=ms>=4000;t.textContent=s;t.hidden=!s;t.classList.toggle('long',long);if(act){const b=document.createElement('button');b.className='act';b.textContent=act[0];b.onclick=e=>{e.stopPropagation();clearTimeout(tipT);t.hidden=true;act[1]()};t.append(b)}if(long){const b=document.createElement('button');b.textContent='✕';b.setAttribute('aria-label','关掉提示');t.append(b)}
   {const d=$('dock').getBoundingClientRect(),a=$('app').getBoundingClientRect();t.style.top=s&&!view&&$('dock').classList.contains('up')&&!$('dock').hidden&&d.top-a.top<108+t.offsetHeight&&d.bottom-a.top>108?d.bottom-a.top+8+'px':''}
@@ -479,7 +479,7 @@ function moveTo(e){
   if(!g)return;
   if(g.pan){V.x=g.pan.x+e.clientX-g.c[0];V.y=g.pan.y+(g.vw&&g.fit?0:e.clientY-g.c[1]);clampV();if(g.vw&&g.fit)fitted=true;place();return} // a swipe between whole pages isn't a zoom
   const p=[(e.clientX-g.r[0]-V.x)/V.s,(e.clientY-g.r[1]-V.y)/V.s];$('pop').hidden=$('ask').hidden=true;
-  if(g.h){g.h([p[0]+g.off[0],p[1]+g.off[1]],g.s);liveFrame();if(!g.blue)loupe(handles(g.o)[g.hi],e);return}
+  if(g.h){g.h([p[0]+g.off[0],p[1]+g.off[1]],g.s);liveFrame();if(!g.blue){const H=handles(g.o),q=[p[0]+g.off[0],p[1]+g.off[1]],d=h=>Math.hypot(h[0]-q[0],h[1]-q[1]);let h=H[g.hi];if(g.o.t==='shape'&&g.o.kind!=='poly'||g.o.t==='img')for(const x of H)if(!x[4]&&d(x)<d(h)-.5)h=x;loupe(h,e)}return} // turned inside out, the dot under the finger is another one
   if(g.las){if(g.las==='box')g.pen=rect(g.p[0],g.p[1],p[0]-g.p[0],p[1]-g.p[1]);liveFrame();return}
   if(g.move&&g.o.t==='grp'){g.undo();shift(g.o,p[0]-g.p[0],p[1]-g.p[1]);liveFrame();return}
   if(g.move){const i=list().indexOf(g.o),o=cp(g.s);let dx=p[0]-g.p[0],dy=p[1]-g.p[1];
@@ -821,7 +821,7 @@ function dragged(G){
     D.forEach(add);commit();select(D[0]);foc(0);
     if(SET.dimMode==='chain')tip('已分成 '+D.map(d=>d.vals.length+' 段').join('和 ')+'。点蓝色线加断点，点圆点去掉',4500);
   }else if(tool==='zoom'){const o=add(newZoom(a,b));commit();select(o);
-  }else if(tool==='line'){add({t:'line',pts:joinLine(a,b).map(p=>p.map(r2)),st:SET.lineSt,col:pen(),w:SET.w});sel=null;commit();panel()}
+  }else if(tool==='line'){add({t:'line',pts:joinLine(a,b).map(p=>p.map(r2)),st:SET.lineSt,col:pen(),w:SET.w,hd:SET.hd||6});sel=null;commit();panel()}
   else drawSel();
 }
 
@@ -839,14 +839,16 @@ const BI=(()=>{const w=d=>`<path d="${d}"/>`,f=(d,o)=>`<path d="${d}" fill="curr
    rot:w(rot),turn:w(rot),wide:w('M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5'),even:w('M3 6h18v12H3zM8 10v4M16 10v4M12 10.500v.1M12 13.500v.1'),sq:w('M5 4v15h15M5 14h5v5'),shut:w('M5 6h14v12H5')+`<path d="M5 6v12"${D}/>`,raw:w('M3 14c3-8 5-8 6-2s3 6 5 0 4-5 7-2'),nice:w('M9 4l5.500 9h-11z')+'<circle cx="16.500" cy="16.500" r="4"/>',join:w('M4 6c7 0 6 6 12 6h4M4 18c7 0 6-6 12-6M17 9l3 3-3 3'),
    'm-dim':w('M3 14h18M3 9v10M21 9v10')+w('M10 7l2-1.500V11'),'d2-w':w('M4 11h16v9H4zM4 5h16M4 3v4M20 3v4'),'d2-h':w('M11 4h9v16h-9zM5 4v16M3 4h4M3 20h4'),'d2-wh':w('M9 10h11v10H9zM9 5h11M4 10v10'),'d2-pick':'<path d="M5 19L12 6l7 13z" opacity=".45"/><path d="M12 6l7 13" stroke-width="3.400"/>','d2-all':w('M8.500 16L12 9l3.500 7zM4 18l6-12M14 6l6 12M6 21h12'),'d2-dia':circ+w('M6 18L18 6'),'d2-rad':circ+w('M12 12h8.500'),'d2-l':w(one),
    'z-front':w('M4 4h11v11H4z')+f('M9 9h12v12H9z'),'z-back':f('M4 4h11v11H4z',.35)+w('M9 9h11v11H9z'),'z-up':w('M12 19V5M6 11l6-6 6 6'),'z-down':w('M12 5v14M6 13l6 6 6-6'),side:w('M3 12h18M9 6.500L12 3.500l3 3M9 17.500l3 3 3-3'),tick:w(one),arrow:w('M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4'),tot:w('M3 7h18M3 4v6M21 4v6M3 17h18M3 14v6M21 14v6M12 14v6'),split:w('M3 12h6M15 12h6M12 6v12'),flip:w('M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4'),
-   'l-plain':w('M4 20L20 4'),'s-plain':w('M4 20L20 4'),'l-a1':w(a1),'s-a1':w(a1),'l-a2':w(a2),'s-a2':w(a2),'i-':thin,'w-':thin,'i+':fat,'w+':fat,all:w('M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z')}})();
+   'l-plain':w('M4 20L20 4'),'s-plain':w('M4 20L20 4'),'l-a1':w(a1),'s-a1':w(a1),'l-a2':w(a2),'s-a2':w(a2),'i-':thin,'w-':thin,'i+':fat,'w+':fat,'t-':thin,'t+':fat,'h-':w('M5 12h14M15.500 9l3.500 3-3.500 3'),'h+':w('M4 12h16M12 4l8 8-8 8'),'th-':w('M5 12h14M15.500 9l3.500 3-3.500 3'),'th+':w('M4 12h16M12 4l8 8-8 8'),all:w('M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z')}})();
 const pic=(d,c='ic si')=>`<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const EYE=on=>pic('<path d="M2.500 12C5 7.700 8.300 5.500 12 5.500s7 2.200 9.500 6.500c-2.500 4.300-5.800 6.500-9.500 6.500S5 16.300 2.500 12z"/><circle cx="12" cy="12" r="3"/>'+(on?'':'<path d="M4 4l16 16"/>'),'ic'),LCK=on=>pic(on?'<path d="M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3"/>':'<path d="M6 11h12v9H6zM8.500 11V7.500a3.500 3.500 0 0 1 6.800-1.200"/>','ic');
+// things that are on or off, next to a choice of one: drawn as a switch, so they don't look like one more choice
+const SW=(a,t,on)=>`<button class="b tg" data-a="${a}" role="switch" aria-checked="${!!on}"><i></i>${t}</button>`;
 const B=(a,t,on,cls='')=>`<button class="b ${cls}" data-a="${a}"${on===undefined?'':` aria-pressed="${!!on}"`}>${BI[a]?pic(BI[a]):''}${t}</button>`,R=(...x)=>`<div class="r">${x.join('')}</div>`;
 const sizer=o=>B('z-','A−')+B('z+','A＋')+`<span class="l">${o.size} pt</span>`;
 const edit=()=>B('dup','复制')+(pageN>1?B('send','到别页'):'')+ordB()+B('del','删除',undefined,'del')+lockB(),ordB=()=>B('m-ord','层次 '+(more2==='ord'?'▴':'▾')),lockB=()=>B('lock','锁定'),tools2=()=>ordB()+lockB();
 const opVal=()=>{const o=selO();return Math.round((o?o.op??1:dop(tool))*100)};
-const lev=()=>B('level','自动拉直',SET.level!==false);
+const lev=()=>SW('level','自动拉直',SET.level!==false);
 const wid=(k,v)=>B(k+'w-','−')+`<span class="l">${v}</span>`+B(k+'w+','＋');
 const num=v=>/^\s*\d+(\.\d+)?\s*$/.test(v)?parseFloat(v):NaN;
 // several marks under one tap: ask which
@@ -900,7 +902,9 @@ function order(o,how){
   tip(how==='up'?'上面没有盖住它的了':'下面没有被它盖住的了')}
 let more2=''; // which extra row of the panel is open: op / ord
 /* the short strip beside a mark: what is needed most. ⋯ opens everything: in place on tablets, in the palette below on phones */
-const QI={crop:'<path d="M7 3v14h14M3 7h14v14"/>',type:'<path d="M5 6V4h14v2M12 4v16M9 20h6"/>',num:'<path d="M3 12h18M3 7v10M21 7v10"/><path d="M9 4l2-1v5"/>',dup:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',del:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>',more:'<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>'};
+// thickness, and for arrows the size of the head
+const hdOf=o=>r2(o.hd||6),heads=(k,v)=>B(k+'-','箭头小')+B(k+'+','箭头大')+`<span class="l">${v}</span>`,widRow=o=>R(B('w-','细'),B('w+','粗'),`<span class="l">${r2(o.w||.9)}</span>`)+(o.t==='line'&&o.st!=='plain'?R(heads('h',hdOf(o))):''),stepH=(v,up)=>Math.max(3,Math.min(60,Math.round(v*(up?1.25:.8)*2)/2));
+const QI={wid:'<path d="M4 6h16" stroke-width="1"/><path d="M4 11.500h16" stroke-width="2.600"/><path d="M4 18h16" stroke-width="4.600"/>',crop:'<path d="M7 3v14h14M3 7h14v14"/>',type:'<path d="M5 6V4h14v2M12 4v16M9 20h6"/>',num:'<path d="M3 12h18M3 7v10M21 7v10"/><path d="M9 4l2-1v5"/>',dup:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',del:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>',more:'<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>'};
 // how 选择 picks: one by one, a loop, a box. With a pen the loop is the usual one; a finger alone needs dragging to move the page
 const selMode=()=>SET.selMode||(SET.pen?'lasso':'tap'),ARW='<path d="M12.500 11.500l8 3.200-3.500 1.300-1.300 3.500z" fill="currentColor" stroke-width="1.500"/>',SELI={tap:'<path d="M5 3l14 8-6 1.500L9.500 19z"/>',
   lasso:'<path d="M9.500 17C5.500 16.300 3 13.700 3 10.300 3 6.300 6.900 3.500 11.700 3.500c4.600 0 8.300 2.300 8.300 6" stroke-dasharray="3.300 2.700"/>'+ARW,box:'<path d="M10 18H4V4h15v6" stroke-dasharray="3.300 2.700"/>'+ARW};
@@ -908,7 +912,7 @@ const selBtn=(k,t)=>B('sm-'+k,`<svg class="ic si" viewBox="0 0 24 24" aria-hidde
 function quick(o){
   const b=(a,i,t)=>`<button class="q${a==='del'?' qd':''}" data-a="${a}" aria-label="${t}" title="${t}"><svg viewBox="0 0 24 24" aria-hidden="true">${QI[i]}</svg></button>`,hi=o.t==='fill'||o.t==='leg',c=o.t==='leg'?o.bg:o.col;
   if(o.t==='grp'){const A=items(o),k=A.every(x=>x.t==='fill')?'hi':'pen';return `<div class="qk"><span class="qn">${A.length} 个</span><button class="q" data-a="q-col" aria-label="颜色" title="颜色" aria-pressed="${qcol}"><i style="background:${A[0].col||'#888'}"></i></button>${b('dup','dup','复制')}${b('del','del','删除')}${b('q-more','more','更多选项')}</div>`+kinds(o)+(qcol?R(pal(k,A[0].col)):'')}
-  return `<div class="qk">${o.t==='img'?b('crop','crop','裁剪 / 去背'):`<button class="q" data-a="q-col" aria-label="颜色" title="颜色" aria-pressed="${qcol}"><i style="background:${c}"></i></button>`}${o.t==='dim'?b('q-edit','num','填数字'):o.t==='text'||o.t==='leg'?b('q-edit','type','打字'):o.t==='shape'||o.t==='line'?b('q-dim','num','加尺寸'):''}${o.raw?'<button class="q qt" data-a="raw">还原</button>':o.nice&&niceOf(o)?'<button class="q qt" data-a="nice">变图形</button>':''}${b('dup','dup','复制')}${b('del','del','删除')}${b('q-more','more','更多选项')}</div>`+(qcol&&o.t!=='img'?R(pal(hi?'hi':'pen',c)):'')+(qdim&&(o.t==='shape'||o.t==='line')?measRow(o):'')}
+  return `<div class="qk">${o.t==='img'?b('crop','crop','裁剪 / 去背'):`<button class="q" data-a="q-col" aria-label="颜色" title="颜色" aria-pressed="${qcol}"><i style="background:${c}"></i></button>`}${o.t==='dim'?b('q-edit','num','填数字'):o.t==='text'||o.t==='leg'?b('q-edit','type','打字'):o.t==='shape'||o.t==='line'?b('q-dim','num','加尺寸'):''}${/^(line|shape|ink|door)$/.test(o.t)?b('q-wid','wid',o.t==='line'&&o.st!=='plain'?'粗细和箭头大小':'粗细'):''}${o.raw?'<button class="q qt" data-a="raw">还原</button>':o.nice&&niceOf(o)?'<button class="q qt" data-a="nice">变图形</button>':''}${b('dup','dup','复制')}${b('del','del','删除')}${b('q-more','more','更多选项')}</div>`+(qcol&&o.t!=='img'?R(pal(hi?'hi':'pen',c)):'')+(qdim&&(o.t==='shape'||o.t==='line')?measRow(o):'')+(qwid?widRow(o):'')}
 function palScroll(){
   $('pan').querySelectorAll('.ps').forEach(q=>{const c=q.querySelector('[aria-pressed=true]');if(c&&c.offsetLeft+c.offsetWidth>q.clientWidth-20)q.scrollLeft=c.offsetLeft-q.clientWidth/2;q.onwheel=e=>{if(!e.deltaX&&q.scrollWidth>q.clientWidth){q.scrollLeft+=e.deltaY;e.preventDefault()}}});}
 function openFull(){if(!selO()||!beside()||full)return;if(floats())full=true;else{autoFold=true;fold(false)}panel()}
@@ -923,24 +927,24 @@ function panel(){
   if(!o){
     if(tool==='sel'){const m=selMode();h=R(selBtn('lasso','圈选'),selBtn('tap','点选'),selBtn('box','框选'),clip?B('paste','贴上'):'')+`<div class="l">${{tap:'点一个标注来改；空白处拖动移动画面，双指放大。',lasso:'圈住要选的，可以一次选很多个；只圈到几笔字就只选那几笔。点一下也能选。',box:'拉一个框，一次选很多个。'}[m]}${m==='tap'?'':fm()?'手指拖动是移动画面。':'双指移动画面。'}</div>`}
     if(tool==='fill')h=R(pal('hi',SET.hi))+R(B('f-auto','整格',SET.fillMode==='auto'),B('f-pour','填色',SET.fillMode==='pour'),B('f-box','方框',SET.fillMode==='box'),B('f-pen','荧光笔',SET.fillMode==='pen'),brushing()?wid('h',SET.hiW):'')+`<div class="l">${{auto:'点一格就涂，再点取消；拉框一次涂多格',pour:'像油漆桶：点一下填满闭合的范围，你自己画的线和圈也算边；再点取消',box:'框多大就涂多大，边会贴到附近的线',pen:'像荧光笔那样划；横竖会自动拉直'}[SET.fillMode]}。涂多了用「橡皮」擦</div>`;
-    if(tool==='dim')h=R(B('d-chain','自动分段',SET.dimMode==='chain'),B('d-one','单段',SET.dimMode==='one'),SET.dimMode==='chain'?B('thin','薄板也分',!!SET.thin):'')+R(pal('pen',pen()))+`<div class="l">${SET.dimMode==='chain'?'横着或竖着划过柜子；斜拉一个框住整个柜子，宽和高一次标好':'从一边拉到另一边，两头会贴到线上'}</div>`;
+    if(tool==='dim')h=R(B('d-chain','自动分段',SET.dimMode==='chain'),B('d-one','单段',SET.dimMode==='one'),SET.dimMode==='chain'?SW('thin','薄板也分',SET.thin):'')+R(pal('pen',pen()))+`<div class="l">${SET.dimMode==='chain'?'横着或竖着划过柜子；斜拉一个框住整个柜子，宽和高一次标好':'从一边拉到另一边，两头会贴到线上'}</div>`;
     if(tool==='door')h=R(pal('pen',pen()))+'<div class="l">点一扇门画开门线，再点换方向（左→右→上→下→取消）；拉框选几扇，自动两扇一对</div>';
     if(tool==='ink')h=R(pal('pen',pen()),B('i-','细'),B('i+','粗'),`<span class="l">${SET.inkW}</span>`,lev())+`<div class="l">${fm()?'笔直接写；手指点一下选中，拖动移动画面':'直接在图上写，手指和笔都可以。双指移动和放大'}</div>`;
     if(tool==='zoom')h=R(...[2,3,4,6].map(k=>B('k-'+k,k+'×',SET.zk===k)),pal('pen',pen()))+'<div class="l">按住要放大的地方，拖到空白处放手；或点一下自动放旁边</div>';
-    if(tool==='rub'){const m=SET.rubMode||'pen';h=R(B('r-pen','涂擦',m==='pen'),B('r-box','拉框',m==='box'),B('r-lasso','圈选',m==='lasso'),m==='pen'?'<span class="l">大小</span>'+wid('r',SET.rubW):B('ask','先确认',SET.rubAsk!==false))+`<div class="l">${{pen:'来回涂，擦掉碰到的涂色和手写',box:'拉一个框，擦掉框里的',lasso:'随手圈一块，擦掉圈里的'}[m]}${m==='pen'?'':'；尺寸、文字这类整个在里面才会删'}。点一下也能删掉一个标注</div>`}
+    if(tool==='rub'){const m=SET.rubMode||'pen';h=R(B('r-pen','涂擦',m==='pen'),B('r-box','拉框',m==='box'),B('r-lasso','圈选',m==='lasso'),m==='pen'?'<span class="l">大小</span>'+wid('r',SET.rubW):SW('ask','擦之前先确认',SET.rubAsk!==false))+`<div class="l">${{pen:'来回涂，擦掉碰到的涂色和手写',box:'拉一个框，擦掉框里的',lasso:'随手圈一块，擦掉圈里的'}[m]}${m==='pen'?'':'；尺寸、文字这类整个在里面才会删'}。点一下也能删掉一个标注</div>`}
     if(tool==='text')h=R(pal('pen',pen()))+'<div class="l">点图上的位置，然后打字；拖动就是移动画面</div>';
     if(tool==='leg')h=R('<span class="l">底色</span>',pal('hi',SET.hi))+'<div class="l">点空白处，加一个「部件 → 板材编号」图例；拖动就是移动画面</div>';
-    if(tool==='line')h=R(...[['plain','直线'],['a1','箭头'],['a2','双箭头']].map(([k,t])=>B('l-'+k,t,SET.lineSt===k)),lev())+R(pal('pen',pen()))+'<div class="l">可以连续画很多条；接近横或竖就自动变成全直，两头贴到图上的线。点一条线，就能拖两端</div>';
+    if(tool==='line')h=R(...[['plain','直线'],['a1','箭头'],['a2','双箭头']].map(([k,t])=>B('l-'+k,t,SET.lineSt===k)),lev())+R(pal('pen',pen()),B('t-','细'),B('t+','粗'),`<span class="l">${r2(SET.w)}</span>`,SET.lineSt==='plain'?'':heads('th',SET.hd||6))+'<div class="l">可以连续画很多条；接近横或竖就自动变成全直，两头贴到图上的线。点一条线，就能拖两端</div>';
   }else if(o.t==='dim'){
     const g=dimGeo(o);
     h=`<div class="seg">${o.vals.map((v,i)=>`<div><input type="text" inputmode="${SET.abc?'text':'decimal'}" enterkeyhint="next" autocomplete="off" data-i="${i}" value="${esc(v)}" aria-label="第 ${i+1} 段">${i<o.vals.length-1?`<button data-a="join" data-i="${i}">并下一段</button>`:''}</div>`).join('')}</div>`
-      +R(B('nx','下一格 →'),B('abc',SET.abc?'123':'Abc'),B('split','加断点'),o.vals.length>1?B('tot','总长线',!!o.tot):'',pageN>1?B('send','到别页'):'',B('del','删除',undefined,'del'),B('more','更多',!!SET.more),'<span class="l" id="sum"></span>')
+      +R(B('nx','下一格 →'),B('abc',SET.abc?'123':'Abc'),B('split','加断点'),o.vals.length>1?SW('tot','总长线',o.tot):'',pageN>1?B('send','到别页'):'',B('del','删除',undefined,'del'),B('more','更多',!!SET.more),'<span class="l" id="sum"></span>')
       +`<div class="sty"${SET.more?'':' hidden'}>`+R(B('side','数字换边'),B('tick','工字',o.st==='tick'),B('arrow','箭头',o.st==='arrow'),sizer(o),B('dup','复制'),tools2())+R(pal('pen',o.col))+'</div>';
   }else if(o.t==='fill')h=R(pal('hi',o.col))+R(B('all','这一色全部换（所有页）'),edit())+'<div class="l">拖圆点改形状</div>';
   else if(o.t==='text')h=`<div class="r"><textarea id="tx" rows="2" placeholder="打字…">${esc(o.s)}</textarea></div>`+recents()+R('<span class="l">字</span>',pal('pen',o.col))+R('<span class="l">底</span>',pal('hi',o.bg,1))+R(sizer(o),edit());
   else if(o.t==='leg')h=`<div class="r" style="flex-wrap:nowrap"><textarea id="lx" rows="3" aria-label="部件" placeholder="部件">${esc(o.left)}</textarea><textarea id="tx" rows="3" aria-label="板材" placeholder="板材编号">${esc(o.s)}</textarea></div>`+recents()+R('<span class="l">底色</span>',pal('hi',o.bg))+R(sizer(o),edit());
   else if(o.t==='zoom')h=R(...[2,3,4,6].map(k=>B('k-'+k,k+'×',o.k===k)),B('w-','细'),B('w+','粗'),edit())+R(pal('pen',o.col))+'<div class="l">拖圆圈换位置；拖箭头尖换指的地方；拖蓝方块改大小</div>';
-  else if(o.t==='line')h=R(B('s-plain','直线',o.st==='plain'),B('s-a1','箭头',o.st==='a1'),B('s-a2','双箭头',o.st==='a2'),B('flip','反方向'),o.raw?B('raw','还原手绘'):'',B('m-dim','加尺寸 '+(more2==='dim'?'▴':'▾')))+R(pal('pen',o.col))+R(B('w-','细'),B('w+','粗'),edit());
+  else if(o.t==='line')h=R(B('s-plain','直线',o.st==='plain'),B('s-a1','箭头',o.st==='a1'),B('s-a2','双箭头',o.st==='a2'),B('flip','反方向'),o.raw?B('raw','还原手绘'):'',B('m-dim','加尺寸 '+(more2==='dim'?'▴':'▾')))+R(pal('pen',o.col))+R(B('w-','细'),B('w+','粗'),`<span class="l">${r2(o.w||.9)}</span>`,o.st==='plain'?'':heads('h',hdOf(o)))+R(edit());
   else if(o.t==='img')h=R(B('crop','裁剪 / 去背'),B('m-op','◐ '+opVal()+'%',more2==='op'),B('rot','转 90°'),bent(o)?B('even','回到原比例'):'',B('wide','放到最大'),edit())+'<div class="l">蓝方块等比例改大小，四边的白点只拉宽或拉高</div>';
   else h=R(pal('pen',o.col))+R(o.t==='door'?B('turn','换方向'):'',o.raw?B('raw','还原手绘'):o.t==='ink'&&niceOf(o)?B('nice','变图形'):'',o.t==='shape'?B('m-dim','加尺寸 '+(more2==='dim'?'▴':'▾')):'',o.t==='shape'&&!o.star&&(o.kind==='poly'||o.rot)?B('sq','摆正'):'',o.open?B('shut','闭合'):'',o.t==='shape'||o.t==='ink'?B('sc-','缩小')+B('sc+','放大'):'',B('w-','细'),B('w+','粗'),edit());
   if(o||['fill','dim','door','ink','text','zoom','line'].includes(tool)){const bt=B('m-op','◐ '+opVal()+'%',more2==='op'),i=h.indexOf('class="c any"');
@@ -977,7 +981,7 @@ P.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;if(b.dataset.c)return setCol(b.dataset.c,b.dataset.v);
   if(b.dataset.any){const k=b.dataset.any;return colorPick(b.dataset.v,c=>{if(!(k==='hi'?HI:PEN).includes(c))SET.my[k]=[c,...own(k).filter(q=>q!==c)].slice(0,10);setCol(k,c)})}
   const a=b.dataset.a,o=selO(),i=+b.dataset.i;if(!a)return;
-  if(a==='q-col'){qcol=!qcol;qdim=false;return panel()}if(a==='q-dim'){qdim=!qdim;qcol=false;return panel()}if(a==='q-more')return openFull();if(a==='q-edit'){openFull();const t=$('tx');if(o.t==='dim')foc(segI);else if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}return}
+  if(a==='q-col'){qcol=!qcol;qdim=qwid=false;return panel()}if(a==='q-dim'){qdim=!qdim;qcol=qwid=false;return panel()}if(a==='q-wid'){qwid=!qwid;qcol=qdim=false;return panel()}if(a==='q-more')return openFull();if(a==='q-edit'){openFull();const t=$('tx');if(o.t==='dim')foc(segI);else if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}return}
   if(o&&o.t==='grp')return grpAct(o,a);
   if(a.startsWith('sm-'))SET.selMode=a.slice(3);
   if(a.startsWith('f-'))SET.fillMode=a.slice(2);else if(a.startsWith('r-')){SET.rubMode=a.slice(2);unpend()}else if(a==='ask'){SET.rubAsk=SET.rubAsk===false;unpend()}else if(a.startsWith('d-')&&a!=='del')SET.dimMode=a.slice(2);else if(a.startsWith('l-'))SET.lineSt=a.slice(2);
@@ -986,6 +990,8 @@ P.addEventListener('click',e=>{
   else if(a.startsWith('k-')){SET.zk=+a.slice(2);if(o){o.k=SET.zk;commit()}}
   else if(a==='thin')SET.thin=!SET.thin;
   else if(a==='i-'||a==='i+')SET.inkW=Math.max(.4,Math.min(8,r2(SET.inkW+(a==='i+'?.4:-.4))));
+  else if(a==='t-'||a==='t+')SET.w=Math.max(.3,Math.min(8,r2(SET.w+(a==='t+'?.3:-.3))));
+  else if(a==='th-'||a==='th+')SET.hd=stepH(SET.hd||6,a==='th+');
   else if(a==='abc'){SET.abc=!SET.abc;keep();panel();return foc(segI)}
   else if(a==='m-op'||a==='m-ord'||a==='m-dim'){more2=more2===a.slice(2)?'':a.slice(2);if(more2)setTimeout(()=>$('pan').scrollTop=1e4)}
   else if(a==='more')SET.more=!SET.more;
@@ -1012,6 +1018,7 @@ P.addEventListener('click',e=>{
     if(a==='side')o.side*=-1;if(a==='tot')SET.tot=o.tot=!o.tot;if(a==='tick'||a==='arrow')o.st=a;
     if(a==='z-'||a==='z+'){o.size=Math.max(4,Math.min(60,o.size+(a==='z+'?1:-1)));SET.size=o.size}
     if((a==='w-'||a==='w+')&&o.t!=='img'){o.w=Math.max(.3,Math.min(8,r2(o.w+(a==='w+'?.3:-.3))));if(o.cs)o.cs=o.cs.map(c=>[c[0],Math.max(.3,Math.min(8,r2(c[1]+(a==='w+'?.3:-.3)))),c[2]]);if(o.t!=='ink')SET.w=o.w}
+    if(a==='h-'||a==='h+')SET.hd=o.hd=stepH(o.hd||6,a==='h+');
     if(a==='turn')o.dir='LRUD'[('LRUD'.indexOf(o.dir)+1)%4];
     if(a==='all')return recolor(o.col);
     if(a==='rec'){$('tx').value=o.s=SET.recent[i];return commit()}
