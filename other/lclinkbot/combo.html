@@ -35,7 +35,7 @@
   #now .ic { pointer-events: none; }
   body.holding #now { color: #fa5252; }
   body.starting #now { opacity: 1; color: #fa5252; }
-  body.starting > *:not(.top):not(#nowmsg) { pointer-events: none; opacity: .35; }
+  body.starting > *:not(.top):not(#nowmsg):not(#toast) { pointer-events: none; opacity: .35; }
   h2 { font-size: 13px; color: var(--hint); font-weight: 500; margin: 14px 4px 6px; }
   button { font: inherit; }
   .tpls { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
@@ -517,16 +517,16 @@
     document.body.classList.toggle("holding", !!held);
     if (!held) title.textContent = TITLE;
   }
-  function release(message) { starting = false; drawNow(); nowMsg.textContent = message; }
+  function release(message) { starting = false; drawNow(); document.getElementById("toast").classList.remove("show"); nowMsg.textContent = message; }
   function startNow() {
     if (!(tg && tg.sendData)) { release("請從 Telegram 的「🧩 啟動組合」按鈕開啟這個頁面。"); return; }
-    starting = true; drawNow();
+    starting = true; drawNow(); toast("✅ 已觸發啟動，結果看聊天");
     try { tg.HapticFeedback.impactOccurred("heavy"); } catch (e) {}
-    setTimeout(function () {  // let 啟動中 show first
+    setTimeout(function () {  // the page closes on sending: leave the toast long enough to read
       try { tg.sendData(JSON.stringify({ kind: "combo", v: VERSION, steps: [["engine_start", 0]] })); }
-      catch (e) { release("沒有送出，請再按一次。"); return; }
-      setTimeout(function () { release("沒有送出，請再按一次。"); }, 3000);
-    }, 350);
+      catch (e) { release("沒有送出，請再長按一次。"); return; }
+      setTimeout(function () { release("沒有送出，請再長按一次。"); }, 3000);
+    }, 700);
   }
   function letGo() {
     if (!held) return;
