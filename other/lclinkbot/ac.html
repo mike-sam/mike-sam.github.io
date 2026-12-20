@@ -16,7 +16,7 @@
     --accent-text: var(--tg-theme-button-text-color, #ffffff);
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  body { margin: 0; padding: 16px 16px 96px; background: var(--bg); color: var(--text);
+  body { margin: 0; padding: 16px 16px 156px; background: var(--bg); color: var(--text);
          font: 16px/1.4 -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif; }
   h1 { font-size: 18px; margin: 4px 0 16px; font-weight: 600; }
   .card { background: var(--card); border-radius: 14px; padding: 16px; margin-bottom: 12px; }
@@ -37,19 +37,82 @@
   .quick button { flex: 1; padding: 10px 0; border-radius: 10px; border: 2px solid transparent;
                   background: var(--bg); color: var(--text); font-size: 15px; font-variant-numeric: tabular-nums; }
   .quick button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
-  #off { display: block; width: 100%; margin: 12px 0 0; padding: 13px; border-radius: 14px;
-         border: 2px solid var(--accent); background: transparent; color: var(--accent); font-size: 16px; font-weight: 600; }
+  #bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px 14px; background: linear-gradient(to top, var(--bg) 82%, transparent); }
+  #off { display: block; width: 100%; margin: 12px 0 0; padding: 10px; border-radius: 14px;
+         border: 2px solid #e03131; background: transparent; color: #e03131; font-size: 15px; font-weight: 600; }
   .seg { display: flex; gap: 8px; }
   .seg button { flex: 1; padding: 12px 6px; border-radius: 12px; border: 2px solid transparent;
                 background: var(--bg); color: var(--text); font-size: 15px; }
   .seg button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .seg button[aria-pressed=true] { background: var(--accent); color: var(--accent-text); box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 45%, transparent); }
+  .seg button[aria-pressed=true] g { stroke: var(--accent) !important; }
+  .seg button[aria-pressed=true] .air { stroke-dasharray: 3.2 2.2; animation: air var(--lap, 1s) linear infinite; }  /* the air moves, as fast as the fan blows */
+  @keyframes air { to { stroke-dashoffset: -5.4; } }
   .note { color: var(--hint); font-size: 13px; margin: 4px 2px 0; }
-  #send { position: fixed; left: 16px; right: 16px; bottom: 16px; padding: 15px; border: 0; border-radius: 14px;
+  #send { position: relative; display: block; width: 100%; padding: 15px; border: 0; border-radius: 14px;
           background: var(--accent); color: var(--accent-text); font-size: 17px; font-weight: 600; }
-  body.tg #send { display: none; } /* inside Telegram the native main button is used */
+  /* the page follows the numbers: temperature gives the colour, the fan its strength and the speed of what drifts by */
+  @property --sky { syntax: "<color>"; inherits: true; initial-value: #3b9ae1; }
+  @property --str { syntax: "<percentage>"; inherits: true; initial-value: 30%; }
+  body { transition: --sky .6s, --str .6s; }
+  #sky { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+         background: linear-gradient(170deg, color-mix(in srgb, var(--sky) var(--str), var(--bg)), color-mix(in srgb, var(--sky) 10%, var(--bg)) 85%); }
+  #sky i { position: absolute; left: 0; animation: drift 14s linear infinite; }
+  #sky svg { display: block; width: 100%; height: 100%; overflow: visible; stroke: var(--sky); stroke-width: 1.6; stroke-linecap: round; }
+  #sky circle { fill: var(--sky); stroke: none; opacity: 0; transition: opacity .6s; } #sky path { transition: opacity .6s; }
+  body.hot #sky circle { opacity: .55; } body.hot #sky path { opacity: 0; }
+  @keyframes drift { from { transform: translate(-12vw, 0) rotate(0); } to { transform: translate(112vw, 60px) rotate(300deg); } }
+  .card { background: color-mix(in srgb, var(--card) 80%, transparent); }
+  #bar { background: linear-gradient(to top, color-mix(in srgb, var(--bg) 88%, transparent) 70%, transparent); }
+  #off { background: var(--bg); }
+  /* own slider track: the browser turns it black next to a light colour */
+  input[type=range] { -webkit-appearance: none; appearance: none; background: transparent; min-width: 0; }
+  input[type=range]::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: linear-gradient(to right, var(--fill) var(--at), color-mix(in srgb, var(--hint) 35%, transparent) var(--at)); }
+  input[type=range]::-moz-range-track { height: 8px; border-radius: 4px; background: linear-gradient(to right, var(--fill) var(--at), color-mix(in srgb, var(--hint) 35%, transparent) var(--at)); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -8px; border-radius: 50%; border: 3px solid #fff; background: var(--fill); box-shadow: 0 2px 6px rgba(0,0,0,.28); }
+  input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; border: 3px solid #fff; background: var(--fill); box-shadow: 0 2px 6px rgba(0,0,0,.28); }
+  /* press and charge effects, as on the 🧩 啟動組合 page */
+  #send { overflow: hidden; letter-spacing: .5px; transition: transform .12s;
+          background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 78%, #fff), var(--accent) 45%, color-mix(in srgb, var(--accent) 80%, #10207a));
+          box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 38%, transparent), inset 0 1px 0 rgba(255,255,255,.35); }
+  #send:active { transform: scale(.96); }
+  #send::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 30%; pointer-events: none;
+                 background: linear-gradient(100deg, transparent, rgba(255,255,255,.28), transparent); animation: sheen 4.5s ease-in-out infinite; }
+  #send .rip { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; background: rgba(255,255,255,.5); pointer-events: none; }
+  .stepper button, .quick button, .seg button { transition: transform .12s, border-color .2s, color .2s; }
+  .stepper button:active, .quick button:active, .seg button:active { transform: scale(.94); }
+  .value { display: inline-block; transition: color .3s; }
+  .quick .warm { color: var(--c); font-weight: 600; background: color-mix(in srgb, var(--c) 13%, var(--bg)); }
+  .quick .warm[aria-pressed=true] { background: var(--c); border-color: var(--c); color: #fff; box-shadow: 0 4px 12px color-mix(in srgb, var(--c) 45%, transparent); }
+  .quick .wind { padding: 7px 0; line-height: 1.2; background: color-mix(in srgb, var(--accent) var(--deep), var(--bg)); }
+  .quick .wind[aria-pressed=true] { background: var(--accent); color: var(--accent-text); box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 45%, transparent); }
+  .mini { display: block; width: 20px; height: 20px; margin: 0 auto 2px; animation: turn 1s linear infinite; }
+  .spin { width: 22px; height: 22px; vertical-align: -5px; margin-left: 8px; color: var(--accent); animation: turn 1s linear infinite; }
+  #off { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #off svg { pointer-events: none; }
+  .card { animation: rise .38s cubic-bezier(.2,.8,.3,1) backwards; }
+  .card:nth-of-type(2) { animation-delay: .06s; } .card:nth-of-type(3) { animation-delay: .12s; }
+  #toast { position: fixed; left: 50%; bottom: 142px; transform: translateX(-50%); padding: 10px 18px; border-radius: 20px; z-index: 50;
+           background: rgba(33,37,41,.94); color: #fff; font-size: 15px; white-space: nowrap; opacity: 0; transition: opacity .15s; pointer-events: none; }
+  #toast.show { opacity: 1; animation: pop .28s cubic-bezier(.2,1.5,.4,1); }
+  #fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 45; }
+  #cover { position: fixed; inset: 0; z-index: 40; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: #fff; }
+  #cover.show { display: flex; }
+  #cover svg { width: 112px; height: 112px; fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+  #cover circle, #cover path { stroke-dasharray: 1; }
+  #cover.show circle { animation: draw .4s .15s ease-out backwards; } #cover.show path { animation: draw .25s .45s ease-out backwards; }
+  #cover b { font-size: 24px; } #cover small { font-size: 14px; opacity: .85; }
+  #cover.show b, #cover.show small { animation: rise .35s .2s ease-out backwards; }
+  @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  @keyframes pop { from { transform: translateX(-50%) scale(.7); } to { transform: translateX(-50%) scale(1); } }
+  @keyframes sheen { 0%, 70% { transform: translateX(-120%); } 100% { transform: translateX(320%); } }
+  @keyframes turn { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } #fx { display: none; } }
 </style>
 </head>
 <body>
+<div id="sky" aria-hidden="true"></div>
 <h1>❄️ 冷氣設定</h1>
 
 <div class="card">
@@ -69,7 +132,7 @@
 </div>
 
 <div class="card">
-  <div class="row"><span class="label">風量</span><span class="value" id="fv">5<small>/8 檔</small></span></div>
+  <div class="row"><span class="label">風量<svg class="spin" id="spin" viewBox="0 0 24 24" aria-hidden="true"></svg></span><span class="value" id="fv">5<small>/8 檔</small></span></div>
   <div class="stepper">
     <button type="button" data-step="f,-1" aria-label="降低風量">−</button>
     <input type="range" id="f" min="1" max="8" step="1" value="5" aria-label="風量">
@@ -87,14 +150,19 @@
 <div class="card">
   <div class="row"><span class="label">循環</span></div>
   <div class="seg" role="group" aria-label="循環">
-    <button type="button" data-c="inner"><svg class="ico" viewBox="0 0 32 20" aria-hidden="true"><path d="M4.2 15C3.1 15 2.4 14.3 2.4 13.3c0-1.6 1-2.6 3.2-2.9l3.9-.6c1.7-2.6 3.8-3.9 6.7-3.9 3.1 0 5.1 1.3 7 3.8l3.6.6c1.9.3 2.8 1.4 2.8 2.9 0 1.1-.6 2.1-1.8 2.1h-1.2a2.4 2.4 0 0 1-4.8 0h-9.6a2.4 2.4 0 0 1-4.8 0Z" style="fill:currentColor"/><g style="stroke:var(--bg)" stroke-width="1.5"><path d="M20.6 9.3h-7.2a1.6 1.6 0 0 0 0 3.2h5.6"/><path d="M17.6 11l1.5 1.5-1.5 1.5"/></g></svg>內循環</button>
-    <button type="button" data-c="outer"><svg class="ico" viewBox="0 0 32 20" aria-hidden="true"><path d="M4.2 15C3.1 15 2.4 14.3 2.4 13.3c0-1.6 1-2.6 3.2-2.9l3.9-.6c1.7-2.6 3.8-3.9 6.7-3.9 3.1 0 5.1 1.3 7 3.8l3.6.6c1.9.3 2.8 1.4 2.8 2.9 0 1.1-.6 2.1-1.8 2.1h-1.2a2.4 2.4 0 0 1-4.8 0h-9.6a2.4 2.4 0 0 1-4.8 0Z"/><path d="M1.2 4.2c3.4 0 5.5.9 7.7 3.1 2.3 2.3 4.6 4 9.9 4"/><path d="M17.2 9.8l1.7 1.5-1.7 1.5"/></svg>外循環</button>
+    <button type="button" data-c="inner"><svg class="ico" viewBox="0 0 32 20" aria-hidden="true"><path d="M4.2 15C3.1 15 2.4 14.3 2.4 13.3c0-1.6 1-2.6 3.2-2.9l3.9-.6c1.7-2.6 3.8-3.9 6.7-3.9 3.1 0 5.1 1.3 7 3.8l3.6.6c1.9.3 2.8 1.4 2.8 2.9 0 1.1-.6 2.1-1.8 2.1h-1.2a2.4 2.4 0 0 1-4.8 0h-9.6a2.4 2.4 0 0 1-4.8 0Z" style="fill:currentColor"/><g style="stroke:var(--bg)" stroke-width="1.5"><path class="air" d="M20.6 9.3h-7.2a1.6 1.6 0 0 0 0 3.2h5.6"/><path d="M17.6 11l1.5 1.5-1.5 1.5"/></g></svg>內循環</button>
+    <button type="button" data-c="outer"><svg class="ico" viewBox="0 0 32 20" aria-hidden="true"><path d="M4.2 15C3.1 15 2.4 14.3 2.4 13.3c0-1.6 1-2.6 3.2-2.9l3.9-.6c1.7-2.6 3.8-3.9 6.7-3.9 3.1 0 5.1 1.3 7 3.8l3.6.6c1.9.3 2.8 1.4 2.8 2.9 0 1.1-.6 2.1-1.8 2.1h-1.2a2.4 2.4 0 0 1-4.8 0h-9.6a2.4 2.4 0 0 1-4.8 0Z"/><path class="air" d="M1.2 4.2c3.4 0 5.5.9 7.7 3.1 2.3 2.3 4.6 4 9.9 4"/><path d="M17.2 9.8l1.7 1.5-1.7 1.5"/></svg>外循環</button>
   </div>
 </div>
 
 <p class="note">按「送出冷氣設定」後會直接送到車上；引擎要在運轉中。循環只在 V1 送出。</p>
-<button type="button" id="off"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8"/><path d="M6.6 6.6a7.5 7.5 0 1 0 10.8 0"/></svg>關冷氣</button>
+<div id="bar">
 <button type="button" id="send">送出冷氣設定</button>
+<button type="button" id="off"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8"/><path d="M6.6 6.6a7.5 7.5 0 1 0 10.8 0"/></svg><span>長按關冷氣</span></button>
+</div>
+<div id="cover" role="status" aria-live="polite"><svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="26" pathLength="1"/><path d="M18.5 31l8 8L42 22.5" pathLength="1"/></svg><b></b><small>送出中，結果關閉後查閱</small></div>
+<canvas id="fx" aria-hidden="true"></canvas>
+<div id="toast" role="status"></div>
 
 <script>
 (function () {
@@ -110,7 +178,40 @@
     if (src.f != null) state.f = clamp(src.f, 1, 8, state.f);
     if (src.c === "inner" || src.c === "outer") state.c = src.c; // "keep" (old links) stays on the default
   }
+  var calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches, shown = {};
+  function hueOf(t) { return t <= 24 ? 214 - (t - 16) * 2 : 38 - (t - 25) * 4; }  // blue up to 24°, then orange to red
+  function tint(t) { return "hsl(" + hueOf(t) + ",78%," + (t <= 24 ? 38 + (t - 16) * 2 : 50) + "%)"; }  // the colder, the deeper the blue
+  function warmth() { return hueOf(state.t); }
+  function lap(f) { return (5 / Math.pow(f, 1.3)).toFixed(2) + "s"; }  // one turn of the fan: 5 s at level 1, a third of a second at 8
+  var drifters = [];
+  (function () {  // flakes (cold) or warm lights (hot) drifting behind the cards
+    if (calm) return;
+    var sky = document.getElementById("sky");
+    for (var i = 0; i < 16; i++) {
+      var one = document.createElement("i"), size = 9 + (i * 7) % 17;
+      one.style.cssText = "top:" + (i * 37) % 100 + "%;width:" + size + "px;height:" + size + "px;opacity:" + (0.3 + (i % 4) * 0.14) + ";animation-duration:" + (11 + (i * 5) % 9) + "s;animation-delay:-" + (i * 3.1).toFixed(1) + "s";
+      one.innerHTML = '<svg viewBox="0 0 20 20"><path d="M10 1V19M2.2 5.5L17.8 14.5M2.2 14.5L17.8 5.5" fill="none"/><circle cx="10" cy="10" r="7"/></svg>';
+      sky.appendChild(one);
+      if (one.getAnimations) drifters = drifters.concat(one.getAnimations());
+    }
+  })();
+  function bump(id, value) {  // a changed number hops
+    var box = document.getElementById(id);
+    if (shown[id] !== undefined && shown[id] !== value && !calm && box.animate)
+      box.animate([{ transform: "scale(1)" }, { transform: "scale(1.16)" }, { transform: "scale(1)" }], { duration: 220, easing: "ease-out" });
+    shown[id] = value;
+  }
   function render() {
+    bump("tv", state.t); bump("fv", state.f);
+    document.getElementById("tv").style.color = tint(state.t);
+    document.body.style.setProperty("--sky", tint(state.t)); document.body.style.setProperty("--str", 16 + state.f * 5 + "%");
+    document.body.classList.toggle("hot", state.t > 24);
+    drifters.forEach(function (d) { d.playbackRate = 0.1 + state.f * 0.42; });
+    [["t", (state.t - 16) / 15, tint(state.t)], ["f", (state.f - 1) / 7, "var(--accent)"]].forEach(function (s) {
+      var bar = document.getElementById(s[0]); bar.style.setProperty("--fill", s[2]); bar.style.setProperty("--at", (s[1] * 100).toFixed(1) + "%");
+    });
+    document.getElementById("spin").style.animationDuration = lap(state.f);
+    document.body.style.setProperty("--lap", (1.5 / Math.sqrt(state.f)).toFixed(2) + "s");
     document.getElementById("t").value = state.t;
     document.getElementById("f").value = state.f;
     document.getElementById("tv").firstChild.nodeValue = state.t;
@@ -148,6 +249,14 @@
       return out + '<circle cx="12" cy="12" r="2.9" style="fill:var(--bg)"/><circle cx="12" cy="12" r="2.1" style="fill:currentColor"/>';
     }
     var pics = { "t,-1": thermo("#4dabf7", 11.5), "t,1": thermo("#fa5252", 4.5), "f,-1": fan(false), "f,1": fan(true) };
+    document.getElementById("spin").innerHTML = fan(true);
+    document.querySelectorAll("[data-set]").forEach(function (b) {  // temperatures wear their colour; each fan level turns at its own speed
+      var p = b.getAttribute("data-set").split(",");
+      b.classList.add(p[0] === "t" ? "warm" : "wind");
+      if (p[0] === "t") { b.style.setProperty("--c", tint(+p[1])); return; }
+      b.style.setProperty("--deep", 4 + p[1] * 4 + "%");
+      b.innerHTML = '<svg class="mini" viewBox="0 0 24 24" aria-hidden="true" style="animation-duration:' + lap(+p[1]) + '">' + fan(true) + "</svg>" + p[1];
+    });
     document.querySelectorAll("[data-step]").forEach(function (b) {
       var key = b.getAttribute("data-step"), sign = key.indexOf("-") > 0 ? "−" : "＋";
       if (!pics[key]) return;
@@ -158,19 +267,19 @@
   })();
   document.querySelectorAll("[data-step]").forEach(function (b) {
     b.addEventListener("click", function () {
-      var p = b.getAttribute("data-step").split(","), k = p[0], d = +p[1];
+      var p = b.getAttribute("data-step").split(","), k = p[0], d = +p[1], was = state[k];
       state[k] = k === "t" ? clamp(state.t + d, 16, 31, 22) : clamp(state.f + d, 1, 8, 5);
-      render(); tick();
+      render(); tick(); react(b, k, was);
     });
   });
   document.querySelectorAll("[data-c]").forEach(function (b) {
-    b.addEventListener("click", function () { state.c = b.getAttribute("data-c"); render(); tick(); });
+    b.addEventListener("click", function () { state.c = b.getAttribute("data-c"); render(); tick(); react(b, "c"); });
   });
   document.querySelectorAll("[data-set]").forEach(function (b) {
     b.addEventListener("click", function () {
-      var p = b.getAttribute("data-set").split(",");
+      var p = b.getAttribute("data-set").split(","), was = state[p[0]];
       state[p[0]] = +p[1];
-      render(); tick();
+      render(); tick(); react(b, p[0], was);
     });
   });
 
@@ -185,29 +294,163 @@
     } catch (e) { /* older Telegram: no cloud storage */ }
   }
 
-  function send() {
-    var data = JSON.stringify({ v: 1, t: state.t, f: state.f, c: state.c });
-    if (!(tg && tg.sendData)) { alert("請從 Telegram 的「❄️ 冷氣」按鈕開啟這個頁面。"); return; }
-    var done = false;
-    function go() { if (!done) { done = true; tg.sendData(data); } } // closes the page; the Bot sends it to the car
-    try { if (cloud && cloud.setItem) { cloud.setItem("ac", data, go); setTimeout(go, 400); return; } } catch (e) {}
-    go();
+  var NEED = "請從 Telegram 的「❄️ 冷氣」按鈕開啟這個頁面。";
+  var sending = false, finger = null, held = null, toastTimer = 0;
+  function $(id) { return document.getElementById(id); }
+  function knock(kind) { try { tg.HapticFeedback.impactOccurred(kind); } catch (e) {} }
+  function toast(text, ms) {
+    $("toast").textContent = text; $("toast").classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { $("toast").classList.remove("show"); }, ms || 1800);
   }
-  document.getElementById("send").addEventListener("click", send);
-  document.getElementById("off").addEventListener("click", function () {
-    if (!(tg && tg.sendData)) { alert("請從 Telegram 的「❄️ 冷氣」按鈕開啟這個頁面。"); return; }
-    tg.sendData(JSON.stringify({ v: 1, action: "off" })); // closes the page; the Bot turns the AC off
+
+  // One canvas, drawn only while something moves: snow when the settings are sent, the countdown while 關冷氣 is held.
+  var fx = $("fx"), pen = fx.getContext("2d"), TAU = Math.PI * 2, flakes = [], dark = 0, drawing = false, last = 0, buzz = 0;
+  function flake(x, y, vx, vy, size, life, color) { if (flakes.length < 260) flakes.push({ x: x, y: y, vx: vx, vy: vy, s: size, l: life, m: life, a: Math.random() * TAU, w: (Math.random() - 0.5) * 5, c: color }); }
+  function streak(x, y, vx, vy, life, color) { flake(x, y, vx, vy, 3, life, color); flakes[flakes.length - 1].k = 1; }
+  function play(node, frames, ms) { if (node && !calm && node.animate) node.animate(frames, { duration: ms, easing: "ease-out" }); }
+  function puff(b, kind) {  // from the pressed button: snow for colder, heat for warmer, wind for the fan
+    if (calm) return;
+    var r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, i, a, v;
+    for (i = 0; i < (kind === "wind" ? 5 + state.f * 2 : 12); i++) {
+      if (kind === "cold") { a = Math.random() * TAU; v = 40 + Math.random() * 110; flake(x, y, Math.cos(a) * v, Math.sin(a) * v + 30, 4 + Math.random() * 5, 0.5 + Math.random() * 0.4, "#4dabf7"); }
+      else if (kind === "hot") streak(x + (Math.random() - 0.5) * r.width * 0.8, y, (Math.random() - 0.5) * 40, -70 - Math.random() * 130, 0.4 + Math.random() * 0.4, Math.random() < 0.5 ? "#ff6b6b" : "#ffa94d");
+      else streak(x, r.top + Math.random() * r.height, (Math.random() < 0.5 ? -1 : 1) * (120 + state.f * 45 + Math.random() * 120), (Math.random() - 0.5) * 30, 0.3 + Math.random() * 0.3, "#74c0fc");
+    }
+    fxStart();
+  }
+  function react(b, key, was) {
+    var pic = b.querySelector("svg");
+    if (key === "t") {
+      puff(b, state.t > was || (state.t === was && state.t > 24) ? "hot" : "cold");
+      play(pic, [{ transform: "rotate(0)" }, { transform: "rotate(-16deg)" }, { transform: "rotate(14deg)" }, { transform: "rotate(0)" }], 380);
+    } else if (key === "f") {
+      puff(b, "wind"); play(pic, [{ transform: "rotate(0)" }, { transform: "rotate(" + (state.f < was ? -360 : 360) + "deg)" }], 900 - state.f * 60);
+    } else {
+      play(pic, [{ transform: "translateX(0)" }, { transform: "translateX(-5px)" }, { transform: "translateX(6px)" }, { transform: "translateX(0)" }], 480);
+      [].slice.call(pic.querySelectorAll("path"), 1).forEach(function (line) { play(line, [{ strokeDasharray: "0 60" }, { strokeDasharray: "60 0" }], 750); });  // the air arrow is drawn again
+    }
+    if (key !== "c" && !pic) play(b, [{ transform: "scale(1)" }, { transform: "scale(1.12)" }, { transform: "scale(1)" }], 260);
+  }
+  function fxStart() { if (!calm && !drawing) { drawing = true; last = performance.now(); requestAnimationFrame(fxDraw); } }
+  function say(text, x, y, size, color) {
+    pen.font = "700 " + size + "px -apple-system, 'PingFang TC', 'Noto Sans TC', sans-serif";
+    pen.textAlign = "center"; pen.textBaseline = "middle"; pen.fillStyle = color; pen.fillText(text, x, y);
+  }
+  function ring(x, y, r, from, to, width, color) { pen.lineWidth = width; pen.strokeStyle = color; pen.beginPath(); pen.arc(x, y, r, from, to); pen.stroke(); }
+  function fxDraw(t) {
+    var dt = Math.min(0.05, Math.max(0, (t - last) / 1000)), scale = Math.min(2, window.devicePixelRatio || 1), w = innerWidth, h = innerHeight; last = t;
+    if (fx.width !== Math.round(w * scale) || fx.height !== Math.round(h * scale)) { fx.width = Math.round(w * scale); fx.height = Math.round(h * scale); }
+    var aim = held ? 0.93 : 0, x = w / 2, y = h * 0.47, r = Math.min(112, w * 0.29);
+    dark += (aim - dark) * Math.min(1, dt * 9); if (!aim && dark < 0.01) dark = 0;
+    pen.setTransform(scale, 0, 0, scale, 0, 0); pen.clearRect(0, 0, w, h); pen.lineCap = "round";
+    if (dark) { pen.fillStyle = "rgba(5,10,24," + dark + ")"; pen.fillRect(0, 0, w, h); }
+    if (held) {  // the cold drains out of the ring
+      var left = Math.max(0, HOLD - (performance.now() - held.t)), p = 1 - left / HOLD, cold = "hsl(205," + Math.round(95 - 75 * p) + "%," + Math.round(64 - 8 * p) + "%)";
+      var glow = pen.createRadialGradient(x, y, 0, x, y, r * (2.4 - p));
+      glow.addColorStop(0, "hsla(205,95%,60%," + 0.6 * (1 - p) + ")"); glow.addColorStop(1, "hsla(205,95%,60%,0)");
+      pen.fillStyle = glow; pen.beginPath(); pen.arc(x, y, r * (2.4 - p), 0, TAU); pen.fill();
+      ring(x, y, r, 0, TAU, 10, "rgba(255,255,255,.1)"); ring(x, y, r, -TAU / 4, -TAU / 4 + TAU * Math.max(0.001, 1 - p), 10, "#fa5252");
+      for (var n = 0; n < 3; n++) { var a = Math.random() * TAU, v = 60 + Math.random() * 190; flake(x + Math.cos(a) * r, y + Math.sin(a) * r, Math.cos(a) * v, Math.sin(a) * v, 4 + Math.random() * 6, 0.9 + Math.random() * 0.6, cold); }
+      say((left / 1000).toFixed(3), x, y - 4, r * 0.44, "#fff"); say("秒後關冷氣", x, y + r * 0.38, 15, "rgba(255,255,255,.85)"); say("釋放則取消", x, y + r + 46, 15, "rgba(255,255,255,.6)");
+      if (p * 6 > buzz + 1) { buzz++; knock(buzz < 4 ? "light" : "medium"); }
+    } else if (sending && snow && flakes.length < 90) {
+      flake(Math.random() * w, -12, (Math.random() - 0.5) * 60, 160 + Math.random() * 260, 5 + Math.random() * 9, 3, "rgba(255,255,255,.85)");
+    }
+    flakes = flakes.filter(function (f) {
+      f.l -= dt; if (f.l <= 0 || f.y > h + 20) return false;
+      f.x += f.vx * dt; f.y += f.vy * dt; f.a += f.w * dt;
+      pen.globalAlpha = Math.min(1, f.l / f.m * 1.6); pen.strokeStyle = f.c; pen.lineWidth = Math.max(1.2, f.s / 5);
+      pen.beginPath();
+      if (f.k) { pen.lineWidth = 2.4; pen.moveTo(f.x, f.y); pen.lineTo(f.x - f.vx * 0.07, f.y - f.vy * 0.07); }
+      else for (var i = 0; i < 3; i++) { var c = Math.cos(f.a + i * TAU / 6) * f.s, d = Math.sin(f.a + i * TAU / 6) * f.s; pen.moveTo(f.x - c, f.y - d); pen.lineTo(f.x + c, f.y + d); }
+      pen.stroke(); pen.globalAlpha = 1;
+      return true;
+    });
+    if (held || dark || flakes.length || (sending && snow)) requestAnimationFrame(fxDraw); else { drawing = false; pen.clearRect(0, 0, w, h); }
+  }
+
+  // The colour spreads from the finger over the whole page; then Telegram closes it and the Bot sends the command.
+  function spread(out) {
+    var cover = $("cover"), r = $("send").getBoundingClientRect(), x = finger ? finger.x : r.left + r.width / 2, y = finger ? finger.y : r.top + r.height / 2;
+    var small = "circle(0px at " + x + "px " + y + "px)", full = "circle(" + Math.ceil(Math.hypot(innerWidth, innerHeight)) + "px at " + x + "px " + y + "px)";
+    if (out) cover.classList.add("show");
+    if (calm || !cover.animate) { cover.classList.toggle("show", out); return; }
+    var move = cover.animate([{ clipPath: out ? small : full }, { clipPath: out ? full : small }], { duration: out ? 520 : 320, easing: "cubic-bezier(.4,0,.3,1)" });
+    if (!out) move.onfinish = function () { cover.classList.remove("show"); };
+  }
+  var snow = false;
+  function deliver(data, title, color, keep) {  // one press, one request
+    if (sending) return;
+    if (!(tg && tg.sendData)) { toast(NEED, 2600); return; }
+    sending = true; snow = keep;
+    $("cover").querySelector("b").textContent = title; $("cover").style.background = color;
+    spread(true); fxStart();
+    var done = false, pressed = performance.now();
+    function go() {
+      var rest = 900 - (performance.now() - pressed);
+      if (rest > 0) { setTimeout(go, rest); return; }
+      if (!done) { done = true; tg.sendData(data); }
+    }
+    setTimeout(function () { sending = false; flakes = []; spread(false); toast("沒有送出，請再試一次。", 2600); }, 3500);  // still open: it was not passed on
+    if (keep && cloud && cloud.setItem) { try { cloud.setItem("ac", data, go); } catch (e) {} }
+    setTimeout(go, 900);
+  }
+  function send() {
+    var hue = warmth();
+    deliver(JSON.stringify({ v: 1, t: state.t, f: state.f, c: state.c }), state.t + "°C・第 " + state.f + " 檔",
+            "linear-gradient(135deg, hsl(" + hue + ",80%,62%), hsl(" + hue + ",75%,46%) 50%, hsl(" + (hue + 18) + ",70%,34%))", true);
+  }
+  $("send").addEventListener("pointerdown", function (e) {
+    finger = { x: e.clientX, y: e.clientY };
+    if (calm || !this.animate) return;
+    var r = this.getBoundingClientRect(), dot = document.createElement("span"); dot.className = "rip";
+    dot.style.left = e.clientX - r.left + "px"; dot.style.top = e.clientY - r.top + "px"; this.appendChild(dot);
+    dot.animate([{ transform: "scale(0)", opacity: 1 }, { transform: "scale(" + r.width / 9 + ")", opacity: 0 }], { duration: 600, easing: "ease-out" }).onfinish = function () { dot.remove(); };
+    knock("medium");
   });
+  $("send").addEventListener("click", send);
+
+  // 關冷氣 is held for HOLD ms, so a stray tap does nothing; letting go earlier cancels.
+  var HOLD = 2000, TAP = 300, off = $("off"), word = off.querySelector("span"), WORD = word.textContent;
+  function letGo() {
+    if (!held) return;
+    var time = performance.now() - held.t; held = null; word.textContent = WORD;
+    toast(time < TAP ? "請長按以關冷氣" : "已取消");
+  }
+  function watch() {
+    if (!held) return;
+    var left = HOLD - (performance.now() - held.t);
+    if (left <= 0) {
+      held = null; dark = 0; word.textContent = WORD; finger = { x: innerWidth / 2, y: innerHeight * 0.47 }; knock("heavy");
+      deliver(JSON.stringify({ v: 1, action: "off" }), "關冷氣", "linear-gradient(135deg, #ff8787, #e03131 50%, #8b1e1e)", false);
+      return;
+    }
+    if (calm) word.textContent = "持續按壓 " + (left / 1000).toFixed(1) + " 秒，釋放則取消";
+    requestAnimationFrame(watch);
+  }
+  off.addEventListener("pointerdown", function (e) {
+    if (held || sending || (e.pointerType === "mouse" && e.button !== 0)) return;
+    e.preventDefault(); held = { id: e.pointerId, t: performance.now() }; buzz = 0;
+    try { off.setPointerCapture(e.pointerId); } catch (err) {}
+    tick(); watch(); fxStart();
+  });
+  off.addEventListener("pointermove", function (e) {  // sliding off the button lets go too
+    if (!held || e.pointerId !== held.id) return;
+    var r = off.getBoundingClientRect(), edge = 24;
+    if (e.clientX < r.left - edge || e.clientX > r.right + edge || e.clientY < r.top - edge || e.clientY > r.bottom + edge) letGo();
+  });
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach(function (name) {
+    off.addEventListener(name, function (e) { if (held && e.pointerId === held.id) letGo(); });
+  });
+  document.addEventListener("visibilitychange", function () { if (document.hidden) letGo(); });
+  window.addEventListener("blur", letGo);
+  off.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  off.addEventListener("click", function (e) { if (!e.detail && !held && !sending) toast("請長按以關冷氣"); });  // keyboard
 
   if (tg) {
     tg.ready();
     tg.expand();
-    if (tg.initData !== undefined && tg.platform !== "unknown") {
-      document.body.classList.add("tg");
-      tg.MainButton.setText("送出冷氣設定");
-      tg.MainButton.onClick(send);
-      tg.MainButton.show();
-    }
+    if (tg.MainButton) tg.MainButton.hide();  // the page's own button carries the effects
   }
 })();
 </script>
