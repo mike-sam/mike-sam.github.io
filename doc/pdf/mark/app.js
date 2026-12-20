@@ -395,29 +395,33 @@ function liveTo(a,b){lx.beginPath();lx.moveTo(a[0],a[1]);lx.lineTo(b[0]+(a===b?.
 function liveEnd(){requestAnimationFrame(()=>{if(g||!liveOn)return;lx.setTransform(1,0,0,1,0,0);lx.clearRect(0,0,liveC.width,liveC.height);liveOn=false})}
 // Safari otherwise holds back or drops quick pencil strokes while it waits for its own gestures
 for(const t of ['touchstart','touchmove'])st.addEventListener(t,e=>{if(!e.target.closest('#nav')&&e.cancelable)e.preventDefault()},{passive:false});
-let penDown=null;
+let penDown=null,penUp=-1e9;
+// the button is there once a pen has been used on this device
+function fingerBtn(){const b=$('fgr');b.hidden=!SET.pen;b.classList.toggle('on',!!SET.finger);b.setAttribute('aria-pressed',!!SET.finger)}
+$('fgr').onclick=()=>{SET.finger=!SET.finger;keep();fingerBtn();tip(SET.finger?'已开启手指选择：手指点一下就选中，触控笔照样画':'已关闭手指选择：手指只移动画面',3000)};fingerBtn();
 st.addEventListener('pointerdown',e=>{
   if(e.target.closest('#nav')||!vp)return;e.preventDefault();
   ctxOff();lastKind=e.pointerType;lastTap=[e.clientX,e.clientY];
   if(penDown!==null&&e.pointerType==='touch')return; // the palm, while the pen is writing
   if(/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName))document.activeElement.blur();
-  if(e.pointerType==='pen'){penSeen=true;penDown=e.pointerId;if(g&&g.undo&&g.hid){g.undo();draw()}g=null;later=null;if(pinch){pinch=null;place()}for(const k of ptr.keys())ptr.delete(k);pinch=null} // the palm was there first
+  if(e.pointerType==='pen'){penSeen=true;if(!SET.pen){SET.pen=1;keep();fingerBtn()}penDown=e.pointerId;if(g&&g.undo&&g.hid){g.undo();draw()}g=null;later=null;if(pinch){pinch=null;place()}for(const k of ptr.keys())ptr.delete(k);pinch=null} // the palm was there first
   try{st.setPointerCapture(e.pointerId)}catch(_){}ptr.set(e.pointerId,[e.clientX,e.clientY]);
   if(ptr.size===2){$('loupe').hidden=true;if(g&&g.live){g=null;liveEnd()}const was=g&&(g.hid||g.mv&&g.undo);if(g&&g.undo)g.undo();g=null;later=null;liveEnd();if(was)draw();const [a,b]=[...ptr.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,m:[(a[0]+b[0])/2,(a[1]+b[1])/2],v:{...V},cool:performance.now()<coolEnd};return}
   if(ptr.size>2||pinch)return;
   const p=pt(e),sr=st.getBoundingClientRect();g={p,c:[e.clientX,e.clientY],mv:false,pen:[p],r:[sr.left,sr.top,sr.width]};pressing(g,e);
-  if(e.button===1||e.button===2||((tool==='ink'||tool==='rub'||brushing())&&penSeen&&e.pointerType==='touch')){g.pan={...V};return}
+  const fs=g.fs=!!SET.finger&&!!SET.pen&&tool!=='sel'&&e.pointerType==='touch',as=fs?'sel':tool;if(fs)g.palm=e.width>70||e.height>70||performance.now()-penUp<400; // 手指选择: the pen keeps its tool, a finger picks marks
+  if(e.button===1||e.button===2||((tool==='ink'||tool==='rub'||brushing())&&penSeen&&e.pointerType==='touch'&&!fs)){g.pan={...V};return}
   if(PK){g.pan={...V};g.pk=true;return}
   if(LP){g.pan={...V};g.lp=true;return}
   if(view){g.pan={...V};g.vw=true;g.fit=fitted;return}
-  const mine=tool==='ink'&&selO()&&handles(selO()).some(h=>Math.hypot(h[0]-p[0],h[1]-p[1])<(PHONE?16:9)/V.s);
-  if(!mine&&(tool==='ink'||(tool==='rub'&&SET.rubMode!=='box')||brushing())){g.live=true;$('ask').hidden=true;if(sel)select(null);liveStart(p);return}
+  const mine=(fs||tool==='ink')&&selO()&&handles(selO()).some(h=>Math.hypot(h[0]-p[0],h[1]-p[1])<(PHONE?16:9)/V.s);
+  if(!mine&&!fs&&(tool==='ink'||(tool==='rub'&&SET.rubMode!=='box')||brushing())){g.live=true;$('ask').hidden=true;if(sel)select(null);liveStart(p);return}
   const o=selO();
   if(o){const R=(PHONE?20:9)/V.s;let b=null,bd=R,bi=0;handles(o).forEach((h,i)=>{const d=Math.hypot(h[0]-p[0],h[1]-p[1]);if(d<bd){bd=d;b=h;bi=i}});
     if(b){const s=cp(o);g.h=b[2];g.ci=b[3];g.s=s;g.o=o;g.undo=()=>Object.assign(o,s);g.hi=bi;g.off=[b[0]-p[0],b[1]-p[1]];g.blue=!!b[4];if(!g.blue)loupe(b,e);return}} // the point keeps its distance from the finger
-  let h=hit(p,tool!=='sel');if(o&&h&&h.o!==o&&live().includes(o)){const m=hit(p,false,[o]);if(m)h=m} // the chosen one keeps the drag when others lie over it
-  if(h&&(h.o.id===sel||tool==='sel')){const G=g;g.o=h.o;g.seg=h.seg;g.s=cp(h.o);g.move=true;g.undo=()=>{const i=list().indexOf(G.o);if(i>=0)list()[i]=G.s}}
-  else if(tool==='sel')g.pan={...V};
+  let h=hit(p,as!=='sel');if(o&&h&&h.o!==o&&live().includes(o)){const m=hit(p,false,[o]);if(m)h=m} // the chosen one keeps the drag when others lie over it
+  if(h&&(h.o.id===sel||tool==='sel')&&!g.palm){const G=g;g.o=h.o;g.seg=h.seg;g.s=cp(h.o);g.move=true;g.undo=()=>{const i=list().indexOf(G.o);if(i>=0)list()[i]=G.s}}
+  else if(as==='sel')g.pan={...V};
   else if(tool==='text'||tool==='leg'||(tool==='fill'&&SET.fillMode==='pour')||(penSeen&&e.pointerType==='touch')){g.pan={...V};g.tap=true} // where a drag would mean nothing, or the pen does the drawing: a finger moves the page, a tap still acts
 });
 st.addEventListener('pointermove',e=>{
@@ -464,7 +468,7 @@ function moveTo(e){
   liveFrame();if(at)loupe(at,e);
 }
 function up(e){
-  if(e.pointerId===penDown)penDown=null;if(!ptr.has(e.pointerId))return;flush();ptr.delete(e.pointerId);if(pinch){if(!ptr.size){pinch=null;place();if(view&&V.s<fitS*1.08)glide(fit)}return}
+  if(e.pointerId===penDown){penDown=null;penUp=performance.now()}if(!ptr.has(e.pointerId))return;flush();ptr.delete(e.pointerId);if(pinch){if(!ptr.size){pinch=null;place();if(view&&V.s<fitS*1.08)glide(fit)}return}
   perfEnd();const G=g;g=null;$('loupe').hidden=true;if(!G)return;liveEnd();if(e.type==='pointercancel'&&!(G.live&&G.mv)){if(G.undo)G.undo();draw();return}
   if(G.hid)draw();
   if(G.pk){if(!G.mv){unpick();const U=under(G.p);if(U.length>1)choose(U,G.c);else if(U.length)select(U[0])}return}
@@ -479,8 +483,8 @@ function up(e){
     const x=pw<=W?(W-pw)/2:Math.min(0,Math.max(W-pw,V.x)),y=ph<=H?(H-ph)/2:Math.min(0,Math.max(H-ph,V.y));if(x!==V.x||y!==V.y)glide(()=>{V.x=x;V.y=y;place()});return}
   if(G.lp){if(!G.mv&&LP&&e.type!=='pointercancel')LP.tap(G.p);return}
   if(edgeOf&&!G.mv&&e.type!=='pointercancel'&&pickEdge(G.p))return;
-  if(G.pan){if(!G.mv&&e.type!=='pointercancel'){if(tool==='sel')select(null);else if(G.tap)tapped(G.p)}return}
-  clearTimeout(G.holdT);clearTimeout(G.pressT);if(tool==='ink'&&G.live)return G.shape?shaped(G):inked(G);if(tool==='rub')return rub(G);if(brushing())return brush(G);
+  if(G.pan){if(!G.mv&&e.type!=='pointercancel'){if(G.fs){if(!G.palm){const U=under(G.p);if(U.length>1)choose(U,G.c);else select(U[0]||null)}}else if(tool==='sel')select(null);else if(G.tap)tapped(G.p)}return}
+  clearTimeout(G.holdT);clearTimeout(G.pressT);if(tool==='ink'&&G.live)return G.shape?shaped(G):inked(G);if(tool==='rub'&&!G.fs)return rub(G);if(brushing()&&!G.fs)return brush(G);
   if(G.h){if(G.mv){if(G.o.t==='zoom'){SET.zr=r2(G.o.r);keep()}return commit()}
     if(G.ci!==undefined){dropCut(G.o,G.ci);commit();panel();tip('断点已去掉（可以撤销）')}return}
   if(G.move){if(G.mv){commit();select(G.o,segI);return}
@@ -1421,6 +1425,7 @@ recent();
 /* What the less obvious buttons are for: said the first time one is used, on holding it, and all together under ⓘ.
    Keys are element ids, or data-a of the option buttons. [name, text, quiet = says something of its own when used] */
 const HELP={
+  fgr:['手指选择','开启后，手指点一下就选中标注，选中的可以用手指拖动；触控笔还是用现在的工具画。手指拖空白处照样移动画面',1],
   refb:['参照','开一个小窗看别的页，一边看一边改这一页。小窗里只能看，可以移动、改大小、缩小到旁边'],
   lay:['图层','把涂色、尺寸、手写等分开管理：隐藏、锁定、调淡，或挑几个来删除、合并、移到别页'],
   full:['全屏看图','收起所有工具只看图，左右滑动翻页，点两下放大。里面还可以分屏比较两页'],
@@ -1456,7 +1461,7 @@ function gestBind(){
   $('cm').oninput=e=>{SET.coolMs=+e.target.value;show('cm',SET.coolMs);keep()};
   $('gr').onclick=()=>{SET.tapMs=500;SET.holdMs=600;SET.coolMs=1000;show('tm',500);show('hm',600);show('cm',1000);keep()}}
 function helpAll(){
-  dlg(`<h2>手势和按钮说明</h2><div class="hs"><div class="gs">${[['两指点一下','撤销'],['三指点一下','重做'],['手写画完，停住不抬笔','变成直线、折线、圆、方形、多边形、星星；继续拖可改大小和角度'],['长按空白处','在那里贴上、加文字、插入图片'],['选中后：白点 / 蓝方块 / 蓝圈','改形状 / 整个放大缩小 / 转角度'],['双指张合 / 拖动','放大缩小、移动画面'],['长按特别的按钮','看它的说明'],['文字、板材、填色时，单指拖','移动画面'],['用过触控笔后，单指拖','什么工具都是移动画面，不会误画'],['全屏里点两下','放大，再点两下还原'],['长按自选的颜色','把它拿掉']].map(x=>`<span>${x[0]}</span><b>${x[1]}</b>`).join('')}</div><p class="note" style="margin:10px 0 0">刚才在图上用的是：<b>${{pen:'触控笔（防手掌有效）',touch:'手指（普通电容笔也会算成手指）',mouse:'鼠标'}[lastKind]||'还没画过'}</b></p>${gestHtml()}<div style="height:14px"></div><div class="hl">${Object.entries(HELP).map(([k,h])=>{const b=$(k),g=b&&b.querySelector('svg');return `<div><i>${g?g.outerHTML:k==='q-more'?'⋯':k==='m-op'?'◐':k==='rs'?'⇄':k==='ri'?'–':k==='fit'?'%':''}</i><p><b>${h[0]}</b>${h[1]}</p></div>`}).join('')}</div></div><div class="r"><button class="btn pri" id="sx">好</button></div>`);$('dlg').classList.add('wide');$('sx').onclick=()=>$('dlg').hidden=true;gestBind()}
+  dlg(`<h2>手势和按钮说明</h2><div class="hs"><div class="gs">${[['两指点一下','撤销'],['三指点一下','重做'],['手写画完，停住不抬笔','变成直线、折线、圆、方形、多边形、星星；继续拖可改大小和角度'],['长按空白处','在那里贴上、加文字、插入图片'],['选中后：白点 / 蓝方块 / 蓝圈','改形状 / 整个放大缩小 / 转角度'],['双指张合 / 拖动','放大缩小、移动画面'],['长按特别的按钮','看它的说明'],['文字、板材、填色时，单指拖','移动画面'],['用过触控笔后，单指拖','什么工具都是移动画面，不会误画'],['开了「手指选择」（食指按钮）','手指点一下选中标注，笔照样画'],['全屏里点两下','放大，再点两下还原'],['长按自选的颜色','把它拿掉']].map(x=>`<span>${x[0]}</span><b>${x[1]}</b>`).join('')}</div><p class="note" style="margin:10px 0 0">刚才在图上用的是：<b>${{pen:'触控笔（防手掌有效）',touch:'手指（普通电容笔也会算成手指）',mouse:'鼠标'}[lastKind]||'还没画过'}</b></p>${gestHtml()}<div style="height:14px"></div><div class="hl">${Object.entries(HELP).map(([k,h])=>{const b=$(k),g=b&&b.querySelector('svg');return `<div><i>${g?g.outerHTML:k==='q-more'?'⋯':k==='m-op'?'◐':k==='rs'?'⇄':k==='ri'?'–':k==='fit'?'%':''}</i><p><b>${h[0]}</b>${h[1]}</p></div>`}).join('')}</div></div><div class="r"><button class="btn pri" id="sx">好</button></div>`);$('dlg').classList.add('wide');$('sx').onclick=()=>$('dlg').hidden=true;gestBind()}
 
 /* GitHub Pages lets the browser keep a page for 10 minutes: look past that for a newer version and offer it */
 const VER=+(((document.querySelector('script[src*="app.js"]')||{}).src||'').match(/v=(\d+)/)||[])[1]||0;$('ver').textContent='版本 '+VER;
