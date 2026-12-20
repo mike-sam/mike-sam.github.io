@@ -232,7 +232,7 @@ async function goPage(n){
   for(const s of ['sp','sf','si','sh'])$(s).setAttribute('viewBox',`0 0 ${vp.width} ${vp.height}`);
   here();if(view)viewBar();$('pno').textContent=cur+1+' / '+pageN;$('prev').disabled=!cur;$('next').disabled=cur>=pageN-1;
   const cv=$('cv'),t=tbase[cur];if(t){cv.width=t.c.width;cv.height=t.c.height;cv.getContext('2d').drawImage(t.c,0,0)}else cv.width=cv.width; // the small picture until the sharp one is ready
-  draw();panel();fit();if(LP)LP.show();clearTimeout(place.t);
+  draw();panel();fit();if(back2){V={...back2};back2=null;clampV();place()}if(LP)LP.show();clearTimeout(place.t);keepOpen();
   if(dir){ // both pages move together, from where the finger left them
     const T=$('pg').style.transform,o={duration:280,easing:'cubic-bezier(.22,.8,.25,1)'},lag=x0-V.x;
     old.animate([{transform:old.style.transform},{transform:`translate(${x0-dir*W-lag}px,${old.style.transform.match(/,\s*(-?[\d.]+)px/)?.[1]||0}px)`}],{...o,fill:'forwards'}).finished.then(()=>old.remove(),()=>old.remove());
@@ -1231,7 +1231,7 @@ $('set').onclick=()=>{
   $('dkb').onclick=()=>{DK.x=.5;DK.y=1;DK.mini=false;keep();dock()};$('sx').onclick=()=>$('dlg').hidden=true};
 function dlg(h){LP=null;ctxOff();unpick();$('dlg').className='';$('dlg').innerHTML=`<div role="dialog" aria-modal="true">${h}</div>`;$('dlg').hidden=false}
 $('dlg').onclick=e=>{if(e.target===$('dlg')){$('dlg').hidden=true;if(vp)drawSel()}};
-$('back').onclick=async()=>{refClose();if(LP)LP.close();await store();doc=null;vp=null;$('app').hidden=true;$('home').hidden=false;recent()};
+$('back').onclick=async()=>{refClose();if(LP)LP.close();await store();doc=null;vp=null;dropOpen();$('app').hidden=true;$('home').hidden=false;recent()};
 addEventListener('keydown',e=>{
   if($('app').hidden)return;if(view){const k=e.key;if(k==='Escape')viewOn(false);else if(/^(ArrowRight|PageDown| )$/.test(k)){e.preventDefault();if(cur<pageN-1)goPage(cur+1)}else if(/^(ArrowLeft|PageUp)$/.test(k)){e.preventDefault();if(cur)goPage(cur-1)}return}
   if(!$('dlg').hidden){if(e.key==='Escape'){LP=null;$('dlg').hidden=true;drawSel()}return}if(/^(INPUT|TEXTAREA)$/.test(e.target.tagName))return;const c=e.ctrlKey||e.metaKey,k=e.key.toLowerCase(),o=selO();
@@ -1311,7 +1311,19 @@ async function unmark(bytes){
 }
 
 /* ---------- open, remember, save ---------- */
-async function openDoc(bytes,nm,o){
+/* Which drawing is open in this tab, where: after an update, or when the tablet drops the page to save memory, it comes back by itself */
+let back2=null;
+function keepOpen(){if(!doc||!recId)return;try{sessionStorage.setItem('mark-open',JSON.stringify({id:recId,p:cur,V:fitted||view?null:V,ver:VER}))}catch(_){}}
+const dropOpen=()=>{try{sessionStorage.removeItem('mark-open')}catch(_){}};
+addEventListener('pagehide',keepOpen);
+async function openRec(r,at){
+  const q=(await tx('readonly',s=>s.get(r.id),'pdf'))||{},f=r.src||q.src;r.imgs=q.imgs;if(!f){$('err').textContent='这份图纸的原档不在了，请重新打开 PDF。';return}recId=r.id;await openDoc(f,r.name,r,at)}
+async function comeBack(){
+  let a=null;try{a=JSON.parse(sessionStorage.getItem('mark-open'))}catch(_){}if(!a)return;dropOpen(); // taken out first: if opening it crashes the page, the next start is the normal one
+  let r=null;try{r=await tx('readonly',s=>s.get(a.id))}catch(_){}if(!r||doc)return;
+  $('home').classList.add('wait');$('err').textContent='正在回到刚才的图纸…';try{await openRec(r,a)}finally{$('home').classList.remove('wait')}
+  if(doc&&a.ver<VER)tip('已更新到版本 '+VER,2500)}
+async function openDoc(bytes,nm,o,at){
   $('err').textContent='打开中…';
   try{await libs()}catch(_){$('err').textContent='PDF 工具载入失败，请检查网络。';return}
   try{
@@ -1323,7 +1335,7 @@ async function openDoc(bytes,nm,o){
     doc=await pdfjsLib.getDocument({data:src.slice(),...DOCOPT}).promise;
   }catch(e){console.error(e);$('err').textContent=/encrypt|password/i.test((e.message||'')+e.name)?'这个 PDF 有密码保护，要先解除才能标注。':'打不开这个文件。';return}
   $('err').textContent='';name=nm.replace(/\.(pdf|jpe?g|png)$/i,'');pageN=doc.numPages;objs=Array.from({length:pageN},(_,i)=>(o.objs||[])[i]||[]);lay={hide:{},lock:{},op:{},...cp(o.lay||{})};imgs={...(o.imgs||{})};for(const k in pics)delete pics[k];Object.keys(imgs).forEach(picOf);draw.sp=null;kept=0;layBtn();if(!recId)recId=Date.now();
-  hist=[JSON.stringify(objs)];hp=0;refClose();pnames=(o.pnames||[]).slice();ptitles=[];tbase=[];here();readTitles();$('home').hidden=true;$('app').hidden=false;tool=objs.some(l=>l.length)?'sel':'fill';sel=null;cur=0;await goPage(0);store();
+  hist=[JSON.stringify(objs)];hp=0;refClose();pnames=(o.pnames||[]).slice();ptitles=[];tbase=[];here();readTitles();$('home').hidden=true;$('app').hidden=false;tool=objs.some(l=>l.length)?'sel':'fill';sel=null;cur=0;back2=at&&at.V;await goPage(at?at.p:0);store();
 }
 const db=()=>new Promise((ok,no)=>{const r=indexedDB.open('doc-mark',2);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('docs'))d.createObjectStore('docs',{keyPath:'id'});if(!d.objectStoreNames.contains('pdf'))d.createObjectStore('pdf',{keyPath:'id'})};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const tx=async(m,f,n='docs')=>{const d=await db();return new Promise((ok,no)=>{const t=d.transaction(n,m),r=f(t.objectStore(n));t.oncomplete=()=>{d.close();ok(r&&r.result)};t.onabort=t.onerror=()=>{d.close();no(t.error)}})};
@@ -1337,12 +1349,12 @@ async function store(){
     const all=(await tx('readonly',s=>s.getAll())).sort((a,b)=>b.ts-a.ts);for(const r of all.slice(10))await drop(r.id);
   }catch(e){console.warn(e);tip('这个浏览器没能自动保存，离开前请先储存')}
 }
-addEventListener('visibilitychange',()=>{if(document.hidden)store()});
+addEventListener('visibilitychange',()=>{if(document.hidden){keepOpen();store()}});
 const drop=async id=>{await tx('readwrite',s=>s.delete(id));await tx('readwrite',s=>s.delete(id),'pdf')};
 async function recent(){
   let a=[];try{a=(await tx('readonly',s=>s.getAll())).sort((x,y)=>y.ts-x.ts)}catch(_){}
   $('recent').innerHTML=a.length?'<h2>最近编辑</h2>'+a.map((r,i)=>`<div class="rec"><img src="${r.thumb}" alt=""><button class="o" data-i="${i}"><b>${esc(r.name)}</b><small>${new Date(r.ts).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})} · ${r.objs.reduce((n,l)=>n+(l||[]).length,0)} 个标注</small></button><button class="btn" data-x="${i}" aria-label="从列表拿掉">✕</button></div>`).join('')+'<p class="note">只存在这台设备的浏览器里。</p>':'';
-  $('recent').querySelectorAll('.o').forEach(b=>b.onclick=async()=>{const r=a[b.dataset.i],q=(await tx('readonly',s=>s.get(r.id),'pdf'))||{},f=r.src||q.src;r.imgs=q.imgs;if(!f){$('err').textContent='这份图纸的原档不在了，请重新打开 PDF。';return}recId=r.id;openDoc(f,r.name,r)});
+  $('recent').querySelectorAll('.o').forEach(b=>b.onclick=()=>openRec(a[b.dataset.i]));
   $('recent').querySelectorAll('[data-x]').forEach(b=>b.onclick=async()=>{const r=a[b.dataset.x];if(confirm('从列表拿掉「'+r.name+'」？没有储存的标注会不见。')){await drop(r.id);recent()}});
 }
 function saveDlg(){
@@ -1403,14 +1415,16 @@ function gestBind(){
   $('tp').onchange=e=>{SET.taps=e.target.checked;keep();row()};$('hp').onchange=e=>{SET.hold=e.target.checked;keep();row()};
   $('tm').oninput=e=>{SET.tapMs=+e.target.value;show('tm',SET.tapMs);keep()};$('hm').oninput=e=>{SET.holdMs=+e.target.value;show('hm',SET.holdMs);keep()};
   $('cm').oninput=e=>{SET.coolMs=+e.target.value;show('cm',SET.coolMs);keep()};
-  $('gr').onclick=()=>{SET.tapMs=420;SET.holdMs=600;SET.coolMs=1000;show('tm',420);show('hm',600);show('cm',1000);keep()}}
+  $('gr').onclick=()=>{SET.tapMs=500;SET.holdMs=600;SET.coolMs=1000;show('tm',500);show('hm',600);show('cm',1000);keep()}}
 function helpAll(){
   dlg(`<h2>手势和按钮说明</h2><div class="hs"><div class="gs">${[['两指点一下','撤销'],['三指点一下','重做'],['手写画完，停住不抬笔','变成直线、圆、方形、多边形、星星；继续拖可改大小和角度'],['长按空白处','在那里贴上、加文字、插入图片'],['选中后：白点 / 蓝方块 / 蓝圈','改形状 / 整个放大缩小 / 转角度'],['双指张合 / 拖动','放大缩小、移动画面'],['长按特别的按钮','看它的说明'],['文字、板材、填色时，单指拖','移动画面'],['用过触控笔后，单指拖','什么工具都是移动画面，不会误画'],['全屏里点两下','放大，再点两下还原'],['长按自选的颜色','把它拿掉']].map(x=>`<span>${x[0]}</span><b>${x[1]}</b>`).join('')}</div><p class="note" style="margin:10px 0 0">刚才在图上用的是：<b>${{pen:'触控笔（防手掌有效）',touch:'手指（普通电容笔也会算成手指）',mouse:'鼠标'}[lastKind]||'还没画过'}</b></p>${gestHtml()}<div style="height:14px"></div><div class="hl">${Object.entries(HELP).map(([k,h])=>{const b=$(k),g=b&&b.querySelector('svg');return `<div><i>${g?g.outerHTML:k==='q-more'?'⋯':k==='m-op'?'◐':k==='rs'?'⇄':k==='ri'?'–':k==='fit'?'%':''}</i><p><b>${h[0]}</b>${h[1]}</p></div>`}).join('')}</div></div><div class="r"><button class="btn pri" id="sx">好</button></div>`);$('dlg').classList.add('wide');$('sx').onclick=()=>$('dlg').hidden=true;gestBind()}
 
 /* GitHub Pages lets the browser keep a page for 10 minutes: look past that for a newer version and offer it */
 const VER=+(((document.querySelector('script[src*="app.js"]')||{}).src||'').match(/v=(\d+)/)||[])[1]||0;$('ver').textContent='版本 '+VER;
+let later2=0; // the version waved away
 async function newer(){
   try{const t=await (await fetch(location.pathname,{cache:'no-store'})).text(),n=+(t.match(/app\.js\?v=(\d+)/)||[])[1]||0;if(n<=VER)return;
-    const b=$('upd');b.textContent='有新版 '+n+'，点这里更新';b.hidden=false;b.onclick=async()=>{b.textContent='更新中…';await store();try{await fetch(location.pathname,{cache:'reload'})}catch(_){}location.reload()}}catch(_){}
+    if(n===later2)return;const b=$('upd'),y=$('updy');y.textContent='有新版 '+n+'，点这里更新';b.hidden=false;$('updx').onclick=()=>{later2=n;b.hidden=true};
+    y.onclick=async()=>{y.textContent='更新中…';await store();keepOpen();try{await fetch(location.pathname,{cache:'reload'})}catch(_){}location.reload()}}catch(_){}
 }
-newer();addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});
+comeBack();newer();addEventListener('visibilitychange',()=>{if(!document.hidden)newer()});

@@ -141,7 +141,8 @@ body.split-v #stage{left:0;right:0;top:var(--tb);bottom:calc(var(--hh) + var(--b
 #vs{display:flex;gap:8px;overflow-x:auto;max-width:100%;padding:6px;pointer-events:auto;background:rgba(30,27,24,.7);border-radius:14px;position:relative;scrollbar-width:none}#vs button{flex:none;width:58px;border:2px solid transparent;border-radius:8px;background:none;padding:2px;color:#fff}#vs button[aria-current=true]{border-color:var(--acc)}#vs span{display:block;width:50px;height:70px;background:#fff;border-radius:4px;overflow:hidden}#vs canvas{width:100%;height:100%;object-fit:contain;display:block}#vs small{font-size:11px;line-height:1.3;display:block}
 #ask{position:absolute;z-index:5;display:flex;gap:8px;background:var(--pan);border:1px solid var(--line);border-radius:999px;padding:6px;box-shadow:0 6px 26px rgba(0,0,0,.45)}#ask .btn{min-width:72px;padding:10px 16px}
 #pop #pan{padding:10px 12px!important;max-height:60dvh}#pop .seg{max-width:min(474px,calc(100vw - 44px));scrollbar-width:none}#pop .seg div{width:68px}#pop .seg input{padding:8px 4px}#pop textarea{min-width:280px}#pop .r[style*=nowrap] textarea{min-width:130px}
-#upd{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:8;background:var(--acc);color:#fff;border:0;border-radius:999px;padding:11px 20px;font-size:15px;font-weight:600;box-shadow:0 4px 18px rgba(0,0,0,.4);white-space:nowrap}
+#upd{position:fixed;left:50%;top:calc(max(112px,env(safe-area-inset-top) + 112px));transform:translateX(-50%);z-index:8;display:flex;background:var(--acc);color:#fff;border-radius:999px;box-shadow:0 4px 18px rgba(0,0,0,.4);white-space:nowrap}#upd[hidden]{display:none}#upd button{border:0;background:none;color:inherit;font-size:15px;font-weight:600;padding:11px 4px 11px 20px}#updx{padding:11px 16px 11px 12px!important;opacity:.85}
+#home.wait>*:not(h1):not(#err){display:none}
 #dlg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:grid;place-items:center;padding:14px;z-index:9}
 #dlg>div{background:var(--pan);border-radius:16px;padding:18px;width:min(440px,100%)}
 #dlg h2{margin-top:0}#dlg input[type=text]{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px}
@@ -195,10 +196,10 @@ body.split-v #stage{left:0;right:0;top:var(--tb);bottom:calc(var(--hh) + var(--b
 </div>
 <div id="dlg" hidden></div>
 <input type="file" id="cam" accept="image/*" capture="environment" hidden><input type="file" id="pic" accept="image/*" multiple hidden>
-<button id="upd" hidden></button>
+<div id="upd" hidden><button id="updy"></button><button id="updx" aria-label="稍后再更新">✕</button></div>
 
 <script src="detect.js?v=4"></script>
 <script src="crop.js?v=1"></script>
-<script src="app.js?v=42"></script>
+<script src="app.js?v=43"></script>
 </body>
 </html>
