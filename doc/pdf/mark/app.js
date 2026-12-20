@@ -928,7 +928,16 @@ function quick(o){
 function palScroll(){
   $('pan').querySelectorAll('.ps').forEach(q=>{const c=q.querySelector('[aria-pressed=true]');if(c&&c.offsetLeft+c.offsetWidth>q.clientWidth-20)q.scrollLeft=c.offsetLeft-q.clientWidth/2;q.onwheel=e=>{if(!e.deltaX&&q.scrollWidth>q.clientWidth){q.scrollLeft+=e.deltaY;e.preventDefault()}}});}
 function openFull(){if(!selO()||!beside()||full)return;if(floats())full=true;else{autoFold=true;fold(false)}panel()}
-function panel(){
+const tall1=()=>{const t=$('tx');if(t&&t.rows===1){t.style.height='auto';t.style.height=Math.min(112,t.scrollHeight+2)+'px'}}; // one line, more as they are typed
+// new contents around the box being typed in, which itself stays: taken out for a moment it would lose the keyboard
+let panOf=null;
+function setPan(h){
+  const a=document.activeElement,same=panOf===sel;panOf=sel;if(!(same&&a&&P.contains(a)&&/^(tx|lx)$/.test(a.id))){P.innerHTML=h;return}
+  const t=document.createElement('div');t.innerHTML=h;if(!t.querySelector('#'+a.id)){P.innerHTML=h;return}
+  const sync=(o,n)=>{if(o===a){if(a.value!==n.value)a.value=n.value;return}const c=[...o.children],k=c.find(x=>x.contains(a)),N=[...n.children],m=N.findIndex(x=>x.id===a.id||x.querySelector('#'+a.id)),K=N[m];for(const x of c)if(x!==k)x.remove();N.slice(0,m).forEach(x=>o.insertBefore(x,k));o.append(...N.slice(m+1));sync(k,K)};
+  sync(P,t)}
+function panel(){const T=document.activeElement,at=T&&P.contains(T)&&/^(tx|lx)$/.test(T.id)?[T.id,T.selectionStart,T.selectionEnd,sel]:null;panelDraw();tall1();if(at&&at[3]===sel&&$(at[0])&&document.activeElement!==$(at[0])){const t=$(at[0]);t.focus({preventScroll:true});t.setSelectionRange(at[1],at[2])}}
+function panelDraw(){
   {const q=$('bar').querySelector('[data-t=sel] svg'),m=selMode();if(q.dataset.m!==m){q.dataset.m=m;q.innerHTML=SELI[m]}}
   $('mini').innerHTML=$('bar').querySelector(`[data-t=${tool}] svg`).outerHTML;$('bar').querySelectorAll('[data-t]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===tool));st.classList.toggle('pan',tool==='sel');
   const o=selO(),home=o&&beside()?$('pop'):$('dock');let h='';
@@ -953,8 +962,8 @@ function panel(){
       +R(B('nx','下一格 →'),B('abc',SET.abc?'123':'Abc'),B('split','加断点'),o.vals.length>1?SW('tot','总长线',o.tot):'',pageN>1?B('send','到别页'):'',B('del','删除',undefined,'del'),B('more','更多',!!SET.more),'<span class="l" id="sum"></span>')
       +`<div class="sty"${SET.more?'':' hidden'}>`+R(B('side','数字换边'),B('tick','工字',o.st==='tick'),B('arrow','箭头',o.st==='arrow'),sizer(o),B('dup','复制'),tools2())+R(pal('pen',o.col))+'</div>';
   }else if(o.t==='fill')h=R(pal('hi',o.col))+R(B('all','这一色全部换（所有页）'),edit())+'<div class="l">拖圆点改形状</div>';
-  else if(o.t==='text')h=`<div class="tt"><div class="r"><textarea id="tx" rows="2" placeholder="打字…" ${noG} style="${asOn(o.col,o.bg,o.size)}">${esc(o.s)}</textarea></div>`+recents(o)+R('<span class="l">字</span>',pal('pen',o.col))+R('<span class="l">底</span>',pal('hi',o.bg,1))+R(sizer(o),edit())+'</div>';
-  else if(o.t==='leg')h=`<div class="tt"><div class="r" style="flex-wrap:nowrap"><textarea id="lx" rows="3" aria-label="部件" placeholder="部件" ${noG} style="${asOn(o.col,'',o.size,20)}">${esc(o.left)}</textarea><textarea id="tx" rows="3" aria-label="板材" placeholder="板材编号" ${noG} style="${asOn(o.col,o.bg,o.size,20)}">${esc(o.s)}</textarea></div>`+recents(o)+R('<span class="l">底色</span>',pal('hi',o.bg))+R(sizer(o),edit())+'</div>';
+  else if(o.t==='text')h=`<div class="tt"><div class="r one"><textarea id="tx" rows="1" placeholder="打字…" ${noG}>${esc(o.s)}</textarea>${sizer(o)}</div>`+recents(o)+R('<span class="l">字</span>',pal('pen',o.col))+R('<span class="l">底</span>',pal('hi',o.bg,1))+R(edit())+'</div>';
+  else if(o.t==='leg')h=`<div class="tt"><div class="r" style="flex-wrap:nowrap"><textarea id="lx" rows="3" aria-label="部件" placeholder="部件" ${noG}>${esc(o.left)}</textarea><textarea id="tx" rows="3" aria-label="板材" placeholder="板材编号" ${noG}>${esc(o.s)}</textarea></div>`+recents(o)+R('<span class="l">底色</span>',pal('hi',o.bg))+R(sizer(o),edit())+'</div>';
   else if(o.t==='zoom')h=R(...[2,3,4,6].map(k=>B('k-'+k,k+'×',o.k===k)),B('w-','细'),B('w+','粗'),edit())+R(pal('pen',o.col))+'<div class="l">拖圆圈换位置；拖箭头尖换指的地方；拖蓝方块改大小</div>';
   else if(o.t==='line')h=R(B('s-plain','直线',o.st==='plain'),B('s-a1','箭头',o.st==='a1'),B('s-a2','双箭头',o.st==='a2'),B('flip','反方向'),o.raw?B('raw','还原手绘'):'',B('m-dim','加尺寸 '+(more2==='dim'?'▴':'▾')))+R(pal('pen',o.col))+R(B('w-','细'),B('w+','粗'),`<span class="l">${r2(o.w||.9)}</span>`,o.st==='plain'?'':heads('h',hdOf(o)))+R(edit());
   else if(o.t==='img')h=R(B('crop','裁剪 / 去背'),B('m-op','◐ '+opVal()+'%',more2==='op'),B('rot','转 90°'),bent(o)?B('even','回到原比例'):'',B('wide','放到最大'),edit())+'<div class="l">蓝方块等比例改大小，四边的白点只拉宽或拉高</div>';
@@ -964,12 +973,10 @@ function panel(){
     if(more2==='op')h+=`<div class="r op"><span class="l">不透明度</span><input type="range" id="opr" min="10" max="100" step="5" value="${opVal()}" aria-label="不透明度"><span class="l" id="opv">${opVal()}%</span></div>`}
   if(o&&more2==='dim'&&(o.t==='shape'||o.t==='line'))h+=measRow(o);
   if(o&&more2==='ord')h+=R(B('z-front','移到最前'),B('z-up','上移'),B('z-down','下移'),B('z-back','移到最后'));
-  $('pan').innerHTML=h;sum();
+  setPan(h);sum();
   palScroll();pop();sizeSoon(); // the box being typed in may just have gone, without a focusout
 }
-// the box typed in shows the words as they will be on the paper: their colour on their background
-const asOn=(c,bg,z,most=44)=>{const f=Math.round(Math.max(16,Math.min(most,z*V.s))); // as large as on the drawing (16 at least, or an iPhone zooms in)
-  const l=x=>{const v=[1,3,5].map(i=>parseInt(x.substr(i,2),16));return (v[0]*.3+v[1]*.59+v[2]*.11)/255},b=bg||(l(c)>.8?'#77716a':'#ffffff');return `color:${c};background:${b};caret-color:${l(b)>.5?'#000':'#fff'};font-size:${f}px;line-height:1.25;min-height:${Math.round(f*1.25+18)}px`},noG='spellcheck="false" data-gramm="false" data-gramm_editor="false" data-enable-grammarly="false"';
+const noG='spellcheck="false" data-gramm="false" data-gramm_editor="false" data-enable-grammarly="false"';
 // words used before, offered while the box is still empty (tapping one fills it); kept on this device only
 const recents=o=>SET.recent.length&&!o.s.trim()?`<div class="rc"><small>最近用过</small><div>${SET.recent.map((s,i)=>`<button class="b" data-a="rec" data-i="${i}">${esc(s.replace(/\n/g,' '))}</button>`).join('')}</div><button class="b" data-a="recx" aria-label="清掉最近用过的字" title="清掉">✕</button></div>`:'';
 // total so far, and an estimate for the empty ones from the proportions on the drawing (grey, never saved)
@@ -986,7 +993,7 @@ function grpAct(o,a){
 const setCol=(kind,c)=>{const o=selO();
   if(o&&o.t==='grp'){for(const x of items(o))if(kind==='hi'?x.t==='fill':x.t!=='fill'&&x.t!=='img'){x.col=c;delete x.cs}commit();return panel()}
   if(kind==='hi'){if(c)SET.hi=c;if(o){if(o.t==='fill')o.col=c;else if('bg' in o)o.bg=c}}else{SET.pens[o?o.t:tool]=c;if(o&&o.t!=='fill'){o.col=c;delete o.cs}}
-  const T=document.activeElement,at=T&&T.id==='tx'?[T.selectionStart,T.selectionEnd]:null;keep();if(o)commit();panel();if(at&&$('tx')){$('tx').focus({preventScroll:true});$('tx').setSelectionRange(...at)}};
+  keep();if(o)commit();panel()};
 const P=$('pan');
 P.addEventListener('pointerdown',e=>{if(e.target.closest('button')&&/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName))e.preventDefault()}); // keep the keyboard up
 let holdT,held=false; // hold one of your own colours to drop it
@@ -1032,7 +1039,7 @@ P.addEventListener('click',e=>{
     if(a==='join')dropCut(o,i);
     if(a==='split'){const T=[0,...o.cuts,1];addCut(o,(T[segI]+T[segI+1])/2);tip('加了断点，拖圆点到要的位置')}
     if(a==='side')o.side*=-1;if(a==='tot')SET.tot=o.tot=!o.tot;if(a==='tick'||a==='arrow')o.st=a;
-    if(a==='z-'||a==='z+'){o.size=Math.max(4,Math.min(60,o.size+(a==='z+'?1:-1)));SET.size=o.size}
+    if(a==='z-'||a==='z+'){const up=a==='z+',k=o.size-(up?0:1),d=k<20?1:k<40?2:4;o.size=Math.max(4,Math.min(96,o.size+(up?d:-d)));SET.size=o.size;if(typing())setTimeout(()=>reveal(),30)}
     if((a==='w-'||a==='w+')&&o.t!=='img'){o.w=Math.max(.3,Math.min(8,r2(o.w+(a==='w+'?.3:-.3))));if(o.cs)o.cs=o.cs.map(c=>[c[0],Math.max(.3,Math.min(8,r2(c[1]+(a==='w+'?.3:-.3)))),c[2]]);if(o.t!=='ink')SET.w=o.w}
     if(a==='h-'||a==='h+')SET.hd=o.hd=stepH(o.hd||6,a==='h+');
     if(a==='turn')o.dir='LRUD'[('LRUD'.indexOf(o.dir)+1)%4];
@@ -1064,7 +1071,7 @@ function recolor(from){ // pick a colour, then every fill and label of this one 
 const glass=()=>$('app').style.setProperty('--pa',SET.pa+'%');glass();
 P.addEventListener('input',e=>{const t=e.target,o=selO();if(t.id==='opr'){const v=t.value/100;$('opv').textContent=t.value+'%';P.querySelector('[data-a=m-op]').textContent='◐ '+t.value+'%';if(!o){(SET.ops=SET.ops||{})[tool]=v;keep()}if(o){if(v<1)o.op=v;else delete o.op;$('pg').querySelectorAll(`[data-o="${o.id}"]`).forEach(n=>n.setAttribute('opacity',r2(alpha(o))))}return}
   if(!o)return;
-  if(t.dataset.i)o.vals[+t.dataset.i]=t.value;else if(t.id==='tx')o.s=t.value;else if(t.id==='lx'){o.left=t.value;SET.legL=t.value;keep()}draw();sum()});
+  if(t.dataset.i)o.vals[+t.dataset.i]=t.value;else if(t.id==='tx')o.s=t.value;else if(t.id==='lx'){o.left=t.value;SET.legL=t.value;keep()}draw();sum();if(t.id==='tx'||t.id==='lx'){tall1();clearTimeout(growT);growT=setTimeout(()=>{if(typing())reveal()},300)}});let growT;
 P.addEventListener('change',e=>{const t=e.target;if(t.id==='tx'&&t.value.trim()){SET.recent=[t.value.trim(),...SET.recent.filter(s=>s!==t.value.trim())].slice(0,12);keep()}commit()});
 P.addEventListener('focusin',e=>{if(e.target.dataset.i&&e.target.tagName==='INPUT'){segI=+e.target.dataset.i;drawSel()}});
 P.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.i){e.preventDefault();const o=selO();if(segI<o.vals.length-1)foc(segI+1);else{commit();if(!nextDim())e.target.blur()}}if(e.key==='Escape')e.target.blur()});
