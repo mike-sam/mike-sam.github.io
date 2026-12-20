@@ -21,11 +21,19 @@
          font: 16px/1.4 -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif; }
   h1 { font-size: 18px; margin: 2px 0 10px; font-weight: 600; }
   .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
-  .top h1 { margin: 0; }
+  .top h1 { margin: 0; flex: 1; min-width: 0; }
+  body.holding .top h1 { color: #fa5252; font-size: 15px; line-height: 1.3; font-variant-numeric: tabular-nums; }
+  body.holding > *:not(.top) { pointer-events: none; }
+  #toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); padding: 10px 18px; border-radius: 20px; z-index: 20;
+           background: rgba(33,37,41,.94); color: #fff; font-size: 15px; white-space: nowrap; opacity: 0; transition: opacity .15s; pointer-events: none; }
+  #toast.show { opacity: 1; }
   #now { display: inline-flex; align-items: center; gap: 8px; padding: 5px 6px 5px 12px; border: 0; border-radius: 26px;
-         background: var(--card); color: var(--text); font-size: 14px; font-weight: 600; }
+         background: var(--card); color: var(--text); font-size: 14px; font-weight: 600; flex: none; touch-action: none;
+         user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   #now .ic { width: 42px; height: 42px; }
   #now:disabled { opacity: .45; }
+  #now .ic { pointer-events: none; }
+  body.holding #now { color: #fa5252; }
   body.starting #now { opacity: 1; color: #fa5252; }
   body.starting > *:not(.top):not(#nowmsg) { pointer-events: none; opacity: .35; }
   h2 { font-size: 13px; color: var(--hint); font-weight: 500; margin: 14px 4px 6px; }
@@ -104,7 +112,7 @@
 </style>
 </head>
 <body>
-<div class="top"><h1>🧩 啟動組合</h1><button type="button" id="now" aria-label="立刻啟動引擎"></button></div>
+<div class="top"><h1 id="title">🧩 啟動組合</h1><button type="button" id="now" aria-label="長按啟動引擎"></button></div>
 <div class="warn" id="nowmsg" role="status"></div>
 <h2>預設啟動組合</h2>
 <div class="tpls" id="templates"></div>
@@ -119,6 +127,7 @@
   <button type="button" id="save">💾 儲存</button>
   <button type="button" id="del" hidden>🗑</button>
 </div>
+<div id="toast" role="status"></div>
 <button type="button" id="run" disabled>▶ 執行</button>
 
 <script>
@@ -489,27 +498,67 @@
     }
     go();
   }
-  // 立刻啟動: one tap starts the engine with the default auto-stop time. Telegram closes the page as it
-  // passes the request to the Bot; a page still open after 3 s means it was not passed on.
-  var now = document.getElementById("now"), nowMsg = document.getElementById("nowmsg"), starting = false;
-  function drawNow(text) {
-    now.textContent = text;
-    now.appendChild(icon(starting ? "engine_starting" : "engine_start"));
+  // 長按啟動: held for HOLD ms it starts the engine with the default auto-stop time; letting go earlier
+  // cancels. Telegram closes the page as it passes the request to the Bot; a page still open after 3 s
+  // means it was not passed on.
+  var HOLD = 1500, TAP = 300;
+  var now = document.getElementById("now"), nowMsg = document.getElementById("nowmsg"), title = document.getElementById("title");
+  var TITLE = title.textContent, held = null, starting = false, toastTimer = 0;
+  function toast(text) {
+    var t = document.getElementById("toast");
+    t.textContent = text; t.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove("show"); }, 1800);
+  }
+  function drawNow() {
+    now.textContent = starting ? "啟動中…" : "長按啟動";
+    now.appendChild(icon(starting || held ? "engine_starting" : "engine_start"));
     now.disabled = starting || !!stale;
     document.body.classList.toggle("starting", starting);
+    document.body.classList.toggle("holding", !!held);
+    if (!held) title.textContent = TITLE;
   }
-  function release(message) { starting = false; drawNow("立刻啟動"); nowMsg.textContent = message; }
-  now.addEventListener("click", function () {
-    if (starting || stale) return;
+  function release(message) { starting = false; drawNow(); nowMsg.textContent = message; }
+  function startNow() {
     if (!(tg && tg.sendData)) { release("請從 Telegram 的「🧩 啟動組合」按鈕開啟這個頁面。"); return; }
-    starting = true; nowMsg.textContent = ""; drawNow("啟動中…");
+    starting = true; drawNow();
     try { tg.HapticFeedback.impactOccurred("heavy"); } catch (e) {}
-    setTimeout(function () {  // let the red button show first
+    setTimeout(function () {  // let 啟動中 show first
       try { tg.sendData(JSON.stringify({ kind: "combo", v: VERSION, steps: [["engine_start", 0]] })); }
       catch (e) { release("沒有送出，請再按一次。"); return; }
       setTimeout(function () { release("沒有送出，請再按一次。"); }, 3000);
     }, 350);
+  }
+  function letGo() {
+    if (!held) return;
+    var time = performance.now() - held.t; held = null; drawNow();
+    toast(time < TAP ? "請長按以啟動" : "已取消");
+  }
+  function countdown() {
+    if (!held) return;
+    var left = HOLD - (performance.now() - held.t);
+    if (left <= 0) { held = null; startNow(); return; }
+    title.textContent = "持續按壓 " + (left / 1000).toFixed(3) + " 秒啟動，釋放則取消";
+    requestAnimationFrame(countdown);
+  }
+  now.addEventListener("pointerdown", function (e) {
+    if (held || starting || stale || (e.pointerType === "mouse" && e.button !== 0)) return;
+    e.preventDefault();
+    held = { id: e.pointerId, t: performance.now() }; nowMsg.textContent = "";
+    try { now.setPointerCapture(e.pointerId); } catch (err) {}
+    tick(); drawNow(); countdown();
   });
+  now.addEventListener("pointermove", function (e) {  // sliding off the button lets go too
+    if (!held || e.pointerId !== held.id) return;
+    var r = now.getBoundingClientRect(), edge = 24;
+    if (e.clientX < r.left - edge || e.clientX > r.right + edge || e.clientY < r.top - edge || e.clientY > r.bottom + edge) letGo();
+  });
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach(function (name) {
+    now.addEventListener(name, function (e) { if (held && e.pointerId === held.id) letGo(); });
+  });
+  document.addEventListener("visibilitychange", function () { if (document.hidden) letGo(); });
+  window.addEventListener("blur", letGo);
+  now.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  now.addEventListener("click", function (e) { if (!e.detail && !held && !starting && !stale) toast("請長按以啟動"); });  // keyboard
   // Saved templates live in this person's Telegram cloud storage (synced across their devices).
   var cloud = tg && tg.CloudStorage && tg.isVersionAtLeast && tg.isVersionAtLeast("6.9") ? tg.CloudStorage : null;
   function persist() {
@@ -547,7 +596,7 @@
     } catch (e) {}
     render();
   }
-  load("b", 0); drawNow("立刻啟動");
+  load("b", 0); drawNow();
   if (tg) {
     tg.ready(); tg.expand();
     if (tg.MainButton) tg.MainButton.hide();
