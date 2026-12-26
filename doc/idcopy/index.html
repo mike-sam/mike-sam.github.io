@@ -25,7 +25,7 @@ input[type=text],input[type=number],select{font:inherit;font-size:16px;color:var
 label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk input{width:18px;height:18px;accent-color:var(--acc)}
 .opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 12px;align-items:end}
 .hd{display:grid;grid-template-columns:1fr 1.6fr auto;gap:8px;margin-bottom:10px}
-.hd .x{width:42px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--mut);cursor:pointer;font-size:16px}
+.hd .x{width:42px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:light-dark(#b3261e,#ef7a6d);cursor:pointer;font-size:16px}
 .custom{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
 .drop{display:grid;place-items:center;gap:4px;text-align:center;padding:22px 12px;border:2px dashed var(--line);border-radius:12px;cursor:pointer;position:relative}
 .drop.over{border-color:var(--acc)}
@@ -136,7 +136,7 @@ function renderSlots(){
   for(const s of slots){
     let el=keep.get(s.id);
     if(!el){el=document.createElement('div');el.className='card';el.dataset.id=s.id;
-      el.innerHTML=`<div class="hd"><input type="text" class="lb" aria-label="这一格的名称"><select class="ty">${Object.entries(SIZES).map(([k,v])=>`<option value="${k}">${v.name}</option>`).join('')}</select><button type="button" class="x" aria-label="删掉这一格">✕</button></div>
+      el.innerHTML=`<div class="hd"><input type="text" class="lb" aria-label="这一格的名称"><select class="ty">${Object.entries(SIZES).map(([k,v])=>`<option value="${k}">${v.name}</option>`).join('')}</select><button type="button" class="x" aria-label="删掉这一格" title="删掉这一格"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block;margin:auto"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button></div>
         <div class="custom" hidden><label>宽 mm<input type="number" class="cw" inputmode="decimal"></label><label>高 mm<input type="number" class="ch" inputmode="decimal"></label></div>
         <label class="drop"><input type="file" accept="image/*,application/pdf,.pdf,.heic" aria-label="选照片或 PDF"><b>把照片或 PDF 拖进来，或点这里</b><span>电脑也可以按 Ctrl+V 贴上；一张照片里有正反两面也可以，会自动分到下一格</span></label>
         <div class="body" hidden><div class="pair"><div><div class="ed"><canvas></canvas><svg></svg></div><p class="note">红框是找到的证件，不准就拖四个角。</p></div>
