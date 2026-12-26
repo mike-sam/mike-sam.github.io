@@ -1720,9 +1720,10 @@ function saveDlg(){
   $('dlg').querySelectorAll('[data-as]').forEach(b=>b.onclick=()=>{$('dlg').querySelectorAll('[data-as]').forEach(q=>q.setAttribute('aria-pressed',q===b));make(b.dataset.as==='all')});make(false);
   $('s1').onchange=$('s2').onchange=upd;$('sx').onclick=()=>$('dlg').hidden=true;
   const files=()=>{const base=($('sn').value.trim()||name).replace(/[\\/:*?"<>|]/g,'_'),F=[];if($('s1').checked)F.push(new File([out[0]],base+'.pdf',{type:'application/pdf'}));if($('s2').checked)F.push(new File([out[1]],base+'_edit.pdf',{type:'application/pdf'}));return F};
-  if($('st'))$('st').onclick=async()=>{const F=files();try{await Tray.put(F,'mark');$('dlg').hidden=true;tip('已放进暂存区，在其他文件工具打开就看得到')}catch(e){tip('放不进去')}};
+  if($('st'))$('st').onclick=async()=>{const F=files();try{const d=await Tray.putAndNext(F,'mark');$('st').textContent='✓ 已放进暂存区';$('st').disabled=true;const old=$('dlg').querySelector('.tray-go');if(old)old.remove();[...$('dlg').querySelectorAll('.r')].pop().after(d)}catch(e){tip(e.space?e.message:'放不进去')}};
   $('sg').onclick=()=>{window.stat?.('mark save',{flat:$('s1').checked,editable:$('s2').checked,marks:objs.reduce((n,l)=>n+(l||[]).length,0)});const base=($('sn').value.trim()||name).replace(/[\\/:*?"<>|]/g,'_'),F=[];
     if($('s1').checked)F.push(new File([out[0]],base+'.pdf',{type:'application/pdf'}));if($('s2').checked)F.push(new File([out[1]],base+'_edit.pdf',{type:'application/pdf'}));
+    if(window.Tray)Tray.saved(F,'mark');
     if(PHONE){let ok=false;try{ok=navigator.canShare&&navigator.canShare({files:F})}catch(_){}
       if(ok){navigator.share({files:F}).then(()=>{$('dlg').hidden=true;tip('完成')},e=>{if(e.name!=='AbortError')links(F)});return}return links(F)}
     F.forEach((f,i)=>setTimeout(()=>{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)},i*400));$('dlg').hidden=true;tip('已下载 '+F.length+' 个文件')};

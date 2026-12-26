@@ -405,7 +405,7 @@ body.m-fill .f.s{cursor:pointer}
 <script src="lib/pdf.min.js" onload="window.__lp=1"></script>
 <script src="lib/pdf-lib.min.js"></script>
 <script src="/doc/lib/pins.js"></script>
-<script src="/doc/lib/tray.js?v=1"></script>
+<script src="/doc/lib/tray.js?v=2"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -1320,14 +1320,14 @@ async function save(share){
   const keep=$('#o-keep').checked,send=$('#o-send').checked;
   if(!keep&&!send){say('请至少勾选一份。');return}
   if(PHONE&&prep.outs&&prep.key===prepKey()){ // ready: straight to the share sheet, inside this tap
-    const outs=prep.outs,list=outs.map(o=>o.name).join('、'),files=outs.map(o=>new File([o.blob],o.name,{type:o.blob.type||'application/pdf'}));let ok=false;
+    const outs=prep.outs,list=outs.map(o=>o.name).join('、'),files=outs.map(o=>new File([o.blob],o.name,{type:o.blob.type||'application/pdf'}));let ok=false;window.Tray&&Tray.saved(files,'fill');
     try{ok=!!(navigator.canShare&&navigator.canShare({files}))}catch(_){}
     if(ok){$('#sm').hidden=true;navigator.share({files}).then(()=>{exported=snap();say('完成：'+list)},e=>{if(e&&e.name==='AbortError')say('已取消。');else say('分享失败，请再试一次。')});return}
   }
   const base=names();$('#sm').hidden=true;
   const btn=$('#exp');btn.disabled=true;say('正在生成 PDF…',true);
   try{
-    const outs=await makeOuts(base,keep,send,$('#o-zip').checked);
+    const outs=await makeOuts(base,keep,send,$('#o-zip').checked);window.Tray&&Tray.saved(outs.map(o=>new File([o.blob],o.name,{type:o.blob.type||'application/pdf'})),'fill');
     const list=outs.map(o=>o.name).join('、');
     if(dl&&!share){try{for(const o of outs)await dl.save({filename:o.name,data:o.blob});exported=snap();say('已保存：'+list);return}
       catch(e){const c=e&&e.code;if(c==='declined'){say('已取消保存。');return}if(c==='rate_limited'){say('请稍等几秒再保存。');return}}}
@@ -1720,7 +1720,7 @@ renderRecent();
 const isPdf=f=>f.type==='application/pdf'||/\.pdf$/i.test(f.name||'');
 const openPdf=f=>{if(isPdf(f))open(f);else say('目前只支持 PDF 文件。（照片只用在签名）')};
 if(window.Tray)Tray.mount($('#ftray'),{accept:/\.pdf\b|application\/pdf/i,onFiles:l=>openPdf(l[0])});
-$('#sv-tray').onclick=async()=>{const keep=$('#o-keep').checked,send=$('#o-send').checked;if(!keep&&!send){say('请至少勾选一份。');return}$('#sm').hidden=true;say('正在生成 PDF…',true);try{const outs=await makeOuts(names(),keep,send,false);await Tray.put(outs.map(o=>new File([o.blob],o.name,{type:'application/pdf'})),'fill');exported=snap();say('已放进暂存区：'+outs.map(o=>o.name).join('、')+'。在其他文件工具打开就看得到。')}catch(e){say('放不进去：'+(e.message||e))}};
+$('#sv-tray').onclick=async()=>{const keep=$('#o-keep').checked,send=$('#o-send').checked;if(!keep&&!send){say('请至少勾选一份。');return}say('正在生成 PDF…',true);try{const outs=await makeOuts(names(),keep,send,false),d=await Tray.putAndNext(outs.map(o=>new File([o.blob],o.name,{type:'application/pdf'})),'fill');exported=snap();say('已放进暂存区：'+outs.map(o=>o.name).join('、'));const old=$('#sm').querySelector('.tray-go');if(old)old.remove();$('#sm').append(d)}catch(e){say(e.space?e.message:'放不进去：'+(e.message||e))}};
 if(window.Pins)Pins.mount($('#fpins'),{key:'fill',exts:['pdf'],onFile:f=>openPdf(f)});
 const pick=e=>{const f=e.target.files&&e.target.files[0];if(f){openPdf(f);e.target.value=''}};$('#file').addEventListener('change',pick);$('#file').addEventListener('input',pick);
 addEventListener('dragover',e=>e.preventDefault());

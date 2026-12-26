@@ -240,7 +240,7 @@ body.fsopen{overflow:hidden}
 </div>
 </main>
 <script src="/doc/lib/pins.js"></script>
-<script src="/doc/lib/tray.js?v=1"></script>
+<script src="/doc/lib/tray.js?v=2"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -826,7 +826,7 @@ function showOut(blob,name,i){
   $('res').scrollIntoView({behavior:'smooth',block:'nearest'});
 }
 $('save').onclick=async()=>{
-  if(!out)return;
+  if(!out)return;Tray.saved(new File([out.blob],out.name,{type:out.blob.type}),'compress');
   if(out.share){
     try{await navigator.share({files:[new File([out.blob],out.name,{type:out.blob.type})]});return}
     catch(e){if(e&&e.name==='AbortError')return}
@@ -973,7 +973,7 @@ $('b-go').onclick=async()=>{
   $('b-msg').textContent=`完成 ${ok} / ${B.length} 个`;$('b-save').hidden=!ok;if(ok)Tray.offer($('b-save').parentNode,()=>B.filter(b=>b.out).map(b=>b.out),'compress');
 };
 $('b-save').onclick=async()=>{
-  const files=B.filter(b=>b.out).map(b=>b.out);if(!files.length)return;
+  const files=B.filter(b=>b.out).map(b=>b.out);if(!files.length)return;Tray.saved(files,'compress');
   if(PHONE&&navigator.canShare&&navigator.canShare({files})){try{await navigator.share({files});return}catch(e){if(e&&e.name==='AbortError')return}}
   for(const f of files){const a=document.createElement('a'),u=URL.createObjectURL(f);a.href=u;a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);await new Promise(r=>setTimeout(r,400))}
 };

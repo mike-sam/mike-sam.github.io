@@ -228,7 +228,7 @@ input[type=text],select{font:inherit;font-size:16px;color:var(--ink);background:
   </div>
 </div>
 
-<script src="/doc/lib/tray.js?v=1"></script>
+<script src="/doc/lib/tray.js?v=2"></script>
 <script>
 'use strict';
 function placeIn(box,els){let cur=box.firstElementChild;for(const el of els){if(el!==cur)box.insertBefore(el,cur);else cur=cur.nextElementSibling}while(cur){const n=cur.nextElementSibling;cur.remove();cur=n}}
@@ -977,7 +977,7 @@ $('go').onclick=async()=>{
   finally{$('go').disabled=false}
 };
 $('save').onclick=async()=>{
-  if(!out)return;
+  if(!out)return;Tray.saved(out,'scan');
   if(PHONE&&navigator.canShare&&navigator.canShare({files:out})){try{await navigator.share({files:out});return}catch(e){if(e&&e.name==='AbortError')return}}
   for(const f of out){const a=document.createElement('a'),u=URL.createObjectURL(f);a.href=u;a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)}
 };
@@ -1093,7 +1093,7 @@ async function restore(){
   }
 }
 $('reset').onclick=async()=>{if(!confirm('清掉全部页面，从头开始？'))return;ready=false;try{await kv('readwrite',x=>x.delete('cur'))}catch(_){}location.reload()};
-restore().then(()=>{ready=true;render()});
+window.trayReady=restore().then(()=>{ready=true;render()});
 // the paper finder is big: start fetching it early on phones so the camera has it sooner
 if(PHONE)setTimeout(()=>openCv().catch(()=>{}),2500);
 </script>

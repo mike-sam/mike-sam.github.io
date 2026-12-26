@@ -129,7 +129,7 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
 </div>
 </main>
 <script src="/doc/lib/wm.js?v=6"></script>
-<script src="/doc/lib/tray.js?v=1"></script>
+<script src="/doc/lib/tray.js?v=2"></script>
 <script>
 'use strict';
 // put `els` into `box` in this order, moving only what is out of place (replacing everything would shrink the
@@ -459,7 +459,7 @@ $('go').onclick=async()=>{
   finally{$('go').disabled=false;$('bar').hidden=true;$('pt').textContent=''}
 };
 $('save').onclick=async()=>{
-  if(!out)return;
+  if(!out)return;Tray.saved(out,'merge');
   if(PHONE&&navigator.canShare&&navigator.canShare({files:out})){try{await navigator.share({files:out});return}catch(e){if(e&&e.name==='AbortError')return}}
   for(const f of out){const a=document.createElement('a'),u=URL.createObjectURL(f);a.href=u;a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);await new Promise(r=>setTimeout(r,400))}
 };
@@ -521,7 +521,7 @@ async function restore(){
   }
 }
 $('reset').onclick=async()=>{if(!confirm('清掉全部档案和设置，从头开始？'))return;ready=false;try{await kv('readwrite',x=>x.delete('cur'))}catch(_){}location.reload()};
-restore().then(()=>{
+window.trayReady=restore().then(()=>{
   $('wmAv').textContent=$('wmA').value+'%';$('wmZv').textContent=$('wmZ').value+'%';$('wmRv').textContent=$('wmR').value+'°';syncOpts();syncCorner();
   WM.resync();ready=true;if(pages.length)render();
 });

@@ -102,7 +102,7 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
 </div>
 </main>
 <script src="/doc/lib/wm.js?v=6"></script>
-<script src="/doc/lib/tray.js?v=1"></script>
+<script src="/doc/lib/tray.js?v=2"></script>
 <script>
 'use strict';
 // put `els` into `box` in this order, moving only what is out of place (replacing everything would shrink the
@@ -383,7 +383,7 @@ $('save').onclick=async()=>{
     const o=await PDFLib.PDFDocument.create(),img=await o.embedJpg(new Uint8Array(await (await blobOf(c,'image/jpeg',.9)).arrayBuffer()));
     const pg=o.addPage([595.28,841.89]);pg.drawImage(img,{x:0,y:0,width:595.28,height:841.89});
     const name=($('name').value.trim()||'IC_'+today()).replace(/[\\/:*?"<>|]+/g,'_')+'.pdf',f=new File([await o.save()],name,{type:'application/pdf'});
-    Tray.offer('trayOut',[f],'idcopy');
+    Tray.offer('trayOut',[f],'idcopy');Tray.saved(f,'idcopy');
     if(PHONE&&navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});msg('');return}catch(e){if(e&&e.name==='AbortError'){msg('');return}}}
     const a=document.createElement('a'),u=URL.createObjectURL(f);a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);
     msg(`已存：${name}（${(f.size/1024).toFixed(0)} KB）`);
@@ -421,7 +421,7 @@ async function restore(){
   }
 }
 $('reset').onclick=async()=>{if(!confirm('清掉全部照片和设置，从头开始？'))return;ready=false;try{await kv('readwrite',st=>st.delete('cur'))}catch(_){}location.reload()};
-restore().then(()=>{
+window.trayReady=restore().then(()=>{
   renderSlots();for(const s of slots)if(s.src){drawEditor(s);warp(s)}
   $('wmAv').textContent=$('wmA').value+'%';$('wmZv').textContent=$('wmZ').value+'%';$('wmRv').textContent=$('wmR').value+'°';syncCorner();
   WM.resync();syncComp();ready=true;drawA4();
