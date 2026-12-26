@@ -632,7 +632,7 @@ const paintFill=rings=>add({t:'fill',rings:rings.map(r=>r.map(p=>p.map(r2))),col
 // 填色, the paint bucket: the closed area round a point, with the user's own lines counting as edges too
 let bucketD={};
 function bucket(p){
-  const M=list().filter(o=>vis(o)&&o.t!=='fill'&&o.t!=='zoom'&&o.t!=='dim').flatMap(o=>prims(o)).filter(q=>q.k==='l'),sig=cur+JSON.stringify(M);
+  const M=SET.pourOwn===false?[]:list().filter(o=>vis(o)&&o.t!=='fill'&&o.t!=='zoom'&&o.t!=='dim').flatMap(o=>prims(o)).filter(q=>q.k==='l'),sig=cur+JSON.stringify(M);
   if(bucketD.sig!==sig||bucketD.base!==base)bucketD={sig,base,d:{}};
   let got=null;for(const gap of [0,1.2,3]){
     if(got&&(!M.length||gap>1.2))break; // a ring with a small gap inside a closed door: the ring is meant, not the door
@@ -670,8 +670,18 @@ function redo(rings,pts,w,f){
 }
 function brush(G){ // the highlighter pen; a stroke meant to be level comes out level
   let p=G.pen;const a=p[0],b=p[p.length-1],d=ortho(a,b,10),i=d==='h'?1:0;if(d&&Math.hypot(b[0]-a[0],b[1]-a[1])>15&&p.every(q=>sd(q,a,b)<4)){const m=p.reduce((t,q)=>t+q[i],0)/p.length;p=[[...a],[...b]];p[0][i]=p[1][i]=m}
+  if(SET.hiFlat){ // 重叠不加深: the stroke joins the same colour it touches, as one area, so nothing lies twice
+    const xs=p.map(q=>q[0]),ys=p.map(q=>q[1]),m=SET.hiW/2+1,X0=Math.min(...xs)-m,X1=Math.max(...xs)+m,Y0=Math.min(...ys)-m,Y1=Math.max(...ys)+m;
+    const T=live().filter(o=>o.t==='fill'&&o.col===SET.hi&&(o.op??1)===dop('fill')&&(()=>{const b=bbox(o);return b.x0<X1&&b.x1>X0&&b.y0<Y1&&b.y1>Y0})());
+    if(T.length){const R=joinPaint(T.map(o=>o.rings),p,SET.hiW);if(R.length){const k=T[0];k.rings=R;for(const o of T.slice(1))remove(o)}commit();return drawSel()}}
   const R=redo(null,p,SET.hiW,'source-over');if(R.length)add({t:'fill',rings:R,col:SET.hi});commit();drawSel();
 }
+// the areas and the new stroke painted as one, and its outline taken again
+function joinPaint(sets,pts,w){
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const q of [...sets.flat(2),...pts]){x0=Math.min(x0,q[0]);y0=Math.min(y0,q[1]);x1=Math.max(x1,q[0]);y1=Math.max(y1,q[1])}const m=w/2+1;x0-=m;y0-=m;x1+=m;y1+=m;
+  const S=Math.min(4,Math.sqrt(1.6e7/((x1-x0)*(y1-y0)))),c=document.createElement('canvas');c.width=Math.ceil((x1-x0)*S);c.height=Math.ceil((y1-y0)*S);const x=c.getContext('2d',{willReadFrequently:true});
+  x.setTransform(S,0,0,S,-x0*S,-y0*S);for(const R of sets)x.fill(new Path2D(R.map(a=>dstr(a,1)).join('')),'evenodd');
+  x.lineWidth=w;x.lineCap=x.lineJoin='round';x.stroke(new Path2D(dstr(pts.length>1?pts:[pts[0],[pts[0][0]+.01,pts[0][1]]])));return Detect.outline(c,S,x0,y0).map(q=>q.map(p=>p.map(r2)))}
 let pend=null; // an area marked for rubbing, waiting for 擦掉
 function unpend(){if(pend){pend=null;drawSel()}}
 function ask(){ // the two buttons beside it
@@ -1049,7 +1059,7 @@ function panelDraw(){
   if(o&&o.t==='grp'){const A=items(o),k=A.every(x=>x.t==='fill')?'hi':'pen';h=R(`<span class="l">选了 ${A.length} 个</span>`,pal(k,A.every(x=>x.col===A[0].col)?A[0].col:''))+kinds(o)+R(canJoin(A)?B('join','合并'):'',B('sc-','缩小'),B('sc+','放大'));h=leaf(o,h)+acts(o);$('pan').innerHTML=h;palScroll();pop();return sizeSoon()}
   if(!o){
     if(tool==='sel'){const m=selMode();h=R(SG(selBtn('lasso','圈选'),selBtn('tap','点选'),selBtn('box','框选')),clip?B('paste','贴上'):'')+`<div class="l">${{tap:'点一个标注来改；空白处拖动移动画面，双指放大。'+(!mouse?'选中后按方框 ＋，可以再加选别的':`按住 ${CT} 或 Shift 点，可以加选；按住再拖是拉框`),lasso:'圈住要选的，可以一次选很多个；只圈到几笔字就只选那几笔。点一下也能选。',box:'拉一个框，一次选很多个。'}[m]}${m==='tap'?'':fm()?'手指拖动是移动画面。':'双指移动画面。'}</div>`}
-    if(tool==='fill')h=R(pal('hi',SET.hi))+R(SG(B('f-auto','整格',SET.fillMode==='auto'),B('f-pour','填色',SET.fillMode==='pour'),B('f-box','方框',SET.fillMode==='box'),B('f-pen','荧光笔',SET.fillMode==='pen')),brushing()?wid('h',SET.hiW):'')+`<div class="l">${{auto:'点一格就涂，再点取消；拉框一次涂多格',pour:'像油漆桶：点一下填满闭合的范围，你自己画的线和圈也算边；再点取消',box:'框多大就涂多大，边会贴到附近的线',pen:'像荧光笔那样划；横竖会自动拉直'}[SET.fillMode]}。涂多了用「橡皮」擦</div>`;
+    if(tool==='fill')h=R(pal('hi',SET.hi))+R(SG(B('f-auto','整格',SET.fillMode==='auto'),B('f-pour','填色',SET.fillMode==='pour'),B('f-box','方框',SET.fillMode==='box'),B('f-pen','荧光笔',SET.fillMode==='pen')),brushing()?wid('h',SET.hiW)+SW('hiflat','重叠不加深',SET.hiFlat):SET.fillMode==='pour'?SW('pown','我画的线也算边',SET.pourOwn!==false):'')+`<div class="l">${{auto:'点一格就涂，再点取消；拉框一次涂多格',pour:SET.pourOwn===false?'像油漆桶：点一下填满闭合的范围，只看图纸本身的线；再点取消':'像油漆桶：点一下填满闭合的范围，你自己画的线和圈也算边；再点取消',box:'框多大就涂多大，边会贴到附近的线',pen:'像荧光笔那样划；横竖会自动拉直'}[SET.fillMode]}。涂多了用「橡皮」擦</div>`;
     if(tool==='dim')h=R(SG(B('d-chain','自动分段',SET.dimMode==='chain'),B('d-one','单段',SET.dimMode==='one')),SET.dimMode==='chain'?SW('thin','薄板也分',SET.thin):'')+R(pal('pen',pen()))+`<div class="l">${SET.dimMode==='chain'?'横着或竖着划过柜子；斜拉一个框住整个柜子，宽和高一次标好':'从一边拉到另一边，两头会贴到线上'}</div>`;
     if(tool==='door'){const x=SET.doorMode==='box';h=R(SG(B('dr-auto','自动识别',!x),B('dr-box','画框',x)))+R(pal('pen',pen()))+`<div class="l">${x?'拉一个框就是一扇门，框边会贴到图上的线。':'点图上的一扇门，就画上开门线；拉框可以一次画几扇，自动两扇一对。'}再点门里面，尖角换边：左 → 右 → 上 → 下 → 拿掉。</div>`}
     if(tool==='ink')h=R(pal('pen',pen()),slide('i',SET.inkW),lev())+`<div class="l">${fm()?'笔直接写；手指点一下选中，拖动移动画面':'直接在图上写，手指和笔都可以。双指移动和放大'}</div>`;
@@ -1148,6 +1158,7 @@ P.addEventListener('click',e=>{
   else if(a==='level')SET.level=SET.level===false;
   else if(a.startsWith('k-')){SET.zk=+a.slice(2);if(o){o.k=SET.zk;commit()}}
   else if(a==='thin')SET.thin=!SET.thin;
+  else if(a==='hiflat')SET.hiFlat=!SET.hiFlat;else if(a==='pown')SET.pourOwn=SET.pourOwn===false;
   else if(a==='i-'||a==='i+')SET.inkW=Math.max(.4,Math.min(8,r2(SET.inkW+(a==='i+'?.4:-.4))));
   else if(a==='t-'||a==='t+')SET.w=Math.max(.3,Math.min(8,r2(SET.w+(a==='t+'?.3:-.3))));
   else if(a==='sz-'||a==='sz+')SET.size=stepT(SET.size,a==='sz+');
@@ -1490,10 +1501,11 @@ function clearAll(all){
   $('sx').onclick=()=>$('dlg').hidden=true;$('cy').onclick=()=>{const too=$('ck')&&$('ck').checked,n=N();objs=objs.map((L,i)=>in_(i)?(L||[]).filter(o=>!too&&held(o)):L);sel=null;lastInk=null;draw.sp=null;$('dlg').hidden=true;commit();panel();tip('清空了 '+n+' 个（可以按「撤销」）',4500)}}
 /* ---------- pictures and pages ---------- */
 $('ins').onclick=()=>{
-  dlg(`<h2>插入</h2><div class="menu"><button class="btn" data-k="cam">${pic('<path d="M4 8h4l2-3h4l2 3h4v11H4z"/><circle cx="12" cy="13" r="3"/>')}拍照</button><button class="btn" data-k="pic">${pic('<path d="M3 5h18v14H3zM4 17l5-5 4 4 3-3 4 4"/>')}图片<small>从相册或档案选，可以选几张</small></button><button class="btn" data-k="blank">${pic('<path d="M6 3h8l4 4v14H6zM14 3v4h4M12 11v6M9 14h6"/>')}空白页<small>加在第 ${cur+1} 页后面，大小一样</small></button>${pageN>1?`<button class="btn" data-k="rm" style="color:light-dark(#b3261e,#ef7d6c)">${pic('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>')}删除第 ${cur+1} 页</button>`:''}</div><div class="r"><button class="btn" id="sx">取消</button></div>`);
+  dlg(`<h2>插入</h2><div class="menu"><button class="btn" data-k="cam">${pic('<path d="M4 8h4l2-3h4l2 3h4v11H4z"/><circle cx="12" cy="13" r="3"/>')}拍照</button><button class="btn" data-k="pic">${pic('<path d="M3 5h18v14H3zM4 17l5-5 4 4 3-3 4 4"/>')}图片<small>从相册或档案选，可以选几张</small></button><button class="btn" data-k="blank">${pic('<path d="M6 3h8l4 4v14H6zM14 3v4h4M12 11v6M9 14h6"/>')}空白页<small>加在第 ${cur+1} 页后面，大小一样</small></button><button class="btn" data-k="swap">${pic('<path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6l-2-2M15 16H9l2 2"/>')}换掉这页的图纸<small>标注留着；从另一个 PDF 或照片选一页</small></button>${pageN>1?`<button class="btn" data-k="rm" style="color:light-dark(#b3261e,#ef7d6c)">${pic('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>')}删除第 ${cur+1} 页</button>`:''}</div><div class="r"><button class="btn" id="sx">取消</button></div>`);
   if(!PHONE)$('dlg').querySelector('[data-k=cam]').remove(); // a computer has no camera button to offer
   $('sx').onclick=()=>$('dlg').hidden=true;
-  $('dlg').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;$('dlg').hidden=true;if(k==='cam'||k==='pic')$(k).click();else if(k==='blank')pages('add');else{const m=list().length;if(confirm(`删除第 ${cur+1} 页${m?'和上面的 '+m+' 个标注':''}？不能撤销。`))pages('rm')}})};
+  $('dlg').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;$('dlg').hidden=true;if(k==='cam'||k==='pic'||k==='swap')$(k).click();else if(k==='blank')pages('add');else{const m=list().length;if(confirm(`删除第 ${cur+1} 页${m?'和上面的 '+m+' 个标注':''}？不能撤销。`))pages('rm')}})};
+$('swap').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)swapFrom(f)};
 for(const k of ['cam','pic'])$(k).onchange=async e=>{const F=[...e.target.files];e.target.value='';for(const [i,f] of F.entries())await addPic(f,i)};
 const loadImg=u=>new Promise((ok,no)=>{const m=new Image();m.onload=()=>ok(m);m.onerror=no;m.src=u});
 function keepPic(m,png,turn){ // at most 1800 px, so files stay small
@@ -1514,6 +1526,27 @@ function cropPic(o){ // the whole picture stays in the file, so it can be cut ag
     if(R.whole){q.key=k0;delete q.key0;delete q.mk;delete q.fr;Object.assign(q,{x,y,w,h})}else{q.key0=k0;q.key=addImg(R.url);if(R.mask)q.mk=addImg(R.mask);else delete q.mk;q.fr=R.fr;Object.assign(q,{x:x+R.fr[0]*w,y:y+R.fr[1]*h,w:w*(R.fr[2]-R.fr[0]),h:h*(R.fr[3]-R.fr[1])})}
     const m=picOf(q.key);if(m&&m.decode)await m.decode().catch(()=>{});draw.sp=null;commit();select(q)}).catch(e=>{console.warn(e);tip('这张图片打不开')})}
 async function rotate(o){const m=picOf(o.key);if(!m)return;delete o.key0;delete o.mk;delete o.fr;const q=keepPic(m,imgs[o.key].startsWith('data:image/png'),true),cx=o.x+o.w/2,cy=o.y+o.h/2;o.key=q.key;[o.w,o.h]=[o.h,o.w];o.x=cx-o.w/2;o.y=cy-o.h/2;commit();select(o)}
+/* 换掉这页的图纸: a page of another PDF (or a photo) takes the place of this page; the marks stay. When the new page is another size
+   they are scaled with it (same shape) or left where they are. The old page can be put back from the tip, until the file is closed. */
+async function swapFrom(f){
+  let b=new Uint8Array(await f.arrayBuffer());const H=(...k)=>k.every((v,i)=>b[i]===v);
+  try{if(H(0xff,0xd8)||H(0x89,0x50)){const P=await PDFLib.PDFDocument.create(),im=H(0xff,0xd8)?await P.embedJpg(b):await P.embedPng(b),k=Math.min(vp.width/im.width,vp.height/im.height),pg=P.addPage([vp.width,vp.height]);pg.drawImage(im,{x:(vp.width-im.width*k)/2,y:(vp.height-im.height*k)/2,width:im.width*k,height:im.height*k});b=await P.save()}
+    else b=(await unmark(b)).bytes}catch(e){console.error(e);return tip('打不开这个文件')}
+  let d;try{d=await pdfjsLib.getDocument({data:b.slice(),...DOCOPT}).promise}catch(e){return tip(/encrypt|password/i.test(e.message+e.name)?'这个 PDF 有密码保护':'打不开这个文件')}
+  if(d.numPages===1)return swapPage(b,d,0);
+  dlg(`<h2>用哪一页换掉第 ${cur+1} 页？</h2><div class="pg-pic sw">${Array.from({length:d.numPages},(_,i)=>`<button class="pc" data-i="${i}"><canvas></canvas><span>${i+1}</span></button>`).join('')}</div><div class="r"><button class="btn" id="sx">取消</button></div>`);
+  $('sx').onclick=()=>$('dlg').hidden=true;const D=$('dlg');D.querySelectorAll('.pc').forEach(e=>e.onclick=()=>{D.hidden=true;swapPage(b,d,+e.dataset.i)});
+  for(const e of D.querySelectorAll('.pc')){if(D.hidden)break;const p=await d.getPage(+e.dataset.i+1),v0=p.getViewport({scale:1}),v=p.getViewport({scale:Math.min(2,240/v0.width)}),c=e.querySelector('canvas');c.width=v.width;c.height=v.height;try{await p.render({canvasContext:c.getContext('2d'),viewport:v,intent:'print'}).promise}catch(_){}}}
+async function swapPage(b,d,i){
+  if(paging)return;const z=(await d.getPage(i+1)).getViewport({scale:1}),W=vp.width,Hh=vp.height,same=Math.abs(z.width-W)<1&&Math.abs(z.height-Hh)<1,alike=Math.abs(z.width/z.height-W/Hh)<.03;
+  let scale=false;if(!same&&list().length)scale=alike?confirm(`新的一页大小不同（${Math.round(z.width)}×${Math.round(z.height)}，原来 ${Math.round(W)}×${Math.round(Hh)}）。\n标注跟着放大缩小？\n按「取消」就留在原来的位置。`):false;
+  paging=true;const old=src,was=cp(list());try{
+    const pdf=await PDFLib.PDFDocument.load(src,{updateMetadata:false}),O=await PDFLib.PDFDocument.load(b,{updateMetadata:false}),[q]=await pdf.copyPages(O,[i]);pdf.insertPage(cur,q);pdf.removePage(cur+1);
+    const nb=await pdf.save();await swapDoc(nb);
+    if(scale){const k=z.width/W;for(const o of list())scaleBy(o,k,0,0);commit()}
+    tip(same||!list().length?'换好了，标注都留着':scale?'换好了，标注跟着缩放了':'换好了；新的一页大小不同，标注留在原来的位置',6000,['换回原来的',async()=>{if(paging)return;paging=true;try{await swapDoc(old);objs[cur]=was;commit();tip('换回原来的了',1800)}finally{paging=false}}]);
+  }catch(e){console.error(e);tip('这一页换不了')}finally{paging=false}}
+async function swapDoc(nb){const d=await pdfjsLib.getDocument({data:nb.slice(),...DOCOPT}).promise;src=nb;doc=d;kept=0;thumb=null;tbase=[];ptitles[cur]='';det=base=null;for(const k in zcache)delete zcache[k];draw.sp=null;await goPage(cur);readTitles();store()}
 let paging=false;
 async function pages(k){ // the PDF itself changes; every step of the history gets the page too, so undo keeps working
   if(paging)return;paging=true;try{
@@ -1697,6 +1730,7 @@ recent();
 /* What the less obvious buttons are for: said the first time one is used, on holding it, and all together under ⓘ.
    Keys are element ids, or data-a of the option buttons. [name, text, quiet = says something of its own when used] */
 const HELP={
+  hiflat:['重叠不加深','同一个颜色的荧光笔，重叠的地方颜色一样，不会越描越深。画上去时会跟碰到的同色合成一块'],pown:['我画的线也算边','开：你自己画的线和圈也会挡住填色。关：只看图纸本身的线，像先把自己的图层藏起来再填'],swap:['换掉这页的图纸','图纸改版时用：从另一个 PDF 或照片挑一页，换掉这一页的底图，标注都留着'],
   ko:['透明字','字变成透明，从字里看到底下的图纸。再点一下，或选一个字色，就变回实心'],
   'sm-lasso':['圈选','像用笔圈重点那样圈一圈，圈到一半以上的都会选中；可以一起移动、放大缩小、换颜色、复制、删除。圈到不同种类时，可以点掉不要的（例如形状），下次会记得'],
   fgr:['手指选择','开（红色）：手指点一下选中标注、拖动移动画面，笔用现在的工具画。关：手指和笔一样，直接写、画、圈选；移动画面用两指',1],

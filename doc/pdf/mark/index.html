@@ -167,6 +167,7 @@ body.split-v #stage{left:0;right:0;top:var(--tb);bottom:calc(var(--hh) + var(--b
 #dlg.wide>div{width:min(860px,100%);max-height:88dvh;display:flex;flex-direction:column;padding:14px}
 .ph{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}.ph h2{margin:0}.ph .btn{padding:7px 12px;font-size:14px}.ph .btn[aria-pressed=true]{background:var(--ink);color:var(--pan)}
 #dlg .sd{justify-content:flex-start;margin:0 0 10px}.sd .btn[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}.sd .l{font-size:14px;color:var(--mut)}.pt:disabled{opacity:.35;cursor:default}
+.sw{display:grid;gap:10px;max-height:60dvh;overflow:auto}.sw .pc{display:grid!important;grid-template-columns:1fr!important;justify-items:center;gap:4px;cursor:pointer}.sw canvas{width:100%;height:auto;background:#fff;border-radius:6px;box-shadow:0 0 0 1px var(--line)}
 #pgs{overflow:auto;display:grid;gap:10px;-webkit-overflow-scrolling:touch}.pg-pic{grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}.pg-num{grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:8px}
 @media (min-width:700px){.pg-pic{grid-template-columns:repeat(auto-fill,minmax(145px,1fr))}.pg-list{grid-template-columns:1fr 1fr}}
 .pc{position:relative;border:2px solid var(--line);border-radius:12px;padding:6px;background:var(--bg)}.pc.on{border-color:var(--acc)}.pc>i{position:absolute;top:10px;right:10px;width:12px;height:12px;border-radius:50%;background:var(--acc);border:2px solid #fff}
@@ -210,11 +211,11 @@ body.split-v #stage{left:0;right:0;top:var(--tb);bottom:calc(var(--hh) + var(--b
   <button id="mini" hidden aria-label="打开工具栏"></button>
 </div>
 <div id="dlg" hidden></div>
-<input type="file" id="cam" accept="image/*" capture="environment" hidden><input type="file" id="pic" accept="image/*" multiple hidden>
+<input type="file" id="cam" accept="image/*" capture="environment" hidden><input type="file" id="pic" accept="image/*" multiple hidden><input type="file" id="swap" accept="application/pdf,.pdf,image/jpeg,image/png" hidden>
 <div id="upd" hidden><button id="updy"></button><button id="updx" aria-label="稍后再更新">✕</button></div>
 
 <script src="detect.js?v=4"></script>
 <script src="crop.js?v=2"></script>
-<script src="app.js?v=71"></script>
+<script src="app.js?v=72"></script>
 </body>
 </html>
