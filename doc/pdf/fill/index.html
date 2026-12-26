@@ -97,6 +97,7 @@ h1{flex:none;font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;whi
     <label class="chk o2" id="o-zipw"><input type="checkbox" id="o-zip"><span>两份打包成一个 zip<small id="o-zn"></small></span></label>
     <button class="btn pri" id="sv-go">下载</button>
     <button class="btn" id="sv-share" hidden>分享…</button>
+    <button class="btn" id="sv-tray">📥 放进暂存区</button>
   </div>
   <div id="fa" hidden>
     <p id="fa-t"></p>
@@ -162,6 +163,7 @@ h1{flex:none;font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;whi
     })();
     </script>
   </div>
+  <div id="ftray" hidden></div>
   <div id="recent" hidden>
     <h3>最近编辑</h3>
     <p class="rnote">编辑中的表格会自动存在这台设备的浏览器里（最近 10 份，加了 ★ 的一直留着），不会上传。清除浏览器资料会一起删掉。</p>
@@ -403,6 +405,7 @@ body.m-fill .f.s{cursor:pointer}
 <script src="lib/pdf.min.js" onload="window.__lp=1"></script>
 <script src="lib/pdf-lib.min.js"></script>
 <script src="/doc/lib/pins.js"></script>
+<script src="/doc/lib/tray.js?v=1"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -1716,6 +1719,8 @@ renderRecent();
 /* ---------- inputs ---------- */
 const isPdf=f=>f.type==='application/pdf'||/\.pdf$/i.test(f.name||'');
 const openPdf=f=>{if(isPdf(f))open(f);else say('目前只支持 PDF 文件。（照片只用在签名）')};
+if(window.Tray)Tray.mount($('#ftray'),{accept:/\.pdf\b|application\/pdf/i,onFiles:l=>openPdf(l[0])});
+$('#sv-tray').onclick=async()=>{const keep=$('#o-keep').checked,send=$('#o-send').checked;if(!keep&&!send){say('请至少勾选一份。');return}$('#sm').hidden=true;say('正在生成 PDF…',true);try{const outs=await makeOuts(names(),keep,send,false);await Tray.put(outs.map(o=>new File([o.blob],o.name,{type:'application/pdf'})),'fill');exported=snap();say('已放进暂存区：'+outs.map(o=>o.name).join('、')+'。在其他文件工具打开就看得到。')}catch(e){say('放不进去：'+(e.message||e))}};
 if(window.Pins)Pins.mount($('#fpins'),{key:'fill',exts:['pdf'],onFile:f=>openPdf(f)});
 const pick=e=>{const f=e.target.files&&e.target.files[0];if(f){openPdf(f);e.target.value=''}};$('#file').addEventListener('change',pick);$('#file').addEventListener('input',pick);
 addEventListener('dragover',e=>e.preventDefault());

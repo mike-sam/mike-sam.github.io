@@ -1713,12 +1713,14 @@ function saveDlg(){
    <label class="k"><input type="checkbox" id="s2" checked><span>可编辑版<small>文件名带 _edit，以后在这里打开可以接着改</small></span></label>
    ${blank?`<p class="note">有 ${blank} 段尺寸还没填数字，储存后会是空的。</p>`:''}
    ${off.length?`<div class="sv"><b>现在画面上：${off.join('、')}</b><div class="r" style="margin:8px 0 6px;justify-content:flex-start"><button class="btn" data-as="now" aria-pressed="true">照现在的样子存</button><button class="btn" data-as="all" aria-pressed="false">还原再存</button></div><small id="svn"></small></div>`:''}
-   <div class="r"><button class="btn" id="sx">取消</button><button class="btn pri" id="sg" disabled>准备中…</button></div>`);
-  let out=null;const upd=()=>{if(!$('sg'))return;$('sg').disabled=!out||!($('s1').checked||$('s2').checked);$('sg').textContent=out?(PHONE?'储存 / 分享':'下载'):'准备中…'};
+   <div class="r"><button class="btn" id="sx">取消</button>${window.Tray?'<button class="btn" id="st" disabled>📥 暂存区</button>':''}<button class="btn pri" id="sg" disabled>准备中…</button></div>`);
+  let out=null;const upd=()=>{if(!$('sg'))return;$('sg').disabled=!out||!($('s1').checked||$('s2').checked);$('sg').textContent=out?(PHONE?'储存 / 分享':'下载'):'准备中…';if($('st'))$('st').disabled=$('sg').disabled};
   let job=0;const make=all=>{const me=++job;out=null;upd();if($('svn'))$('svn').textContent=all?'存出来的都是 100%、全部显示；画面上不变。':'看到什么就存什么。可编辑版里原图纸和隐藏的标注都还在，打开后可以调回来。';
     const as=all?{hide:{},lock:lay.lock,op:{}}:cp(lay);Promise.all([build(false,as),build(true,as)]).then(r=>{if(me===job){out=r;upd()}},e=>{console.error(e);if(me===job&&$('sg'))$('sg').textContent='做不出来，请再试一次'})};
   $('dlg').querySelectorAll('[data-as]').forEach(b=>b.onclick=()=>{$('dlg').querySelectorAll('[data-as]').forEach(q=>q.setAttribute('aria-pressed',q===b));make(b.dataset.as==='all')});make(false);
   $('s1').onchange=$('s2').onchange=upd;$('sx').onclick=()=>$('dlg').hidden=true;
+  const files=()=>{const base=($('sn').value.trim()||name).replace(/[\\/:*?"<>|]/g,'_'),F=[];if($('s1').checked)F.push(new File([out[0]],base+'.pdf',{type:'application/pdf'}));if($('s2').checked)F.push(new File([out[1]],base+'_edit.pdf',{type:'application/pdf'}));return F};
+  if($('st'))$('st').onclick=async()=>{const F=files();try{await Tray.put(F,'mark');$('dlg').hidden=true;tip('已放进暂存区，在其他文件工具打开就看得到')}catch(e){tip('放不进去')}};
   $('sg').onclick=()=>{window.stat?.('mark save',{flat:$('s1').checked,editable:$('s2').checked,marks:objs.reduce((n,l)=>n+(l||[]).length,0)});const base=($('sn').value.trim()||name).replace(/[\\/:*?"<>|]/g,'_'),F=[];
     if($('s1').checked)F.push(new File([out[0]],base+'.pdf',{type:'application/pdf'}));if($('s2').checked)F.push(new File([out[1]],base+'_edit.pdf',{type:'application/pdf'}));
     if(PHONE){let ok=false;try{ok=navigator.canShare&&navigator.canShare({files:F})}catch(_){}
@@ -1729,6 +1731,7 @@ function links(F){dlg('<h2>点文件来储存</h2>'+F.map(f=>`<p><a href="${URL.
 $('save').onclick=saveDlg;
 const take=async f=>{if(f)openDoc(await f.arrayBuffer(),f.name)};
 $('file').onchange=e=>{take(e.target.files[0]);e.target.value=''};
+if(window.Tray)Tray.mount('tray',{accept:/\.(pdf|jpe?g|png)\b|image\/(jpeg|png)|application\/pdf/i,onFiles:l=>take(l[0])});
 const dz=$('drop');for(const t of ['dragover','dragleave','drop'])addEventListener(t,e=>{e.preventDefault();dz.classList.toggle('over',t==='dragover');if(t==='drop'&&$('app').hidden)take(e.dataTransfer.files[0])});
 recent();
 

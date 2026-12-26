@@ -141,6 +141,7 @@ body.fsopen{overflow:hidden}
   <p class="note">一起压缩时每个档案用同一个程度和上面的大小上限，不能个别裁切或选页；要细调就一次选一个。压出来比原档还大的，会直接用原档。PDF 用“低”时保留文字，其他程度会把每页变成图片。</p>
 </div>
 <div id="home">
+  <div id="tray" hidden></div>
   <div id="recent" hidden>
     <h3>最近的档案</h3>
     <p class="note" style="margin:0 0 8px">存在这台设备的浏览器里，不会上传：最近 8 个，加了 ★ 的一直留着。超过 40 MB 的档案不存（电脑用 Chrome / Edge 选的只记位置，没有大小限制）。</p>
@@ -239,6 +240,7 @@ body.fsopen{overflow:hidden}
 </div>
 </main>
 <script src="/doc/lib/pins.js"></script>
+<script src="/doc/lib/tray.js?v=1"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -819,7 +821,7 @@ function showOut(blob,name,i){
   $('rname').textContent=name;
   const canShare=PHONE&&navigator.canShare&&navigator.canShare({files:[new File([blob],name,{type:blob.type})]});
   $('save').textContent=canShare?'储存 / 分享':'下载';out.share=canShare;
-  $('res').hidden=false;
+  $('res').hidden=false;Tray.offer($('save').parentNode,()=>[new File([out.blob],out.name,{type:out.blob.type})],'compress');
   buildCmp();
   $('res').scrollIntoView({behavior:'smooth',block:'nearest'});
 }
@@ -914,6 +916,7 @@ addEventListener('resize',()=>{if(out)cmpLayout()});
 if(window.ResizeObserver)new ResizeObserver(()=>{if(out)cmpLayout()}).observe($('cmpv'));
 
 /* ---------- input ---------- */
+Tray.mount('tray',{multiple:true,accept:/\.(pdf|jpe?g|png|webp|heic|heif|gif|avif|mp4|mov|m4v|webm|mkv)\b|image\/|video\/|application\/pdf/i,onFiles:l=>{if(l.length>1)startBatch(l);else openFile(l[0])}});
 $('f').addEventListener('change',()=>{const l=[...$('f').files];$('f').value='';if(l.length>1)startBatch(l);else openFile(l[0])});
 $('again').onclick=()=>{if(busy)return;goHome()};
 function goHome(){
@@ -967,7 +970,7 @@ $('b-go').onclick=async()=>{
     renderBatch();
   }
   cleanup();K=null;bBusy=false;$('b-go').disabled=false;
-  $('b-msg').textContent=`完成 ${ok} / ${B.length} 个`;$('b-save').hidden=!ok;
+  $('b-msg').textContent=`完成 ${ok} / ${B.length} 个`;$('b-save').hidden=!ok;if(ok)Tray.offer($('b-save').parentNode,()=>B.filter(b=>b.out).map(b=>b.out),'compress');
 };
 $('b-save').onclick=async()=>{
   const files=B.filter(b=>b.out).map(b=>b.out);if(!files.length)return;

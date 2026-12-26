@@ -63,6 +63,7 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
 <div class="row" style="justify-content:space-between"><h1>PDF 合并 / 拆页</h1><button class="btn" type="button" id="reset" title="清掉全部档案和设置">↺ 重置</button></div>
 <p class="sub">几个 PDF 或照片合成一个，或只拿出其中几页；可以换顺序、旋转、删页。存之前先看大小，也可以顺便压缩。文件只在你的设备上处理，不会上传。</p>
 
+<div id="tray" hidden></div>
 <label class="drop" id="drop">
   <input type="file" id="f" multiple accept="application/pdf,.pdf,image/jpeg,image/png,image/webp,image/heic,.heic">
   <b>加入 PDF 或照片</b>
@@ -128,6 +129,7 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
 </div>
 </main>
 <script src="/doc/lib/wm.js?v=6"></script>
+<script src="/doc/lib/tray.js?v=1"></script>
 <script>
 'use strict';
 // put `els` into `box` in this order, moving only what is out of place (replacing everything would shrink the
@@ -451,7 +453,7 @@ $('go').onclick=async()=>{
     }
     out=files_;
     $('outs').innerHTML=out.map(f=>`<li>${f.name.replace(/</g,'&lt;')} — <b>${fmt(f.size)}</b></li>`).join('');
-    $('res').hidden=false;$('res').scrollIntoView({behavior:'smooth',block:'nearest'});
+    $('res').hidden=false;Tray.offer('res',()=>out,'merge');$('res').scrollIntoView({behavior:'smooth',block:'nearest'});
     $('save').textContent=PHONE&&navigator.canShare&&navigator.canShare({files:out})?'储存 / 分享':(out.length>1?'下载两份':'下载');
   }catch(e){msg('做不出来：'+(e.message||e),1)}
   finally{$('go').disabled=false;$('bar').hidden=true;$('pt').textContent=''}
@@ -464,6 +466,7 @@ $('save').onclick=async()=>{
 
 /* ---------- inputs ---------- */
 $('f').addEventListener('change',()=>{const l=[...$('f').files];$('f').value='';addFiles(l)});
+Tray.mount('tray',{accept:/\.(pdf|jpe?g|png|webp|heic)\b|image\/|application\/pdf/i,multiple:true,onFiles:addFiles});
 $('all').onclick=()=>{pages.forEach(p=>p.sel=true);render()};
 $('none').onclick=()=>{pages.forEach(p=>p.sel=false);render()};
 $('inv').onclick=()=>{pages.forEach(p=>p.sel=!p.sel);render()};

@@ -186,6 +186,7 @@ body.split-v #stage{left:0;right:0;top:var(--tb);bottom:calc(var(--hh) + var(--b
   <label class="drop" id="drop"><input type="file" id="file" accept="application/pdf,.pdf,image/jpeg,image/png"><b>打开图纸</b><span>PDF 或照片；之前存的「可编辑版」也从这里打开，可以接着改</span></label>
   <button class="btn" id="newb" style="margin-top:10px">从空白页开始</button>
   <p class="note" id="err" role="alert" style="margin-top:10px"></p>
+  <div id="tray" hidden style="margin-top:12px"></div>
   <div id="recent"></div>
   <p class="note" id="ver"></p>
 </main>
@@ -216,6 +217,7 @@ body.split-v #stage{left:0;right:0;top:var(--tb);bottom:calc(var(--hh) + var(--b
 
 <script src="detect.js?v=4"></script>
 <script src="crop.js?v=2"></script>
-<script src="app.js?v=73"></script>
+<script src="/doc/lib/tray.js?v=1"></script>
+<script src="app.js?v=74"></script>
 </body>
 </html>

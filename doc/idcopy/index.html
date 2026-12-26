@@ -54,6 +54,7 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
 <div class="row" style="justify-content:space-between"><h1>A4 证件</h1><button class="btn" type="button" id="reset" title="清掉全部照片和设置">↺ 重置</button></div>
 <p class="sub">每一格放一张证件照片：自动找出证件的四个角、拉正、裁切，按实际尺寸排在 A4 上，可以加水印，存成 PDF。照片只在你的设备上处理，不会上传，原本的照片也不会被改动。</p>
 
+<div id="tray" hidden></div>
 <div id="slots"></div>
 
 <div class="card">
@@ -95,11 +96,13 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
     <label>PDF 文件名<input type="text" id="name" autocomplete="off" autocorrect="off" spellcheck="false"></label>
   </div>
   <div class="row" style="margin-top:12px"><button class="btn pri" type="button" id="save">⬇ 存成 A4 PDF</button><span class="note" id="msg" style="margin:0"></span></div>
+  <div class="row" id="trayOut" style="margin-top:8px"></div>
   <p class="note" id="comp-n" hidden></p>
   <p class="note">打印时请选「实际大小 / 100%」，不要选「缩放至符合页面」，印出来才是真的 8.56 × 5.4 cm。</p>
 </div>
 </main>
 <script src="/doc/lib/wm.js?v=6"></script>
+<script src="/doc/lib/tray.js?v=1"></script>
 <script>
 'use strict';
 // put `els` into `box` in this order, moving only what is out of place (replacing everything would shrink the
@@ -118,7 +121,7 @@ const blobOf=(c,t,q)=>new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(Error('编码�
 function script(srcs){return new Promise((ok,no)=>{let i=0;const nx=()=>{if(i>=srcs.length)return no(Error('载入失败'));const s=document.createElement('script');s.src=srcs[i++];s.async=true;s.onload=()=>ok(s.src);s.onerror=()=>{s.remove();nx()};document.head.append(s)};nx()})}
 let pdfP=null;const pdfLibs=()=>pdfP||(pdfP=(async()=>{const src=await script(PDFJS);pdfjsLib.GlobalWorkerOptions.workerSrc=src.replace(/pdf\.min\.js$/,'pdf.worker.min.js');if(!window.PDFLib)await script(PDFLIB)})().catch(e=>{pdfP=null;throw e}));
 let cvP=null;
-const openCv=()=>cvP||(cvP=(async()=>{await script(OPENCV);let c=window.cv;if(c instanceof Promise)c=await c;else if(!c.Mat)await new Promise(r=>{c.onRuntimeInitialized=r});window.cv=c;return c})().catch(e=>{cvP=null;throw e}));
+const openCv=()=>cvP||(cvP=(async()=>{await script(OPENCV);let c=window.cv;if(c instanceof Promise)c=await c;else if(!c.Mat)await new Promise(r=>{c.onRuntimeInitialized=r});window.cv=c;try{delete c.then}catch(_){}return true})().catch(e=>{cvP=null;throw e}));
 const msg=(t,err)=>{$('msg').textContent=t||'';$('msg').style.color=err?'#ef7d6c':''};
 const today=()=>{const d=new Date();return`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`};
 $('name').value='IC_'+today();
@@ -379,6 +382,7 @@ $('save').onclick=async()=>{
     const o=await PDFLib.PDFDocument.create(),img=await o.embedJpg(new Uint8Array(await (await blobOf(c,'image/jpeg',.9)).arrayBuffer()));
     const pg=o.addPage([595.28,841.89]);pg.drawImage(img,{x:0,y:0,width:595.28,height:841.89});
     const name=($('name').value.trim()||'IC_'+today()).replace(/[\\/:*?"<>|]+/g,'_')+'.pdf',f=new File([await o.save()],name,{type:'application/pdf'});
+    Tray.offer('trayOut',[f],'idcopy');
     if(PHONE&&navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});msg('');return}catch(e){if(e&&e.name==='AbortError'){msg('');return}}}
     const a=document.createElement('a'),u=URL.createObjectURL(f);a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);
     msg(`已存：${name}（${(f.size/1024).toFixed(0)} KB）`);
@@ -388,6 +392,7 @@ $('save').onclick=async()=>{
 /* ---------- adding slots, paste, options ---------- */
 for(const b of document.querySelectorAll('[data-add]'))b.onclick=()=>{const t=b.dataset.add;if(t==='pair'){const n=slots.filter(s=>s.type==='id').length/2+1|0;addSlot('id',`证件 ${n} 正面`);addSlot('id',`证件 ${n} 反面`)}else addSlot(t,SIZES[t].name.split('（')[0]);renderSlots();drawA4();const el=elOf(slots[slots.length-1]);if(el)el.scrollIntoView({behavior:'smooth',block:'center'})};
 document.addEventListener('paste',e=>{const it=[...(e.clipboardData&&e.clipboardData.items||[])].find(x=>x.kind==='file');if(!it)return;const f=it.getAsFile(),s=slots.find(q=>!q.src);if(f&&s){e.preventDefault();load(s,f)}});
+Tray.mount('tray',{multiple:true,accept:/\.(pdf|jpe?g|png|webp|heic)\b|image\/|application\/pdf/i,onFiles:async l=>{for(const f of l){const s=slots.find(q=>!q.src);if(!s){addSlot('id','证件');renderSlots()}await load(slots.find(q=>!q.src)||slots[slots.length-1],f)}}});
 for(const id of['margin','gap','wm'])$(id).addEventListener('input',drawA4);
 for(const id of['lines','gray','wmWhere','wmC','wmS','wmZ'])$(id).addEventListener('change',drawA4);
 /* ---------- kept across reloads, on this device only (IndexedDB "doc-idcopy") ---------- */
