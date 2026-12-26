@@ -224,8 +224,11 @@ const fmt=b=>b<1024?b+' B':b<1048576?(b/1024).toFixed(0)+' KB':(b/1048576).toFix
 function script(srcs){return new Promise((ok,no)=>{let i=0;const nx=()=>{if(i>=srcs.length)return no(Error('载入失败'));const s=document.createElement('script');s.src=srcs[i++];s.async=true;s.onload=()=>ok(s.src);s.onerror=()=>{s.remove();nx()};document.head.append(s)};nx()})}
 let pdfP=null;const pdfLibs=()=>pdfP||(pdfP=(async()=>{const src=await script(PDFJS);pdfjsLib.GlobalWorkerOptions.workerSrc=src.replace(/pdf\.min\.js$/,'pdf.worker.min.js');if(!window.PDFLib)await script(PDFLIB)})().catch(e=>{pdfP=null;throw e}));
 // the 10 MB paper finder: fetched with a progress figure, and the next source is tried when one stalls for 20 s
-let cvPct=0;const cvLine=()=>`下载找边工具 ${cvPct}%`;
-function cvShow(){for(const id of['msg','busy','camH']){const e=$(id);if(e&&/下载找边工具 \d+%/.test(e.textContent))e.textContent=e.textContent.replace(/下载找边工具 \d+%/,cvLine())}}
+let cvPct=0;const cvLine=()=>`正在下载「自动找边」功能 ${cvPct}%`;
+const CVRE=/正在下载「自动找边」功能 \d+%/;
+function cvShow(){for(const id of['msg','busy','camH']){const e=$(id);if(e&&CVRE.test(e.textContent))e.textContent=e.textContent.replace(CVRE,cvLine())}syncAuto()}
+// 自动找边 can't be pressed while its part is still downloading; the button says how far it is
+function syncAuto(){const b=$('auto');if(!b)return;const busy=cvP&&!cvReady();b.disabled=!!busy;b.innerHTML=busy?`<i>⏳</i>下载中 ${cvPct}%`:'<i>⌖</i>自动找边'}
 async function fetchScript(urls){
   for(const u of urls){
     const ac=new AbortController();let t=0;const stall=()=>{clearTimeout(t);t=setTimeout(()=>ac.abort(),20000)};
@@ -236,7 +239,7 @@ async function fetchScript(urls){
   }
   await script(urls);   // last chance: plain script tags
 }
-let cvP=null;const openCv=()=>cvP||(cvP=(async()=>{await fetchScript(OPENCV);let c=window.cv;if(c instanceof Promise)c=await c;else if(!c.Mat)await new Promise(r=>{c.onRuntimeInitialized=r});window.cv=c;try{delete c.then}catch(_){}return true})().catch(e=>{cvP=null;throw e}));
+let cvP=null;const openCv=()=>cvP||(cvP=(async()=>{setTimeout(syncAuto,0);await fetchScript(OPENCV);let c=window.cv;if(c instanceof Promise)c=await c;else if(!c.Mat)await new Promise(r=>{c.onRuntimeInitialized=r});window.cv=c;try{delete c.then}catch(_){}setTimeout(()=>{syncAuto();for(const id of['msg','busy','camH']){const e=$(id);if(e&&CVRE.test(e.textContent))e.textContent=id==='camH'?'':''}if(!$('cam').hidden)hint()},0);return true})().catch(e=>{cvP=null;setTimeout(syncAuto,0);throw e}));
 const cvReady=()=>window.cv&&window.cv.Mat;
 const msg=(t,err)=>{$('msg').textContent=t||'';$('msg').className='note'+(err?' err':'')};
 const today=()=>{const d=new Date();return`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`};
@@ -271,7 +274,7 @@ async function addFiles(list){
   // find the edges of the new photos (PDF pages are left whole)
   const photos=added.filter(p=>p.filt!=='orig');
   if(photos.length){
-    msg('找纸的边…'+(cvReady()?'':'（'+cvLine()+'，约 10 MB，只要一次）'));
+    msg(cvReady()?'找纸的边…':cvLine()+'（约 10 MB，只要下载一次），好了就会自动切掉纸以外的部分');
     try{await openCv();for(const p of photos){if(!p.quad)setQuad(p,detect(p.src))}msg('')}catch(_){msg('找边工具载入失败，点页面自己拖四个角。',1)}
     saveSoon();
   }
@@ -456,7 +459,7 @@ async function edDraw(){
   $('edT').textContent=`第 ${ei+1} / ${pages.length} 页`;$('edPrev').disabled=ei<=0;$('edNext').disabled=ei>=pages.length-1;
   const crop=etab==='crop'&&!p.blank;
   for(const b of $('tabs').children)b.classList.toggle('on',b.dataset.t===(crop?'crop':'look'));
-  $('tabs').hidden=p.blank;$('tCrop').hidden=!crop;$('tLook').hidden=crop||p.blank;
+  syncAuto();$('tabs').hidden=p.blank;$('tCrop').hidden=!crop;$('tLook').hidden=crop||p.blank;
   for(const b of $('filts').children)b.classList.toggle('on',b.dataset.f===p.filt);
   $('thRow').hidden=p.filt!=='bw';$('stRow').hidden=p.filt==='bw'||p.filt==='orig';$('th').value=p.th;$('st').value=p.st;
   document.querySelector('[data-o=inv]').classList.toggle('on',p.inv);document.querySelector('[data-o=fx]').classList.toggle('on',p.fx);document.querySelector('[data-o=fy]').classList.toggle('on',p.fy);
@@ -498,7 +501,7 @@ function loupe(e,pt){
   lp.style.left=Math.min(innerWidth-140,Math.max(8,e.clientX-66))+'px';lp.style.top=(e.clientY-180<8?e.clientY+50:e.clientY-180)+'px';
 }
 $('tabs').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;if(etab==='crop')commitQuad();etab=b.dataset.t;eq=null;edDraw()};
-$('auto').onclick=async()=>{const p=cur();$('busy').textContent=cvReady()?'找边中…':cvLine()+'…';try{await openCv();const q=detect(p.src);$('busy').textContent=q?'':'找不到纸的边，请自己拖四个角。';if(q){eq=q;drawQuad();commitQuad()}}catch(_){$('busy').textContent='找边工具载入失败，请检查网络'}};
+$('auto').onclick=async()=>{const p=cur();$('busy').textContent=cvReady()?'找边中…':cvLine()+'（约 10 MB，只要一次）';try{await openCv();const q=detect(p.src);$('busy').textContent=q?'':'找不到纸的边，请自己拖四个角。';if(q){eq=q;drawQuad();commitQuad()}}catch(_){$('busy').textContent='找边工具载入失败，请检查网络'}};
 $('whole').onclick=()=>{eq=full(cur());drawQuad();commitQuad()};
 $('filts').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;const p=cur();p.filt=b.dataset.f;if(p.filt!=='orig'){SET.filt=p.filt;keepSet()}saveSoon();edDraw()};
 let slT=0;const slid=k=>()=>{const p=cur();p[k]=+$(k).value;SET[k]=p[k];keepSet();clearTimeout(slT);slT=setTimeout(()=>{saveSoon();edDraw()},120)};
@@ -590,7 +593,7 @@ $('lens').onclick=async()=>{
   $('lens').disabled=false;
 };
 function camClose(){clearTimeout(camT);if(stream)for(const t of stream.getTracks())t.stop();stream=null;$('cam').hidden=true;document.body.style.overflow='';render()}
-function hint(t){$('camH').textContent=t||(cvReady()?(SET.auto?'对准文件，框变绿就会自动拍':'对准文件，按白色按钮拍'):cvLine()+'（约 10 MB），已经可以拍了，之后会补找边')}
+function hint(t){$('camH').textContent=t||(cvReady()?(SET.auto?'对准文件，框变绿就会自动拍':'对准文件，按白色按钮拍'):cvLine()+'，可以先拍，下载好会自动补上找边')}
 function vbox(){const v=$('vid'),W=v.clientWidth,H=v.clientHeight,k=Math.min(W/v.videoWidth,H/v.videoHeight);return{k,x:(W-v.videoWidth*k)/2,y:(H-v.videoHeight*k)/2}}
 function loop(){
   clearTimeout(camT);if(!stream)return;const v=$('vid');
@@ -649,7 +652,7 @@ async function ocrWorker(){
   ocrHave.add('base');for(const l of ls)ocrHave.add(l);localStorage.setItem('doc-scan-ocr',JSON.stringify([...ocrHave]));syncOcr();
   return ocrW;
 }
-const ocrSay=(m,pre)=>{const p=Math.round((m.progress||0)*100);return /recogn/i.test(m.status)?`${pre}识别文字 ${p}%`:/load|initial/i.test(m.status)?`${pre}下载 / 准备识别工具 ${p}%`:pre+'准备中…'};
+const ocrSay=(m,pre)=>{const p=Math.round((m.progress||0)*100);return /recogn/i.test(m.status)?`${pre}识别文字 ${p}%`:/load|initial/i.test(m.status)?`${pre}正在下载「文字识别」功能 ${p}%`:pre+'准备中…'};
 // Tesseract wants letters about 30 px tall: small pages are enlarged first (the text layer is scaled back with the page)
 const ocrImg=c=>{const L=Math.max(c.width,c.height);if(L>=2600)return c;const k=2600/L,o=cvs(c.width*k,c.height*k),x=o.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(c,0,0,o.width,o.height);return o};
 // Chinese comes back with a space between every character
@@ -661,9 +664,9 @@ $('txtB').onclick=()=>{
   const note=()=>{q('#sn').textContent=sizeNote()};drawLangs(q('#sl'),()=>{note();syncOcr()});note();
   m.onclick=e=>{if(e.target===m||e.target.id==='sx'){m.remove();ocrProg=null}};
   q('#sgo').onclick=async()=>{
-    q('#sgo').disabled=true;ocrProg=x=>q('#sn').textContent=ocrSay(x,'');
+    q('#sgo').disabled=true;q('#sgo').textContent='⏳ 进行中…';ocrProg=x=>{q('#sn').textContent=ocrSay(x,'');q('#sgo').textContent=/下载/.test(q('#sn').textContent)?'⏳ 下载中':'⏳ 识别中'};
     try{const w=await ocrWorker(),c=ocrImg(finished(p,2600)),{data}=await w.recognize(c);const t=tidyText(data.text||'');q('#st').hidden=false;q('#sa').hidden=false;q('#st').value=t||'（没认出文字）';q('#sn').textContent=t?`认出 ${t.length} 个字。可以直接在框里改。`:'没认出文字：试试换语言，或先用「去阴影」/「黑白」。';window.stat?.('scan ocr',{one:1})}
-    catch(e){q('#sn').textContent='识别不了：'+(e.message||e)}finally{q('#sgo').disabled=false;ocrProg=null}
+    catch(e){q('#sn').textContent='识别不了：'+(e.message||e)}finally{q('#sgo').disabled=false;q('#sgo').textContent='识别';ocrProg=null}
   };
   q('#scp').onclick=async()=>{try{await navigator.clipboard.writeText(q('#st').value);q('#scp').textContent='✓ 已复制'}catch(_){q('#st').select();document.execCommand('copy');q('#scp').textContent='✓ 已复制'}};
   q('#stx').onclick=()=>{const f=new File([q('#st').value],($('name').value.trim()||'扫描')+`_第${ei+1}页.txt`,{type:'text/plain'});const a=document.createElement('a'),u=URL.createObjectURL(f);a.href=u;a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3e4)};
