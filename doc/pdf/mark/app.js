@@ -628,7 +628,12 @@ $('ctx').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.d
 function pressing(G,e){ // started with every single touch; moving or a second finger ends it
   if(view||LP||PK||pend||(e.pointerType==='mouse'&&e.button)||(e.pointerType==='pen'&&tool!=='sel'))return;const x=e.clientX,y=e.clientY;
   G.pressT=setTimeout(()=>{if(g!==G||G.far||ptr.size!==1||G.h||(G.live&&G.shape)||under(G.p).length)return;g=null;later=null;liveEnd();ctxOpen(x,y,e.pointerType==='mouse')},SET.pressMs||600)}
-const paintFill=rings=>add({t:'fill',rings:rings.map(r=>r.map(p=>p.map(r2))),col:SET.hi});
+const paintFill=(rings,flat=SET.hiFlat)=>{const n=add({t:'fill',rings:rings.map(r=>r.map(p=>p.map(r2))),col:SET.hi});return flat?flatIn(n):n};
+// 重叠不加深 for areas: a box joins the same colour it overlaps; a cell (整格) keeps only the part not coloured yet, so it can still be tapped off on its own
+function flatIn(n){
+  const b=bbox(n),T=live().filter(o=>o!==n&&o.t==='fill'&&o.col===n.col&&(o.op??1)===(n.op??1)&&(()=>{const q=bbox(o);return q.x0<b.x1&&q.x1>b.x0&&q.y0<b.y1&&q.y1>b.y0})());if(!T.length)return n;
+  if(SET.fillMode==='auto'){let R=n.rings;for(const o of T){R=cutOut(R,o.rings);if(!R.length)break}n.rings=R;return n}
+  const R=joinPaint([...T.map(o=>o.rings),n.rings],null,0);if(R.length){T.forEach(remove);n.rings=R}return n}
 // 填色, the paint bucket: the closed area round a point, with the user's own lines counting as edges too
 let bucketD={};
 function bucket(p){
@@ -652,7 +657,7 @@ function pour(p){
   if(!base)return tip('还在分析图纸，请稍等一下');const R=bucket(p);if(!R||!R.length)return tip('这里没有闭合，会漏出去。把缺口画起来，或用「方框」「荧光笔」');
   const A=areaR(R),same=live().filter(o=>o.t==='fill'&&inRings(o.rings,...p)).reverse().find(o=>Math.abs(areaR(o.rings)-A)<A*.12);
   if(same){if(same.col===SET.hi)remove(same);else same.col=SET.hi;sel=null;commit();return panel()}
-  const n=paintFill(R),b=bbox(n);for(const o of live())if(o!==n&&o.t==='fill'){const q=bbox(o);if(q.x0<b.x1&&q.x1>b.x0&&q.y0<b.y1&&q.y1>b.y0){const k=cutOut(o.rings,n.rings);if(k.length)o.rings=k;else remove(o)}} // paint replaces what was there
+  const n=paintFill(R,false),b=bbox(n);for(const o of live())if(o!==n&&o.t==='fill'){const q=bbox(o);if(q.x0<b.x1&&q.x1>b.x0&&q.y0<b.y1&&q.y1>b.y0){const k=cutOut(o.rings,n.rings);if(k.length)o.rings=k;else remove(o)}} // paint replaces what was there
   sel=null;commit()}
 function cutOut(rings,by){
   let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const p of rings.flat()){x0=Math.min(x0,p[0]);y0=Math.min(y0,p[1]);x1=Math.max(x1,p[0]);y1=Math.max(y1,p[1])}x0-=1;y0-=1;x1+=1;y1+=1;
@@ -678,10 +683,10 @@ function brush(G){ // the highlighter pen; a stroke meant to be level comes out 
 }
 // the areas and the new stroke painted as one, and its outline taken again
 function joinPaint(sets,pts,w){
-  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const q of [...sets.flat(2),...pts]){x0=Math.min(x0,q[0]);y0=Math.min(y0,q[1]);x1=Math.max(x1,q[0]);y1=Math.max(y1,q[1])}const m=w/2+1;x0-=m;y0-=m;x1+=m;y1+=m;
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const q of [...sets.flat(2),...(pts||[])]){x0=Math.min(x0,q[0]);y0=Math.min(y0,q[1]);x1=Math.max(x1,q[0]);y1=Math.max(y1,q[1])}const m=w/2+1;x0-=m;y0-=m;x1+=m;y1+=m;
   const S=Math.min(4,Math.sqrt(1.6e7/((x1-x0)*(y1-y0)))),c=document.createElement('canvas');c.width=Math.ceil((x1-x0)*S);c.height=Math.ceil((y1-y0)*S);const x=c.getContext('2d',{willReadFrequently:true});
   x.setTransform(S,0,0,S,-x0*S,-y0*S);for(const R of sets)x.fill(new Path2D(R.map(a=>dstr(a,1)).join('')),'evenodd');
-  x.lineWidth=w;x.lineCap=x.lineJoin='round';x.stroke(new Path2D(dstr(pts.length>1?pts:[pts[0],[pts[0][0]+.01,pts[0][1]]])));return Detect.outline(c,S,x0,y0).map(q=>q.map(p=>p.map(r2)))}
+  if(pts){x.lineWidth=w;x.lineCap=x.lineJoin='round';x.stroke(new Path2D(dstr(pts.length>1?pts:[pts[0],[pts[0][0]+.01,pts[0][1]]])))}return Detect.outline(c,S,x0,y0).map(q=>q.map(p=>p.map(r2)))}
 let pend=null; // an area marked for rubbing, waiting for 擦掉
 function unpend(){if(pend){pend=null;drawSel()}}
 function ask(){ // the two buttons beside it
@@ -1059,7 +1064,7 @@ function panelDraw(){
   if(o&&o.t==='grp'){const A=items(o),k=A.every(x=>x.t==='fill')?'hi':'pen';h=R(`<span class="l">选了 ${A.length} 个</span>`,pal(k,A.every(x=>x.col===A[0].col)?A[0].col:''))+kinds(o)+R(canJoin(A)?B('join','合并'):'',B('sc-','缩小'),B('sc+','放大'));h=leaf(o,h)+acts(o);$('pan').innerHTML=h;palScroll();pop();return sizeSoon()}
   if(!o){
     if(tool==='sel'){const m=selMode();h=R(SG(selBtn('lasso','圈选'),selBtn('tap','点选'),selBtn('box','框选')),clip?B('paste','贴上'):'')+`<div class="l">${{tap:'点一个标注来改；空白处拖动移动画面，双指放大。'+(!mouse?'选中后按方框 ＋，可以再加选别的':`按住 ${CT} 或 Shift 点，可以加选；按住再拖是拉框`),lasso:'圈住要选的，可以一次选很多个；只圈到几笔字就只选那几笔。点一下也能选。',box:'拉一个框，一次选很多个。'}[m]}${m==='tap'?'':fm()?'手指拖动是移动画面。':'双指移动画面。'}</div>`}
-    if(tool==='fill')h=R(pal('hi',SET.hi))+R(SG(B('f-auto','整格',SET.fillMode==='auto'),B('f-pour','填色',SET.fillMode==='pour'),B('f-box','方框',SET.fillMode==='box'),B('f-pen','荧光笔',SET.fillMode==='pen')),brushing()?wid('h',SET.hiW)+SW('hiflat','重叠不加深',SET.hiFlat):SET.fillMode==='pour'?SW('pown','我画的线也算边',SET.pourOwn!==false):'')+`<div class="l">${{auto:'点一格就涂，再点取消；拉框一次涂多格',pour:SET.pourOwn===false?'像油漆桶：点一下填满闭合的范围，只看图纸本身的线；再点取消':'像油漆桶：点一下填满闭合的范围，你自己画的线和圈也算边；再点取消',box:'框多大就涂多大，边会贴到附近的线',pen:'像荧光笔那样划；横竖会自动拉直'}[SET.fillMode]}。涂多了用「橡皮」擦</div>`;
+    if(tool==='fill')h=R(pal('hi',SET.hi))+R(SG(B('f-auto','整格',SET.fillMode==='auto'),B('f-pour','填色',SET.fillMode==='pour'),B('f-box','方框',SET.fillMode==='box'),B('f-pen','荧光笔',SET.fillMode==='pen')),(brushing()?wid('h',SET.hiW):'')+(SET.fillMode==='pour'?SW('pown','我画的线也算边',SET.pourOwn!==false):SW('hiflat','重叠不加深',SET.hiFlat)))+`<div class="l">${{auto:'点一格就涂，再点取消；拉框一次涂多格',pour:SET.pourOwn===false?'像油漆桶：点一下填满闭合的范围，只看图纸本身的线；再点取消':'像油漆桶：点一下填满闭合的范围，你自己画的线和圈也算边；再点取消',box:'框多大就涂多大，边会贴到附近的线',pen:'像荧光笔那样划；横竖会自动拉直'}[SET.fillMode]}。涂多了用「橡皮」擦</div>`;
     if(tool==='dim')h=R(SG(B('d-chain','自动分段',SET.dimMode==='chain'),B('d-one','单段',SET.dimMode==='one')),SET.dimMode==='chain'?SW('thin','薄板也分',SET.thin):'')+R(pal('pen',pen()))+`<div class="l">${SET.dimMode==='chain'?'横着或竖着划过柜子；斜拉一个框住整个柜子，宽和高一次标好':'从一边拉到另一边，两头会贴到线上'}</div>`;
     if(tool==='door'){const x=SET.doorMode==='box';h=R(SG(B('dr-auto','自动识别',!x),B('dr-box','画框',x)))+R(pal('pen',pen()))+`<div class="l">${x?'拉一个框就是一扇门，框边会贴到图上的线。':'点图上的一扇门，就画上开门线；拉框可以一次画几扇，自动两扇一对。'}再点门里面，尖角换边：左 → 右 → 上 → 下 → 拿掉。</div>`}
     if(tool==='ink')h=R(pal('pen',pen()),slide('i',SET.inkW),lev())+`<div class="l">${fm()?'笔直接写；手指点一下选中，拖动移动画面':'直接在图上写，手指和笔都可以。双指移动和放大'}</div>`;
@@ -1730,7 +1735,7 @@ recent();
 /* What the less obvious buttons are for: said the first time one is used, on holding it, and all together under ⓘ.
    Keys are element ids, or data-a of the option buttons. [name, text, quiet = says something of its own when used] */
 const HELP={
-  hiflat:['重叠不加深','同一个颜色的荧光笔，重叠的地方颜色一样，不会越描越深。画上去时会跟碰到的同色合成一块'],pown:['我画的线也算边','开：你自己画的线和圈也会挡住填色。关：只看图纸本身的线，像先把自己的图层藏起来再填'],swap:['换掉这页的图纸','图纸改版时用：从另一个 PDF 或照片挑一页，换掉这一页的底图，标注都留着'],
+  hiflat:['重叠不加深','同一个颜色重叠的地方深浅一样，不会越描越深。荧光笔和方框会跟碰到的同色合成一块；整格只补还没涂到的部分，再点还是能单独取消。关掉就是越描越深'],pown:['我画的线也算边','开：你自己画的线和圈也会挡住填色。关：只看图纸本身的线，像先把自己的图层藏起来再填'],swap:['换掉这页的图纸','图纸改版时用：从另一个 PDF 或照片挑一页，换掉这一页的底图，标注都留着'],
   ko:['透明字','字变成透明，从字里看到底下的图纸。再点一下，或选一个字色，就变回实心'],
   'sm-lasso':['圈选','像用笔圈重点那样圈一圈，圈到一半以上的都会选中；可以一起移动、放大缩小、换颜色、复制、删除。圈到不同种类时，可以点掉不要的（例如形状），下次会记得'],
   fgr:['手指选择','开（红色）：手指点一下选中标注、拖动移动画面，笔用现在的工具画。关：手指和笔一样，直接写、画、圈选；移动画面用两指',1],
