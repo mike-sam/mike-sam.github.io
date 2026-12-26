@@ -606,9 +606,12 @@ function autoBend(src,q){
     const out=[];
     for(const t of[.12,.25,.38,.5,.62,.75,.88]){const B=lerp(a,b,t),v=sv=>{let s0=0;for(const o of[-2,0,2])s0+=G(B[0]+nx*sv+tx*o,B[1]+ny*sv+ty*o);return s0/3};
       let best=0,at=0;for(let sv=-R;sv<=R;sv+=1){const g=v(sv-2)-v(sv+2);if(g>best){best=g;at=sv}}
-      // only where the edge really leaves the straight line; then a hair inside it, like 自动找边, so no background shows
-      if(best>10&&Math.abs(at)>D*.005){at-=Math.min(W,H)*.006;out.push([(B[0]+nx*at)/k,(B[1]+ny*at)/k])}}
-    return out.length>=1?out:[]});
+      out.push({B,at:best>10?at:null})}
+    // a point caught on a shadow or a pattern stands out from its neighbours: each offset becomes the middle one of
+    // itself and the two beside it; missing ones take their neighbours'
+    const A=out.map(o=>o.at),fill=A.map((v,i)=>v!=null?v:(A[i-1]??A[i+1]??0)),M=fill.map((v,i)=>[fill[i-1]??v,v,fill[i+1]??v].sort((x,y)=>x-y)[1]);
+    if(!M.some(v=>Math.abs(v)>D*.005))return[];   // straight enough: no points; otherwise a hair inside, so no background shows
+    return out.map((o,i)=>{const a2=M[i]-Math.min(W,H)*.006;return[(o.B[0]+nx*a2)/k,(o.B[1]+ny*a2)/k]})});
 }
 
 /* 圈选: a rough loop round what is wanted; the paper's edges are looked for inside it, else the loop itself gives the corners */
@@ -616,15 +619,23 @@ let lasso=null,lassoOn=false;
 $('lasso').onclick=()=>{lassoOn=!lassoOn;lasso=null;$('lasso').classList.toggle('on',lassoOn);$('cropN').textContent=lassoOn?'用手指把要的部分大概圈起来':'拖红点或白条，放大镜会跟着手指';drawQuad()};
 function lassoDraw(){const s=cur().src,svg=$('edS');svg.querySelectorAll('.lz').forEach(e=>e.remove());if(!lasso)return;
   svg.insertAdjacentHTML('beforeend',`<path class="lz" d="M${lasso.map(p=>p.join(',')).join(' L')}" style="fill:rgba(200,55,30,.12);stroke:#fff;stroke-width:3;stroke-dasharray:8 6;vector-effect:non-scaling-stroke;filter:drop-shadow(0 0 2px #000)"/>`)}
+// for each edge, up to 6 points of the loop that lie beside it (nearest to that edge, away from the corners)
+function loopBends(q,pts){
+  const D=Math.hypot(q[2][0]-q[0][0],q[2][1]-q[0][1]);
+  return EDG.map(([a,b],e)=>{
+    const near=pts.filter(m=>{const t=projT(q[a],q[b],m);if(t<.1||t>.9)return false;const d=dist(m,lerp(q[a],q[b],t));
+      return EDG.every(([c,d2],f)=>f===e||dist(m,lerp(q[c],q[d2],projT(q[c],q[d2],m)))>=d)}).map(m=>[projT(q[a],q[b],m),m]).sort((x,y)=>x[0]-y[0]);
+    const out=[];for(let i=0;i<6&&near.length;i++){const t=.15+i*.14,best=near.reduce((x,y)=>Math.abs(y[0]-t)<Math.abs(x[0]-t)?y:x);if(Math.abs(best[0]-t)<.08)out.push(best[1].slice())}
+    return out.some(m=>dist(m,lerp(q[a],q[b],projT(q[a],q[b],m)))>D*.004)?out:[];
+  });
+}
 async function lassoDone(){
   const p=cur(),pts=lasso;lasso=null;lassoOn=false;$('lasso').classList.remove('on');if(!pts||pts.length<8){drawQuad();return}
   const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),bx=Math.max(0,Math.min(...xs)),by=Math.max(0,Math.min(...ys)),bw=Math.min(p.src.width,Math.max(...xs))-bx,bh=Math.min(p.src.height,Math.max(...ys))-by;
-  let q=null;
-  if(bw>20&&bh>20){try{await openCv();const c=cvs(bw,bh);c.getContext('2d').drawImage(p.src,bx,by,bw,bh,0,0,bw,bh);const d=detect(c,.3);if(d)q=d.map(v=>[v[0]+bx,v[1]+by])}catch(_){}}
-  if(!q){ // the loop's own shape: the four points furthest out towards each corner
-    const pick=f=>pts.reduce((a,b)=>f(b)>f(a)?b:a);q=orderQ([pick(p=>-p[0]-p[1]),pick(p=>p[0]-p[1]),pick(p=>p[0]+p[1]),pick(p=>-p[0]+p[1])].map(v=>v.slice()));
-    $('busy').textContent='圈里找不到纸的边，用你圈的形状';setTimeout(()=>$('busy').textContent='',2200)}
-  eq=q;eb=null;drawQuad();commitQuad();
+  // the drawn loop is the shape: its four outermost points are the corners, points along it give each edge's bow
+  const pick=f=>pts.reduce((a,b)=>f(b)>f(a)?b:a),q=orderQ([pick(p=>-p[0]-p[1]),pick(p=>p[0]-p[1]),pick(p=>p[0]+p[1]),pick(p=>-p[0]+p[1])].map(v=>v.slice())),B=loopBends(q,pts);
+  $('busy').textContent='照你圈的形状；要变回四方，点「弯曲」关掉';setTimeout(()=>$('busy').textContent='',3500);
+  eq=q;eb=B.map(a=>a.slice());drawQuad();commitQuad();
 }
 $('bend').onclick=()=>{if(!eq)return;const p=cur();eb=eb?null:(p.bends?p.bends.map(a=>a.map(m=>m.slice())):EDG.map(([a,b])=>[half(eq[a],eq[b])]));drawQuad();commitQuad()};
 let g=null;
