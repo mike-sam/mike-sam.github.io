@@ -180,7 +180,7 @@ input[type=text],select{font:inherit;font-size:16px;color:var(--ink);background:
 <div id="pv" hidden><div class="top"><b id="pvT"></b><button class="btn" type="button" id="pvM" aria-label="缩小">−</button><button class="btn" type="button" id="pvP" aria-label="放大">＋</button><button class="btn pri" type="button" id="pvX">关闭</button></div><div class="sb" id="pvS" hidden><input type="search" id="pvQ" placeholder="搜索 PDF 里的字" autocomplete="off" enterkeyhint="search"><span id="pvN"></span><button class="btn" type="button" id="pvUp" aria-label="上一个">▲</button><button class="btn" type="button" id="pvDn" aria-label="下一个">▼</button></div><div class="pgs" id="pvG"></div></div>
 <!-- editor -->
 <div id="ed" hidden>
-  <div class="top"><button class="btn" type="button" id="edPrev" aria-label="上一页">‹</button><b id="edT"></b><button class="btn" type="button" id="edNext" aria-label="下一页">›</button><button class="btn pri" type="button" id="edOk">完成</button></div>
+  <div class="top"><button class="btn" type="button" id="edPrev" aria-label="上一页">‹</button><b id="edT"></b><button class="btn" type="button" id="edNext" aria-label="下一页">›</button><button class="btn" type="button" id="unB" aria-label="复原" title="复原（Ctrl+Z）" disabled><svg class="ic s" viewBox="0 0 24 24" aria-hidden="true" style="margin:0"><path d="M8.5 4.5L4 9l4.5 4.5M4.5 9H14a5 5 0 0 1 0 10h-3.5"/></svg></button><button class="btn" type="button" id="reB" aria-label="重做" title="重做（Ctrl+Y）" disabled><svg class="ic s" viewBox="0 0 24 24" aria-hidden="true" style="margin:0"><path d="M15.5 4.5L20 9l-4.5 4.5M19.5 9H10a5 5 0 0 0 0 10h3.5"/></svg></button><button class="btn pri" type="button" id="edOk">完成</button></div>
   <div class="view" id="edView"><div class="stage" id="stage"><canvas id="edC"></canvas><svg id="edS"></svg></div><div class="busy" id="busy"></div><span class="zhint" id="zh" hidden></span></div>
   <div class="tools">
     <div class="row"><div class="seg" id="tabs"><button type="button" data-t="crop"><svg class="ic s" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M8 8h3M8 8v3M16 16h-3M16 16v-3"/></svg>裁切</button><button type="button" data-t="look" class="on"><svg class="ic s" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a1.5 1.5 0 0 0-1.5 1.5v15A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5V10"/><circle cx="9" cy="10" r="1.6"/><path d="M6.5 17.5l3.5-3.5 2.5 2.5 2-2 2 2"/><path d="M18.5 2.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z" fill="currentColor" stroke="none"/></svg>效果</button></div></div>
@@ -637,14 +637,14 @@ async function lassoDone(){
   $('busy').textContent='照你圈的形状；要变回四方，点「弯曲」关掉';setTimeout(()=>$('busy').textContent='',3500);
   eq=q;eb=B.map(a=>a.slice());drawQuad();commitQuad();
 }
-$('bend').onclick=()=>{if(!eq)return;const p=cur();eb=eb?null:(p.bends?p.bends.map(a=>a.map(m=>m.slice())):EDG.map(([a,b])=>[half(eq[a],eq[b])]));drawQuad();commitQuad()};
+$('bend').onclick=()=>{if(!eq)return;const p=cur();before(p);eb=eb?null:(p.bends?p.bends.map(a=>a.map(m=>m.slice())):EDG.map(([a,b])=>[half(eq[a],eq[b])]));drawQuad();commitQuad()};
 let g=null;
 const sAt=e=>{const r=$('stage').getBoundingClientRect(),s=cur().src;return[(e.clientX-r.left)/r.width*s.width,(e.clientY-r.top)/r.height*s.height]};
 $('edS').addEventListener('pointerdown',e=>{
   if(etab!=='crop')return;
-  if(lassoOn){e.preventDefault();lasso=[sAt(e)];g={lz:true};try{$('edS').setPointerCapture(e.pointerId)}catch(_){}lassoDraw();return}
+  if(lassoOn){e.preventDefault();before(cur());lasso=[sAt(e)];g={lz:true};try{$('edS').setPointerCapture(e.pointerId)}catch(_){}lassoDraw();return}
   const h=e.target.closest('[data-k],[data-e],[data-b],[data-l]');if(!h)return;e.preventDefault();
-  const at=sAt(e);let b=null,added=false;
+  before(cur());const at=sAt(e);let b=null,added=false;
   if(h.dataset.l!=null){const ed=+h.dataset.l;eb[ed].push(at);b=[ed,eb[ed].length-1];added=true;drawQuad()}   // a tap on the line adds a point there
   else if(h.dataset.b!=null)b=h.dataset.b.split(':').map(Number);
   // the points on the two edges at a corner keep their place along the edge and their distance from it while it moves
@@ -678,7 +678,7 @@ function loupe(e,pt){
 }
 /* ---------- 取代: a new photo for this page (camera or file); its place and look settings stay ---------- */
 let repl=null;   // the page the camera's next shot replaces
-function swapIn(p,src,o={}){Object.assign(p,{bad:null,bends:null,src,blob:o.blob||null,cam:!!o.cam,quad:o.quad||null,rot:0,fx:false,fy:false,ang:0,ori:null,prev:null,big:null,bigK:null});saveSoon();
+function swapIn(p,src,o={}){before(p);Object.assign(p,{bad:null,bends:null,src,blob:o.blob||null,cam:!!o.cam,quad:o.quad||null,rot:0,fx:false,fy:false,ang:0,ori:null,prev:null,big:null,bigK:null});saveSoon();
   if(!p.quad)autoQuad(p);else orientPage(p);if(ei>=0&&cur()===p){eq=null;edDraw()}}
 $('repB').onclick=()=>{
   const p=cur();if(!p)return;const m=document.createElement('div');m.className='sheet';
@@ -699,16 +699,34 @@ $('frep').addEventListener('change',async()=>{
 });
 
 /* ---------- 比例 ---------- */
-$('arS').onchange=()=>{const p=cur();p.ar=$('arS').value;saveSoon();edDraw()};
+$('arS').onchange=()=>{const p=cur();before(p);p.ar=$('arS').value;saveSoon();edDraw()};
 $('arK').addEventListener('input',()=>{const p=cur();if(etab!=='crop')$('edC').style.transform=`scaleY(${+$('arK').value/(p.arK||1)})`});
-$('arK').addEventListener('change',()=>{const p=cur();p.arK=+$('arK').value;saveSoon();edDraw()});
-$('arK0').onclick=()=>{const p=cur();p.arK=1;p.ar='auto';saveSoon();edDraw()};
+$('arK').addEventListener('change',()=>{const p=cur();before(p);p.arK=+$('arK').value;saveSoon();edDraw()});
+$('arK0').onclick=()=>{const p=cur();before(p);p.arK=1;p.ar='auto';saveSoon();edDraw()};
+
+/* ---------- 复原 / 重做: each change in the editor saves the page's settings first (and a deleted page itself) ---------- */
+const UN=[],RE=[];
+const ST=p=>({src:p.src,blob:p.blob,cam:p.cam,bad:p.bad,quad:p.quad&&p.quad.map(v=>v.slice()),bends:p.bends&&p.bends.map(a=>a.map(v=>v.slice())),filt:p.filt,th:p.th,st:p.st,rot:p.rot,fx:p.fx,fy:p.fy,inv:p.inv,ang:p.ang,angFit:p.angFit,ar:p.ar,arK:p.arK});
+// a tap that changed nothing leaves no step behind
+const same=(a,b)=>{const{src:x,blob:y,...A}=a,{src:x2,blob:y2,...B}=b;return x===x2&&JSON.stringify(A)===JSON.stringify(B)};
+function before(p){if(!p)return;const s0=ST(p),L=UN[UN.length-1];if(L&&L.id===p.id&&same(L.s,s0)&&!RE.length)return;UN.push({id:p.id,s:s0});if(UN.length>60)UN.shift();RE.length=0;syncUR()}
+function syncUR(){$('unB').disabled=!UN.length;$('reB').disabled=!RE.length}
+function step(from,to){
+  const r=from.pop();if(!r)return;
+  if(r.del){const i=pages.indexOf(r.page);if(i>=0){pages.splice(i,1);to.push({add:true,page:r.page,i})}else{pages.splice(Math.min(r.i,pages.length),0,r.page);to.push({del:true,page:r.page,i:r.i});ei=r.i}}
+  else if(r.add){pages.splice(Math.min(r.i,pages.length),0,r.page);to.push({del:true,page:r.page,i:r.i});ei=r.i}
+  else{const p=pages.find(q=>q.id===r.id);if(!p){syncUR();return}to.push({id:p.id,s:ST(p)});Object.assign(p,r.s);p.prev=null;p.big=null;p.bigK=null;ei=pages.indexOf(p)}
+  syncUR();saveSoon();if(!pages.length)return edClose();ei=Math.max(0,Math.min(ei,pages.length-1));eq=null;edDraw();
+}
+$('unB').onclick=()=>step(UN,RE);$('reB').onclick=()=>step(RE,UN);
+document.addEventListener('keydown',e=>{if(ei<0||e.target.matches('input[type=text],input[type=search],textarea'))return;const k=e.key.toLowerCase();
+  if((e.ctrlKey||e.metaKey)&&k==='z'){e.preventDefault();step(e.shiftKey?RE:UN,e.shiftKey?UN:RE)}else if((e.ctrlKey||e.metaKey)&&k==='y'){e.preventDefault();step(RE,UN)}});
 
 /* ---------- fine angle ---------- */
-$('fitS').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;const p=cur();p.angFit=b.dataset.v;SET.angFit=p.angFit;keepSet();saveSoon();edDraw()};
+$('fitS').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;const p=cur();before(p);p.angFit=b.dataset.v;SET.angFit=p.angFit;keepSet();saveSoon();edDraw()};
 $('ang').addEventListener('input',()=>{const p=cur(),v=+$('ang').value;$('angV').textContent=v+'°';if(etab!=='crop')$('edC').style.transform=`rotate(${v-(p.ang||0)}deg)`});
-$('ang').addEventListener('change',()=>{const p=cur();p.ang=+$('ang').value;saveSoon();edDraw()});
-$('ang0').onclick=()=>{const p=cur();p.ang=0;saveSoon();edDraw()};
+$('ang').addEventListener('change',()=>{const p=cur();before(p);p.ang=+$('ang').value;saveSoon();edDraw()});
+$('ang0').onclick=()=>{const p=cur();before(p);p.ang=0;saveSoon();edDraw()};
 
 /* ---------- editor view (效果): pinch / double tap to zoom, drag to look around; at 1× a sideways swipe turns the page ---------- */
 const vz={z:1,x:0,y:0,id:0,tab:''};
@@ -751,16 +769,17 @@ const vEnd=e=>{
 for(const t of['pointerup','pointercancel'])$('edView').addEventListener(t,vEnd);
 
 $('tabs').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;if(etab==='crop')commitQuad();etab=b.dataset.t;eq=null;edDraw()};
-$('auto').onclick=async()=>{const p=cur();$('busy').textContent=cvReady()?'找边中…':cvLine()+(localStorage.getItem('doc-dl-cv')?'':'（约 10 MB，只要一次）');try{await openCv();const q=detect(p.src);$('busy').textContent=q?'':'找不到纸的边，请自己拖四个角。';if(q){eb=eb?autoBend(p.src,q):null;eq=q;drawQuad();commitQuad()}}catch(_){$('busy').textContent='找边工具载入失败，请检查网络'}};
-$('whole').onclick=()=>{eq=full(cur());eb=null;drawQuad();commitQuad()};
-$('filts').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;const p=cur();p.filt=b.dataset.f;if(p.filt!=='orig'){SET.filt=p.filt;keepSet()}saveSoon();edDraw()};
-let slT=0;const slid=k=>()=>{const p=cur();p[k]=+$(k).value;SET[k]=p[k];keepSet();clearTimeout(slT);slT=setTimeout(()=>{saveSoon();edDraw()},120)};
+$('auto').onclick=async()=>{const p=cur();before(p);$('busy').textContent=cvReady()?'找边中…':cvLine()+(localStorage.getItem('doc-dl-cv')?'':'（约 10 MB，只要一次）');try{await openCv();const q=detect(p.src);$('busy').textContent=q?'':'找不到纸的边，请自己拖四个角。';if(q){eb=eb?autoBend(p.src,q):null;eq=q;drawQuad();commitQuad()}}catch(_){$('busy').textContent='找边工具载入失败，请检查网络'}};
+$('whole').onclick=()=>{before(cur());eq=full(cur());eb=null;drawQuad();commitQuad()};
+$('filts').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;const p=cur();before(p);p.filt=b.dataset.f;if(p.filt!=='orig'){SET.filt=p.filt;keepSet()}saveSoon();edDraw()};
+let slT=0;const slid=k=>()=>{const p=cur();if(!p._sl){before(p);p._sl=1;setTimeout(()=>p._sl=0,1500)}p[k]=+$(k).value;SET[k]=p[k];keepSet();clearTimeout(slT);slT=setTimeout(()=>{saveSoon();edDraw()},120)};
 $('th').addEventListener('input',slid('th'));$('st').addEventListener('input',slid('st'));
 document.querySelector('#ed .tools').addEventListener('click',e=>{
   const b=e.target.closest('[data-o]');if(!b)return;const p=cur(),o=b.dataset.o;
+  if(o!=='del')before(p);
   if(o==='l')p.rot=(p.rot+270)%360;else if(o==='r')p.rot=(p.rot+90)%360;
   else if(o==='fx'||o==='fy'||o==='inv')p[o]=!p[o];
-  else if(o==='del'){if(!confirm('删掉这一页？'))return;pages.splice(ei,1);if(!pages.length)return edClose();ei=Math.min(ei,pages.length-1)}
+  else if(o==='del'){if(!confirm('删掉这一页？（可以按 ↶ 复原）'))return;UN.push({del:true,page:p,i:ei});RE.length=0;syncUR();pages.splice(ei,1);if(!pages.length)return edClose();ei=Math.min(ei,pages.length-1)}
   if(etab==='crop'&&o!=='del'){etab='look'}eq=null;saveSoon();edDraw();
 });
 $('edPrev').onclick=()=>{if(etab==='crop')commitQuad();eq=null;if(ei>0){ei--;edDraw()}};
