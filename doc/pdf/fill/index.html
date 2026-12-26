@@ -106,7 +106,7 @@ h1{flex:none;font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;whi
   <div id="ed" hidden>
     <span id="edl">文字</span>
     <span id="edslot" hidden></span><textarea id="edi" rows="1" wrap="off" autocomplete="off" spellcheck="false" enterkeyhint="next" aria-label="填写内容"></textarea>
-    <label class="inkw" title="字和勾选的颜色（所有格子、所有文件）"><input type="color" tabindex="-1" disabled id="inkc" aria-label="字的颜色"></label><button id="edp" aria-label="上一格">◀</button><button id="edn" aria-label="下一格">▶</button><button id="edd" class="ok">完成</button>
+    <label class="inkw" title="字和勾选的颜色（所有格子、所有文件）"><input type="color" tabindex="-1" disabled id="inkc" aria-label="字的颜色"></label><button id="edp" aria-label="上一格">◀</button><button id="edn" aria-label="下一格">▶</button><button id="edx" class="dl" aria-label="删除这一格" title="删除这一格"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button><button id="edd" class="ok">完成</button>
   </div>
   <div id="info" hidden>
     <dl>
@@ -146,7 +146,7 @@ h1{flex:none;font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;whi
     <ol>
       <li>打开 PDF 表格。</li>
       <li>空白的横线、表格格子和勾选框会被自动标出来（浅红色）。</li>
-      <li><b>填写</b>：点格子打字，点空白处直接新增文字；点勾选框会依次切换 ✓ → ✗ → ● → 空白。</li>
+      <li><b>填写</b>：点格子打字，点空白处会问你要不要在那里加字或加勾；点勾选框会依次切换 ✓ → ✗ → ● → 空白。</li>
       <li><b>编辑</b>：点空白处新增（文字、方框格、勾选，或用「修正带」盖住原有的字）；点住格子拖动，拖四角或四边的圆点改大小；底部可改字号、格数、复制或删除。</li>
       <li><b>签名</b>：点顶部的签名按钮，拍照或上传，裁切、去背后放到签名位置。</li>
       <li>保存时可以一次存两份：自己留底的（_filled，下次用这里打开还能改）和给别人的（已拍平）。</li>
@@ -281,6 +281,17 @@ body.m-adj #pages .pg{cursor:crosshair}body.m-adj .f{cursor:move}
 #bar .seg2 button[aria-pressed=true]{background:var(--bg);color:var(--ink)}
 #bar button{min-width:44px;min-height:44px;border:0;background:none;color:inherit;font-size:16px;border-radius:9px;padding:0 10px;white-space:nowrap}
 #bar button:active{background:rgba(127,127,127,.3)}
+/* icon buttons, same look as the other /doc tools (line icons, label under, delete in red) */
+.ic{width:20px;height:20px;display:block;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#bar .ibt{display:inline-grid;justify-items:center;gap:1px;font-size:11px;line-height:1.15;padding:3px 8px}
+#bar .dl{color:light-dark(#ff9a8c,#c62f22)}
+#ed .dl{color:light-dark(#b3261e,#ef7a6d);padding:0 9px}
+#addq{position:fixed;z-index:45;background:var(--pan);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 22px rgba(0,0,0,.28);padding:8px;display:grid;gap:6px;font-size:13px;min-width:170px}
+#addq[hidden]{display:none}
+#addq p{margin:0 2px;color:var(--mut)}
+#addq .r{display:flex;gap:6px}
+#addq button{flex:1;min-height:38px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:inherit;font-size:14px;padding:0 10px;white-space:nowrap}
+#addq button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
 #bar .fs{min-width:52px;text-align:center;font-size:14px;font-variant-numeric:tabular-nums}
 #bar .sep{width:1px;align-self:stretch;margin:6px 4px;background:currentColor;opacity:.25}
 </style>
@@ -288,6 +299,7 @@ body.m-adj #pages .pg{cursor:crosshair}body.m-adj .f{cursor:move}
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="pick" hidden role="menu" aria-label="选择格子"></div>
+<div id="addq" hidden role="dialog" aria-label="在这里新增"><p>这里没有认出格子</p><div class="r"><button class="pri" data-q="t">＋ 在这里打字</button><button data-q="c">✓ 加一个勾</button></div></div>
 <div id="pp" hidden><div class="pph"><span id="ppt"></span><button id="ppx">取消</button></div><canvas id="ppc"></canvas></div>
 <div id="loupe" hidden aria-hidden="true"><canvas width="132" height="132"></canvas><span></span></div>
 <div id="bar" hidden>
@@ -317,10 +329,10 @@ body.m-adj #pages .pg{cursor:crosshair}body.m-adj .f{cursor:move}
   <span class="sgrp"><button data-sc="orig" title="改回签名原来的颜色">原色</button><button data-sc="#0a0a0a">黑</button><button data-sc="#1d3fbf">蓝</button></span>
   <span class="sgrp"><label class="wsw" title="签名改成任何颜色"><input type="color" tabindex="-1" id="sgc" aria-label="签名颜色"></label></span>
   <span class="sep sgrp"></span>
-  <button id="lock" class="selg">锁定</button>
-  <button id="dup" class="selg">复制</button>
-  <button id="del" class="selg">删除</button>
-  <button id="done" class="selg">完成</button>
+  <button id="lock" class="selg ibt"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg><span>锁定</span></button>
+  <button id="dup" class="selg ibt"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h12v12H8zM16 8V4H4v12h4"/></svg><span>复制</span></button>
+  <button id="del" class="selg ibt dl"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg><span>删除</span></button>
+  <button id="done" class="selg ibt"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>完成</span></button>
 </div>
 
 <style>
@@ -631,7 +643,7 @@ async function openDoc(file,pre){
     if(foreign.length){const nt=foreign.filter(a=>a.v).length;
       $('#fa-t').textContent=`这份 PDF 里有 ${foreign.length} 个其他 App 加上去的注释`+(nt?`（其中 ${nt} 段文字，例如「${foreign.find(a=>a.v).v.slice(0,24)}」）`:'')+'。要清掉吗？';
       $('#fa-cv').hidden=!nt;$('#fa').hidden=false}
-    say(nT+nC?`识别到 ${nT} 个格子、${nC} 个勾选框。点空白处也能直接打字；要移动或改大小，切到「编辑」。`:'没认出格子。直接点要写字的地方就能打字；要移动或改大小，切到「编辑」。');
+    say(nT+nC?`识别到 ${nT} 个格子、${nC} 个勾选框。点空白处可以加字或加勾；打字时按 🗑 可以删掉那一格。`:'没认出格子。点要写字的地方，选「在这里打字」；要移动或改大小，切到「编辑」。');
   }catch(e){console.error(e);say('打不开这个文件：'+(e&&e.message||e))}
   syncUi();
 }
@@ -835,7 +847,7 @@ function syncUi(){document.body.classList.toggle('home',!srcBytes);
   const show=(c,on)=>document.querySelectorAll(c).forEach(e=>e.style.display=on?'':'none');
   show('.addg',!sel);show('.sgrp',sel&&sel.t==='s');{const nl=fields.filter(f=>f.lock).length,u=$('#unl');u.hidden=!nl;u.textContent='🔒 '+nl+' · 全部解锁'}show('.selg',!!sel);show('.tgrp',sel&&sel.t==='t');show('.cgrp',sel&&!!sel.comb);show('.lgrp',sel&&sel.t==='t'&&!sel.comb);if(sel&&sel.t==='t'){$('#tcomb').textContent=sel.comb?'取消方框格':'▦ 方框格';$('#lsv').textContent=(sel.ls||0)+' pt'}show('.wgrp',sel&&sel.t==='w');show('.wigrp',sel&&sel.t==='w'&&!!sel.ink);if(sel&&sel.t==='w'){$('#wln').setAttribute('aria-pressed',!!sel.lines);$('#wik').setAttribute('aria-pressed',!!sel.ink);$('#wix').setAttribute('aria-pressed',!sel.lines&&!sel.ink)}if(sel&&sel.t==='w'){$('#wc').value=sel.col||'#ffffff';$('#wt').value=sel.tol||60;$('#wik').innerHTML=`<svg class="dp" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 4.5a2.1 2.1 0 0 0-3 0L14 7l-1-1-1.5 1.5 1 1L5 16v3h3l7.5-7.5 1 1L18 11l-1-1 2.5-2.5a2.1 2.1 0 0 0 0-3z"/><path d="M5 19l-1.5 1.5"/></svg>按颜色清`+(sel.ink?`<i style="background:${sel.ink}"></i>`:'');$('#wkp').innerHTML=`<svg class="dp" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 4.5a2.1 2.1 0 0 0-3 0L14 7l-1-1-1.5 1.5 1 1L5 16v3h3l7.5-7.5 1 1L18 11l-1-1 2.5-2.5a2.1 2.1 0 0 0 0-3z"/><path d="M5 19l-1.5 1.5"/></svg>保留某色`+(sel.keep?`<i style="background:${sel.keep}"></i>`:'')}
   if(sel){$('#fsv').textContent=fsOf(sel)+' pt';if(sel.comb){$('#cv').textContent=sel.comb+' 格';$('#rwv').textContent=(sel.rows||1)+' 行'}
-    $('#lock').textContent=sel.lock?'解锁':'锁定';$('#del').disabled=!!sel.lock}
+    $('#lock').innerHTML=(sel.lock?'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9.5" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 7.6-1.7"/></svg>':'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg>')+'<span>'+(sel.lock?'解锁':'锁定')+'</span>';$('#del').disabled=!!sel.lock}
 }
 setMode('fill');
 
@@ -856,8 +868,7 @@ $('#pages').addEventListener('click',e=>{
   if(fe&&fe._f.t==='s'){if(mode==='fill'){setMode('adj');select(fe._f)}return}
   if(mode==='fill'&&fe&&fe._f.t==='t'){const f=fe._f;if(cur!==f){edit(f);setCaret(caretAt(f,ptOf(e,pg)))}return} // first tap: cursor at that character; after that the input handles taps itself // the caret goes where you tapped
   if(mode==='fill'&&!fe&&cur){edit(null);return}
-  if(mode==='fill'&&!fe){const p=ptOf(e,pg),b=smartBox(pg,p.x,p.y);freshPre=snap();
-    const f={t:'t',v:'',...b,id:nid++,p:pg.i};fields.push(f);mount(f,pg);fresh=f;edit(f);return}
+  if(mode==='fill'&&!fe){addAsk(e,pg,ptOf(e,pg));return}
   if(mode==='fill'&&fe&&fe._f.t==='c'){pushUndo();const f=fe._f;f.s={'':'v',v:'x',x:'o',o:''}[f.s];paint(f);return}
   if(mode==='adj'&&!fe){
     if(hadSel){hadSel=false;return}
@@ -1141,6 +1152,19 @@ addEventListener('resize',barPos);
 addEventListener('pointerup',endDrag);addEventListener('pointercancel',cancelDrag);
 const bump=d=>{if(!sel)return;pushUndo();sel.fs=Math.max(5,Math.min(48,fsOf(sel)+d));place(sel);syncUi()};
 $('#fsm').onclick=()=>bump(-1);$('#fsp').onclick=()=>bump(1);
+/* fill mode, a tap where no box was found: a small menu asks first (a box appearing on every stray tap, and only
+   removable from 编辑, felt wrong); the box being typed in can be deleted right from the typing bar */
+let addAt=null;
+function addAsk(e,pg,p){const q=$('#addq');addAt={pg,p};q.hidden=false;const w=q.offsetWidth,h=q.offsetHeight;
+  q.style.left=Math.max(8,Math.min(innerWidth-w-8,e.clientX-w/2))+'px';q.style.top=(e.clientY+14+h>innerHeight-8?e.clientY-h-14:e.clientY+14)+'px'}
+const addHide=()=>{$('#addq').hidden=true;addAt=null};
+$('#addq').onclick=e=>{const b=e.target.closest('[data-q]');if(!b||!addAt)return;const{pg,p}=addAt;addHide();
+  if(b.dataset.q==='t'){const bx=smartBox(pg,p.x,p.y);freshPre=snap();const f={t:'t',v:'',...bx,id:nid++,p:pg.i};fields.push(f);mount(f,pg);fresh=f;edit(f)}
+  else{pushUndo();const f={t:'c',s:'v',x:p.x-6,y:p.y-6,w:12,h:12,id:nid++,p:pg.i};fields.push(f);mount(f,pg);paint(f);syncUi()}};
+document.addEventListener('pointerdown',e=>{if(addAt&&!e.target.closest('#addq'))addHide()},true);
+$('#view').addEventListener('scroll',()=>{if(addAt)addHide()},{passive:true});
+$('#edx').onclick=()=>{const f=cur;if(!f)return;if(f===fresh){f.v='';edit(null);return}   // a box just made here goes away with nothing to undo
+  edit(null);pushUndo();fields=fields.filter(x=>x!==f);if(f.el)f.el.remove();syncUi();say('已删除这一格（可以按 ↶ 复原）')};
 $('#del').onclick=()=>{if(!sel||sel.lock)return;pushUndo();fields=fields.filter(f=>f!==sel);sel.el.remove();sel=null;syncUi()};
 $('#dup').onclick=()=>{if(!sel)return;pushUndo();const{el,...r}=sel,pg=pages[sel.p];
   const f={...r,id:nid++,y:Math.min(pg.vp1.height-r.h,r.y+r.h+4)};fields.push(f);mount(f,pg);select(f)};
