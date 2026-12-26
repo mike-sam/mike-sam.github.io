@@ -55,7 +55,7 @@ function style(){if(css)return;css=true;const s=document.createElement('style');
 .tray li.no{opacity:.45}
 .tray button{font:inherit;font-size:13px;color:inherit;background:var(--bg,#eee);border:1px solid var(--line,#ccc);border-radius:999px;padding:4px 11px;cursor:pointer;white-space:nowrap}
 .tray button.u{background:var(--acc,#c8371e);border-color:var(--acc,#c8371e);color:#fff;font-weight:600}
-.tray button.x{border:0;background:none;color:var(--mut,#777);padding:4px 6px}
+.tray button.x{border:0;background:none;color:light-dark(#b3261e,#ef7a6d);padding:4px 6px;display:inline-grid;place-items:center}
 .tray .ft{display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:6px;color:var(--mut,#777);font-size:12px}
 .tray-go{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;font-size:13px;color:var(--mut,#777);flex-basis:100%}
 .tray-go a{color:var(--acc,#c8371e);border:1px solid var(--acc,#c8371e);border-radius:999px;padding:4px 12px;text-decoration:none;font-weight:600}
@@ -71,7 +71,7 @@ function mount(box,o={}){
     const all=await list();box.hidden=!all.length;if(!all.length){box.innerHTML='';return}
     const use=all.filter(ok);box.className='tray';
     box.innerHTML=`<div class="th"><b>📥 暂存区 · 最近储存</b><span>${all.length} 个 · ${fmt(all.reduce((a,r)=>a+(r.size||0),0))}${use.length<all.length?`，这里能用 ${use.length} 个`:''}</span><span>${isOpen?'▾':'▸'}</span></div>`+
-      (isOpen?`<ul>${all.map(r=>`<li class="${ok(r)?'':'no'}" data-id="${r.id}"><span class="n">${esc(r.name)}<span class="m">${r.auto?'已储存 · ':''}${fmt(r.size)} · ${TOOLS[r.from]?'来自'+TOOLS[r.from]+' · ':''}${ago(r.t)}</span></span>${ok(r)?`<button type="button" class="u" data-a="use">用</button>`:''}<button type="button" class="x" data-a="del" aria-label="从暂存区拿掉">✕</button></li>`).join('')}</ul>
+      (isOpen?`<ul>${all.map(r=>`<li class="${ok(r)?'':'no'}" data-id="${r.id}"><span class="n">${esc(r.name)}<span class="m">${r.auto?'已储存 · ':''}${fmt(r.size)} · ${TOOLS[r.from]?'来自'+TOOLS[r.from]+' · ':''}${ago(r.t)}</span></span>${ok(r)?`<button type="button" class="u" data-a="use">用</button>`:''}<button type="button" class="x" data-a="del" aria-label="从暂存区拿掉" title="从暂存区拿掉"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button></li>`).join('')}</ul>
       <div class="ft"><span>只存在这台设备的浏览器里</span><span>${o.multiple&&use.length>1?'<button type="button" data-a="all">全部用</button> ':''}<button type="button" data-a="clr">清空</button></span></div>`:'');
   };
   box.onclick=async e=>{

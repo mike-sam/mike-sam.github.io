@@ -40,6 +40,8 @@ h1{font-size:22px;margin:4px 0 2px}h2{font-size:17px;margin:0 0 10px}
 .tile .ck{position:absolute;top:10px;left:10px;width:22px;height:22px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.35);display:grid;place-items:center;color:#fff;font-size:13px;box-shadow:0 1px 3px rgba(0,0,0,.4)}
 .tile.sel .ck{background:var(--acc)}
 .tile .tb{position:absolute;top:8px;right:8px;display:flex;flex-direction:column;gap:4px}
+.tile .tb button.dl{color:#ff9a8c}
+.files button.dl{color:light-dark(#b3261e,#ef7a6d);display:inline-grid;place-items:center}
 .tile .tb button{width:28px;height:28px;border:0;border-radius:8px;background:rgba(0,0,0,.55);color:#fff;font-size:14px;cursor:pointer;display:grid;place-items:center;padding:0}
 .tile.drag{opacity:.4}
 .ghost{position:fixed;z-index:50;pointer-events:none;width:110px;opacity:.9;transform:rotate(3deg);box-shadow:0 10px 30px rgba(0,0,0,.4)}
@@ -77,12 +79,12 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
     <button class="btn" type="button" id="all">全选</button>
     <button class="btn" type="button" id="none">全不选</button>
     <button class="btn" type="button" id="inv">反选</button>
-    <button class="btn" type="button" id="dropUnsel">拿掉没选的页</button>
+    <button class="btn" type="button" id="dropUnsel" style="display:inline-flex;gap:5px;align-items:center;color:light-dark(#b3261e,#ef7a6d)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>拿掉没选的页</button>
     <button class="btn" type="button" id="blank">＋ 空白页</button>
     <span class="note grow" id="cnt" style="margin:0"></span>
   </div>
   <div class="grid" id="grid"></div>
-  <p class="note">点一下选 / 不选（只有选中的页会存）。按住拖动换顺序（手机要先按住一下）。↻ 旋转、🔍 放大看、✕ 拿掉这一页。</p>
+  <p class="note">点一下选 / 不选（只有选中的页会存）。按住拖动换顺序（手机要先按住一下）。右上角三个按钮：旋转、放大看、拿掉这一页（红色垃圾桶）。</p>
 </div>
 
 <div class="card">
@@ -129,7 +131,7 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
 </div>
 </main>
 <script src="/doc/lib/wm.js?v=6"></script>
-<script src="/doc/lib/tray.js?v=2"></script>
+<script src="/doc/lib/tray.js?v=3"></script>
 <script>
 'use strict';
 // put `els` into `box` in this order, moving only what is out of place (replacing everything would shrink the
@@ -213,14 +215,14 @@ async function fillThumb(tile,p){
   const d=cv(c.width,c.height);d.getContext('2d').drawImage(c,0,0);th.replaceChildren(d);
 }
 function render(){
-  $('files').innerHTML=files.map((f,i)=>f?`<span><i style="background:${f.color}"></i>${f.name.replace(/</g,'&lt;')} · ${pages.filter(p=>p.fid===i&&!p.blank).length} 页<button type="button" data-rmf="${i}" aria-label="拿掉这个档案">✕</button></span>`:'').join('')+`<span style="cursor:pointer" id="add-more">＋ 再加</span>`;
+  $('files').innerHTML=files.map((f,i)=>f?`<span><i style="background:${f.color}"></i>${f.name.replace(/</g,'&lt;')} · ${pages.filter(p=>p.fid===i&&!p.blank).length} 页<button type="button" data-rmf="${i}" class="dl" aria-label="拿掉这个档案" title="拿掉这个档案"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button></span>`:'').join('')+`<span style="cursor:pointer" id="add-more">＋ 再加</span>`;
   $('add-more').onclick=()=>$('f').click();
   const g=$('grid'),have=new Map([...g.children].map(t=>[+t.dataset.key,t]));
   const els=[];
   pages.forEach((p,i)=>{
     let t=have.get(p.key);
     if(!t){t=document.createElement('div');t.className='tile';t.dataset.key=p.key;
-      t.innerHTML=`<div class="th"></div><span class="ck">✓</span><div class="tb"><button type="button" data-a="rot" aria-label="旋转">↻</button><button type="button" data-a="zoom" aria-label="放大看">🔍</button><button type="button" data-a="del" aria-label="拿掉这一页">✕</button></div><div class="ft"><i class="fc"></i><b></b><span></span></div>`;
+      t.innerHTML=`<div class="th"></div><span class="ck">✓</span><div class="tb"><button type="button" data-a="rot" aria-label="旋转" title="旋转"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><path d="M20.5 4v5h-5"/><path d="M19.8 9A8 8 0 1 0 18 17.6"/></svg></button><button type="button" data-a="zoom" aria-label="放大看" title="放大看"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20M10.5 7.5v6M7.5 10.5h6"/></svg></button><button type="button" data-a="del" class="dl" aria-label="拿掉这一页" title="拿掉这一页"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button></div><div class="ft"><i class="fc"></i><b></b><span></span></div>`;
       fillThumb(t,p);}
     t.classList.toggle('sel',p.sel);
     const f=fileOf(p);t.querySelector('.fc').style.background=f.color;t.querySelector('.ft b').textContent=i+1;t.querySelector('.ft span').textContent=f.kind==='pdf'?`原第 ${p.idx+1} 页`:f.kind==='blank'?'空白页':'照片';
