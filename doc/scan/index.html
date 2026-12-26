@@ -132,6 +132,7 @@ input[type=text],select{font:inherit;font-size:16px;color:var(--ink);background:
 <div class="card">
   <div class="row" style="margin-bottom:10px">
     <b style="font-size:15px" id="cnt"></b><span class="grow"></span>
+    <label class="chk" style="font-size:14px"><input type="checkbox" id="oriOn">自动转正方向</label>
     <label style="display:flex;align-items:center;gap:6px">全部页<select id="allF" style="width:auto;min-height:36px;font-size:14px;padding:4px 8px"><option value="">换效果…</option><option value="color">去阴影 · 彩色</option><option value="gray">去阴影 · 灰阶</option><option value="bw">黑白</option><option value="orig">原图</option></select></label>
   </div>
   <div class="grid" id="grid"></div>
@@ -224,8 +225,9 @@ const fmt=b=>b<1024?b+' B':b<1048576?(b/1024).toFixed(0)+' KB':(b/1048576).toFix
 function script(srcs){return new Promise((ok,no)=>{let i=0;const nx=()=>{if(i>=srcs.length)return no(Error('载入失败'));const s=document.createElement('script');s.src=srcs[i++];s.async=true;s.onload=()=>ok(s.src);s.onerror=()=>{s.remove();nx()};document.head.append(s)};nx()})}
 let pdfP=null;const pdfLibs=()=>pdfP||(pdfP=(async()=>{const src=await script(PDFJS);pdfjsLib.GlobalWorkerOptions.workerSrc=src.replace(/pdf\.min\.js$/,'pdf.worker.min.js');if(!window.PDFLib)await script(PDFLIB)})().catch(e=>{pdfP=null;throw e}));
 // the 10 MB paper finder: fetched with a progress figure, and the next source is tried when one stalls for 20 s
-let cvPct=0;const cvLine=()=>`正在下载「自动找边」功能 ${cvPct}%`;
-const CVRE=/正在下载「自动找边」功能 \d+%/;
+// one copy for every /doc tool: the same URL is used everywhere and doc-dl-cv says it was downloaded before
+let cvPct=0;const cvLine=()=>`正在${localStorage.getItem('doc-dl-cv')?'载入':'下载'}「自动找边」功能 ${cvPct}%`;
+const CVRE=/正在(下载|载入)「自动找边」功能 \d+%/;
 function cvShow(){for(const id of['msg','busy','camH']){const e=$(id);if(e&&CVRE.test(e.textContent))e.textContent=e.textContent.replace(CVRE,cvLine())}syncAuto()}
 // 自动找边 can't be pressed while its part is still downloading; the button says how far it is
 function syncAuto(){const b=$('auto');if(!b)return;const busy=cvP&&!cvReady();b.disabled=!!busy;b.innerHTML=busy?`<i>⏳</i>下载中 ${cvPct}%`:'<i>⌖</i>自动找边'}
@@ -239,17 +241,17 @@ async function fetchScript(urls){
   }
   await script(urls);   // last chance: plain script tags
 }
-let cvP=null;const openCv=()=>cvP||(cvP=(async()=>{setTimeout(syncAuto,0);await fetchScript(OPENCV);let c=window.cv;if(c instanceof Promise)c=await c;else if(!c.Mat)await new Promise(r=>{c.onRuntimeInitialized=r});window.cv=c;try{delete c.then}catch(_){}setTimeout(()=>{syncAuto();for(const id of['msg','busy','camH']){const e=$(id);if(e&&CVRE.test(e.textContent))e.textContent=id==='camH'?'':''}if(!$('cam').hidden)hint()},0);return true})().catch(e=>{cvP=null;setTimeout(syncAuto,0);throw e}));
+let cvP=null;const openCv=()=>cvP||(cvP=(async()=>{setTimeout(syncAuto,0);await fetchScript(OPENCV);let c=window.cv;if(c instanceof Promise)c=await c;else if(!c.Mat)await new Promise(r=>{c.onRuntimeInitialized=r});window.cv=c;try{delete c.then}catch(_){}localStorage.setItem('doc-dl-cv','1');setTimeout(()=>{syncAuto();for(const id of['msg','busy','camH']){const e=$(id);if(e&&CVRE.test(e.textContent))e.textContent=id==='camH'?'':''}if(!$('cam').hidden)hint()},0);return true})().catch(e=>{cvP=null;setTimeout(syncAuto,0);throw e}));
 const cvReady=()=>window.cv&&window.cv.Mat;
 const msg=(t,err)=>{$('msg').textContent=t||'';$('msg').className='note'+(err?' err':'')};
 const today=()=>{const d=new Date();return`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`};
-const SET=Object.assign({ocr:false,langs:['chi_sim','eng'],filt:'color',th:.7,st:.5,auto:false},JSON.parse(localStorage.getItem('doc-scan')||'{}'));
+const SET=Object.assign({orient:true,ocr:false,langs:['chi_sim','eng'],filt:'color',th:.7,st:.5,auto:false},JSON.parse(localStorage.getItem('doc-scan')||'{}'));
 const keepSet=()=>localStorage.setItem('doc-scan',JSON.stringify(SET));
 
 /* ---------- pages ---------- */
 // page: {id, src (canvas), blob, quad (null = whole picture), filt, th, st, rot, fx, fy, inv, blank}
 let pages=[],seq=0;
-const newPage=(src,o={})=>({id:++seq,src,blob:o.blob||null,quad:o.quad||null,filt:o.filt||SET.filt,th:o.th??SET.th,st:o.st??SET.st,rot:o.rot||0,fx:!!o.fx,fy:!!o.fy,inv:!!o.inv,blank:!!o.blank});
+const newPage=(src,o={})=>({id:++seq,src,blob:o.blob||null,quad:o.quad||null,filt:o.filt||SET.filt,th:o.th??SET.th,st:o.st??SET.st,rot:o.rot||0,fx:!!o.fx,fy:!!o.fy,inv:!!o.inv,blank:!!o.blank,ori:o.ori??null});
 function fitCanvas(img,w,h,max=SRC){const s=Math.min(1,max/Math.max(w,h)),c=cvs(w*s,h*s),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);return c}
 async function imageFile(f){
   let url=URL.createObjectURL(f);const im=new Image();
@@ -274,17 +276,59 @@ async function addFiles(list){
   // find the edges of the new photos (PDF pages are left whole)
   const photos=added.filter(p=>p.filt!=='orig');
   if(photos.length){
-    msg(cvReady()?'找纸的边…':cvLine()+'（约 10 MB，只要下载一次），好了就会自动切掉纸以外的部分');
-    try{await openCv();for(const p of photos){if(!p.quad)setQuad(p,detect(p.src))}msg('')}catch(_){msg('找边工具载入失败，点页面自己拖四个角。',1)}
+    msg(cvReady()?'找纸的边…':cvLine()+(localStorage.getItem('doc-dl-cv')?'':'（约 10 MB，只要下载一次）')+'，好了就会自动切掉纸以外的部分');
+    try{await openCv();for(const p of photos){if(!p.quad)setQuad(p,detect(p.src));await orientPage(p)}msg('')}catch(_){msg('找边工具载入失败，点页面自己拖四个角。',1)}
     saveSoon();
   }
+}
+
+/* ---------- turning pages the right way up ----------
+   Sideways: text lines make the row profile far more uneven than the column profile.
+   Upside down: in Latin script more letters reach up (b d f h k l t, capitals) than down (g j p q y), so in each text
+   line more ink lies above the x-height band than below it. When that can't tell (Chinese, too little text) and the
+   text recogniser is already on this device, the page is read both ways and the surer reading wins. */
+function inkOf(c,max=1000){const k=Math.min(1,max/Math.max(c.width,c.height)),t=cvs(c.width*k,c.height*k),x=t.getContext('2d');x.drawImage(c,0,0,t.width,t.height);
+  const d=x.getImageData(0,0,t.width,t.height).data,w=t.width,h=t.height,B=new Uint8Array(w*h);for(let i=0,j=0;i<d.length;i+=4,j++)B[j]=(d[i]*.3+d[i+1]*.59+d[i+2]*.11)<140?1:0;
+  // table rules and box lines are not letters: drop long straight runs
+  const L1=Math.max(12,w*.035),L2=Math.max(12,h*.03),C=B.slice();
+  for(let y=0;y<h;y++){let s=0;for(let x=0;x<=w;x++){if(x<w&&C[y*w+x])continue;if(x-s>=L1)for(let i=s;i<x;i++)B[y*w+i]=0;s=x+1}}
+  for(let x=0;x<w;x++){let s=0;for(let y=0;y<=h;y++){if(y<h&&C[y*w+x])continue;if(y-s>=L2)for(let i=s;i<y;i++)B[i*w+x]=0;s=y+1}}
+  return{B,w,h}}
+function unevenness(B,w,h,rows){const m=Math.round((rows?h:w)*.04),n=rows?h:w,o=rows?w:h,v=[];
+  for(let i=m;i<n-m;i++){let s=0;for(let j=Math.round(o*.04);j<o-o*.04;j++)s+=rows?B[i*w+j]:B[j*w+i];v.push(s)}
+  const mean=v.reduce((a,b)=>a+b,0)/v.length||1;return v.reduce((a,b)=>a+(b-mean)**2,0)/v.length/mean/mean}
+function upDown(B,w,h){   // > 1: upright, < 1: upside down
+  const R=new Float32Array(h);for(let y=0;y<h;y++){let s=0;for(let x=0;x<w;x++)s+=B[y*w+x];R[y]=s}
+  let A=0,D=0,y=0;const on=Math.max(2,w*.008);
+  while(y<h){if(R[y]<=on){y++;continue}let e=y;while(e<h&&R[e]>on)e++;const H=e-y;
+    if(H>=6&&H<h/12){let pk=0;for(let i=y;i<e;i++)pk=Math.max(pk,R[i]);let t=y,b=e-1;while(R[t]<pk*.45)t++;while(R[b]<pk*.45)b--;
+      // only lines that look like Latin letters: their main band is clearly shorter than the line (Chinese fills it)
+      if((b-t+1)/H<.72){for(let i=y;i<t;i++)A+=R[i];for(let i=b+1;i<e;i++)D+=R[i]}}
+    y=e}
+  return A+D<w*1.5?1:(A+1)/(D+1);
+}
+async function orientOf(c,ocrOnly){
+  let{B,w,h}=inkOf(c),r=0;
+  if(unevenness(B,w,h,false)>unevenness(B,w,h,true)*1.2)r=90;
+  ({B,w,h}=inkOf(turn(c,{rot:r}),1600));
+  const ud=upDown(B,w,h);
+  if(ud<.62)return(r+180)%360;if(ud>1.6)return r;
+  // can't tell from the letter shapes: ask the text recogniser, but only if it is already downloaded
+  if(ocrHave.has('base')&&pickL().every(l=>ocrHave.has(l))){try{const W=await ocrWorker(),a=turn(c,{rot:r}),k=Math.min(1,1600/Math.max(a.width,a.height)),sm=cvs(a.width*k,a.height*k*.4);sm.getContext('2d').drawImage(a,0,a.height*.3,a.width,a.height*.4,0,0,sm.width,sm.height);   // the middle band is enough and 2.5× quicker
+    const c0=(await W.recognize(sm)).data.confidence,c1=(await W.recognize(turn(sm,{rot:180}))).data.confidence;if(c1>c0+8)return(r+180)%360}catch(_){}}
+  return r;
+}
+async function orientPage(p){
+  if(!SET.orient||p.blank||p.ori||!pages.includes(p))return;p.ori={r:0};
+  try{const c=look(flat(p,2000),{...p,filt:p.filt==='orig'?'gray':p.filt,inv:false,rot:0,fx:false,fy:false}),r=await orientOf(c);
+    if(r&&pages.includes(p)){p.ori.r=r;p.rot=(p.rot+r)%360;saveSoon();if(ei>=0&&cur()===p)edDraw();else if(!$('work').hidden)render()}}catch(_){}
 }
 
 /* ---------- finding the paper (OpenCV) ---------- */
 // a page found its edges: redraw what shows it (the open editor too, unless the corners were already moved by hand)
 function setQuad(p,q){if(!q||p.quad)return;p.quad=q;saveSoon();if(ei>=0&&cur()===p){if(etab!=='crop'||!eq||eq.every((v,i)=>dist(v,full(p)[i])<2)){eq=null;edDraw()}}else if(!$('work').hidden)render()}
 // photos taken before the finder was downloaded get their edges once it is there
-function autoQuad(p){openCv().then(()=>{if(!p.quad&&pages.includes(p))try{setQuad(p,detect(p.src))}catch(_){}}).catch(()=>{})}
+function autoQuad(p){openCv().then(()=>{if(!p.quad&&pages.includes(p))try{setQuad(p,detect(p.src))}catch(_){}orientPage(p)}).catch(()=>orientPage(p))}
 function orderQ(q){const c=[q.reduce((s,p)=>s+p[0],0)/4,q.reduce((s,p)=>s+p[1],0)/4];q=q.slice().sort((a,b)=>Math.atan2(a[1]-c[1],a[0]-c[0])-Math.atan2(b[1]-c[1],b[0]-c[0]));let i0=0;for(let i=1;i<4;i++)if(q[i][0]+q[i][1]<q[i0][0]+q[i0][1])i0=i;return[...q.slice(i0),...q.slice(0,i0)]}
 // the largest convex four-sided shape covering at least `minA` of the picture; two tries: edges, then bright paper vs darker table
 function detect(src,minA=.15,maxS=520){
@@ -407,7 +451,7 @@ function render(){
   pages.forEach((p,i)=>{
     let t=have.get(p.id);
     if(!t){t=document.createElement('div');t.className='tile';t.dataset.id=p.id;t.innerHTML='<div class="th"></div><button type="button" class="x" data-a="del" aria-label="删掉这一页">✕</button><div class="ft"><b></b><span></span></div>'}
-    t.querySelector('.ft b').textContent=i+1;t.querySelector('.ft span').textContent=p.blank?'空白页':{color:'彩色',gray:'灰阶',bw:'黑白',orig:'原图'}[p.filt];
+    t.querySelector('.ft b').textContent=i+1;t.querySelector('.ft span').textContent=p.blank?'空白页':{color:'彩色',gray:'灰阶',bw:'黑白',orig:'原图'}[p.filt]+(p.ori&&p.ori.r?' · 已自动转正':'');
     if(!p.prev||p.prevK!==key(p)||!t.querySelector('canvas'))thumbQ=thumbQ.then(()=>prevOf(p)).then(()=>drawTile(p)).catch(()=>{});
     els.push(t);
   });
@@ -447,6 +491,7 @@ const endDrag=()=>{if(!drag)return;clearTimeout(drag.timer);
   if(drag.on){drag.t.classList.remove('drag');drag.g&&drag.g.remove();const ids=[...$('grid').querySelectorAll('.tile[data-id]')].map(t=>+t.dataset.id);pages.sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id));const d=drag;setTimeout(()=>{if(drag===d)drag=null},0);render();return}
   drag=null};
 document.addEventListener('pointerup',endDrag);document.addEventListener('pointercancel',endDrag);
+$('oriOn').checked=SET.orient;$('oriOn').onchange=()=>{SET.orient=$('oriOn').checked;keepSet();if(SET.orient)for(const p of pages)orientPage(p)};
 $('allF').onchange=()=>{const f=$('allF').value;$('allF').value='';if(!f)return;for(const p of pages)if(!p.blank)p.filt=f;SET.filt=f==='orig'?SET.filt:f;keepSet();render()};
 
 /* ---------- editor ---------- */
@@ -501,7 +546,7 @@ function loupe(e,pt){
   lp.style.left=Math.min(innerWidth-140,Math.max(8,e.clientX-66))+'px';lp.style.top=(e.clientY-180<8?e.clientY+50:e.clientY-180)+'px';
 }
 $('tabs').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;if(etab==='crop')commitQuad();etab=b.dataset.t;eq=null;edDraw()};
-$('auto').onclick=async()=>{const p=cur();$('busy').textContent=cvReady()?'找边中…':cvLine()+'（约 10 MB，只要一次）';try{await openCv();const q=detect(p.src);$('busy').textContent=q?'':'找不到纸的边，请自己拖四个角。';if(q){eq=q;drawQuad();commitQuad()}}catch(_){$('busy').textContent='找边工具载入失败，请检查网络'}};
+$('auto').onclick=async()=>{const p=cur();$('busy').textContent=cvReady()?'找边中…':cvLine()+(localStorage.getItem('doc-dl-cv')?'':'（约 10 MB，只要一次）');try{await openCv();const q=detect(p.src);$('busy').textContent=q?'':'找不到纸的边，请自己拖四个角。';if(q){eq=q;drawQuad();commitQuad()}}catch(_){$('busy').textContent='找边工具载入失败，请检查网络'}};
 $('whole').onclick=()=>{eq=full(cur());drawQuad();commitQuad()};
 $('filts').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;const p=cur();p.filt=b.dataset.f;if(p.filt!=='orig'){SET.filt=p.filt;keepSet()}saveSoon();edDraw()};
 let slT=0;const slid=k=>()=>{const p=cur();p[k]=+$(k).value;SET[k]=p[k];keepSet();clearTimeout(slT);slT=setTimeout(()=>{saveSoon();edDraw()},120)};
@@ -619,7 +664,7 @@ async function shoot(q){
   const p=newPage(c,{quad:q?q.map(p=>[Math.max(0,Math.min(c.width,(p[0]-C.sx)*k)),Math.max(0,Math.min(c.height,(p[1]-C.sy)*k))]):null});pages.push(p);shots++;$('lastN').textContent=shots;
   const t=cvs(92,116);t.getContext('2d').drawImage(c,0,0,92,116);$('last').style.backgroundImage=`url(${t.toDataURL()})`;
   hint(SET.auto?'拍好了，换下一页':'拍好了，可以拍下一页');setTimeout(()=>hint(),1400);
-  if(!q)autoQuad(p);
+  if(!q)autoQuad(p);else setTimeout(()=>orientPage(p),300);
   busyShot=false;
 }
 $('shut').onclick=()=>shoot(null);
@@ -632,7 +677,7 @@ $('camGo').onclick=camOpen;
 
 /* ---------- text recognition (Tesseract.js): downloaded only when asked for, then kept by the browser ---------- */
 const LANGS={chi_sim:['简体中文',1.7],chi_tra:['繁体中文',1.7],eng:['English',3],msa:['Melayu',1.2]},OCR_BASE=4.1;
-let ocrW=null,ocrK='',ocrProg=null,ocrHave=new Set(JSON.parse(localStorage.getItem('doc-scan-ocr')||'[]'));
+let ocrW=null,ocrK='',ocrProg=null,ocrHave=new Set(JSON.parse(localStorage.getItem('doc-dl-ocr')||localStorage.getItem('doc-scan-ocr')||'[]'));
 const pickL=()=>SET.langs.filter(k=>LANGS[k]);
 const needMB=ls=>(ocrHave.has('base')?0:OCR_BASE)+ls.reduce((s,k)=>s+(ocrHave.has(k)?0:LANGS[k][1]),0);
 function drawLangs(box,onChange){
@@ -649,7 +694,7 @@ async function ocrWorker(){
   if(!window.Tesseract)await script(['https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js','https://unpkg.com/tesseract.js@5.1.1/dist/tesseract.min.js']);
   if(ocrW){try{await ocrW.terminate()}catch(_){}ocrW=null}
   ocrW=await Tesseract.createWorker(ls,1,{logger:m=>ocrProg&&ocrProg(m)});ocrK=k;
-  ocrHave.add('base');for(const l of ls)ocrHave.add(l);localStorage.setItem('doc-scan-ocr',JSON.stringify([...ocrHave]));syncOcr();
+  ocrHave.add('base');for(const l of ls)ocrHave.add(l);localStorage.setItem('doc-dl-ocr',JSON.stringify([...ocrHave]));syncOcr();
   return ocrW;
 }
 const ocrSay=(m,pre)=>{const p=Math.round((m.progress||0)*100);return /recogn/i.test(m.status)?`${pre}识别文字 ${p}%`:/load|initial/i.test(m.status)?`${pre}正在下载「文字识别」功能 ${p}%`:pre+'准备中…'};
@@ -752,7 +797,7 @@ let ready=false,saveT=0;
 function saveSoon(){if(!ready)return;clearTimeout(saveT);saveT=setTimeout(saveNow,800)}
 async function saveNow(){
   const list=[];
-  for(const p of pages){if(p.src&&!p.blob)p.blob=await blobOf(p.src,'image/jpeg',.9);list.push({blob:p.blob,quad:p.quad,filt:p.filt,th:p.th,st:p.st,rot:p.rot,fx:p.fx,fy:p.fy,inv:p.inv,blank:p.blank})}
+  for(const p of pages){if(p.src&&!p.blob)p.blob=await blobOf(p.src,'image/jpeg',.9);list.push({blob:p.blob,quad:p.quad,filt:p.filt,th:p.th,st:p.st,rot:p.rot,fx:p.fx,fy:p.fy,inv:p.inv,blank:p.blank,ori:p.ori})}
   try{await kv('readwrite',x=>x.put({pages:list,name:$('name').value,paper:$('paper').value,q:$('q').value},'cur'))}catch(_){}
 }
 async function restore(){

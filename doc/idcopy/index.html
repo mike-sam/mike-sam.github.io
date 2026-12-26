@@ -115,7 +115,8 @@ const SIZES={id:{name:'一般证件（IC / 驾照 / 银行卡）',w:85.6,h:54},p
 const DPI=300,PX=mm=>Math.round(mm/25.4*DPI);
 const PDFJS=['/doc/pdf/fill/lib/pdf.min.js','https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'];
 const PDFLIB=['/doc/pdf/fill/lib/pdf-lib.min.js','https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js'];
-const OPENCV=['https://docs.opencv.org/4.10.0/opencv.js','https://cdn.jsdelivr.net/npm/@techstark/opencv-js@4.10.0-release.1/dist/opencv.js'];
+// same source as 文件扫描, so the browser keeps one copy for both (localStorage doc-dl-cv = already downloaded once)
+const OPENCV=['https://cdn.jsdelivr.net/npm/@techstark/opencv-js@4.10.0-release.1/dist/opencv.js','https://docs.opencv.org/4.10.0/opencv.js'];
 const cv_=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c};
 const blobOf=(c,t,q)=>new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(Error('编码失败')),t,q));
 function script(srcs){return new Promise((ok,no)=>{let i=0;const nx=()=>{if(i>=srcs.length)return no(Error('载入失败'));const s=document.createElement('script');s.src=srcs[i++];s.async=true;s.onload=()=>ok(s.src);s.onerror=()=>{s.remove();nx()};document.head.append(s)};nx()})}
@@ -211,9 +212,9 @@ async function load(s,f){
       const sc=Math.min(1,2400/Math.max(im.naturalWidth,im.naturalHeight));src=cv_(im.naturalWidth*sc,im.naturalHeight*sc);src.getContext('2d').drawImage(im,0,0,src.width,src.height);URL.revokeObjectURL(url);
     }
     s.src=src;s.blob=null;s.rot=0;s.quad=inset(src);renderSlots();drawEditor(s);warp(s);drawA4();
-    msg('找证件中（第一次要下载影像工具，约 10 MB）…');
+    msg(window.cv&&window.cv.Mat?'找证件中…':localStorage.getItem('doc-dl-cv')?'正在载入「自动找边」功能…':'正在下载「自动找边」功能（约 10 MB，只要一次，其他文件工具也会用到）…');
     let quads=[];
-    try{await openCv();quads=detect(src)}catch(e){msg('影像工具载入失败，请自己拖四个角。',1);return}
+    try{await openCv();localStorage.setItem('doc-dl-cv','1');quads=detect(src)}catch(e){msg('「自动找边」功能载入失败，请自己拖四个角。',1);return}
     if(quads.length){
       s.quad=orient(quads[0],s);drawEditor(s);warp(s);
       // a second card in the same photo goes to the next empty slot
