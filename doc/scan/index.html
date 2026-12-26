@@ -70,10 +70,12 @@ input[type=text],select{font:inherit;font-size:16px;color:var(--ink);background:
 #ed .tools .row{justify-content:center}
 .ib{font:inherit;font-size:13px;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:6px 8px;cursor:pointer;display:grid;justify-items:center;gap:1px;min-width:50px;line-height:1.2}
 #ed .tools .row{gap:6px}
-@media(max-width:400px){.ib{padding:5px 3px;min-width:48px;font-size:12px}}
+@media(max-width:400px){.ib{padding:5px 2px;min-width:44px;font-size:11.5px}#ed .tools .row{gap:4px}}
 .ib i{font-style:normal;font-size:19px}
+.ic{width:22px;height:22px;display:block;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.ic.s{width:17px;height:17px;display:inline-block;vertical-align:-3px;margin-right:4px}
 .ib.on{border-color:var(--acc);color:var(--acc);font-weight:600}
-.ib.dn{color:#ef7d6c}
+.ib.dn{color:light-dark(#b3261e,#ef7a6d)}
 .slider{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut);justify-content:center}
 .slider input{width:min(260px,55vw);accent-color:var(--acc)}
 .loupe{position:fixed;z-index:1100;width:132px;height:132px;border-radius:50%;border:3px solid #fff;box-shadow:0 4px 18px rgba(0,0,0,.5);pointer-events:none;background:#000}
@@ -134,7 +136,7 @@ input[type=text],select{font:inherit;font-size:16px;color:var(--ink);background:
   <button class="big cam" type="button" id="camGo"><i>📷</i><b>拍照扫描</b><span>相机一直开着，一页拍完接下一页</span></button>
   <label class="big" id="drop"><input type="file" id="f" multiple accept="image/*,application/pdf,.pdf,.heic"><i>🖼</i><b>选照片 / PDF</b><span>可以一次选几张，或拖进来</span></label>
 </div>
-<input type="file" id="fcap" accept="image/*" capture="environment" hidden>
+<input type="file" id="fcap" accept="image/*" capture="environment" hidden><input type="file" id="frep" accept="image/*,application/pdf,.pdf,.heic" hidden>
 
 <div id="work" hidden>
 <div class="card">
@@ -178,31 +180,32 @@ input[type=text],select{font:inherit;font-size:16px;color:var(--ink);background:
   <div class="top"><button class="btn" type="button" id="edPrev" aria-label="上一页">‹</button><b id="edT"></b><button class="btn" type="button" id="edNext" aria-label="下一页">›</button><button class="btn pri" type="button" id="edOk">完成</button></div>
   <div class="view" id="edView"><div class="stage" id="stage"><canvas id="edC"></canvas><svg id="edS"></svg></div><div class="busy" id="busy"></div><span class="zhint" id="zh" hidden></span></div>
   <div class="tools">
-    <div class="row"><div class="seg" id="tabs"><button type="button" data-t="crop">✂ 裁切</button><button type="button" data-t="look" class="on">✨ 效果</button></div></div>
+    <div class="row"><div class="seg" id="tabs"><button type="button" data-t="crop"><svg class="ic s" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M8 8h3M8 8v3M16 16h-3M16 16v-3"/></svg>裁切</button><button type="button" data-t="look" class="on"><svg class="ic s" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a1.5 1.5 0 0 0-1.5 1.5v15A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5V10"/><circle cx="9" cy="10" r="1.6"/><path d="M6.5 17.5l3.5-3.5 2.5 2.5 2-2 2 2"/><path d="M18.5 2.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z" fill="currentColor" stroke="none"/></svg>效果</button></div></div>
     <div class="row" id="tCrop" hidden>
-      <button class="ib" type="button" id="auto"><i>⌖</i>自动找边</button>
-      <button class="ib" type="button" id="whole"><i>⛶</i>整张</button>
+      <button class="ib" type="button" id="auto"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><circle cx="12" cy="12" r="2.2"/></svg>自动找边</button>
+      <button class="ib" type="button" id="whole"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M8 8h3M8 8v3M16 16h-3M16 16v-3"/></svg>整张</button>
       <span class="note" style="margin:0;max-width:200px">拖红点或白条，放大镜会跟着手指</span>
     </div>
     <div id="tLook">
       <div class="row" id="filts">
-        <button class="ib" type="button" data-f="color"><i>🌤</i>去阴影彩色</button>
-        <button class="ib" type="button" data-f="gray"><i>◐</i>去阴影灰阶</button>
-        <button class="ib" type="button" data-f="bw"><i>◼</i>黑白</button>
-        <button class="ib" type="button" data-f="orig"><i>🖼</i>原图</button>
-        <button class="ib" type="button" id="txtB"><i>📋</i>拿文字</button>
+        <button class="ib" type="button" data-f="color"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a1.5 1.5 0 0 0-1.5 1.5v15A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5V10"/><circle cx="9" cy="10" r="1.6"/><path d="M6.5 17.5l3.5-3.5 2.5 2.5 2-2 2 2"/><path d="M18.5 2.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z" fill="currentColor" stroke="none"/></svg>去阴影彩色</button>
+        <button class="ib" type="button" data-f="gray"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a1.5 1.5 0 0 0-1.5 1.5v15A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5V10"/><path d="M4.5 12.5L12 5v16H6a1.5 1.5 0 0 1-1.5-1.5z" fill="currentColor" fill-opacity=".35" stroke="none"/><path d="M18.5 2.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z" fill="currentColor" stroke="none"/></svg>去阴影灰阶</button>
+        <button class="ib" type="button" data-f="bw"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="3" width="15" height="18" rx="1.5"/><path d="M8 8h8M8 11.5h8M8 15h5"/></svg>黑白</button>
+        <button class="ib" type="button" data-f="orig"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="M4 18l5.5-5.5 4 4 3-3L21 17"/></svg>原图</button>
+        <button class="ib" type="button" id="txtB"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M8 9.5h8M8 12h8M8 14.5h5"/></svg>OCR</button>
       </div>
       <div class="slider" id="thRow" style="margin-top:6px"><span>字淡</span><input type="range" id="th" min="0.5" max="0.92" step="0.01" value="0.7"><span>字浓</span></div>
       <div class="slider" id="angRow" style="margin-top:6px"><span>角度</span><input type="range" id="ang" min="-15" max="15" step="0.5" value="0"><b id="angV" style="min-width:3.2em;text-align:right;font-weight:600;color:var(--ink)">0°</b><button class="btn" type="button" id="ang0" style="padding:3px 9px">0°</button></div>
       <div class="slider" id="stRow" style="margin-top:6px"><span>纸白一点</span><input type="range" id="st" min="0" max="1" step="0.05" value="0.5"><span>更白</span></div>
     </div>
     <div class="row">
-      <button class="ib" type="button" data-o="l"><i>↺</i>左转</button>
-      <button class="ib" type="button" data-o="r"><i>↻</i>右转</button>
-      <button class="ib" type="button" data-o="fx"><i>⇋</i>左右翻</button>
-      <button class="ib" type="button" data-o="fy"><i>⇵</i>上下翻</button>
-      <button class="ib" type="button" data-o="inv"><i>◑</i>反色</button>
-      <button class="ib dn" type="button" data-o="del"><i>🗑</i>删除</button>
+      <button class="ib" type="button" data-o="l"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 4v5h5"/><path d="M4.2 9A8 8 0 1 1 6 17.6"/></svg>左转</button>
+      <button class="ib" type="button" data-o="r"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 4v5h-5"/><path d="M19.8 9A8 8 0 1 0 18 17.6"/></svg>右转</button>
+      <button class="ib" type="button" data-o="fx"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18" stroke-dasharray="2 2.5"/><path d="M9 7L3.5 17H9z"/><path d="M15 7l5.5 10H15z"/></svg>左右翻</button>
+      <button class="ib" type="button" data-o="fy"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18" stroke-dasharray="2 2.5"/><path d="M7 9L17 3.5V9z"/><path d="M7 15l10 5.5V15z"/></svg>上下翻</button>
+      <button class="ib" type="button" data-o="inv"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg>反色</button>
+      <button class="ib" type="button" id="repB"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="9" height="12" rx="1.2"/><path d="M15 9h6l-2.5-2.5M21 15h-6l2.5 2.5"/></svg>取代</button>
+      <button class="ib dn" type="button" data-o="del"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>删除</button>
     </div>
   </div>
 </div>
@@ -241,7 +244,7 @@ let cvPct=0;const cvLine=()=>`正在${localStorage.getItem('doc-dl-cv')?'载入'
 const CVRE=/正在(下载|载入)「自动找边」功能 \d+%/;
 function cvShow(){for(const id of['msg','busy','camH']){const e=$(id);if(e&&CVRE.test(e.textContent))e.textContent=e.textContent.replace(CVRE,cvLine())}syncAuto()}
 // 自动找边 can't be pressed while its part is still downloading; the button says how far it is
-function syncAuto(){const b=$('auto');if(!b)return;const busy=cvP&&!cvReady();b.disabled=!!busy;b.innerHTML=busy?`<i>⏳</i>下载中 ${cvPct}%`:'<i>⌖</i>自动找边'}
+function syncAuto(){const b=$('auto');if(!b)return;const busy=cvP&&!cvReady();b.disabled=!!busy;b.innerHTML=busy?`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9"/></svg>下载中 ${cvPct}%`:'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><circle cx="12" cy="12" r="2.2"/></svg>自动找边'}
 async function fetchScript(urls){
   for(const u of urls){
     const ac=new AbortController();let t=0;const stall=()=>{clearTimeout(t);t=setTimeout(()=>ac.abort(),20000)};
@@ -477,7 +480,8 @@ function render(){
   pages.forEach((p,i)=>{
     let t=have.get(p.id);
     if(!t){t=document.createElement('div');t.className='tile';t.dataset.id=p.id;t.innerHTML='<div class="th"></div><button type="button" class="x" data-a="del" aria-label="删掉这一页">✕</button><div class="ft"><b></b><span></span></div>'}
-    t.querySelector('.ft b').textContent=i+1;t.querySelector('.ft span').textContent=p.blank?'空白页':{color:'彩色',gray:'灰阶',bw:'黑白',orig:'原图'}[p.filt]+(p.ori&&p.ori.r?' · 已自动转正':'');
+    t.querySelector('.ft b').textContent=i+1;if(p.src&&p.bad==null)try{p.bad=blankFrame(p.src)}catch(_){p.bad=false}
+    t.querySelector('.ft span').textContent=p.bad?'⚠ 照片是空的，请删掉重拍':p.blank?'空白页':{color:'彩色',gray:'灰阶',bw:'黑白',orig:'原图'}[p.filt]+(p.ori&&p.ori.r?' · 已自动转正':'');
     if(!p.prev||p.prevK!==key(p)||!t.querySelector('canvas'))thumbQ=thumbQ.then(()=>prevOf(p)).then(()=>drawTile(p)).catch(()=>{});
     els.push(t);
   });
@@ -537,7 +541,7 @@ async function edDraw(){
   document.querySelector('[data-o=inv]').classList.toggle('on',p.inv);document.querySelector('[data-o=fx]').classList.toggle('on',p.fx);document.querySelector('[data-o=fy]').classList.toggle('on',p.fy);
   const c=$('edC'),svg=$('edS');
   if(crop){const s=p.src;c.width=s.width;c.height=s.height;c.getContext('2d').drawImage(s,0,0);if(!eq)eq=p.quad?p.quad.map(q=>q.slice()):full(p);fitStage(s.width,s.height);drawQuad()}
-  else{svg.innerHTML='';$('busy').textContent='处理中…';const o=await prevOf(p);if(cur()!==p)return;$('busy').textContent='';c.width=o.width;c.height=o.height;c.getContext('2d').drawImage(o,0,0);fitStage(o.width,o.height)}
+  else{svg.innerHTML='';$('busy').textContent='处理中…';const o=await prevOf(p);if(cur()!==p)return;$('busy').textContent=p.bad?'这张照片是空的：按「取代」重拍，或删掉':'';c.width=o.width;c.height=o.height;c.getContext('2d').drawImage(o,0,0);fitStage(o.width,o.height)}
 }
 const full=p=>[[0,0],[p.src.width,0],[p.src.width,p.src.height],[0,p.src.height]];
 function fitStage(w,h){const v=$('edView'),W=v.clientWidth-24,H=v.clientHeight-24,k=Math.min(W/w,H/h);$('stage').style.width=w*k+'px';$('stage').style.height=h*k+'px'}
@@ -572,6 +576,28 @@ function loupe(e,pt){
   x.strokeStyle='#c8371e';x.lineWidth=2;x.beginPath();x.moveTo(R/2,R*.3);x.lineTo(R/2,R*.7);x.moveTo(R*.3,R/2);x.lineTo(R*.7,R/2);x.stroke();
   lp.style.left=Math.min(innerWidth-140,Math.max(8,e.clientX-66))+'px';lp.style.top=(e.clientY-180<8?e.clientY+50:e.clientY-180)+'px';
 }
+/* ---------- 取代: a new photo for this page (camera or file); its place and look settings stay ---------- */
+let repl=null;   // the page the camera's next shot replaces
+function swapIn(p,src,o={}){Object.assign(p,{bad:null,src,blob:o.blob||null,cam:!!o.cam,quad:o.quad||null,rot:0,fx:false,fy:false,ang:0,ori:null,prev:null,big:null,bigK:null});saveSoon();
+  if(!p.quad)autoQuad(p);else orientPage(p);if(ei>=0&&cur()===p){eq=null;edDraw()}}
+$('repB').onclick=()=>{
+  const p=cur();if(!p)return;const m=document.createElement('div');m.className='sheet';
+  m.innerHTML=`<div><b>取代第 ${ei+1} 页</b><p class="note" style="margin:0">换上新的照片，页码位置和效果设定不变。</p><button class="btn pri" data-k="cam" type="button">📷 重拍这一页</button><button class="btn" data-k="file" type="button">🖼 选照片 / PDF 换掉</button><button class="btn" data-k="x" type="button">取消</button></div>`;
+  document.body.append(m);layerOpen('rep',()=>m.remove());
+  m.onclick=e=>{const b=e.target.closest('[data-k]');if(e.target!==m&&!b)return;m.remove();layerDone('rep');if(!b)return;
+    if(b.dataset.k==='cam'){repl=p;camOpen()}else if(b.dataset.k==='file'){repl=p;$('frep').click()}};
+};
+$('frep').addEventListener('change',async()=>{
+  const f=$('frep').files[0];$('frep').value='';const p=repl;repl=null;if(!f||!p)return;$('busy').textContent='读取中…';
+  try{let c;
+    if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){await pdfLibs();const doc=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer()),...DOCOPT}).promise;let n=1;
+      if(doc.numPages>1){n=parseInt(prompt(`这个 PDF 有 ${doc.numPages} 页，要用第几页？`,'1'),10)||1;n=Math.min(doc.numPages,Math.max(1,n))}
+      const pg=await doc.getPage(n),v0=pg.getViewport({scale:1}),sc=Math.min(200/72,2600/Math.max(v0.width,v0.height)),vp=pg.getViewport({scale:sc});c=cvs(vp.width,vp.height);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:x,viewport:vp,intent:'print'}).promise;
+      $('busy').textContent='';swapIn(p,c);if(p.filt!=='orig'&&!p.quad)p.quad=null}
+    else{c=await imageFile(f);$('busy').textContent='';swapIn(p,c)}
+  }catch(e){$('busy').textContent='打不开：'+(e.message||e)}
+});
+
 /* ---------- fine angle ---------- */
 $('ang').addEventListener('input',()=>{const p=cur(),v=+$('ang').value;$('angV').textContent=v+'°';if(etab!=='crop')$('edC').style.transform=`rotate(${v-(p.ang||0)}deg)`});
 $('ang').addEventListener('change',()=>{const p=cur();p.ang=+$('ang').value;saveSoon();edDraw()});
@@ -709,8 +735,8 @@ $('lens').onclick=async()=>{
   if(await camStart(nx.deviceId)){SET.camId=nx.deviceId;keepSet();hint('换了镜头：选画面最宽、最清楚的那个，下次会记住')}
   $('lens').disabled=false;
 };
-function camClose(back){clearTimeout(camT);if(stream)for(const t of stream.getTracks())t.stop();stream=null;$('cam').hidden=true;document.body.style.overflow='';render();if(back!==true)layerDone('cam')}
-function hint(t){$('camH').textContent=t||(cvReady()?(SET.auto?'对准文件，框变绿就会自动拍':'对准文件，按白色按钮拍'):cvLine()+'，可以先拍，下载好会自动补上找边')}
+function camClose(back){repl=null;clearTimeout(camT);if(stream)for(const t of stream.getTracks())t.stop();stream=null;$('cam').hidden=true;document.body.style.overflow='';render();if(back!==true)layerDone('cam')}
+function hint(t){$('camH').textContent=t||(repl?'拍一张来取代这一页，拍好会回到编辑画面':cvReady()?(SET.auto?'对准文件，框变绿就会自动拍':'对准文件，按白色按钮拍'):cvLine()+'，可以先拍，下载好会自动补上找边')}
 function vbox(){const v=$('vid'),W=v.clientWidth,H=v.clientHeight,k=Math.min(W/v.videoWidth,H/v.videoHeight);return{k,x:(W-v.videoWidth*k)/2,y:(H-v.videoHeight*k)/2}}
 function loop(){
   clearTimeout(camT);if(!stream)return;const v=$('vid');
@@ -740,7 +766,9 @@ async function shoot(q){
     if(!c){hint('没拍到画面，请再按一次');setTimeout(()=>hint(),2000);return}
     const blob=await blobOf(c,'image/jpeg',.92),s=Math.min(1,SRC/Math.max(c.width,c.height)),w=s<1?fitCanvas(c,c.width,c.height):c;if(w!==c){c.width=c.height=0}
     q=q||(lastQ&&Date.now()-lastSeen<600?lastQ:null);const kk=k*s;
-    const p=newPage(w,{cam:true,blob,quad:q?q.map(p=>[Math.max(0,Math.min(w.width,(p[0]-C.sx)*kk)),Math.max(0,Math.min(w.height,(p[1]-C.sy)*kk))]):null});pages.push(p);shots++;$('lastN').textContent=shots;
+    const qq=q?q.map(p=>[Math.max(0,Math.min(w.width,(p[0]-C.sx)*kk)),Math.max(0,Math.min(w.height,(p[1]-C.sy)*kk))]):null;
+    if(repl&&pages.includes(repl)){const p=repl;repl=null;camClose();swapIn(p,w,{cam:true,blob,quad:qq});return}
+    const p=newPage(w,{cam:true,blob,quad:qq});pages.push(p);shots++;$('lastN').textContent=shots;
     const t=cvs(92,116);t.getContext('2d').drawImage(w,0,0,92,116);$('last').style.backgroundImage=`url(${t.toDataURL()})`;
     hint(SET.auto?'拍好了，换下一页':'拍好了，可以拍下一页');setTimeout(()=>hint(),1400);
     if(!q)autoQuad(p);else setTimeout(()=>orientPage(p),300);
@@ -783,7 +811,7 @@ const ocrImg=c=>{const L=Math.max(c.width,c.height);if(L>=2600)return c;const k=
 const tidyText=t=>t.replace(/([\u3000-\u9fff\uff00-\uffef])[ \t]+(?=[\u3000-\u9fff\uff00-\uffef])/g,'$1').replace(/\n{3,}/g,'\n\n').trim();
 $('txtB').onclick=()=>{
   const p=cur();if(!p)return;const m=document.createElement('div');m.className='sheet';
-  m.innerHTML=`<div><b>拿出这一页的文字</b><div class="langs" id="sl"></div><p class="note" id="sn" style="margin:0"></p><div class="row"><button class="btn pri" type="button" id="sgo">识别</button><button class="btn" type="button" id="sx">关闭</button></div><textarea id="st" hidden></textarea><div class="row" id="sa" hidden><button class="btn pri" type="button" id="scp">复制全部</button><button class="btn" type="button" id="stx">存成 txt</button></div></div>`;
+  m.innerHTML=`<div><b>OCR：拿出这一页的文字</b><div class="langs" id="sl"></div><p class="note" id="sn" style="margin:0"></p><div class="row"><button class="btn pri" type="button" id="sgo">识别</button><button class="btn" type="button" id="sx">关闭</button></div><textarea id="st" hidden></textarea><div class="row" id="sa" hidden><button class="btn pri" type="button" id="scp">复制全部</button><button class="btn" type="button" id="stx">存成 txt</button></div></div>`;
   document.body.append(m);layerOpen('txt',()=>{m.remove();ocrProg=null});const q=s=>m.querySelector(s);
   const note=()=>{q('#sn').textContent=sizeNote()};drawLangs(q('#sl'),()=>{note();syncOcr()});note();
   m.onclick=e=>{if(e.target===m||e.target.id==='sx'){m.remove();ocrProg=null;layerDone('txt')}};
