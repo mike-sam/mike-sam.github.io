@@ -416,7 +416,8 @@ function background(d,W,H){
   }
   // drop blocks far darker than the paper, then fill them from good neighbours
   const L=new Float32Array(N);for(let i=0;i<N;i++)L[i]=.3*bg[i*3]+.59*bg[i*3+1]+.11*bg[i*3+2];
-  const srt=Float32Array.from(L).sort(),paper=srt[Math.floor(N*.9)]||255,ok=new Uint8Array(N);for(let i=0;i<N;i++)ok[i]=L[i]>paper*.42?1:0;
+  const srt=Float32Array.from(L).sort(),paper=srt[Math.floor(N*.9)]||255,ok=new Uint8Array(N);if(paper<40)return null;   // no paper in it (a dark frame): leave it alone instead of turning it white
+for(let i=0;i<N;i++)ok[i]=L[i]>paper*.42?1:0;
   for(let it=0;it<gw+gh;it++){let left=0;const nok=ok.slice();
     for(let y=0;y<gh;y++)for(let x=0;x<gw;x++){const i=y*gw+x;if(ok[i])continue;let s0=0,s1=0,s2=0,c=0;
       for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]]){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=gw||Y>=gh)continue;const j=Y*gw+X;if(!ok[j])continue;s0+=bg[j*3];s1+=bg[j*3+1];s2+=bg[j*3+2];c++}
@@ -435,7 +436,8 @@ function look(c,p){
   if(p.filt==='orig'&&!p.inv)return c;
   const W=c.width,H=c.height,x=c.getContext('2d'),im=x.getImageData(0,0,W,H),d=im.data;
   if(p.filt!=='orig'){
-    const{bg,gw,gh,B}=background(d,W,H),white=.94-.14*p.st,black=.08+.1*p.st,span=white-black,th=p.th,bw=p.filt==='bw',gray=p.filt==='gray';
+    const BG=background(d,W,H);if(!BG){const o=cvs(W,H);o.getContext('2d').drawImage(c,0,0);return o}
+    const{bg,gw,gh,B}=BG,white=.94-.14*p.st,black=.08+.1*p.st,span=white-black,th=p.th,bw=p.filt==='bw',gray=p.filt==='gray';
     for(let y=0;y<H;y++){const gy=Math.min(gh-1.001,Math.max(0,y/B-.5)),y0=gy|0,fy=gy-y0;
       for(let X=0;X<W;X++){const gx=Math.min(gw-1.001,Math.max(0,X/B-.5)),x0=gx|0,fx=gx-x0,i=(y*W+X)*4,a=(y0*gw+x0)*3,b=a+3,cc=a+gw*3,dd=cc+3;
         let r=0,g=0,bl=0;
@@ -461,7 +463,10 @@ function finished(p,max){
   return turn(look(flat(p,max),p),p);
 }
 const key=p=>JSON.stringify([p.quad,p.filt,p.th,p.st,p.rot,p.fx,p.fy,p.inv,p.blank,p.ang]);
-async function prevOf(p){if(p.prev&&p.prevK===key(p))return p.prev;await new Promise(r=>setTimeout(r,0));p.prev=finished(p,PREV);p.prevK=key(p);return p.prev}
+// phones may drop a big canvas when memory runs short: its picture is then rebuilt from the saved JPEG
+async function ensureSrc(p){const x=p.src&&p.src.getContext('2d');if(!p.blob||!x||!(x.isContextLost&&x.isContextLost()))return;
+  const u=URL.createObjectURL(p.blob),im=new Image();await new Promise((ok,no)=>{im.onload=ok;im.onerror=no;im.src=u});p.src=fitCanvas(im,im.naturalWidth,im.naturalHeight);URL.revokeObjectURL(u);p.prev=null}
+async function prevOf(p){await ensureSrc(p);if(p.prev&&p.prevK===key(p))return p.prev;await new Promise(r=>setTimeout(r,0));p.prev=finished(p,PREV);p.prevK=key(p);return p.prev}
 
 /* ---------- grid ---------- */
 function drawTile(p){const t=document.querySelector(`.tile[data-id="${p.id}"]`);if(!t||!p.prev)return;const s=220/Math.max(p.prev.width,p.prev.height),c=cvs(p.prev.width*s,p.prev.height*s);c.getContext('2d').drawImage(p.prev,0,0,c.width,c.height);t.querySelector('.th').replaceChildren(c)}
@@ -723,16 +728,23 @@ function loop(){
   }
   camT=setTimeout(loop,PHONE?160:120);
 }
+// a frame that is all one colour (the camera not ready yet, a lens switching) is not a picture
+function blankFrame(c){const t=cvs(24,24),x=t.getContext('2d');x.drawImage(c,0,0,24,24);const d=x.getImageData(0,0,24,24).data;let s=0,s2=0;for(let i=0;i<d.length;i+=4){const l=d[i]*.3+d[i+1]*.59+d[i+2]*.11;s+=l;s2+=l*l}const m=s/576;return s2/576-m*m<4}
 async function shoot(q){
   const v=$('vid');if(!v.videoWidth||busyShot)return;busyShot=true;
-  const f=$('flash');f.style.transition='none';f.style.opacity=.8;requestAnimationFrame(()=>{f.style.transition='opacity .3s';f.style.opacity=0});navigator.vibrate&&navigator.vibrate(30);
-  const C=crop(),k=Math.min(1,4096/Math.max(C.sw,C.sh)),c=cvs(C.sw*k,C.sh*k);   // camera shots keep the frame's own size (they are also the 原图)c.getContext('2d').drawImage(v,C.sx,C.sy,C.sw,C.sh,0,0,c.width,c.height);
-  q=q||(lastQ&&Date.now()-lastSeen<600?lastQ:null);
-  const p=newPage(c,{cam:true,quad:q?q.map(p=>[Math.max(0,Math.min(c.width,(p[0]-C.sx)*k)),Math.max(0,Math.min(c.height,(p[1]-C.sy)*k))]):null});pages.push(p);shots++;$('lastN').textContent=shots;
-  const t=cvs(92,116);t.getContext('2d').drawImage(c,0,0,92,116);$('last').style.backgroundImage=`url(${t.toDataURL()})`;
-  hint(SET.auto?'拍好了，换下一页':'拍好了，可以拍下一页');setTimeout(()=>hint(),1400);
-  if(!q)autoQuad(p);else setTimeout(()=>orientPage(p),300);
-  busyShot=false;
+  try{
+    const f=$('flash');f.style.transition='none';f.style.opacity=.8;requestAnimationFrame(()=>{f.style.transition='opacity .3s';f.style.opacity=0});navigator.vibrate&&navigator.vibrate(30);
+    // the full frame becomes the 原图 (JPEG); the page itself works on a copy of at most SRC px, which saves a lot of memory
+    const C=crop(),k=Math.min(1,4096/Math.max(C.sw,C.sh));let c=null;
+    for(let tries=0;tries<4;tries++){c=cvs(C.sw*k,C.sh*k);c.getContext('2d').drawImage(v,C.sx,C.sy,C.sw,C.sh,0,0,c.width,c.height);if(!blankFrame(c))break;c.width=c.height=0;c=null;await new Promise(r=>setTimeout(r,150))}
+    if(!c){hint('没拍到画面，请再按一次');setTimeout(()=>hint(),2000);return}
+    const blob=await blobOf(c,'image/jpeg',.92),s=Math.min(1,SRC/Math.max(c.width,c.height)),w=s<1?fitCanvas(c,c.width,c.height):c;if(w!==c){c.width=c.height=0}
+    q=q||(lastQ&&Date.now()-lastSeen<600?lastQ:null);const kk=k*s;
+    const p=newPage(w,{cam:true,blob,quad:q?q.map(p=>[Math.max(0,Math.min(w.width,(p[0]-C.sx)*kk)),Math.max(0,Math.min(w.height,(p[1]-C.sy)*kk))]):null});pages.push(p);shots++;$('lastN').textContent=shots;
+    const t=cvs(92,116);t.getContext('2d').drawImage(w,0,0,92,116);$('last').style.backgroundImage=`url(${t.toDataURL()})`;
+    hint(SET.auto?'拍好了，换下一页':'拍好了，可以拍下一页');setTimeout(()=>hint(),1400);
+    if(!q)autoQuad(p);else setTimeout(()=>orientPage(p),300);
+  }finally{busyShot=false}
 }
 $('shut').onclick=()=>shoot(null);
 $('autoS').onclick=()=>{SET.auto=!SET.auto;keepSet();$('autoS').classList.toggle('on',SET.auto);armed=false;hint()};
@@ -801,7 +813,7 @@ $('go').onclick=async()=>{
     if(ocr){ocrProg=m=>msg(ocrSay(m,''));w=await ocrWorker()}
     for(let i=0;i<pages.length;i++){
       msg(`第 ${i+1} / ${pages.length} 页…`);await new Promise(r=>setTimeout(r,0));
-      const p=pages[i],c=finished(p,L.side),[W,H]=pageSize(c),pg=doc.addPage([W,H]);
+      const p=pages[i];await ensureSrc(p);const c=finished(p,L.side),[W,H]=pageSize(c),pg=doc.addPage([W,H]);
       if(p.blank&&!p.inv)continue;
       let img;
       if(p.filt==='bw'){const png=await blobOf(c,'image/png'),jpg=await blobOf(c,'image/jpeg',L.q);img=png.size<jpg.size*1.15?await doc.embedPng(new Uint8Array(await png.arrayBuffer())):await doc.embedJpg(new Uint8Array(await jpg.arrayBuffer()))}
@@ -942,7 +954,7 @@ async function restore(){
   if(!st)return;$('name').value=st.name||'';if(st.paper)$('paper').value=st.paper;if(st.q)$('q').value=st.q;
   for(const o of st.pages||[]){
     if(o.blank){pages.push(newPage(null,o));continue}
-    try{const u=URL.createObjectURL(o.blob),im=new Image();await new Promise((ok,no)=>{im.onload=ok;im.onerror=no;im.src=u});const c=cvs(im.naturalWidth,im.naturalHeight);c.getContext('2d').drawImage(im,0,0);URL.revokeObjectURL(u);pages.push(newPage(c,o))}catch(_){}
+    try{const u=URL.createObjectURL(o.blob),im=new Image();await new Promise((ok,no)=>{im.onload=ok;im.onerror=no;im.src=u});const c=fitCanvas(im,im.naturalWidth,im.naturalHeight);URL.revokeObjectURL(u);pages.push(newPage(c,o))}catch(_){}
   }
 }
 $('reset').onclick=async()=>{if(!confirm('清掉全部页面，从头开始？'))return;ready=false;try{await kv('readwrite',x=>x.delete('cur'))}catch(_){}location.reload()};
