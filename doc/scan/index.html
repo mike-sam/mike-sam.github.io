@@ -62,6 +62,8 @@ input[type=text],select{font:inherit;font-size:16px;color:var(--ink);background:
 #ed .zhint{position:absolute;top:10px;right:12px;font-size:12px;background:var(--pan);border:1px solid var(--line);border-radius:999px;padding:2px 9px;color:var(--mut)}
 #ed .stage canvas{display:block;width:100%;height:100%;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.35)}
 #ed .stage svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#ed circle.mh{fill:#fff;stroke:#c8371e;stroke-width:2;vector-effect:non-scaling-stroke;filter:drop-shadow(0 0 2px #000);cursor:grab}
+#ed .poly{fill:rgba(200,55,30,.12);stroke:#fff;stroke-width:2;vector-effect:non-scaling-stroke;filter:drop-shadow(0 0 2px #000)}
 #ed polygon{fill:rgba(200,55,30,.12);stroke:#fff;stroke-width:2;vector-effect:non-scaling-stroke;filter:drop-shadow(0 0 2px #000)}
 #ed .bar{fill:#fff;stroke:#c8371e;stroke-width:2;vector-effect:non-scaling-stroke;filter:drop-shadow(0 0 2px #000)}
 #ed .hit{fill:transparent;stroke:none;filter:none}
@@ -184,7 +186,8 @@ input[type=text],select{font:inherit;font-size:16px;color:var(--ink);background:
     <div class="row" id="tCrop" hidden>
       <button class="ib" type="button" id="auto"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><circle cx="12" cy="12" r="2.2"/></svg>自动找边</button>
       <button class="ib" type="button" id="whole"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M8 8h3M8 8v3M16 16h-3M16 16v-3"/></svg>整张</button>
-      <span class="note" style="margin:0;max-width:200px">拖红点或白条，放大镜会跟着手指</span>
+      <button class="ib" type="button" id="bend"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7c5-3 11-3 16 0M4 17c5 3 11 3 16 0M4 7v10M20 7v10"/><circle cx="12" cy="4.8" r="1.6" fill="currentColor"/></svg>弯曲</button>
+      <span class="note" id="cropN" style="margin:0;max-width:190px">拖红点或白条，放大镜会跟着手指</span>
     </div>
     <div id="tLook">
       <div class="row" id="filts">
@@ -195,6 +198,7 @@ input[type=text],select{font:inherit;font-size:16px;color:var(--ink);background:
         <button class="ib" type="button" id="txtB"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M8 9.5h8M8 12h8M8 14.5h5"/></svg>OCR</button>
       </div>
       <div class="slider" id="thRow" style="margin-top:6px"><span>字淡</span><input type="range" id="th" min="0.5" max="0.92" step="0.01" value="0.7"><span>字浓</span></div>
+      <div class="slider" id="arRow" style="margin-top:6px"><span>比例</span><select id="arS" style="width:auto;min-height:32px;font-size:14px;padding:2px 6px"><option value="auto">自动</option><option value="a4">A4</option><option value="letter">Letter</option><option value="sq">正方形</option><option value="card">证件卡片</option></select><span>压扁</span><input type="range" id="arK" min="0.75" max="1.25" step="0.01" value="1" style="width:min(150px,32vw)"><span>拉长</span><button class="btn" type="button" id="arK0" style="padding:3px 9px">↺</button></div>
       <div class="slider" id="angRow" style="margin-top:6px"><span>角度</span><input type="range" id="ang" min="-15" max="15" step="0.5" value="0"><b id="angV" style="min-width:3.2em;text-align:right;font-weight:600;color:var(--ink)">0°</b><button class="btn" type="button" id="ang0" style="padding:3px 9px">0°</button></div>
       <div class="slider" id="stRow" style="margin-top:6px"><span>纸白一点</span><input type="range" id="st" min="0" max="1" step="0.05" value="0.5"><span>更白</span></div>
     </div>
@@ -273,7 +277,7 @@ addEventListener('popstate',()=>{if(skipPop){skipPop--;if(!skipPop){const l=late
 /* ---------- pages ---------- */
 // page: {id, src (canvas), blob, quad (null = whole picture), filt, th, st, rot, fx, fy, inv, blank}
 let pages=[],seq=0;
-const newPage=(src,o={})=>({id:++seq,src,blob:o.blob||null,quad:o.quad||null,filt:o.filt||SET.filt,th:o.th??SET.th,st:o.st??SET.st,rot:o.rot||0,fx:!!o.fx,fy:!!o.fy,inv:!!o.inv,blank:!!o.blank,ori:o.ori??null,ang:o.ang||0,cam:!!o.cam});
+const newPage=(src,o={})=>({id:++seq,src,blob:o.blob||null,quad:o.quad||null,filt:o.filt||SET.filt,th:o.th??SET.th,st:o.st??SET.st,rot:o.rot||0,fx:!!o.fx,fy:!!o.fy,inv:!!o.inv,blank:!!o.blank,ori:o.ori??null,ang:o.ang||0,cam:!!o.cam,mid:o.mid||null,ar:o.ar||'auto',arK:o.arK||1});
 function fitCanvas(img,w,h,max=SRC){const s=Math.min(1,max/Math.max(w,h)),c=cvs(w*s,h*s),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);return c}
 async function imageFile(f){
   let url=URL.createObjectURL(f);const im=new Image();
@@ -393,11 +397,19 @@ const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 function flat(p,max){
   const s=p.src;
   if(!p.quad){const k=Math.min(1,max/Math.max(s.width,s.height));if(k===1)return s;const c=cvs(s.width*k,s.height*k);c.getContext('2d').drawImage(s,0,0,c.width,c.height);return c}
-  const q=p.quad;let w=(dist(q[0],q[1])+dist(q[3],q[2]))/2,h=(dist(q[0],q[3])+dist(q[1],q[2]))/2;const k=Math.min(1.2,max/Math.max(w,h));w=Math.round(w*k);h=Math.round(h*k);
+  const q=p.quad;let w=(dist(q[0],q[1])+dist(q[3],q[2]))/2,h=(dist(q[0],q[3])+dist(q[1],q[2]))/2;
+  // 比例: a chosen paper shape (same area), then 压扁 / 拉长
+  const R={a4:Math.SQRT2,letter:11/8.5,sq:1,card:85.6/54}[p.ar];if(R){const a=Math.sqrt(w*h),long=Math.sqrt(R);if(w>h){w=a*long;h=a/long}else{w=a/long;h=a*long}}
+  h*=p.arK||1;
+  const k=Math.min(1.2,max/Math.max(w,h));w=Math.max(2,Math.round(w*k));h=Math.max(2,Math.round(h*k));
   const Hm=homography([[0,0],[w,0],[w,h],[0,h]],q),sp=s.getContext('2d').getImageData(0,0,s.width,s.height).data,sw=s.width,sh=s.height;
+  // 弯曲: each edge may bow through its middle point; the bow is added on top of the straight perspective mapping,
+  // fading towards the opposite edge (a Coons patch of the offsets): offset(t) = 4t(1−t)·(mid − straight middle)
+  const M=p.mid,dM=M?[[0,1],[1,2],[3,2],[0,3]].map(([a,b],e)=>[M[e][0]-(q[a][0]+q[b][0])/2,M[e][1]-(q[a][1]+q[b][1])/2]):null;
   const o=cvs(w,h),od=o.getContext('2d').createImageData(w,h),op=od.data;
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-    const z=Hm[6]*x+Hm[7]*y+1,u=(Hm[0]*x+Hm[1]*y+Hm[2])/z,v=(Hm[3]*x+Hm[4]*y+Hm[5])/z,i=(y*w+x)*4;
+    const z=Hm[6]*x+Hm[7]*y+1,i=(y*w+x)*4;let u=(Hm[0]*x+Hm[1]*y+Hm[2])/z,v=(Hm[3]*x+Hm[4]*y+Hm[5])/z;
+    if(dM){const U=x/(w-1),V=y/(h-1),bu=4*U*(1-U),bv=4*V*(1-V);u+=bu*((1-V)*dM[0][0]+V*dM[2][0])+bv*((1-U)*dM[3][0]+U*dM[1][0]);v+=bu*((1-V)*dM[0][1]+V*dM[2][1])+bv*((1-U)*dM[3][1]+U*dM[1][1])}
     const x0=Math.min(sw-2,Math.max(0,Math.floor(u))),y0=Math.min(sh-2,Math.max(0,Math.floor(v))),fx=Math.min(1,Math.max(0,u-x0)),fy=Math.min(1,Math.max(0,v-y0));
     const a=(y0*sw+x0)*4,b=a+4,c=a+sw*4,d=c+4;
     for(let ch=0;ch<3;ch++)op[i+ch]=(sp[a+ch]*(1-fx)+sp[b+ch]*fx)*(1-fy)+(sp[c+ch]*(1-fx)+sp[d+ch]*fx)*fy;
@@ -465,7 +477,7 @@ function finished(p,max){
   if(p.blank){const k=max/BLANK[1],c=cvs(BLANK[0]*k,BLANK[1]*k),x=c.getContext('2d');x.fillStyle=p.inv?'#000':'#fff';x.fillRect(0,0,c.width,c.height);return turn(c,p)}
   return turn(look(flat(p,max),p),p);
 }
-const key=p=>JSON.stringify([p.quad,p.filt,p.th,p.st,p.rot,p.fx,p.fy,p.inv,p.blank,p.ang]);
+const key=p=>JSON.stringify([p.quad,p.mid,p.ar,p.arK,p.filt,p.th,p.st,p.rot,p.fx,p.fy,p.inv,p.blank,p.ang]);
 // phones may drop a big canvas when memory runs short: its picture is then rebuilt from the saved JPEG
 async function ensureSrc(p){const x=p.src&&p.src.getContext('2d');if(!p.blob||!x||!(x.isContextLost&&x.isContextLost()))return;
   const u=URL.createObjectURL(p.blob),im=new Image();await new Promise((ok,no)=>{im.onload=ok;im.onerror=no;im.src=u});p.src=fitCanvas(im,im.naturalWidth,im.naturalHeight);URL.revokeObjectURL(u);p.prev=null}
@@ -535,39 +547,52 @@ async function edDraw(){
   $('edT').textContent=`第 ${ei+1} / ${pages.length} 页`;$('edPrev').disabled=ei<=0;$('edNext').disabled=ei>=pages.length-1;
   const crop=etab==='crop'&&!p.blank;
   for(const b of $('tabs').children)b.classList.toggle('on',b.dataset.t===(crop?'crop':'look'));
-  syncAuto();$('ang').value=p.ang||0;$('angV').textContent=(p.ang||0)+'°';$('edC').style.transform='';if(vz.id!==p.id||vz.tab!==etab)vzReset(p);$('tabs').hidden=p.blank;$('tCrop').hidden=!crop;$('tLook').hidden=crop||p.blank;
+  syncAuto();$('arS').value=p.ar||'auto';$('arK').value=p.arK||1;$('arRow').hidden=!p.quad;$('ang').value=p.ang||0;$('angV').textContent=(p.ang||0)+'°';$('edC').style.transform='';if(vz.id!==p.id||vz.tab!==etab)vzReset(p);$('tabs').hidden=p.blank;$('tCrop').hidden=!crop;$('tLook').hidden=crop||p.blank;
   for(const b of $('filts').children)b.classList.toggle('on',b.dataset.f===p.filt);
   $('thRow').hidden=p.filt!=='bw';$('stRow').hidden=p.filt==='bw'||p.filt==='orig';$('th').value=p.th;$('st').value=p.st;
   document.querySelector('[data-o=inv]').classList.toggle('on',p.inv);document.querySelector('[data-o=fx]').classList.toggle('on',p.fx);document.querySelector('[data-o=fy]').classList.toggle('on',p.fy);
   const c=$('edC'),svg=$('edS');
-  if(crop){const s=p.src;c.width=s.width;c.height=s.height;c.getContext('2d').drawImage(s,0,0);if(!eq)eq=p.quad?p.quad.map(q=>q.slice()):full(p);fitStage(s.width,s.height);drawQuad()}
+  if(crop){const s=p.src;c.width=s.width;c.height=s.height;c.getContext('2d').drawImage(s,0,0);if(!eq){eq=p.quad?p.quad.map(q=>q.slice()):full(p);em=p.mid?p.mid.map(m=>m.slice()):null}fitStage(s.width,s.height);drawQuad()}
   else{svg.innerHTML='';$('busy').textContent='处理中…';const o=await prevOf(p);if(cur()!==p)return;$('busy').textContent=p.bad?'这张照片是空的：按「取代」重拍，或删掉':'';c.width=o.width;c.height=o.height;c.getContext('2d').drawImage(o,0,0);fitStage(o.width,o.height)}
 }
 const full=p=>[[0,0],[p.src.width,0],[p.src.width,p.src.height],[0,p.src.height]];
 function fitStage(w,h){const v=$('edView'),W=v.clientWidth-24,H=v.clientHeight-24,k=Math.min(W/w,H/h);$('stage').style.width=w*k+'px';$('stage').style.height=h*k+'px'}
 addEventListener('resize',()=>{if(ei>=0){const c=$('edC');fitStage(c.width,c.height)}});
+let em=null;   // 弯曲: the middle point of each edge (top, right, bottom, left) while editing; null = straight edges
+const EDG=[[0,1],[1,2],[2,3],[3,0]],half=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
 function drawQuad(){
   const p=cur(),s=p.src,svg=$('edS'),q=eq,r=Math.max(s.width,s.height)*.018;
   svg.setAttribute('viewBox',`0 0 ${s.width} ${s.height}`);svg.setAttribute('preserveAspectRatio','none');
-  const bars=[[0,1],[1,2],[2,3],[3,0]].map(([a,b],e)=>{const mx=(q[a][0]+q[b][0])/2,my=(q[a][1]+q[b][1])/2,ang=Math.atan2(q[b][1]-q[a][1],q[b][0]-q[a][0])*180/Math.PI;
-    return`<g data-e="${e}" transform="translate(${mx},${my}) rotate(${ang})"><rect class="hit" x="${-r*3}" y="${-r*2.4}" width="${r*6}" height="${r*4.8}"/><rect class="bar" x="${-r*1.8}" y="${-r*.45}" width="${r*3.6}" height="${r*.9}" rx="${r*.45}"/></g>`}).join('');
-  svg.innerHTML=`<polygon points="${q.map(p=>p.join(',')).join(' ')}"/>`+bars+q.map((p,i)=>`<g data-k="${i}"><circle class="hit" cx="${p[0]}" cy="${p[1]}" r="${r*2.8}"/><circle cx="${p[0]}" cy="${p[1]}" r="${r}"/></g>`).join('');
+  $('bend').classList.toggle('on',!!em);$('cropN').textContent=em?'拖边上的白点把边拉弯，贴住纸的边':'拖红点或白条，放大镜会跟着手指';
+  let shape,bars;
+  if(em){const ctl=e=>{const[a,b]=EDG[e],m=em[e];return[2*m[0]-(q[a][0]+q[b][0])/2,2*m[1]-(q[a][1]+q[b][1])/2]};
+    shape=`<path class="poly" d="M${q[0]} ${[0,1,2,3].map(e=>`Q${ctl(e)} ${q[EDG[e][1]]}`).join(' ')}Z"/>`;
+    bars=em.map((m,e)=>`<g data-m="${e}"><circle class="hit" cx="${m[0]}" cy="${m[1]}" r="${r*2.6}"/><circle class="mh" cx="${m[0]}" cy="${m[1]}" r="${r*.8}"/></g>`).join('')}
+  else{shape=`<polygon points="${q.map(p=>p.join(',')).join(' ')}"/>`;
+    bars=EDG.map(([a,b],e)=>{const[mx,my]=half(q[a],q[b]),ang=Math.atan2(q[b][1]-q[a][1],q[b][0]-q[a][0])*180/Math.PI;
+    return`<g data-e="${e}" transform="translate(${mx},${my}) rotate(${ang})"><rect class="hit" x="${-r*3}" y="${-r*2.4}" width="${r*6}" height="${r*4.8}"/><rect class="bar" x="${-r*1.8}" y="${-r*.45}" width="${r*3.6}" height="${r*.9}" rx="${r*.45}"/></g>`}).join('')}
+  svg.innerHTML=shape+bars+q.map((p,i)=>`<g data-k="${i}"><circle class="hit" cx="${p[0]}" cy="${p[1]}" r="${r*2.8}"/><circle cx="${p[0]}" cy="${p[1]}" r="${r}"/></g>`).join('');
 }
+$('bend').onclick=()=>{if(!eq)return;em=em?null:(cur().mid?cur().mid.map(m=>m.slice()):EDG.map(([a,b])=>half(eq[a],eq[b])));drawQuad();commitQuad()};
 let g=null;
 const sAt=e=>{const r=$('stage').getBoundingClientRect(),s=cur().src;return[(e.clientX-r.left)/r.width*s.width,(e.clientY-r.top)/r.height*s.height]};
 $('edS').addEventListener('pointerdown',e=>{
-  if(etab!=='crop')return;const h=e.target.closest('[data-k],[data-e]');if(!h)return;e.preventDefault();
-  g={k:h.dataset.k!=null?+h.dataset.k:-1,e:h.dataset.e!=null?+h.dataset.e:-1,p0:sAt(e),q0:eq.map(p=>p.slice())};
-  try{$('edS').setPointerCapture(e.pointerId)}catch(_){}loupe(e,g.k>=0?eq[g.k]:sAt(e));
+  if(etab!=='crop')return;const h=e.target.closest('[data-k],[data-e],[data-m]');if(!h)return;e.preventDefault();
+  g={k:h.dataset.k!=null?+h.dataset.k:-1,e:h.dataset.e!=null?+h.dataset.e:-1,m:h.dataset.m!=null?+h.dataset.m:-1,p0:sAt(e),q0:eq.map(p=>p.slice()),m0:em&&em.map(p=>p.slice())};
+  try{$('edS').setPointerCapture(e.pointerId)}catch(_){}loupe(e,g.k>=0?eq[g.k]:g.m>=0?em[g.m]:sAt(e));
 });
 $('edS').addEventListener('pointermove',e=>{
   if(!g)return;const p=sAt(e),dx=p[0]-g.p0[0],dy=p[1]-g.p0[1],s=cur().src,cl=(v,m)=>Math.max(0,Math.min(m,v));
-  if(g.k>=0)eq[g.k]=[cl(g.q0[g.k][0]+dx,s.width),cl(g.q0[g.k][1]+dy,s.height)];
+  if(g.m>=0){em[g.m]=[cl(g.m0[g.m][0]+dx,s.width),cl(g.m0[g.m][1]+dy,s.height)];drawQuad();loupe(e,em[g.m]);return}
+  if(g.k>=0){eq[g.k]=[cl(g.q0[g.k][0]+dx,s.width),cl(g.q0[g.k][1]+dy,s.height)];
+    // the bows of the two edges at this corner move half as far, so their shape stays
+    if(em)for(const ed of[g.k,(g.k+3)%4]){const d=[eq[g.k][0]-g.q0[g.k][0],eq[g.k][1]-g.q0[g.k][1]];em[ed]=[g.m0[ed][0]+d[0]/2,g.m0[ed][1]+d[1]/2]}}
   else{const[a,b]=[[0,1],[1,2],[2,3],[3,0]][g.e],vert=g.e===0||g.e===2;for(const i of[a,b])eq[i]=vert?[g.q0[i][0],cl(g.q0[i][1]+dy,s.height)]:[cl(g.q0[i][0]+dx,s.width),g.q0[i][1]]}
   drawQuad();const q=eq,mid=g.k>=0?q[g.k]:(([a,b])=>[(q[a][0]+q[b][0])/2,(q[a][1]+q[b][1])/2])([[0,1],[1,2],[2,3],[3,0]][g.e]);loupe(e,mid);
 });
 const gUp=()=>{if(!g)return;g=null;loupe(null);commitQuad()};$('edS').addEventListener('pointerup',gUp);$('edS').addEventListener('pointercancel',gUp);
-function commitQuad(){const p=cur();if(!p||!eq)return;const f=full(p),same=eq.every((q,i)=>dist(q,f[i])<2);p.quad=same?null:eq.map(q=>q.slice());saveSoon()}
+function commitQuad(){const p=cur();if(!p||!eq)return;const f=full(p),same=eq.every((q,i)=>dist(q,f[i])<2),bent=em&&em.some((m,e)=>dist(m,half(eq[EDG[e][0]],eq[EDG[e][1]]))>2);
+  p.quad=same&&!bent?null:eq.map(q=>q.slice());p.mid=bent?em.map(m=>m.slice()):null;saveSoon()}
 function loupe(e,pt){
   if(!e){if(lp)lp.remove();lp=null;return}
   if(!lp){lp=cvs(264,264);lp.className='loupe';document.body.append(lp)}
@@ -578,7 +603,7 @@ function loupe(e,pt){
 }
 /* ---------- 取代: a new photo for this page (camera or file); its place and look settings stay ---------- */
 let repl=null;   // the page the camera's next shot replaces
-function swapIn(p,src,o={}){Object.assign(p,{bad:null,src,blob:o.blob||null,cam:!!o.cam,quad:o.quad||null,rot:0,fx:false,fy:false,ang:0,ori:null,prev:null,big:null,bigK:null});saveSoon();
+function swapIn(p,src,o={}){Object.assign(p,{bad:null,mid:null,src,blob:o.blob||null,cam:!!o.cam,quad:o.quad||null,rot:0,fx:false,fy:false,ang:0,ori:null,prev:null,big:null,bigK:null});saveSoon();
   if(!p.quad)autoQuad(p);else orientPage(p);if(ei>=0&&cur()===p){eq=null;edDraw()}}
 $('repB').onclick=()=>{
   const p=cur();if(!p)return;const m=document.createElement('div');m.className='sheet';
@@ -597,6 +622,12 @@ $('frep').addEventListener('change',async()=>{
     else{c=await imageFile(f);$('busy').textContent='';swapIn(p,c)}
   }catch(e){$('busy').textContent='打不开：'+(e.message||e)}
 });
+
+/* ---------- 比例 ---------- */
+$('arS').onchange=()=>{const p=cur();p.ar=$('arS').value;saveSoon();edDraw()};
+$('arK').addEventListener('input',()=>{const p=cur();if(etab!=='crop')$('edC').style.transform=`scaleY(${+$('arK').value/(p.arK||1)})`});
+$('arK').addEventListener('change',()=>{const p=cur();p.arK=+$('arK').value;saveSoon();edDraw()});
+$('arK0').onclick=()=>{const p=cur();p.arK=1;p.ar='auto';saveSoon();edDraw()};
 
 /* ---------- fine angle ---------- */
 $('ang').addEventListener('input',()=>{const p=cur(),v=+$('ang').value;$('angV').textContent=v+'°';if(etab!=='crop')$('edC').style.transform=`rotate(${v-(p.ang||0)}deg)`});
@@ -644,8 +675,8 @@ const vEnd=e=>{
 for(const t of['pointerup','pointercancel'])$('edView').addEventListener(t,vEnd);
 
 $('tabs').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;if(etab==='crop')commitQuad();etab=b.dataset.t;eq=null;edDraw()};
-$('auto').onclick=async()=>{const p=cur();$('busy').textContent=cvReady()?'找边中…':cvLine()+(localStorage.getItem('doc-dl-cv')?'':'（约 10 MB，只要一次）');try{await openCv();const q=detect(p.src);$('busy').textContent=q?'':'找不到纸的边，请自己拖四个角。';if(q){eq=q;drawQuad();commitQuad()}}catch(_){$('busy').textContent='找边工具载入失败，请检查网络'}};
-$('whole').onclick=()=>{eq=full(cur());drawQuad();commitQuad()};
+$('auto').onclick=async()=>{const p=cur();$('busy').textContent=cvReady()?'找边中…':cvLine()+(localStorage.getItem('doc-dl-cv')?'':'（约 10 MB，只要一次）');try{await openCv();const q=detect(p.src);$('busy').textContent=q?'':'找不到纸的边，请自己拖四个角。';if(q){em=null;eq=q;drawQuad();commitQuad()}}catch(_){$('busy').textContent='找边工具载入失败，请检查网络'}};
+$('whole').onclick=()=>{eq=full(cur());em=null;drawQuad();commitQuad()};
 $('filts').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;const p=cur();p.filt=b.dataset.f;if(p.filt!=='orig'){SET.filt=p.filt;keepSet()}saveSoon();edDraw()};
 let slT=0;const slid=k=>()=>{const p=cur();p[k]=+$(k).value;SET[k]=p[k];keepSet();clearTimeout(slT);slT=setTimeout(()=>{saveSoon();edDraw()},120)};
 $('th').addEventListener('input',slid('th'));$('st').addEventListener('input',slid('st'));
@@ -974,7 +1005,7 @@ let ready=false,saveT=0;
 function saveSoon(){if(!ready)return;clearTimeout(saveT);saveT=setTimeout(saveNow,800)}
 async function saveNow(){
   const list=[];
-  for(const p of pages){if(p.src&&!p.blob)p.blob=await blobOf(p.src,'image/jpeg',.9);list.push({blob:p.blob,quad:p.quad,filt:p.filt,th:p.th,st:p.st,rot:p.rot,fx:p.fx,fy:p.fy,inv:p.inv,blank:p.blank,ori:p.ori,ang:p.ang,cam:p.cam})}
+  for(const p of pages){if(p.src&&!p.blob)p.blob=await blobOf(p.src,'image/jpeg',.9);list.push({blob:p.blob,quad:p.quad,filt:p.filt,th:p.th,st:p.st,rot:p.rot,fx:p.fx,fy:p.fy,inv:p.inv,blank:p.blank,ori:p.ori,ang:p.ang,cam:p.cam,mid:p.mid,ar:p.ar,arK:p.arK})}
   try{await kv('readwrite',x=>x.put({pages:list,name:$('name').value,paper:$('paper').value,q:$('q').value},'cur'))}catch(_){}
 }
 async function restore(){
