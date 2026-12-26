@@ -251,6 +251,14 @@ const today=()=>{const d=new Date();return`${d.getFullYear()}${String(d.getMonth
 const SET=Object.assign({orient:true,ocr:false,langs:['chi_sim','eng'],filt:'color',th:.7,st:.5,auto:false},JSON.parse(localStorage.getItem('doc-scan')||'{}'));
 const keepSet=()=>localStorage.setItem('doc-scan',JSON.stringify(SET));
 
+/* ---------- the phone's Back button closes the top layer (editor, camera, preview, sheets) instead of leaving ----------
+   Each layer pushes a history entry. Closing one with its own button goes back over that entry (skip counts those
+   popstates); opening another before that has happened waits for it, or the back would close the new one. */
+const LY=[];let skipPop=0,later=[];
+function layerOpen(id,close){if(LY.some(l=>l.id===id))return;const go=()=>{LY.push({id,close});history.pushState({ly:id},'')};if(skipPop)later.push(go);else go()}
+function layerDone(id){const i=LY.findIndex(l=>l.id===id);if(i<0)return;LY.splice(i,1);skipPop++;history.back()}
+addEventListener('popstate',()=>{if(skipPop){skipPop--;if(!skipPop){const l=later;later=[];l.forEach(f=>f())}return}const l=LY.pop();if(l)l.close(true)});
+
 /* ---------- pages ---------- */
 // page: {id, src (canvas), blob, quad (null = whole picture), filt, th, st, rot, fx, fy, inv, blank}
 let pages=[],seq=0;
@@ -467,7 +475,8 @@ function render(){
 function addMenu(){
   const m=document.createElement('div');m.style.cssText='position:fixed;inset:0;z-index:900;background:rgba(0,0,0,.4);display:grid;place-items:end center';
   m.innerHTML=`<div class="card" style="width:min(420px,100%);margin:0;border-radius:16px 16px 0 0;display:grid;gap:8px;padding-bottom:max(14px,env(safe-area-inset-bottom))"><button class="btn pri" data-k="cam" type="button">📷 继续拍</button><button class="btn" data-k="sys" type="button">📱 用手机相机拍一张（画质最高）</button><button class="btn" data-k="file" type="button">🖼 选照片 / PDF</button><button class="btn" data-k="blank" type="button">▭ 加一页空白页</button><button class="btn" data-k="x" type="button">取消</button></div>`;
-  m.onclick=e=>{const b=e.target.closest('[data-k]');if(e.target!==m&&!b)return;m.remove();if(!b)return;const k=b.dataset.k;if(k==='cam')camOpen();else if(k==='sys')$('fcap').click();else if(k==='file')$('f').click();else if(k==='blank'){pages.push(newPage(null,{blank:true,filt:'orig'}));render()}};
+  layerOpen('menu',()=>m.remove());
+  m.onclick=e=>{const b=e.target.closest('[data-k]');if(e.target!==m&&!b)return;m.remove();layerDone('menu');if(!b)return;const k=b.dataset.k;if(k==='cam')camOpen();else if(k==='sys')$('fcap').click();else if(k==='file')$('f').click();else if(k==='blank'){pages.push(newPage(null,{blank:true,filt:'orig'}));render()}};
   document.body.append(m);
 }
 // tap opens the editor, ✕ deletes, drag reorders (touch: hold first)
@@ -501,8 +510,8 @@ $('allF').onchange=()=>{const f=$('allF').value;$('allF').value='';if(!f)return;
 
 /* ---------- editor ---------- */
 let ei=-1,etab='look',eq=null,lp=null;
-function edOpen(i){ei=i;$('ed').hidden=false;document.body.style.overflow='hidden';edDraw()}
-function edClose(){$('ed').hidden=true;document.body.style.overflow='';loupe(null);ei=-1;render()}
+function edOpen(i){ei=i;$('ed').hidden=false;document.body.style.overflow='hidden';layerOpen('ed',()=>{if(etab==='crop')commitQuad();eq=null;etab='look';edClose(true)});edDraw()}
+function edClose(back){$('ed').hidden=true;document.body.style.overflow='';loupe(null);ei=-1;render();if(!back)layerDone('ed')}
 const cur=()=>pages[ei];
 async function edDraw(){
   const p=cur();if(!p)return edClose();
@@ -618,7 +627,7 @@ let stream=null,camT=0,hist_=[],armed=true,shots=0,busyShot=false,lastQ=null,las
 const sm=cvs(1,1);
 async function camOpen(){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('fcap').click();return}
-  $('cam').hidden=false;document.body.style.overflow='hidden';shots=0;$('lastN').textContent=0;$('last').style.backgroundImage='';
+  $('cam').hidden=false;document.body.style.overflow='hidden';layerOpen('cam',()=>camClose(true));shots=0;$('lastN').textContent=0;$('last').style.backgroundImage='';
   $('autoS').classList.toggle('on',SET.auto);hint();
   if(!await camStart(SET.camId))return;
   openCv().then(()=>hint()).catch(()=>hint());
@@ -687,7 +696,7 @@ $('lens').onclick=async()=>{
   if(await camStart(nx.deviceId)){SET.camId=nx.deviceId;keepSet();hint('换了镜头：选画面最宽、最清楚的那个，下次会记住')}
   $('lens').disabled=false;
 };
-function camClose(){clearTimeout(camT);if(stream)for(const t of stream.getTracks())t.stop();stream=null;$('cam').hidden=true;document.body.style.overflow='';render()}
+function camClose(back){clearTimeout(camT);if(stream)for(const t of stream.getTracks())t.stop();stream=null;$('cam').hidden=true;document.body.style.overflow='';render();if(back!==true)layerDone('cam')}
 function hint(t){$('camH').textContent=t||(cvReady()?(SET.auto?'对准文件，框变绿就会自动拍':'对准文件，按白色按钮拍'):cvLine()+'，可以先拍，下载好会自动补上找边')}
 function vbox(){const v=$('vid'),W=v.clientWidth,H=v.clientHeight,k=Math.min(W/v.videoWidth,H/v.videoHeight);return{k,x:(W-v.videoWidth*k)/2,y:(H-v.videoHeight*k)/2}}
 function loop(){
@@ -755,9 +764,9 @@ const tidyText=t=>t.replace(/([\u3000-\u9fff\uff00-\uffef])[ \t]+(?=[\u3000-\u9f
 $('txtB').onclick=()=>{
   const p=cur();if(!p)return;const m=document.createElement('div');m.className='sheet';
   m.innerHTML=`<div><b>拿出这一页的文字</b><div class="langs" id="sl"></div><p class="note" id="sn" style="margin:0"></p><div class="row"><button class="btn pri" type="button" id="sgo">识别</button><button class="btn" type="button" id="sx">关闭</button></div><textarea id="st" hidden></textarea><div class="row" id="sa" hidden><button class="btn pri" type="button" id="scp">复制全部</button><button class="btn" type="button" id="stx">存成 txt</button></div></div>`;
-  document.body.append(m);const q=s=>m.querySelector(s);
+  document.body.append(m);layerOpen('txt',()=>{m.remove();ocrProg=null});const q=s=>m.querySelector(s);
   const note=()=>{q('#sn').textContent=sizeNote()};drawLangs(q('#sl'),()=>{note();syncOcr()});note();
-  m.onclick=e=>{if(e.target===m||e.target.id==='sx'){m.remove();ocrProg=null}};
+  m.onclick=e=>{if(e.target===m||e.target.id==='sx'){m.remove();ocrProg=null;layerDone('txt')}};
   q('#sgo').onclick=async()=>{
     q('#sgo').disabled=true;q('#sgo').textContent='⏳ 进行中…';ocrProg=x=>{q('#sn').textContent=ocrSay(x,'');q('#sgo').textContent=/下载/.test(q('#sn').textContent)?'⏳ 下载中':'⏳ 识别中'};
     try{const w=await ocrWorker(),c=ocrImg(finished(p,2600)),{data}=await w.recognize(c);const t=tidyText(data.text||'');q('#st').hidden=false;q('#sa').hidden=false;q('#st').value=t||'（没认出文字）';q('#sn').textContent=t?`认出 ${t.length} 个字。可以直接在框里改。`:'没认出文字：试试换语言，或先用「去阴影」/「黑白」。';window.stat?.('scan ocr',{one:1})}
@@ -815,11 +824,11 @@ for(const id of['paper','q','name'])$(id).addEventListener('change',()=>{resetOu
 /* ---------- preview of the finished PDF (phones don't show PDFs inside a page) ---------- */
 let pvZ=1,pvDoc=null,pvGen=0;
 $('pvB').onclick=async()=>{
-  if(!out)return;$('pv').hidden=false;document.body.style.overflow='hidden';pvZ=1;$('pvT').textContent='载入中…';
+  if(!out)return;$('pv').hidden=false;document.body.style.overflow='hidden';layerOpen('pv',()=>pvClose(true));pvZ=1;$('pvT').textContent='载入中…';
   await pdfLibs();pvDoc=await pdfjsLib.getDocument({data:new Uint8Array(await out[0].arrayBuffer()),...DOCOPT}).promise;pvDraw();
 };
 // before a PDF is made: every page as it will come out (tap one to edit it)
-$('pvAll').onclick=()=>{if(!pages.length)return;pvDoc=null;$('pv').hidden=false;document.body.style.overflow='hidden';pvZ=1;pvDraw()};
+$('pvAll').onclick=()=>{if(!pages.length)return;pvDoc=null;$('pv').hidden=false;document.body.style.overflow='hidden';layerOpen('pv',()=>pvClose(true));pvZ=1;pvDraw()};
 $('pvG').addEventListener('click',e=>{if(pvDoc)return;const d=e.target.closest('[data-i]');if(!d)return;$('pvX').click();edOpen(+d.dataset.i)});
 async function pvDraw(){
   const g=++pvGen,box=$('pvG');box.innerHTML='';
@@ -836,7 +845,8 @@ async function pvDraw(){
 }
 $('pvP').onclick=()=>{pvZ=Math.min(4,pvZ*1.5);pvDraw()};
 $('pvM').onclick=()=>{pvZ=Math.max(.5,pvZ/1.5);pvDraw()};
-$('pvX').onclick=()=>{pvGen++;$('pv').hidden=true;document.body.style.overflow='';$('pvG').innerHTML='';pvDoc=null};
+function pvClose(back){pvGen++;$('pv').hidden=true;document.body.style.overflow=$('ed').hidden?'':'hidden';$('pvG').innerHTML='';pvDoc=null;if(!back)layerDone('pv')}
+$('pvX').onclick=()=>pvClose();
 
 /* ---------- inputs ---------- */
 $('f').addEventListener('change',()=>{const l=[...$('f').files];$('f').value='';addFiles(l)});
