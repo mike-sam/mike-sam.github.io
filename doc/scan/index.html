@@ -62,8 +62,9 @@ input[type=text],select{font:inherit;font-size:16px;color:var(--ink);background:
 #ed .zhint{position:absolute;top:10px;right:12px;font-size:12px;background:var(--pan);border:1px solid var(--line);border-radius:999px;padding:2px 9px;color:var(--mut)}
 #ed .stage canvas{display:block;width:100%;height:100%;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.35)}
 #ed .stage svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-#ed circle.mh{fill:#fff;stroke:#c8371e;stroke-width:2;vector-effect:non-scaling-stroke;filter:drop-shadow(0 0 2px #000);cursor:grab}
+#ed svg circle.mh{fill:#fff;stroke:#c8371e;stroke-width:2;vector-effect:non-scaling-stroke;filter:drop-shadow(0 0 2px #000);cursor:grab}
 #ed .poly{fill:rgba(200,55,30,.12);stroke:#fff;stroke-width:2;vector-effect:non-scaling-stroke;filter:drop-shadow(0 0 2px #000)}
+#ed path.line{fill:none;stroke:transparent;pointer-events:stroke;cursor:copy}
 #ed polygon{fill:rgba(200,55,30,.12);stroke:#fff;stroke-width:2;vector-effect:non-scaling-stroke;filter:drop-shadow(0 0 2px #000)}
 #ed .bar{fill:#fff;stroke:#c8371e;stroke-width:2;vector-effect:non-scaling-stroke;filter:drop-shadow(0 0 2px #000)}
 #ed .hit{fill:transparent;stroke:none;filter:none}
@@ -164,11 +165,11 @@ input[type=text],select{font:inherit;font-size:16px;color:var(--ink);background:
     <div id="rawBox" hidden style="margin-top:10px"><label class="chk"><input type="checkbox" id="raw">相机拍的原图也一起存（没切边、没调色的 JPG）</label>
       <div class="langs" id="rawHow" hidden><label><input type="radio" name="rawHow" value="each" checked>一张张照片</label><label><input type="radio" name="rawHow" value="zip">打包成一个 zip</label></div><p class="note" id="rawN" style="margin:4px 0 0"></p></div>
   </div>
-  <div class="row" style="margin-top:12px"><button class="btn pri" type="button" id="go">做好 PDF</button><span class="note" id="msg" style="margin:0"></span></div>
+  <div class="row" style="margin-top:12px"><button class="btn pri" type="button" id="go">生成 PDF</button><span class="note" id="msg" style="margin:0"></span></div>
 </div>
 
 <div class="card res" id="res" hidden>
-  <h2>做好了</h2>
+  <h2>PDF 生成好了</h2>
   <ul id="outs"></ul>
   <div class="row" id="resb"><button class="btn pri" type="button" id="save">储存 / 下载</button><button class="btn" type="button" id="pvB">👁 预览</button></div>
   <p class="note">放进暂存区后，打开 PDF 合并、压缩、填表、标注都能直接拿来用，不用先存到手机再选一次。</p>
@@ -187,6 +188,7 @@ input[type=text],select{font:inherit;font-size:16px;color:var(--ink);background:
       <button class="ib" type="button" id="auto"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><circle cx="12" cy="12" r="2.2"/></svg>自动找边</button>
       <button class="ib" type="button" id="whole"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M8 8h3M8 8v3M16 16h-3M16 16v-3"/></svg>整张</button>
       <button class="ib" type="button" id="bend"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7c5-3 11-3 16 0M4 17c5 3 11 3 16 0M4 7v10M20 7v10"/><circle cx="12" cy="4.8" r="1.6" fill="currentColor"/></svg>弯曲</button>
+      <button class="ib" type="button" id="lasso"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 16.5C3.8 15 2.5 12.6 3.4 10 4.8 5.8 10.6 3.6 15.6 4.6c4.4.9 6.6 4 5.1 7.2-1.4 3-6 4.6-10.6 4.4"/><path d="M8.5 15.5c-1.5 1-1.6 3 .2 4.2M8.7 19.7l-1.4 1.8" /></svg>圈选</button>
       <span class="note" id="cropN" style="margin:0;max-width:190px">拖红点或白条，放大镜会跟着手指</span>
     </div>
     <div id="tLook">
@@ -200,6 +202,7 @@ input[type=text],select{font:inherit;font-size:16px;color:var(--ink);background:
       <div class="slider" id="thRow" style="margin-top:6px"><span>字淡</span><input type="range" id="th" min="0.5" max="0.92" step="0.01" value="0.7"><span>字浓</span></div>
       <div class="slider" id="arRow" style="margin-top:6px"><span>比例</span><select id="arS" style="width:auto;min-height:32px;font-size:14px;padding:2px 6px"><option value="auto">自动</option><option value="a4">A4</option><option value="letter">Letter</option><option value="sq">正方形</option><option value="card">证件卡片</option></select><span>压扁</span><input type="range" id="arK" min="0.75" max="1.25" step="0.01" value="1" style="width:min(150px,32vw)"><span>拉长</span><button class="btn" type="button" id="arK0" style="padding:3px 9px">↺</button></div>
       <div class="slider" id="angRow" style="margin-top:6px"><span>角度</span><input type="range" id="ang" min="-15" max="15" step="0.5" value="0"><b id="angV" style="min-width:3.2em;text-align:right;font-weight:600;color:var(--ink)">0°</b><button class="btn" type="button" id="ang0" style="padding:3px 9px">0°</button></div>
+      <div class="slider" id="fitRow" style="margin-top:4px"><span>转了以后</span><div class="seg" id="fitS"><button type="button" data-v="fill">填满（切掉边角）</button><button type="button" data-v="fit">完整（四周留白）</button></div></div>
       <div class="slider" id="stRow" style="margin-top:6px"><span>纸白一点</span><input type="range" id="st" min="0" max="1" step="0.05" value="0.5"><span>更白</span></div>
     </div>
     <div class="row">
@@ -277,7 +280,7 @@ addEventListener('popstate',()=>{if(skipPop){skipPop--;if(!skipPop){const l=late
 /* ---------- pages ---------- */
 // page: {id, src (canvas), blob, quad (null = whole picture), filt, th, st, rot, fx, fy, inv, blank}
 let pages=[],seq=0;
-const newPage=(src,o={})=>({id:++seq,src,blob:o.blob||null,quad:o.quad||null,filt:o.filt||SET.filt,th:o.th??SET.th,st:o.st??SET.st,rot:o.rot||0,fx:!!o.fx,fy:!!o.fy,inv:!!o.inv,blank:!!o.blank,ori:o.ori??null,ang:o.ang||0,cam:!!o.cam,mid:o.mid||null,ar:o.ar||'auto',arK:o.arK||1});
+const newPage=(src,o={})=>({id:++seq,src,blob:o.blob||null,quad:o.quad||null,filt:o.filt||SET.filt,th:o.th??SET.th,st:o.st??SET.st,rot:o.rot||0,fx:!!o.fx,fy:!!o.fy,inv:!!o.inv,blank:!!o.blank,ori:o.ori??null,ang:o.ang||0,cam:!!o.cam,bends:o.bends||(o.mid?o.mid.map(m=>[m]):null),angFit:o.angFit||SET.angFit||'fill',ar:o.ar||'auto',arK:o.arK||1});
 function fitCanvas(img,w,h,max=SRC){const s=Math.min(1,max/Math.max(w,h)),c=cvs(w*s,h*s),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);return c}
 async function imageFile(f){
   let url=URL.createObjectURL(f);const im=new Image();
@@ -394,6 +397,18 @@ function homography(from,to){
   return[...b.map((v,i)=>v/A[i][i]),1];
 }
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+/* 弯曲 maths: an edge a→b with extra points becomes an offset function off(t) (t = 0…1 along the straight edge,
+   off = how far the curve sits from the straight line there), a smooth cubic through (0,0), each point, (1,0) */
+const EDG=[[0,1],[1,2],[2,3],[3,0]],half=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2],lerp=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+const projT=(a,b,p)=>{const dx=b[0]-a[0],dy=b[1]-a[1],L=dx*dx+dy*dy||1;return Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/L))};
+function edgeOff(a,b,pts){
+  const S=[[0,0,0],...(pts||[]).map(p=>{const t=projT(a,b,p),l=lerp(a,b,t);return[Math.min(.999,Math.max(.001,t)),p[0]-l[0],p[1]-l[1]]}).sort((x,y)=>x[0]-y[0]),[1,0,0]];
+  if(S.length<3)return null;
+  const n=S.length,m=S.map((s,i)=>{if(i===0||i===n-1)return[0,0];const a=S[i-1],c=S[i+1],d=c[0]-a[0]||1;return[(c[1]-a[1])/d,(c[2]-a[2])/d]});
+  m[0]=[(S[1][1]-S[0][1])/(S[1][0]||1),(S[1][2]-S[0][2])/(S[1][0]||1)];m[n-1]=[(S[n-1][1]-S[n-2][1])/(1-S[n-2][0]||1),(S[n-1][2]-S[n-2][2])/(1-S[n-2][0]||1)];
+  return t=>{let i=0;while(i<n-2&&t>S[i+1][0])i++;const A=S[i],B=S[i+1],h=B[0]-A[0]||1,u=(t-A[0])/h,u2=u*u,u3=u2*u,h00=2*u3-3*u2+1,h10=u3-2*u2+u,h01=-2*u3+3*u2,h11=u3-u2;
+    return[h00*A[1]+h10*h*m[i][0]+h01*B[1]+h11*h*m[i+1][0],h00*A[2]+h10*h*m[i][1]+h01*B[2]+h11*h*m[i+1][1]]};
+}
 function flat(p,max){
   const s=p.src;
   if(!p.quad){const k=Math.min(1,max/Math.max(s.width,s.height));if(k===1)return s;const c=cvs(s.width*k,s.height*k);c.getContext('2d').drawImage(s,0,0,c.width,c.height);return c}
@@ -405,11 +420,15 @@ function flat(p,max){
   const Hm=homography([[0,0],[w,0],[w,h],[0,h]],q),sp=s.getContext('2d').getImageData(0,0,s.width,s.height).data,sw=s.width,sh=s.height;
   // 弯曲: each edge may bow through its middle point; the bow is added on top of the straight perspective mapping,
   // fading towards the opposite edge (a Coons patch of the offsets): offset(t) = 4t(1−t)·(mid − straight middle)
-  const M=p.mid,dM=M?[[0,1],[1,2],[3,2],[0,3]].map(([a,b],e)=>[M[e][0]-(q[a][0]+q[b][0])/2,M[e][1]-(q[a][1]+q[b][1])/2]):null;
+  // each edge's offsets at every output column / row, found where the straight (perspective) mapping meets that edge;
+  // added in a Coons blend, so the curves fade out towards the opposite edge
+  const F=p.bends?EDG.map(([a,b],e)=>edgeOff(q[a],q[b],p.bends[e])):[],Hp=(x,y)=>{const z=Hm[6]*x+Hm[7]*y+1;return[(Hm[0]*x+Hm[1]*y+Hm[2])/z,(Hm[3]*x+Hm[4]*y+Hm[5])/z]};
+  const tab=(e,n,pt)=>{const f=F[e];if(!f)return null;const[a,b]=EDG[e],T=new Float32Array(n*2);for(let i=0;i<n;i++){const o=f(projT(q[a],q[b],pt(i)));T[i*2]=o[0];T[i*2+1]=o[1]}return T};
+  const dT=tab(0,w,x=>Hp(x,0)),dR=tab(1,h,y=>Hp(w,y)),dB=tab(2,w,x=>Hp(x,h)),dL=tab(3,h,y=>Hp(0,y)),dM=dT||dR||dB||dL;
   const o=cvs(w,h),od=o.getContext('2d').createImageData(w,h),op=od.data;
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
     const z=Hm[6]*x+Hm[7]*y+1,i=(y*w+x)*4;let u=(Hm[0]*x+Hm[1]*y+Hm[2])/z,v=(Hm[3]*x+Hm[4]*y+Hm[5])/z;
-    if(dM){const U=x/(w-1),V=y/(h-1),bu=4*U*(1-U),bv=4*V*(1-V);u+=bu*((1-V)*dM[0][0]+V*dM[2][0])+bv*((1-U)*dM[3][0]+U*dM[1][0]);v+=bu*((1-V)*dM[0][1]+V*dM[2][1])+bv*((1-U)*dM[3][1]+U*dM[1][1])}
+    if(dM){const U=x/(w-1),V=y/(h-1);if(dT){u+=(1-V)*dT[x*2];v+=(1-V)*dT[x*2+1]}if(dB){u+=V*dB[x*2];v+=V*dB[x*2+1]}if(dL){u+=(1-U)*dL[y*2];v+=(1-U)*dL[y*2+1]}if(dR){u+=U*dR[y*2];v+=U*dR[y*2+1]}}
     const x0=Math.min(sw-2,Math.max(0,Math.floor(u))),y0=Math.min(sh-2,Math.max(0,Math.floor(v))),fx=Math.min(1,Math.max(0,u-x0)),fy=Math.min(1,Math.max(0,v-y0));
     const a=(y0*sw+x0)*4,b=a+4,c=a+sw*4,d=c+4;
     for(let ch=0;ch<3;ch++)op[i+ch]=(sp[a+ch]*(1-fx)+sp[b+ch]*fx)*(1-fy)+(sp[c+ch]*(1-fx)+sp[d+ch]*fx)*fy;
@@ -470,14 +489,16 @@ function turn(c,p){
   // quarter turns and flips, then the fine angle (微调角度) about the centre; corners it uncovers become paper
   const s=p.rot%180,o=cvs(s?c.height:c.width,s?c.width:c.height),x=o.getContext('2d');
   if(p.ang){x.fillStyle=p.inv?'#000':'#fff';x.fillRect(0,0,o.width,o.height)}
-  x.translate(o.width/2,o.height/2);x.rotate((p.rot+(p.ang||0))*Math.PI/180);x.scale(p.fx?-1:1,p.fy?-1:1);x.drawImage(c,-c.width/2,-c.height/2);return o;
+  x.translate(o.width/2,o.height/2);x.rotate((p.rot+(p.ang||0))*Math.PI/180);
+  // 填满: enlarged until no corner is uncovered; 完整: shrunk until the whole page shows (paper-coloured margins)
+  if(p.ang){const a=Math.abs(p.ang)*Math.PI/180,W=o.width,H=o.height,f=Math.max((W*Math.cos(a)+H*Math.sin(a))/W,(W*Math.sin(a)+H*Math.cos(a))/H);x.scale(p.angFit==='fit'?1/f:f,p.angFit==='fit'?1/f:f)}x.scale(p.fx?-1:1,p.fy?-1:1);x.drawImage(c,-c.width/2,-c.height/2);return o;
 }
 const BLANK=[1240,1754];
 function finished(p,max){
   if(p.blank){const k=max/BLANK[1],c=cvs(BLANK[0]*k,BLANK[1]*k),x=c.getContext('2d');x.fillStyle=p.inv?'#000':'#fff';x.fillRect(0,0,c.width,c.height);return turn(c,p)}
   return turn(look(flat(p,max),p),p);
 }
-const key=p=>JSON.stringify([p.quad,p.mid,p.ar,p.arK,p.filt,p.th,p.st,p.rot,p.fx,p.fy,p.inv,p.blank,p.ang]);
+const key=p=>JSON.stringify([p.quad,p.bends,p.ar,p.arK,p.filt,p.th,p.st,p.rot,p.fx,p.fy,p.inv,p.blank,p.ang,p.angFit]);
 // phones may drop a big canvas when memory runs short: its picture is then rebuilt from the saved JPEG
 async function ensureSrc(p){const x=p.src&&p.src.getContext('2d');if(!p.blob||!x||!(x.isContextLost&&x.isContextLost()))return;
   const u=URL.createObjectURL(p.blob),im=new Image();await new Promise((ok,no)=>{im.onload=ok;im.onerror=no;im.src=u});p.src=fitCanvas(im,im.naturalWidth,im.naturalHeight);URL.revokeObjectURL(u);p.prev=null}
@@ -540,59 +561,102 @@ $('allF').onchange=()=>{const f=$('allF').value;$('allF').value='';if(!f)return;
 /* ---------- editor ---------- */
 let ei=-1,etab='look',eq=null,lp=null;
 function edOpen(i){ei=i;$('ed').hidden=false;document.body.style.overflow='hidden';layerOpen('ed',()=>{if(etab==='crop')commitQuad();eq=null;etab='look';edClose(true)});edDraw()}
-function edClose(back){$('ed').hidden=true;document.body.style.overflow='';loupe(null);ei=-1;render();if(!back)layerDone('ed')}
+function edClose(back){lassoOn=false;lasso=null;$('lasso').classList.remove('on');$('ed').hidden=true;document.body.style.overflow='';loupe(null);ei=-1;render();if(!back)layerDone('ed')}
 const cur=()=>pages[ei];
 async function edDraw(){
   const p=cur();if(!p)return edClose();
   $('edT').textContent=`第 ${ei+1} / ${pages.length} 页`;$('edPrev').disabled=ei<=0;$('edNext').disabled=ei>=pages.length-1;
   const crop=etab==='crop'&&!p.blank;
   for(const b of $('tabs').children)b.classList.toggle('on',b.dataset.t===(crop?'crop':'look'));
-  syncAuto();$('arS').value=p.ar||'auto';$('arK').value=p.arK||1;$('arRow').hidden=!p.quad;$('ang').value=p.ang||0;$('angV').textContent=(p.ang||0)+'°';$('edC').style.transform='';if(vz.id!==p.id||vz.tab!==etab)vzReset(p);$('tabs').hidden=p.blank;$('tCrop').hidden=!crop;$('tLook').hidden=crop||p.blank;
+  syncAuto();$('arS').value=p.ar||'auto';$('arK').value=p.arK||1;$('arRow').hidden=!p.quad;$('ang').value=p.ang||0;$('fitRow').hidden=!p.ang;for(const b of $('fitS').children)b.classList.toggle('on',b.dataset.v===(p.angFit||'fill'));$('angV').textContent=(p.ang||0)+'°';$('edC').style.transform='';if(vz.id!==p.id||vz.tab!==etab)vzReset(p);$('tabs').hidden=p.blank;$('tCrop').hidden=!crop;$('tLook').hidden=crop||p.blank;
   for(const b of $('filts').children)b.classList.toggle('on',b.dataset.f===p.filt);
   $('thRow').hidden=p.filt!=='bw';$('stRow').hidden=p.filt==='bw'||p.filt==='orig';$('th').value=p.th;$('st').value=p.st;
   document.querySelector('[data-o=inv]').classList.toggle('on',p.inv);document.querySelector('[data-o=fx]').classList.toggle('on',p.fx);document.querySelector('[data-o=fy]').classList.toggle('on',p.fy);
   const c=$('edC'),svg=$('edS');
-  if(crop){const s=p.src;c.width=s.width;c.height=s.height;c.getContext('2d').drawImage(s,0,0);if(!eq){eq=p.quad?p.quad.map(q=>q.slice()):full(p);em=p.mid?p.mid.map(m=>m.slice()):null}fitStage(s.width,s.height);drawQuad()}
+  if(crop){const s=p.src;c.width=s.width;c.height=s.height;c.getContext('2d').drawImage(s,0,0);if(!eq){eq=p.quad?p.quad.map(q=>q.slice()):full(p);eb=p.bends?p.bends.map(a=>a.map(m=>m.slice())):null}fitStage(s.width,s.height);drawQuad()}
   else{svg.innerHTML='';$('busy').textContent='处理中…';const o=await prevOf(p);if(cur()!==p)return;$('busy').textContent=p.bad?'这张照片是空的：按「取代」重拍，或删掉':'';c.width=o.width;c.height=o.height;c.getContext('2d').drawImage(o,0,0);fitStage(o.width,o.height)}
 }
 const full=p=>[[0,0],[p.src.width,0],[p.src.width,p.src.height],[0,p.src.height]];
 function fitStage(w,h){const v=$('edView'),W=v.clientWidth-24,H=v.clientHeight-24,k=Math.min(W/w,H/h);$('stage').style.width=w*k+'px';$('stage').style.height=h*k+'px'}
 addEventListener('resize',()=>{if(ei>=0){const c=$('edC');fitStage(c.width,c.height)}});
-let em=null;   // 弯曲: the middle point of each edge (top, right, bottom, left) while editing; null = straight edges
-const EDG=[[0,1],[1,2],[2,3],[3,0]],half=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
+let eb=null;   // 弯曲 while editing: the extra points on each edge (top, right, bottom, left); null = straight edges
+const curvePts=(q,e,pts,n=28)=>{const[a,b]=EDG[e],f=edgeOff(q[a],q[b],pts),o=[];for(let i=0;i<=n;i++){const t=i/n,l=lerp(q[a],q[b],t),d=f?f(t):[0,0];o.push([l[0]+d[0],l[1]+d[1]])}return o};
 function drawQuad(){
   const p=cur(),s=p.src,svg=$('edS'),q=eq,r=Math.max(s.width,s.height)*.018;
   svg.setAttribute('viewBox',`0 0 ${s.width} ${s.height}`);svg.setAttribute('preserveAspectRatio','none');
-  $('bend').classList.toggle('on',!!em);$('cropN').textContent=em?'拖边上的白点把边拉弯，贴住纸的边':'拖红点或白条，放大镜会跟着手指';
+  $('bend').classList.toggle('on',!!eb);const al=$('auto').lastChild;if(al&&al.nodeType===3&&!$('auto').disabled)al.textContent=eb?'自动贴边':'自动找边';$('cropN').textContent=eb?'点边线加一个点，拖它把边拉弯；点一下点就删掉':'拖红点或白条，放大镜会跟着手指';
   let shape,bars;
-  if(em){const ctl=e=>{const[a,b]=EDG[e],m=em[e];return[2*m[0]-(q[a][0]+q[b][0])/2,2*m[1]-(q[a][1]+q[b][1])/2]};
-    shape=`<path class="poly" d="M${q[0]} ${[0,1,2,3].map(e=>`Q${ctl(e)} ${q[EDG[e][1]]}`).join(' ')}Z"/>`;
-    bars=em.map((m,e)=>`<g data-m="${e}"><circle class="hit" cx="${m[0]}" cy="${m[1]}" r="${r*2.6}"/><circle class="mh" cx="${m[0]}" cy="${m[1]}" r="${r*.8}"/></g>`).join('')}
+  if(eb){const C=[0,1,2,3].map(e=>curvePts(q,e,eb[e]));
+    shape=`<path class="poly" d="M${C.map(c=>c.map(p=>p.join(',')).join(' L')).join(' L')}Z"/>`+C.map((c,e)=>`<path class="hit line" data-l="${e}" d="M${c.map(p=>p.join(',')).join(' L')}" style="stroke-width:${r*2.4}px"/>`).join('');
+    bars=eb.map((ps,e)=>ps.map((m,i)=>`<g data-b="${e}:${i}"><circle class="hit" cx="${m[0]}" cy="${m[1]}" r="${r*2.4}"/><circle class="mh" cx="${m[0]}" cy="${m[1]}" r="${r*.8}"/></g>`).join('')).join('')}
   else{shape=`<polygon points="${q.map(p=>p.join(',')).join(' ')}"/>`;
     bars=EDG.map(([a,b],e)=>{const[mx,my]=half(q[a],q[b]),ang=Math.atan2(q[b][1]-q[a][1],q[b][0]-q[a][0])*180/Math.PI;
     return`<g data-e="${e}" transform="translate(${mx},${my}) rotate(${ang})"><rect class="hit" x="${-r*3}" y="${-r*2.4}" width="${r*6}" height="${r*4.8}"/><rect class="bar" x="${-r*1.8}" y="${-r*.45}" width="${r*3.6}" height="${r*.9}" rx="${r*.45}"/></g>`}).join('')}
+  if(lassoOn){svg.innerHTML=`<rect x="0" y="0" width="${s.width}" height="${s.height}" fill="transparent" data-z="1"/>`+shape;lassoDraw();return}
   svg.innerHTML=shape+bars+q.map((p,i)=>`<g data-k="${i}"><circle class="hit" cx="${p[0]}" cy="${p[1]}" r="${r*2.8}"/><circle cx="${p[0]}" cy="${p[1]}" r="${r}"/></g>`).join('');
 }
-$('bend').onclick=()=>{if(!eq)return;em=em?null:(cur().mid?cur().mid.map(m=>m.slice()):EDG.map(([a,b])=>half(eq[a],eq[b])));drawQuad();commitQuad()};
+// turning 弯曲 on starts with one point in the middle of each edge (and the old bends, if any)
+/* 自动贴边 (弯曲 mode): along each edge, at a few places, look across it for the strongest step from the bright paper
+   (inside) to the darker background (outside) and put a point there; edges that are already straight get none */
+function autoBend(src,q){
+  const k=Math.min(1,900/Math.max(src.width,src.height)),W=Math.round(src.width*k),H=Math.round(src.height*k),c=cvs(W,H),x=c.getContext('2d');x.filter='blur(1.2px)';x.drawImage(src,0,0,W,H);
+  const d=x.getImageData(0,0,W,H).data,G=(px,py)=>{px=Math.max(0,Math.min(W-1,px));py=Math.max(0,Math.min(H-1,py));const i=((py|0)*W+(px|0))*4;return d[i]*.3+d[i+1]*.59+d[i+2]*.11};
+  const Q=q.map(v=>[v[0]*k,v[1]*k]),C=[Q.reduce((a,v)=>a+v[0],0)/4,Q.reduce((a,v)=>a+v[1],0)/4],R=Math.max(6,Math.min(W,H)*.07),D=Math.hypot(W,H);
+  return EDG.map(([ia,ib])=>{const a=Q[ia],b=Q[ib],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1,tx=(b[0]-a[0])/L,ty=(b[1]-a[1])/L;let nx=-ty,ny=tx;const m=half(a,b);if((m[0]-C[0])*nx+(m[1]-C[1])*ny<0){nx=-nx;ny=-ny}
+    const out=[];
+    for(const t of[.12,.25,.38,.5,.62,.75,.88]){const B=lerp(a,b,t),v=sv=>{let s0=0;for(const o of[-2,0,2])s0+=G(B[0]+nx*sv+tx*o,B[1]+ny*sv+ty*o);return s0/3};
+      let best=0,at=0;for(let sv=-R;sv<=R;sv+=1){const g=v(sv-2)-v(sv+2);if(g>best){best=g;at=sv}}
+      // only where the edge really leaves the straight line; then a hair inside it, like 自动找边, so no background shows
+      if(best>10&&Math.abs(at)>D*.005){at-=Math.min(W,H)*.006;out.push([(B[0]+nx*at)/k,(B[1]+ny*at)/k])}}
+    return out.length>=1?out:[]});
+}
+
+/* 圈选: a rough loop round what is wanted; the paper's edges are looked for inside it, else the loop itself gives the corners */
+let lasso=null,lassoOn=false;
+$('lasso').onclick=()=>{lassoOn=!lassoOn;lasso=null;$('lasso').classList.toggle('on',lassoOn);$('cropN').textContent=lassoOn?'用手指把要的部分大概圈起来':'拖红点或白条，放大镜会跟着手指';drawQuad()};
+function lassoDraw(){const s=cur().src,svg=$('edS');svg.querySelectorAll('.lz').forEach(e=>e.remove());if(!lasso)return;
+  svg.insertAdjacentHTML('beforeend',`<path class="lz" d="M${lasso.map(p=>p.join(',')).join(' L')}" style="fill:rgba(200,55,30,.12);stroke:#fff;stroke-width:3;stroke-dasharray:8 6;vector-effect:non-scaling-stroke;filter:drop-shadow(0 0 2px #000)"/>`)}
+async function lassoDone(){
+  const p=cur(),pts=lasso;lasso=null;lassoOn=false;$('lasso').classList.remove('on');if(!pts||pts.length<8){drawQuad();return}
+  const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),bx=Math.max(0,Math.min(...xs)),by=Math.max(0,Math.min(...ys)),bw=Math.min(p.src.width,Math.max(...xs))-bx,bh=Math.min(p.src.height,Math.max(...ys))-by;
+  let q=null;
+  if(bw>20&&bh>20){try{await openCv();const c=cvs(bw,bh);c.getContext('2d').drawImage(p.src,bx,by,bw,bh,0,0,bw,bh);const d=detect(c,.3);if(d)q=d.map(v=>[v[0]+bx,v[1]+by])}catch(_){}}
+  if(!q){ // the loop's own shape: the four points furthest out towards each corner
+    const pick=f=>pts.reduce((a,b)=>f(b)>f(a)?b:a);q=orderQ([pick(p=>-p[0]-p[1]),pick(p=>p[0]-p[1]),pick(p=>p[0]+p[1]),pick(p=>-p[0]+p[1])].map(v=>v.slice()));
+    $('busy').textContent='圈里找不到纸的边，用你圈的形状';setTimeout(()=>$('busy').textContent='',2200)}
+  eq=q;eb=null;drawQuad();commitQuad();
+}
+$('bend').onclick=()=>{if(!eq)return;const p=cur();eb=eb?null:(p.bends?p.bends.map(a=>a.map(m=>m.slice())):EDG.map(([a,b])=>[half(eq[a],eq[b])]));drawQuad();commitQuad()};
 let g=null;
 const sAt=e=>{const r=$('stage').getBoundingClientRect(),s=cur().src;return[(e.clientX-r.left)/r.width*s.width,(e.clientY-r.top)/r.height*s.height]};
 $('edS').addEventListener('pointerdown',e=>{
-  if(etab!=='crop')return;const h=e.target.closest('[data-k],[data-e],[data-m]');if(!h)return;e.preventDefault();
-  g={k:h.dataset.k!=null?+h.dataset.k:-1,e:h.dataset.e!=null?+h.dataset.e:-1,m:h.dataset.m!=null?+h.dataset.m:-1,p0:sAt(e),q0:eq.map(p=>p.slice()),m0:em&&em.map(p=>p.slice())};
-  try{$('edS').setPointerCapture(e.pointerId)}catch(_){}loupe(e,g.k>=0?eq[g.k]:g.m>=0?em[g.m]:sAt(e));
+  if(etab!=='crop')return;
+  if(lassoOn){e.preventDefault();lasso=[sAt(e)];g={lz:true};try{$('edS').setPointerCapture(e.pointerId)}catch(_){}lassoDraw();return}
+  const h=e.target.closest('[data-k],[data-e],[data-b],[data-l]');if(!h)return;e.preventDefault();
+  const at=sAt(e);let b=null,added=false;
+  if(h.dataset.l!=null){const ed=+h.dataset.l;eb[ed].push(at);b=[ed,eb[ed].length-1];added=true;drawQuad()}   // a tap on the line adds a point there
+  else if(h.dataset.b!=null)b=h.dataset.b.split(':').map(Number);
+  // the points on the two edges at a corner keep their place along the edge and their distance from it while it moves
+  const rel=eb&&eb.map((ps,ed)=>{const[a2,b2]=EDG[ed];return ps.map(m=>{const t=projT(eq[a2],eq[b2],m),l=lerp(eq[a2],eq[b2],t);return[t,m[0]-l[0],m[1]-l[1]]})});
+  g={k:h.dataset.k!=null?+h.dataset.k:-1,e:h.dataset.e!=null?+h.dataset.e:-1,b,added,moved:false,c0:[e.clientX,e.clientY],p0:at,q0:eq.map(p=>p.slice()),b0:b&&eb[b[0]][b[1]].slice(),rel};
+  try{$('edS').setPointerCapture(e.pointerId)}catch(_){}loupe(e,g.k>=0?eq[g.k]:b?eb[b[0]][b[1]]:at);
 });
 $('edS').addEventListener('pointermove',e=>{
+  if(g&&g.lz){lasso.push(sAt(e));lassoDraw();return}
   if(!g)return;const p=sAt(e),dx=p[0]-g.p0[0],dy=p[1]-g.p0[1],s=cur().src,cl=(v,m)=>Math.max(0,Math.min(m,v));
-  if(g.m>=0){em[g.m]=[cl(g.m0[g.m][0]+dx,s.width),cl(g.m0[g.m][1]+dy,s.height)];drawQuad();loupe(e,em[g.m]);return}
+  if(Math.hypot(e.clientX-g.c0[0],e.clientY-g.c0[1])>6)g.moved=true;
+  if(g.b){eb[g.b[0]][g.b[1]]=[cl(g.b0[0]+dx,s.width),cl(g.b0[1]+dy,s.height)];drawQuad();loupe(e,eb[g.b[0]][g.b[1]]);return}
   if(g.k>=0){eq[g.k]=[cl(g.q0[g.k][0]+dx,s.width),cl(g.q0[g.k][1]+dy,s.height)];
-    // the bows of the two edges at this corner move half as far, so their shape stays
-    if(em)for(const ed of[g.k,(g.k+3)%4]){const d=[eq[g.k][0]-g.q0[g.k][0],eq[g.k][1]-g.q0[g.k][1]];em[ed]=[g.m0[ed][0]+d[0]/2,g.m0[ed][1]+d[1]/2]}}
-  else{const[a,b]=[[0,1],[1,2],[2,3],[3,0]][g.e],vert=g.e===0||g.e===2;for(const i of[a,b])eq[i]=vert?[g.q0[i][0],cl(g.q0[i][1]+dy,s.height)]:[cl(g.q0[i][0]+dx,s.width),g.q0[i][1]]}
-  drawQuad();const q=eq,mid=g.k>=0?q[g.k]:(([a,b])=>[(q[a][0]+q[b][0])/2,(q[a][1]+q[b][1])/2])([[0,1],[1,2],[2,3],[3,0]][g.e]);loupe(e,mid);
+    if(eb)for(const ed of[g.k,(g.k+3)%4]){const[a2,b2]=EDG[ed];eb[ed]=g.rel[ed].map(([t,ox,oy])=>{const l=lerp(eq[a2],eq[b2],t);return[l[0]+ox,l[1]+oy]})}}
+  else{const[a,b]=EDG[g.e],vert=g.e===0||g.e===2;for(const i of[a,b])eq[i]=vert?[g.q0[i][0],cl(g.q0[i][1]+dy,s.height)]:[cl(g.q0[i][0]+dx,s.width),g.q0[i][1]]}
+  drawQuad();const q=eq,mid=g.k>=0?q[g.k]:half(q[EDG[g.e][0]],q[EDG[g.e][1]]);loupe(e,mid);
 });
-const gUp=()=>{if(!g)return;g=null;loupe(null);commitQuad()};$('edS').addEventListener('pointerup',gUp);$('edS').addEventListener('pointercancel',gUp);
-function commitQuad(){const p=cur();if(!p||!eq)return;const f=full(p),same=eq.every((q,i)=>dist(q,f[i])<2),bent=em&&em.some((m,e)=>dist(m,half(eq[EDG[e][0]],eq[EDG[e][1]]))>2);
-  p.quad=same&&!bent?null:eq.map(q=>q.slice());p.mid=bent?em.map(m=>m.slice()):null;saveSoon()}
+const gUp=()=>{if(g&&g.lz){g=null;lassoDone();return}if(!g)return;
+  if(g.b&&!g.moved&&!g.added){eb[g.b[0]].splice(g.b[1],1);drawQuad()}   // a tap on a point takes it away
+  g=null;loupe(null);commitQuad()};
+$('edS').addEventListener('pointerup',gUp);$('edS').addEventListener('pointercancel',gUp);
+function commitQuad(){const p=cur();if(!p||!eq)return;const f=full(p),same=eq.every((q,i)=>dist(q,f[i])<2),bent=eb&&eb.some((ps,ed)=>ps.some(m=>{const[a,b]=EDG[ed],l=lerp(eq[a],eq[b],projT(eq[a],eq[b],m));return dist(m,l)>2}));
+  p.quad=same&&!bent?null:eq.map(q=>q.slice());p.bends=bent?eb.map(a=>a.map(m=>m.slice())):null;saveSoon()}
 function loupe(e,pt){
   if(!e){if(lp)lp.remove();lp=null;return}
   if(!lp){lp=cvs(264,264);lp.className='loupe';document.body.append(lp)}
@@ -603,7 +667,7 @@ function loupe(e,pt){
 }
 /* ---------- 取代: a new photo for this page (camera or file); its place and look settings stay ---------- */
 let repl=null;   // the page the camera's next shot replaces
-function swapIn(p,src,o={}){Object.assign(p,{bad:null,mid:null,src,blob:o.blob||null,cam:!!o.cam,quad:o.quad||null,rot:0,fx:false,fy:false,ang:0,ori:null,prev:null,big:null,bigK:null});saveSoon();
+function swapIn(p,src,o={}){Object.assign(p,{bad:null,bends:null,src,blob:o.blob||null,cam:!!o.cam,quad:o.quad||null,rot:0,fx:false,fy:false,ang:0,ori:null,prev:null,big:null,bigK:null});saveSoon();
   if(!p.quad)autoQuad(p);else orientPage(p);if(ei>=0&&cur()===p){eq=null;edDraw()}}
 $('repB').onclick=()=>{
   const p=cur();if(!p)return;const m=document.createElement('div');m.className='sheet';
@@ -630,6 +694,7 @@ $('arK').addEventListener('change',()=>{const p=cur();p.arK=+$('arK').value;save
 $('arK0').onclick=()=>{const p=cur();p.arK=1;p.ar='auto';saveSoon();edDraw()};
 
 /* ---------- fine angle ---------- */
+$('fitS').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;const p=cur();p.angFit=b.dataset.v;SET.angFit=p.angFit;keepSet();saveSoon();edDraw()};
 $('ang').addEventListener('input',()=>{const p=cur(),v=+$('ang').value;$('angV').textContent=v+'°';if(etab!=='crop')$('edC').style.transform=`rotate(${v-(p.ang||0)}deg)`});
 $('ang').addEventListener('change',()=>{const p=cur();p.ang=+$('ang').value;saveSoon();edDraw()});
 $('ang0').onclick=()=>{const p=cur();p.ang=0;saveSoon();edDraw()};
@@ -675,8 +740,8 @@ const vEnd=e=>{
 for(const t of['pointerup','pointercancel'])$('edView').addEventListener(t,vEnd);
 
 $('tabs').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;if(etab==='crop')commitQuad();etab=b.dataset.t;eq=null;edDraw()};
-$('auto').onclick=async()=>{const p=cur();$('busy').textContent=cvReady()?'找边中…':cvLine()+(localStorage.getItem('doc-dl-cv')?'':'（约 10 MB，只要一次）');try{await openCv();const q=detect(p.src);$('busy').textContent=q?'':'找不到纸的边，请自己拖四个角。';if(q){em=null;eq=q;drawQuad();commitQuad()}}catch(_){$('busy').textContent='找边工具载入失败，请检查网络'}};
-$('whole').onclick=()=>{eq=full(cur());em=null;drawQuad();commitQuad()};
+$('auto').onclick=async()=>{const p=cur();$('busy').textContent=cvReady()?'找边中…':cvLine()+(localStorage.getItem('doc-dl-cv')?'':'（约 10 MB，只要一次）');try{await openCv();const q=detect(p.src);$('busy').textContent=q?'':'找不到纸的边，请自己拖四个角。';if(q){eb=eb?autoBend(p.src,q):null;eq=q;drawQuad();commitQuad()}}catch(_){$('busy').textContent='找边工具载入失败，请检查网络'}};
+$('whole').onclick=()=>{eq=full(cur());eb=null;drawQuad();commitQuad()};
 $('filts').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;const p=cur();p.filt=b.dataset.f;if(p.filt!=='orig'){SET.filt=p.filt;keepSet()}saveSoon();edDraw()};
 let slT=0;const slid=k=>()=>{const p=cur();p[k]=+$(k).value;SET[k]=p[k];keepSet();clearTimeout(slT);slT=setTimeout(()=>{saveSoon();edDraw()},120)};
 $('th').addEventListener('input',slid('th'));$('st').addEventListener('input',slid('st'));
@@ -971,7 +1036,7 @@ async function pvFind(jump=true){
       pvHits.push(els);
     }
   }
-  if(!any){$('pvQ').disabled=true;$('pvQ').placeholder='这份 PDF 没有文字：做 PDF 时勾「识别文字」才能搜';$('pvN').textContent='';return}
+  if(!any){$('pvQ').disabled=true;$('pvQ').placeholder='这份 PDF 没有文字：生成 PDF 时勾「识别文字」才能搜';$('pvN').textContent='';return}
   $('pvQ').disabled=false;$('pvQ').placeholder='搜索 PDF 里的字';
   pvAt=0;pvShow(jump);
 }
@@ -1005,7 +1070,7 @@ let ready=false,saveT=0;
 function saveSoon(){if(!ready)return;clearTimeout(saveT);saveT=setTimeout(saveNow,800)}
 async function saveNow(){
   const list=[];
-  for(const p of pages){if(p.src&&!p.blob)p.blob=await blobOf(p.src,'image/jpeg',.9);list.push({blob:p.blob,quad:p.quad,filt:p.filt,th:p.th,st:p.st,rot:p.rot,fx:p.fx,fy:p.fy,inv:p.inv,blank:p.blank,ori:p.ori,ang:p.ang,cam:p.cam,mid:p.mid,ar:p.ar,arK:p.arK})}
+  for(const p of pages){if(p.src&&!p.blob)p.blob=await blobOf(p.src,'image/jpeg',.9);list.push({blob:p.blob,quad:p.quad,filt:p.filt,th:p.th,st:p.st,rot:p.rot,fx:p.fx,fy:p.fy,inv:p.inv,blank:p.blank,ori:p.ori,ang:p.ang,cam:p.cam,bends:p.bends,angFit:p.angFit,ar:p.ar,arK:p.arK})}
   try{await kv('readwrite',x=>x.put({pages:list,name:$('name').value,paper:$('paper').value,q:$('q').value},'cur'))}catch(_){}
 }
 async function restore(){
