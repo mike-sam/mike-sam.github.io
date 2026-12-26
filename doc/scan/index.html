@@ -75,7 +75,8 @@ input[type=text],select{font:inherit;font-size:16px;color:var(--ink);background:
 .slider{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut);justify-content:center}
 .slider input{width:min(260px,55vw);accent-color:var(--acc)}
 .loupe{position:fixed;z-index:1100;width:132px;height:132px;border-radius:50%;border:3px solid #fff;box-shadow:0 4px 18px rgba(0,0,0,.5);pointer-events:none;background:#000}
-.busy{position:absolute;inset:auto 0 12px;text-align:center;font-size:13px;color:var(--mut)}
+.busy{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);font-size:13px;color:var(--ink);background:var(--pan);border:1px solid var(--line);border-radius:999px;padding:4px 12px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.busy:empty{display:none}
 /* camera */
 #cam{position:fixed;inset:0;z-index:1000;background:#000;color:#fff;display:flex;flex-direction:column}
 #cam .vw{flex:1;position:relative;overflow:hidden;min-height:0}
@@ -106,6 +107,12 @@ input[type=text],select{font:inherit;font-size:16px;color:var(--ink);background:
 #cam .tch.on{background:#f5c542;color:#000}
 .res li{margin:4px 0}
 #outs{margin:0 0 10px;padding-left:1.2em}
+#pv{position:fixed;inset:0;z-index:1100;background:#2b2825;display:flex;flex-direction:column}
+#pv .top{display:flex;align-items:center;gap:8px;padding:8px 10px;padding-top:max(8px,env(safe-area-inset-top));background:var(--pan);border-bottom:1px solid var(--line)}
+#pv .top b{flex:1;font-size:15px}
+#pv .pgs{flex:1;overflow:auto;padding:14px 10px 40px;display:grid;gap:14px;justify-items:center;align-content:start;-webkit-overflow-scrolling:touch}
+#pv canvas{background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.5);display:block}
+#pv .pn{color:#bbb;font-size:12px;text-align:center;margin-top:4px}
 </style>
 </head>
 <body>
@@ -148,12 +155,13 @@ input[type=text],select{font:inherit;font-size:16px;color:var(--ink);background:
 <div class="card res" id="res" hidden>
   <h2>做好了</h2>
   <ul id="outs"></ul>
-  <div class="row" id="resb"><button class="btn pri" type="button" id="save">储存 / 下载</button></div>
+  <div class="row" id="resb"><button class="btn pri" type="button" id="save">储存 / 下载</button><button class="btn" type="button" id="pvB">👁 预览</button></div>
   <p class="note">放进暂存区后，打开 PDF 合并、压缩、填表、标注都能直接拿来用，不用先存到手机再选一次。</p>
 </div>
 </div>
 </main>
 
+<div id="pv" hidden><div class="top"><b id="pvT"></b><button class="btn" type="button" id="pvM" aria-label="缩小">−</button><button class="btn" type="button" id="pvP" aria-label="放大">＋</button><button class="btn pri" type="button" id="pvX">关闭</button></div><div class="pgs" id="pvG"></div></div>
 <!-- editor -->
 <div id="ed" hidden>
   <div class="top"><button class="btn" type="button" id="edPrev" aria-label="上一页">‹</button><b id="edT"></b><button class="btn" type="button" id="edNext" aria-label="下一页">›</button><button class="btn pri" type="button" id="edOk">完成</button></div>
@@ -206,7 +214,7 @@ const $=id=>document.getElementById(id);
 const PHONE=matchMedia('(pointer:coarse)').matches;
 const PDFJS=['/doc/pdf/fill/lib/pdf.min.js','https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'];
 const PDFLIB=['/doc/pdf/fill/lib/pdf-lib.min.js','https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js'];
-const OPENCV=['https://docs.opencv.org/4.10.0/opencv.js','https://cdn.jsdelivr.net/npm/@techstark/opencv-js@4.10.0-release.1/dist/opencv.js'];
+const OPENCV=['https://cdn.jsdelivr.net/npm/@techstark/opencv-js@4.10.0-release.1/dist/opencv.js','https://docs.opencv.org/4.10.0/opencv.js'];
 const DOCOPT={useSystemFonts:false,cMapUrl:'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/',cMapPacked:true,standardFontDataUrl:'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/standard_fonts/'};
 const Q={hi:{side:3300,q:.85},mid:{side:2300,q:.8},lo:{side:1500,q:.7}};
 const PREV=1400,SRC=3200;
@@ -215,7 +223,20 @@ const blobOf=(c,t,q)=>new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(Error('编码�
 const fmt=b=>b<1024?b+' B':b<1048576?(b/1024).toFixed(0)+' KB':(b/1048576).toFixed(1)+' MB';
 function script(srcs){return new Promise((ok,no)=>{let i=0;const nx=()=>{if(i>=srcs.length)return no(Error('载入失败'));const s=document.createElement('script');s.src=srcs[i++];s.async=true;s.onload=()=>ok(s.src);s.onerror=()=>{s.remove();nx()};document.head.append(s)};nx()})}
 let pdfP=null;const pdfLibs=()=>pdfP||(pdfP=(async()=>{const src=await script(PDFJS);pdfjsLib.GlobalWorkerOptions.workerSrc=src.replace(/pdf\.min\.js$/,'pdf.worker.min.js');if(!window.PDFLib)await script(PDFLIB)})().catch(e=>{pdfP=null;throw e}));
-let cvP=null;const openCv=()=>cvP||(cvP=(async()=>{await script(OPENCV);let c=window.cv;if(c instanceof Promise)c=await c;else if(!c.Mat)await new Promise(r=>{c.onRuntimeInitialized=r});window.cv=c;try{delete c.then}catch(_){}return true})().catch(e=>{cvP=null;throw e}));
+// the 10 MB paper finder: fetched with a progress figure, and the next source is tried when one stalls for 20 s
+let cvPct=0;const cvLine=()=>`下载找边工具 ${cvPct}%`;
+function cvShow(){for(const id of['msg','busy','camH']){const e=$(id);if(e&&/下载找边工具 \d+%/.test(e.textContent))e.textContent=e.textContent.replace(/下载找边工具 \d+%/,cvLine())}}
+async function fetchScript(urls){
+  for(const u of urls){
+    const ac=new AbortController();let t=0;const stall=()=>{clearTimeout(t);t=setTimeout(()=>ac.abort(),20000)};
+    try{stall();const r=await fetch(u,{signal:ac.signal});if(!r.ok||!r.body)throw 0;const n=+r.headers.get('content-length')||10.4e6,rd=r.body.getReader(),parts=[];let got=0;
+      for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;stall();const p=Math.min(99,Math.round(got/n*100));if(p!==cvPct){cvPct=p;cvShow()}}
+      clearTimeout(t);const url=URL.createObjectURL(new Blob(parts,{type:'text/javascript'}));await script([url]);cvPct=100;cvShow();return}
+    catch(_){clearTimeout(t);cvPct=0;cvShow()}
+  }
+  await script(urls);   // last chance: plain script tags
+}
+let cvP=null;const openCv=()=>cvP||(cvP=(async()=>{await fetchScript(OPENCV);let c=window.cv;if(c instanceof Promise)c=await c;else if(!c.Mat)await new Promise(r=>{c.onRuntimeInitialized=r});window.cv=c;try{delete c.then}catch(_){}return true})().catch(e=>{cvP=null;throw e}));
 const cvReady=()=>window.cv&&window.cv.Mat;
 const msg=(t,err)=>{$('msg').textContent=t||'';$('msg').className='note'+(err?' err':'')};
 const today=()=>{const d=new Date();return`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`};
@@ -250,13 +271,17 @@ async function addFiles(list){
   // find the edges of the new photos (PDF pages are left whole)
   const photos=added.filter(p=>p.filt!=='orig');
   if(photos.length){
-    msg('找纸的边…'+(cvReady()?'':'（第一次要下载影像工具，约 10 MB）'));
-    try{await openCv();for(const p of photos){p.quad=detect(p.src);p.prev=null;await prevOf(p);drawTile(p)}msg('')}catch(_){msg('影像工具载入失败，点页面自己拖四个角。',1)}
+    msg('找纸的边…'+(cvReady()?'':'（'+cvLine()+'，约 10 MB，只要一次）'));
+    try{await openCv();for(const p of photos){if(!p.quad)setQuad(p,detect(p.src))}msg('')}catch(_){msg('找边工具载入失败，点页面自己拖四个角。',1)}
     saveSoon();
   }
 }
 
 /* ---------- finding the paper (OpenCV) ---------- */
+// a page found its edges: redraw what shows it (the open editor too, unless the corners were already moved by hand)
+function setQuad(p,q){if(!q||p.quad)return;p.quad=q;saveSoon();if(ei>=0&&cur()===p){if(etab!=='crop'||!eq||eq.every((v,i)=>dist(v,full(p)[i])<2)){eq=null;edDraw()}}else if(!$('work').hidden)render()}
+// photos taken before the finder was downloaded get their edges once it is there
+function autoQuad(p){openCv().then(()=>{if(!p.quad&&pages.includes(p))try{setQuad(p,detect(p.src))}catch(_){}}).catch(()=>{})}
 function orderQ(q){const c=[q.reduce((s,p)=>s+p[0],0)/4,q.reduce((s,p)=>s+p[1],0)/4];q=q.slice().sort((a,b)=>Math.atan2(a[1]-c[1],a[0]-c[0])-Math.atan2(b[1]-c[1],b[0]-c[0]));let i0=0;for(let i=1;i<4;i++)if(q[i][0]+q[i][1]<q[i0][0]+q[i0][1])i0=i;return[...q.slice(i0),...q.slice(0,i0)]}
 // the largest convex four-sided shape covering at least `minA` of the picture; two tries: edges, then bright paper vs darker table
 function detect(src,minA=.15,maxS=520){
@@ -264,15 +289,21 @@ function detect(src,minA=.15,maxS=520){
   const sc=Math.min(1,maxS/Math.max(src.width,src.height)),sm=cvs(src.width*sc,src.height*sc);sm.getContext('2d').drawImage(src,0,0,sm.width,sm.height);
   const m=cv.imread(sm),g=new cv.Mat(),e=new cv.Mat(),k=cv.Mat.ones(5,5,cv.CV_8U),A=sm.width*sm.height;let best=null;
   const look=bin=>{const cs=new cv.MatVector(),h=new cv.Mat();cv.findContours(bin,cs,h,cv.RETR_LIST,cv.CHAIN_APPROX_SIMPLE);
-    for(let i=0;i<cs.size();i++){const c=cs.get(i),area=cv.contourArea(c);if(area<A*minA||area>A*.995||(best&&area<=best.area)){c.delete();continue}
+    for(let i=0;i<cs.size();i++){const c=cs.get(i),area=cv.contourArea(c);if(area<A*minA||area>A*.97||(best&&area<=best.area)){c.delete();continue}
       const hull=new cv.Mat();cv.convexHull(c,hull);const per=cv.arcLength(hull,true);
       for(const eps of[.02,.035,.05]){const ap=new cv.Mat();cv.approxPolyDP(hull,ap,eps*per,true);if(ap.rows===4){const pts=[0,1,2,3].map(j=>[ap.data32S[j*2],ap.data32S[j*2+1]]);if(okQuad(pts))best={area,pts};ap.delete();break}ap.delete()}
       hull.delete();c.delete()}
     cs.delete();h.delete()};
+  // every try runs and the largest good shape wins: the paper's own edge is often faint (white paper on a light cloth),
+  // so a weak edge pass, brightness and "colourless vs coloured" (paper is grey/white, cloth or wood is tinted) all look
   try{
     cv.cvtColor(m,g,cv.COLOR_RGBA2GRAY);cv.GaussianBlur(g,g,new cv.Size(5,5),0);
-    cv.Canny(g,e,40,120);cv.dilate(e,e,k);look(e);
-    if(!best){cv.threshold(g,e,0,255,cv.THRESH_BINARY+cv.THRESH_OTSU);cv.morphologyEx(e,e,cv.MORPH_OPEN,k);look(e)}
+    for(const[lo,hi]of[[40,120],[15,45]]){cv.Canny(g,e,lo,hi);cv.dilate(e,e,k);look(e)}
+    cv.threshold(g,e,0,255,cv.THRESH_BINARY+cv.THRESH_OTSU);cv.morphologyEx(e,e,cv.MORPH_OPEN,k);look(e);
+    const rgb=new cv.Mat(),hsv=new cv.Mat(),ch=new cv.MatVector();
+    try{cv.cvtColor(m,rgb,cv.COLOR_RGBA2RGB);cv.cvtColor(rgb,hsv,cv.COLOR_RGB2HSV);cv.split(hsv,ch);const sat=ch.get(1);cv.GaussianBlur(sat,sat,new cv.Size(7,7),0);
+      cv.threshold(sat,e,0,255,cv.THRESH_BINARY_INV+cv.THRESH_OTSU);cv.morphologyEx(e,e,cv.MORPH_OPEN,k);cv.morphologyEx(e,e,cv.MORPH_CLOSE,k);look(e);sat.delete()}
+    finally{rgb.delete();hsv.delete();ch.delete()}
   }finally{m.delete();g.delete();e.delete();k.delete()}
   if(!best)return null;
   // pull the corners in a little, so no table shows along the edges
@@ -467,7 +498,7 @@ function loupe(e,pt){
   lp.style.left=Math.min(innerWidth-140,Math.max(8,e.clientX-66))+'px';lp.style.top=(e.clientY-180<8?e.clientY+50:e.clientY-180)+'px';
 }
 $('tabs').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;if(etab==='crop')commitQuad();etab=b.dataset.t;eq=null;edDraw()};
-$('auto').onclick=async()=>{const p=cur();$('busy').textContent=cvReady()?'找边中…':'下载影像工具（约 10 MB）…';try{await openCv();const q=detect(p.src);$('busy').textContent=q?'':'找不到纸的边，请自己拖四个角。';if(q){eq=q;drawQuad();commitQuad()}}catch(_){$('busy').textContent='影像工具载入失败'}};
+$('auto').onclick=async()=>{const p=cur();$('busy').textContent=cvReady()?'找边中…':cvLine()+'…';try{await openCv();const q=detect(p.src);$('busy').textContent=q?'':'找不到纸的边，请自己拖四个角。';if(q){eq=q;drawQuad();commitQuad()}}catch(_){$('busy').textContent='找边工具载入失败，请检查网络'}};
 $('whole').onclick=()=>{eq=full(cur());drawQuad();commitQuad()};
 $('filts').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;const p=cur();p.filt=b.dataset.f;if(p.filt!=='orig'){SET.filt=p.filt;keepSet()}saveSoon();edDraw()};
 let slT=0;const slid=k=>()=>{const p=cur();p[k]=+$(k).value;SET[k]=p[k];keepSet();clearTimeout(slT);slT=setTimeout(()=>{saveSoon();edDraw()},120)};
@@ -559,7 +590,7 @@ $('lens').onclick=async()=>{
   $('lens').disabled=false;
 };
 function camClose(){clearTimeout(camT);if(stream)for(const t of stream.getTracks())t.stop();stream=null;$('cam').hidden=true;document.body.style.overflow='';render()}
-function hint(t){$('camH').textContent=t||(cvReady()?(SET.auto?'对准文件，框变绿就会自动拍':'对准文件，按白色按钮拍'):'正在下载找边工具（约 10 MB），已经可以拍了')}
+function hint(t){$('camH').textContent=t||(cvReady()?(SET.auto?'对准文件，框变绿就会自动拍':'对准文件，按白色按钮拍'):cvLine()+'（约 10 MB），已经可以拍了，之后会补找边')}
 function vbox(){const v=$('vid'),W=v.clientWidth,H=v.clientHeight,k=Math.min(W/v.videoWidth,H/v.videoHeight);return{k,x:(W-v.videoWidth*k)/2,y:(H-v.videoHeight*k)/2}}
 function loop(){
   clearTimeout(camT);if(!stream)return;const v=$('vid');
@@ -585,7 +616,7 @@ async function shoot(q){
   const p=newPage(c,{quad:q?q.map(p=>[Math.max(0,Math.min(c.width,(p[0]-C.sx)*k)),Math.max(0,Math.min(c.height,(p[1]-C.sy)*k))]):null});pages.push(p);shots++;$('lastN').textContent=shots;
   const t=cvs(92,116);t.getContext('2d').drawImage(c,0,0,92,116);$('last').style.backgroundImage=`url(${t.toDataURL()})`;
   hint(SET.auto?'拍好了，换下一页':'拍好了，可以拍下一页');setTimeout(()=>hint(),1400);
-  if(!q&&cvReady())setTimeout(()=>{try{p.quad=detect(p.src)}catch(_){}},50);
+  if(!q)autoQuad(p);
   busyShot=false;
 }
 $('shut').onclick=()=>shoot(null);
@@ -682,6 +713,25 @@ $('save').onclick=async()=>{
   for(const f of out){const a=document.createElement('a'),u=URL.createObjectURL(f);a.href=u;a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)}
 };
 for(const id of['paper','q','name'])$(id).addEventListener('change',()=>{resetOut();saveSoon()});
+
+/* ---------- preview of the finished PDF (phones don't show PDFs inside a page) ---------- */
+let pvZ=1,pvDoc=null,pvGen=0;
+$('pvB').onclick=async()=>{
+  if(!out)return;$('pv').hidden=false;document.body.style.overflow='hidden';pvZ=1;$('pvT').textContent='载入中…';
+  await pdfLibs();pvDoc=await pdfjsLib.getDocument({data:new Uint8Array(await out[0].arrayBuffer()),...DOCOPT}).promise;pvDraw();
+};
+async function pvDraw(){
+  const g=++pvGen,box=$('pvG');box.innerHTML='';$('pvT').textContent=`${out[0].name}（${pvDoc.numPages} 页）`;
+  const W=Math.min(box.clientWidth-20,900)*pvZ,dpr=Math.min(2,devicePixelRatio||1);
+  for(let i=1;i<=pvDoc.numPages;i++){
+    const pg=await pvDoc.getPage(i);if(g!==pvGen)return;const v0=pg.getViewport({scale:1}),sc=W/v0.width,vp=pg.getViewport({scale:sc*dpr});
+    const d=document.createElement('div'),c=cvs(vp.width,vp.height);c.style.width=W+'px';c.style.height=v0.height*sc+'px';d.append(c);d.insertAdjacentHTML('beforeend',`<div class="pn">${i} / ${pvDoc.numPages}</div>`);box.append(d);
+    await pg.render({canvasContext:c.getContext('2d'),viewport:vp,intent:'print'}).promise;
+  }
+}
+$('pvP').onclick=()=>{pvZ=Math.min(4,pvZ*1.5);pvDraw()};
+$('pvM').onclick=()=>{pvZ=Math.max(.5,pvZ/1.5);pvDraw()};
+$('pvX').onclick=()=>{pvGen++;$('pv').hidden=true;document.body.style.overflow='';$('pvG').innerHTML='';pvDoc=null};
 
 /* ---------- inputs ---------- */
 $('f').addEventListener('change',()=>{const l=[...$('f').files];$('f').value='';addFiles(l)});
