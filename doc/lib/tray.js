@@ -38,7 +38,9 @@ async function put(files,from,opt={}){
 }
 function spaceErr(need,free){const e=Error(`暂存区放不下（${fmt(need)}${free!=null?`，这台设备给网页的空间只剩 ${fmt(Math.max(0,free))}`:''}）。请先「储存 / 下载」到设备，再到其他工具打开`);e.space=true;return e}
 // a saved / downloaded result is kept as 最近储存 without asking (never blocks the save; big files are skipped)
-const saved=(files,from)=>{files=[].concat(files).filter(f=>f&&f.size<100*1048576);if(files.length)put(files,from,{auto:true}).catch(()=>{})};
+const saved=(files,from)=>{files=[].concat(files).filter(f=>f&&f.size<100*1048576);return files.length?put(files,from,{auto:true}).catch(()=>[]):Promise.resolve([])};
+// a row of 接着用 links for files already in the tray
+const nextEl=(fs,ids,from)=>{style();const d=document.createElement('div');d.className='tray-go';d.innerHTML=nextHTML(fs,ids,from);return d};
 const del=async id=>{await tx('readwrite',s=>s.delete(id));changed()};
 const clear=async()=>{await tx('readwrite',s=>s.clear());changed()};
 const fileOf=o=>new File([o.blob],o.name,{type:o.type||o.blob.type});
@@ -114,5 +116,5 @@ function offer(box,files,from){
     catch(e){b.disabled=false;b.textContent='📥 放进暂存区';go.innerHTML=`<span class="err">${esc(e.message||String(e))}</span>`}};
   return b;
 }
-window.Tray={put,putAndNext,saved,list,del,clear,mount,offer,TOOLS};
+window.Tray={put,putAndNext,saved,nextEl,list,del,clear,mount,offer,TOOLS};
 })();

@@ -1723,10 +1723,13 @@ function saveDlg(){
   if($('st'))$('st').onclick=async()=>{const F=files();try{const d=await Tray.putAndNext(F,'mark');$('st').textContent='✓ 已放进暂存区';$('st').disabled=true;const old=$('dlg').querySelector('.tray-go');if(old)old.remove();[...$('dlg').querySelectorAll('.r')].pop().after(d)}catch(e){tip(e.space?e.message:'放不进去')}};
   $('sg').onclick=()=>{window.stat?.('mark save',{flat:$('s1').checked,editable:$('s2').checked,marks:objs.reduce((n,l)=>n+(l||[]).length,0)});const base=($('sn').value.trim()||name).replace(/[\\/:*?"<>|]/g,'_'),F=[];
     if($('s1').checked)F.push(new File([out[0]],base+'.pdf',{type:'application/pdf'}));if($('s2').checked)F.push(new File([out[1]],base+'_edit.pdf',{type:'application/pdf'}));
-    if(window.Tray)Tray.saved(F,'mark');
+    const tr=window.Tray?Tray.saved(F,'mark'):Promise.resolve([]);
+    // after saving: the files are also in the tray (最近储存), so offer 接着用 right away
+    const done=async msg=>{const ids=await tr;if(!ids.length||!window.Tray){$('dlg').hidden=true;tip(msg);return}
+      dlg(`<h2>${esc(msg)}</h2><p class="note">也放进了暂存区（最近储存），其他文件工具打开就看得到。</p><div id="nx"></div><div class="r"><button class="btn pri" id="sx">好</button></div>`);$('nx').append(Tray.nextEl(F,ids,'mark'));$('sx').onclick=()=>$('dlg').hidden=true};
     if(PHONE){let ok=false;try{ok=navigator.canShare&&navigator.canShare({files:F})}catch(_){}
-      if(ok){navigator.share({files:F}).then(()=>{$('dlg').hidden=true;tip('完成')},e=>{if(e.name!=='AbortError')links(F)});return}return links(F)}
-    F.forEach((f,i)=>setTimeout(()=>{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)},i*400));$('dlg').hidden=true;tip('已下载 '+F.length+' 个文件')};
+      if(ok){navigator.share({files:F}).then(()=>done('已储存'),e=>{if(e.name!=='AbortError')links(F)});return}return links(F)}
+    F.forEach((f,i)=>setTimeout(()=>{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)},i*400));done('已下载 '+F.length+' 个文件')};
 }
 function links(F){dlg('<h2>点文件来储存</h2>'+F.map(f=>`<p><a href="${URL.createObjectURL(f)}" target="_blank" download="${esc(f.name)}" style="color:var(--acc)">${esc(f.name)}</a></p>`).join('')+'<div class="r"><button class="btn" id="sx">关闭</button></div>');$('sx').onclick=()=>$('dlg').hidden=true}
 $('save').onclick=saveDlg;
