@@ -97,6 +97,11 @@ input[type=text],select{font:inherit;font-size:16px;color:var(--ink);background:
 #cam .x{position:absolute;top:max(10px,env(safe-area-inset-top));left:10px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(0,0,0,.5);color:#fff;font-size:18px;cursor:pointer;z-index:2}
 #cam .tch{position:absolute;top:max(10px,env(safe-area-inset-top));right:10px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(0,0,0,.5);color:#fff;font-size:18px;cursor:pointer;z-index:2}
 #cam .lens{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);z-index:2;font:inherit;font-size:13px;color:#fff;background:rgba(0,0,0,.55);border:0;border-radius:999px;padding:7px 14px;cursor:pointer;white-space:nowrap}
+#cam .vw{touch-action:none}
+#cam video{transform-origin:50% 50%}
+#cam .zm{position:absolute;bottom:56px;left:50%;transform:translateX(-50%);z-index:2;display:flex;gap:6px;background:rgba(0,0,0,.4);border-radius:999px;padding:4px}
+#cam .zm button{font:inherit;font-size:12px;color:#fff;background:rgba(255,255,255,.12);border:0;border-radius:999px;min-width:40px;height:34px;cursor:pointer;padding:0 8px}
+#cam .zm button.on{background:#fff;color:#000;font-weight:700}
 #cam .res{position:absolute;bottom:16px;right:10px;z-index:2;font-size:11px;color:rgba(255,255,255,.7);text-shadow:0 1px 2px #000;pointer-events:none}
 #cam .tch.on{background:#f5c542;color:#000}
 .res li{margin:4px 0}
@@ -185,7 +190,7 @@ input[type=text],select{font:inherit;font-size:16px;color:var(--ink);background:
 <!-- camera -->
 <div id="cam" hidden>
   <div class="vw"><video id="vid" playsinline muted autoplay></video><svg id="camS"><polygon id="camP" points=""/></svg><div class="flash" id="flash"></div><div class="hint" id="camH"></div>
-    <button class="x" type="button" id="camX" aria-label="关掉相机">✕</button><button class="tch" type="button" id="torch" hidden aria-label="手电筒">🔦</button><button class="lens" type="button" id="lens" hidden></button><span class="res" id="camR"></span></div>
+    <button class="x" type="button" id="camX" aria-label="关掉相机">✕</button><button class="tch" type="button" id="torch" hidden aria-label="手电筒">🔦</button><button class="lens" type="button" id="lens" hidden></button><span class="res" id="camR"></span><div class="zm" id="zm"></div></div>
   <div class="bot">
     <div><div class="last" id="last" title="看拍好的"><span id="lastN">0</span></div></div>
     <button class="shut" type="button" id="shut" aria-label="拍"></button>
@@ -492,11 +497,16 @@ async function camOpen(){
 }
 // 4:3 like the phone's own camera: asking for 16:9 (4K) made phones crop the sides, so the paper had to be held further away
 let backs=[];
-async function camStart(id){
+// the main (1×) back camera by name: browsers on 3-camera phones sometimes open the telephoto one
+function mainCam(ds){
+  const sc=d=>{const l=d.label||'';let v=0;if(/tele|长焦|長焦|zoom/i.test(l))v-=100;if(/ultra|超广角|超廣角|wide angle 0\.5/i.test(l))v-=80;if(/dual|triple|双|雙|三镜|三鏡/i.test(l))v-=20;const m=l.match(/camera2? (\d+)/i);if(m)v-=+m[1];return v};
+  return ds.length?ds.slice().sort((a,b)=>sc(b)-sc(a))[0]:null;
+}
+async function camStart(id,again){
   if(stream)for(const t of stream.getTracks())t.stop();stream=null;
   const v43={width:{ideal:4032},height:{ideal:3024},aspectRatio:{ideal:4/3}};
   try{stream=await navigator.mediaDevices.getUserMedia({video:id?{deviceId:{exact:id},...v43}:{facingMode:{ideal:'environment'},...v43},audio:false})}
-  catch(e){if(id){SET.camId='';keepSet();return camStart('')}camClose();alert('开不了相机：'+(e.message||e.name)+'\n改用手机相机拍。');$('fcap').click();return false}
+  catch(e){if(id){if(!again){SET.camId='';keepSet()}return camStart('',true)}camClose();alert('开不了相机：'+(e.message||e.name)+'\n改用手机相机拍。');$('fcap').click();return false}
   const v=$('vid');v.srcObject=stream;try{await v.play()}catch(_){}
   const tr=stream.getVideoTracks()[0],cap=tr.getCapabilities?tr.getCapabilities():{},st=tr.getSettings?tr.getSettings():{};
   $('torch').hidden=!cap.torch;$('torch').classList.remove('on');
@@ -506,10 +516,41 @@ async function camStart(id){
   // the back cameras, for 🔄 (labels are known once the camera is allowed)
   try{const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');backs=ds.filter(d=>!/front|user|facetime|前/i.test(d.label));if(backs.length<2&&ds.length>1&&!ds.some(d=>d.label))backs=ds}catch(_){backs=[]}
   const cur=st.deviceId||'',i=backs.findIndex(d=>d.deviceId===cur);
+  if(!id&&!again&&backs.length>1){const m=mainCam(backs);if(m&&m.deviceId&&m.deviceId!==cur)return camStart(m.deviceId,true)}
   $('lens').hidden=backs.length<2;$('lens').textContent=`🔄 镜头 ${i<0?1:i+1} / ${backs.length}`;
+  zoomInit(tr,cap,st);
   setTimeout(()=>{$('camR').textContent=v.videoWidth?`${v.videoWidth}×${v.videoHeight}`:''},600);
   return true;
 }
+/* zoom: the camera's own zoom where the browser offers it (Android Chrome: may also move to another lens),
+   otherwise a digital zoom: the middle of the picture is shown larger and only that part is taken */
+const Z={hw:false,min:1,max:4,z:1,tr:null};
+function zoomInit(tr,cap,st){
+  Z.tr=tr;Z.hw=!!(cap.zoom&&cap.zoom.max>cap.zoom.min);Z.min=Z.hw?cap.zoom.min:1;Z.max=Z.hw?Math.min(cap.zoom.max,10):4;
+  Z.z=Z.hw?Math.max(Z.min,Math.min(Z.max,(st.zoom>1&&Z.min<=1)?1:(st.zoom||1))):1;$('vid').style.transform='';zoomUI();
+}
+let zT=0,zBusy=false,zWant=null;
+async function setZoom(z){
+  z=Math.max(Z.min,Math.min(Z.max,z));Z.z=z;zoomUI();
+  if(!Z.hw){$('vid').style.transform=z>1.001?`scale(${z})`:'';return}
+  zWant=z;if(zBusy)return;zBusy=true;
+  while(zWant!=null){const w=zWant;zWant=null;try{await Z.tr.applyConstraints({advanced:[{zoom:w}]})}catch(_){}}
+  zBusy=false;
+}
+function zoomUI(){
+  const st=[...new Set([Z.min<1?Z.min:null,1,2,Z.max>=5?5:null].filter(v=>v!=null&&v>=Z.min&&v<=Z.max))];
+  const near=st.reduce((a,b)=>Math.abs(b-Z.z)<Math.abs(a-Z.z)?b:a,st[0]);
+  $('zm').innerHTML=st.map(v=>{const on=v===near,lab=on&&Math.abs(Z.z-v)>.05?Z.z.toFixed(1):(v<1?v.toFixed(1).replace(/^0/,''):v);return`<button type="button" data-z="${v}" class="${on?'on':''}">${lab}×</button>`}).join('');
+}
+$('zm').onclick=e=>{const b=e.target.closest('[data-z]');if(b){hist_=[];setZoom(+b.dataset.z)}};
+// pinch with two fingers
+const pts=new Map();let pinch=null;
+$('cam').querySelector('.vw').addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size===2){const[a,b]=[...pts.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),z:Z.z}}});
+$('cam').querySelector('.vw').addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,[e.clientX,e.clientY]);if(pinch&&pts.size===2){const[a,b]=[...pts.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);hist_=[];setZoom(pinch.z*d/Math.max(20,pinch.d))}});
+const pEnd=e=>{pts.delete(e.pointerId);if(pts.size<2)pinch=null};
+for(const t of['pointerup','pointercancel','pointerleave'])$('cam').querySelector('.vw').addEventListener(t,pEnd);
+// the part of the frame in use (all of it, unless zoomed digitally)
+function crop(){const v=$('vid'),W=v.videoWidth,H=v.videoHeight;if(Z.hw||Z.z<=1.001)return{sx:0,sy:0,sw:W,sh:H};const sw=W/Z.z,sh=H/Z.z;return{sx:(W-sw)/2,sy:(H-sh)/2,sw,sh}}
 $('lens').onclick=async()=>{
   if(backs.length<2)return;const st=stream&&stream.getVideoTracks()[0].getSettings?stream.getVideoTracks()[0].getSettings():{};
   const i=backs.findIndex(d=>d.deviceId===st.deviceId),nx=backs[(i+1)%backs.length];
@@ -523,10 +564,10 @@ function vbox(){const v=$('vid'),W=v.clientWidth,H=v.clientHeight,k=Math.min(W/v
 function loop(){
   clearTimeout(camT);if(!stream)return;const v=$('vid');
   if(cvReady()&&v.videoWidth&&!busyShot){
-    const s=Math.min(1,420/Math.max(v.videoWidth,v.videoHeight));sm.width=v.videoWidth*s;sm.height=v.videoHeight*s;sm.getContext('2d').drawImage(v,0,0,sm.width,sm.height);
+    const C=crop(),s=Math.min(1,420/Math.max(C.sw,C.sh));sm.width=C.sw*s;sm.height=C.sh*s;sm.getContext('2d').drawImage(v,C.sx,C.sy,C.sw,C.sh,0,0,sm.width,sm.height);
     let q=null;try{q=detect(sm,.12,420)}catch(_){}
     const P=$('camP');
-    if(q){q=q.map(p=>[p[0]/s,p[1]/s]);lastQ=q;lastSeen=Date.now();const b=vbox();P.setAttribute('points',q.map(p=>`${b.x+p[0]*b.k},${b.y+p[1]*b.k}`).join(' '));
+    if(q){q=q.map(p=>[p[0]/s+C.sx,p[1]/s+C.sy]);lastQ=q;lastSeen=Date.now();const b=vbox(),z=Z.hw?1:Z.z,cx=v.clientWidth/2,cy=v.clientHeight/2;P.setAttribute('points',q.map(p=>`${cx+(b.x+p[0]*b.k-cx)*z},${cy+(b.y+p[1]*b.k-cy)*z}`).join(' '));
       hist_.push(q);if(hist_.length>5)hist_.shift();
       const diag=Math.hypot(v.videoWidth,v.videoHeight),still=hist_.length>=4&&hist_.every(h=>h.every((p,i)=>dist(p,q[i])<diag*.02));
       P.classList.toggle('lock',still);
@@ -539,9 +580,9 @@ function loop(){
 async function shoot(q){
   const v=$('vid');if(!v.videoWidth||busyShot)return;busyShot=true;
   const f=$('flash');f.style.transition='none';f.style.opacity=.8;requestAnimationFrame(()=>{f.style.transition='opacity .3s';f.style.opacity=0});navigator.vibrate&&navigator.vibrate(30);
-  const c=fitCanvas(v,v.videoWidth,v.videoHeight);const k=c.width/v.videoWidth;
+  const C=crop(),k=Math.min(1,SRC/Math.max(C.sw,C.sh)),c=cvs(C.sw*k,C.sh*k);c.getContext('2d').drawImage(v,C.sx,C.sy,C.sw,C.sh,0,0,c.width,c.height);
   q=q||(lastQ&&Date.now()-lastSeen<600?lastQ:null);
-  const p=newPage(c,{quad:q?q.map(p=>[p[0]*k,p[1]*k]):null});pages.push(p);shots++;$('lastN').textContent=shots;
+  const p=newPage(c,{quad:q?q.map(p=>[Math.max(0,Math.min(c.width,(p[0]-C.sx)*k)),Math.max(0,Math.min(c.height,(p[1]-C.sy)*k))]):null});pages.push(p);shots++;$('lastN').textContent=shots;
   const t=cvs(92,116);t.getContext('2d').drawImage(c,0,0,92,116);$('last').style.backgroundImage=`url(${t.toDataURL()})`;
   hint(SET.auto?'拍好了，换下一页':'拍好了，可以拍下一页');setTimeout(()=>hint(),1400);
   if(!q&&cvReady())setTimeout(()=>{try{p.quad=detect(p.src)}catch(_){}},50);
