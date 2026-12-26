@@ -23,6 +23,13 @@ h1{font-size:22px;margin:4px 0 2px}h2{font-size:17px;margin:0 0 10px}
 .err{color:#ef7d6c!important}
 label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
 input[type=text],select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;width:100%;min-height:42px}
+.chk{display:flex;align-items:center;gap:8px;color:var(--ink);font-size:15px}.chk input{width:18px;height:18px;accent-color:var(--acc)}
+.langs{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.langs label{display:inline-flex;align-items:center;gap:5px;font-size:14px;color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:5px 11px;background:var(--bg);cursor:pointer}
+.langs input{accent-color:var(--acc);width:16px;height:16px;margin:0}
+.sheet{position:fixed;inset:0;z-index:1200;background:rgba(0,0,0,.45);display:grid;place-items:end center}
+.sheet>div{background:var(--pan);width:min(560px,100%);border-radius:16px 16px 0 0;padding:14px;padding-bottom:max(14px,env(safe-area-inset-bottom));display:grid;gap:10px;max-height:86vh}
+.sheet textarea{font:inherit;font-size:15px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;min-height:40vh;resize:vertical;width:100%}
 .opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px 12px;align-items:end}
 .start{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .big{display:grid;place-items:center;gap:2px;text-align:center;padding:22px 10px;border:2px dashed var(--line);border-radius:14px;background:var(--pan);cursor:pointer;font:inherit;color:inherit;position:relative}
@@ -124,6 +131,10 @@ input[type=text],select{font:inherit;font-size:16px;color:var(--ink);background:
     <label>纸张<select id="paper"><option value="auto">自动（接近 A4 就用 A4）</option><option value="a4">全部 A4</option><option value="orig">照拍到的比例</option></select></label>
     <label>清晰度<select id="q"><option value="hi">清晰（大约 300 dpi）</option><option value="mid" selected>标准（大约 200 dpi）</option><option value="lo">小档案（大约 130 dpi）</option></select></label>
   </div>
+  <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
+    <label class="chk"><input type="checkbox" id="ocr">识别文字（PDF 里可以搜索、选取、复制）</label>
+    <div id="ocrBox" hidden><div class="langs" id="langs"></div><p class="note" id="ocrN"></p></div>
+  </div>
   <div class="row" style="margin-top:12px"><button class="btn pri" type="button" id="go">做好 PDF</button><span class="note" id="msg" style="margin:0"></span></div>
 </div>
 
@@ -153,6 +164,7 @@ input[type=text],select{font:inherit;font-size:16px;color:var(--ink);background:
         <button class="ib" type="button" data-f="gray"><i>◐</i>去阴影灰阶</button>
         <button class="ib" type="button" data-f="bw"><i>◼</i>黑白</button>
         <button class="ib" type="button" data-f="orig"><i>🖼</i>原图</button>
+        <button class="ib" type="button" id="txtB"><i>📋</i>拿文字</button>
       </div>
       <div class="slider" id="thRow" style="margin-top:6px"><span>字淡</span><input type="range" id="th" min="0.5" max="0.92" step="0.01" value="0.7"><span>字浓</span></div>
       <div class="slider" id="stRow" style="margin-top:6px"><span>纸白一点</span><input type="range" id="st" min="0" max="1" step="0.05" value="0.5"><span>更白</span></div>
@@ -200,7 +212,7 @@ let cvP=null;const openCv=()=>cvP||(cvP=(async()=>{await script(OPENCV);let c=wi
 const cvReady=()=>window.cv&&window.cv.Mat;
 const msg=(t,err)=>{$('msg').textContent=t||'';$('msg').className='note'+(err?' err':'')};
 const today=()=>{const d=new Date();return`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`};
-const SET=Object.assign({filt:'color',th:.7,st:.5,auto:false},JSON.parse(localStorage.getItem('doc-scan')||'{}'));
+const SET=Object.assign({ocr:false,langs:['chi_sim','eng'],filt:'color',th:.7,st:.5,auto:false},JSON.parse(localStorage.getItem('doc-scan')||'{}'));
 const keepSet=()=>localStorage.setItem('doc-scan',JSON.stringify(SET));
 
 /* ---------- pages ---------- */
@@ -518,20 +530,63 @@ $('torch').onclick=async()=>{const tr=stream&&stream.getVideoTracks()[0];if(!tr)
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&stream)camClose()});
 $('camGo').onclick=camOpen;
 
+/* ---------- text recognition (Tesseract.js): downloaded only when asked for, then kept by the browser ---------- */
+const LANGS={chi_sim:['简体中文',1.7],chi_tra:['繁体中文',1.7],eng:['English',3],msa:['Melayu',1.2]},OCR_BASE=4.1;
+let ocrW=null,ocrK='',ocrProg=null,ocrHave=new Set(JSON.parse(localStorage.getItem('doc-scan-ocr')||'[]'));
+const pickL=()=>SET.langs.filter(k=>LANGS[k]);
+const needMB=ls=>(ocrHave.has('base')?0:OCR_BASE)+ls.reduce((s,k)=>s+(ocrHave.has(k)?0:LANGS[k][1]),0);
+function drawLangs(box,onChange){
+  box.innerHTML=Object.entries(LANGS).map(([k,[n,mb]])=>`<label><input type="checkbox" value="${k}"${SET.langs.includes(k)?' checked':''}>${n}</label>`).join('');
+  box.onchange=()=>{SET.langs=[...box.querySelectorAll('input:checked')].map(i=>i.value);keepSet();onChange&&onChange()};
+}
+const sizeNote=()=>{const ls=pickL(),mb=needMB(ls);return!ls.length?'至少选一种语言。':mb?`按下去才会下载文字识别工具，这次约 ${mb.toFixed(1)} MB，之后浏览器会记住。`:'已经下载过，不用再下载。'};
+function syncOcr(){$('ocr').checked=SET.ocr;$('ocrBox').hidden=!SET.ocr;$('ocrN').textContent=sizeNote()+(SET.ocr?' 手机上每页大约要 5–15 秒；手写字认不出来。':'')}
+$('ocr').onchange=()=>{SET.ocr=$('ocr').checked;keepSet();syncOcr();resetOut()};
+drawLangs($('langs'),()=>{syncOcr();resetOut()});syncOcr();
+async function ocrWorker(){
+  const ls=pickL();if(!ls.length)throw Error('至少选一种语言');const k=ls.join('+');
+  if(ocrW&&ocrK===k)return ocrW;
+  if(!window.Tesseract)await script(['https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js','https://unpkg.com/tesseract.js@5.1.1/dist/tesseract.min.js']);
+  if(ocrW){try{await ocrW.terminate()}catch(_){}ocrW=null}
+  ocrW=await Tesseract.createWorker(ls,1,{logger:m=>ocrProg&&ocrProg(m)});ocrK=k;
+  ocrHave.add('base');for(const l of ls)ocrHave.add(l);localStorage.setItem('doc-scan-ocr',JSON.stringify([...ocrHave]));syncOcr();
+  return ocrW;
+}
+const ocrSay=(m,pre)=>{const p=Math.round((m.progress||0)*100);return /recogn/i.test(m.status)?`${pre}识别文字 ${p}%`:/load|initial/i.test(m.status)?`${pre}下载 / 准备识别工具 ${p}%`:pre+'准备中…'};
+// Tesseract wants letters about 30 px tall: small pages are enlarged first (the text layer is scaled back with the page)
+const ocrImg=c=>{const L=Math.max(c.width,c.height);if(L>=2600)return c;const k=2600/L,o=cvs(c.width*k,c.height*k),x=o.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(c,0,0,o.width,o.height);return o};
+// Chinese comes back with a space between every character
+const tidyText=t=>t.replace(/([\u3000-\u9fff\uff00-\uffef])[ \t]+(?=[\u3000-\u9fff\uff00-\uffef])/g,'$1').replace(/\n{3,}/g,'\n\n').trim();
+$('txtB').onclick=()=>{
+  const p=cur();if(!p)return;const m=document.createElement('div');m.className='sheet';
+  m.innerHTML=`<div><b>拿出这一页的文字</b><div class="langs" id="sl"></div><p class="note" id="sn" style="margin:0"></p><div class="row"><button class="btn pri" type="button" id="sgo">识别</button><button class="btn" type="button" id="sx">关闭</button></div><textarea id="st" hidden></textarea><div class="row" id="sa" hidden><button class="btn pri" type="button" id="scp">复制全部</button><button class="btn" type="button" id="stx">存成 txt</button></div></div>`;
+  document.body.append(m);const q=s=>m.querySelector(s);
+  const note=()=>{q('#sn').textContent=sizeNote()};drawLangs(q('#sl'),()=>{note();syncOcr()});note();
+  m.onclick=e=>{if(e.target===m||e.target.id==='sx'){m.remove();ocrProg=null}};
+  q('#sgo').onclick=async()=>{
+    q('#sgo').disabled=true;ocrProg=x=>q('#sn').textContent=ocrSay(x,'');
+    try{const w=await ocrWorker(),c=ocrImg(finished(p,2600)),{data}=await w.recognize(c);const t=tidyText(data.text||'');q('#st').hidden=false;q('#sa').hidden=false;q('#st').value=t||'（没认出文字）';q('#sn').textContent=t?`认出 ${t.length} 个字。可以直接在框里改。`:'没认出文字：试试换语言，或先用「去阴影」/「黑白」。';window.stat?.('scan ocr',{one:1})}
+    catch(e){q('#sn').textContent='识别不了：'+(e.message||e)}finally{q('#sgo').disabled=false;ocrProg=null}
+  };
+  q('#scp').onclick=async()=>{try{await navigator.clipboard.writeText(q('#st').value);q('#scp').textContent='✓ 已复制'}catch(_){q('#st').select();document.execCommand('copy');q('#scp').textContent='✓ 已复制'}};
+  q('#stx').onclick=()=>{const f=new File([q('#st').value],($('name').value.trim()||'扫描')+`_第${ei+1}页.txt`,{type:'text/plain'});const a=document.createElement('a'),u=URL.createObjectURL(f);a.href=u;a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3e4)};
+};
+
 /* ---------- PDF ---------- */
 let out=null;
 function resetOut(){out=null;$('res').hidden=true}
 function pageSize(c){
   const r=c.height/c.width,land=r<1,rr=land?1/r:r,mode=$('paper').value;
   const A4=[595.28,841.89];
-  if(mode==='a4'||(mode==='auto'&&Math.abs(rr-1.414)<.09))return land?[A4[1],A4[0]]:A4;
-  if(mode==='auto'&&Math.abs(rr-1.294)<.05)return land?[792,612]:[612,792];
+  // photos taken at an angle come out a little short, so 'auto' takes anything from about 1.25 to 1.6 as A4
+  if(mode==='a4'||(mode==='auto'&&rr>1.25&&rr<1.6))return land?[A4[1],A4[0]]:A4;
   return land?[A4[1],A4[1]/rr]:[A4[0],A4[0]*rr];
 }
 $('go').onclick=async()=>{
   if(!pages.length)return;$('go').disabled=true;resetOut();
   try{
-    await pdfLibs();const L=Q[$('q').value],doc=await PDFLib.PDFDocument.create();
+    await pdfLibs();const L=Q[$('q').value],doc=await PDFLib.PDFDocument.create(),ocr=SET.ocr&&pickL().length;let w=null;
+    if(ocr){ocrProg=m=>msg(ocrSay(m,''));w=await ocrWorker()}
     for(let i=0;i<pages.length;i++){
       msg(`第 ${i+1} / ${pages.length} 页…`);await new Promise(r=>setTimeout(r,0));
       const p=pages[i],c=finished(p,L.side),[W,H]=pageSize(c),pg=doc.addPage([W,H]);
@@ -539,7 +594,10 @@ $('go').onclick=async()=>{
       let img;
       if(p.filt==='bw'){const png=await blobOf(c,'image/png'),jpg=await blobOf(c,'image/jpeg',L.q);img=png.size<jpg.size*1.15?await doc.embedPng(new Uint8Array(await png.arrayBuffer())):await doc.embedJpg(new Uint8Array(await jpg.arrayBuffer()))}
       else img=await doc.embedJpg(new Uint8Array(await (await blobOf(c,'image/jpeg',L.q)).arrayBuffer()));
-      const k=Math.min(W/c.width,H/c.height),w=c.width*k,h=c.height*k;pg.drawImage(img,{x:(W-w)/2,y:(H-h)/2,width:w,height:h});
+      const k=Math.min(W/c.width,H/c.height),iw=c.width*k,ih=c.height*k,box={x:(W-iw)/2,y:(H-ih)/2,width:iw,height:ih};pg.drawImage(img,box);
+      // invisible text from Tesseract's own text-only PDF, laid exactly over the picture
+      if(w&&!p.blank){ocrProg=m=>msg(ocrSay(m,`第 ${i+1} / ${pages.length} 页：`));const{data}=await w.recognize(ocrImg(c),{pdfTitle:'scan',pdfTextOnly:true},{pdf:true,text:false,blocks:false,hocr:false,tsv:false});
+        if(data.pdf){const[e]=await doc.embedPdf(new Uint8Array(data.pdf));pg.drawPage(e,box)}}
       c.width=c.height=0;
     }
     const name=($('name').value.trim()||'扫描_'+today()).replace(/[\\/:*?"<>|]+/g,'_').replace(/\.pdf$/i,'')+'.pdf';
@@ -547,8 +605,8 @@ $('go').onclick=async()=>{
     $('outs').innerHTML=out.map(f=>`<li>${f.name.replace(/</g,'&lt;')} — <b>${fmt(f.size)}</b>，${pages.length} 页</li>`).join('');
     $('res').hidden=false;$('save').textContent=PHONE&&navigator.canShare&&navigator.canShare({files:out})?'储存 / 分享':'下载';
     Tray.offer('resb',()=>out,'scan');
-    msg('');$('res').scrollIntoView({behavior:'smooth',block:'nearest'});
-    window.stat?.('scan save',{pages:pages.length});
+    ocrProg=null;msg(ocr?'文字已经识别，PDF 里可以搜索和复制。':'');$('res').scrollIntoView({behavior:'smooth',block:'nearest'});
+    window.stat?.('scan save',{pages:pages.length,ocr:!!ocr});
   }catch(e){msg('做不出来：'+(e.message||e),1)}
   finally{$('go').disabled=false}
 };
