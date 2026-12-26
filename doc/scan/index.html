@@ -96,6 +96,8 @@ input[type=text],select{font:inherit;font-size:16px;color:var(--ink);background:
 #cam .last span{position:absolute;right:-8px;top:-8px;background:#c8371e;border-radius:999px;font-size:12px;min-width:20px;height:20px;line-height:20px;text-align:center;padding:0 5px}
 #cam .x{position:absolute;top:max(10px,env(safe-area-inset-top));left:10px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(0,0,0,.5);color:#fff;font-size:18px;cursor:pointer;z-index:2}
 #cam .tch{position:absolute;top:max(10px,env(safe-area-inset-top));right:10px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(0,0,0,.5);color:#fff;font-size:18px;cursor:pointer;z-index:2}
+#cam .lens{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);z-index:2;font:inherit;font-size:13px;color:#fff;background:rgba(0,0,0,.55);border:0;border-radius:999px;padding:7px 14px;cursor:pointer;white-space:nowrap}
+#cam .res{position:absolute;bottom:16px;right:10px;z-index:2;font-size:11px;color:rgba(255,255,255,.7);text-shadow:0 1px 2px #000;pointer-events:none}
 #cam .tch.on{background:#f5c542;color:#000}
 .res li{margin:4px 0}
 #outs{margin:0 0 10px;padding-left:1.2em}
@@ -183,7 +185,7 @@ input[type=text],select{font:inherit;font-size:16px;color:var(--ink);background:
 <!-- camera -->
 <div id="cam" hidden>
   <div class="vw"><video id="vid" playsinline muted autoplay></video><svg id="camS"><polygon id="camP" points=""/></svg><div class="flash" id="flash"></div><div class="hint" id="camH"></div>
-    <button class="x" type="button" id="camX" aria-label="关掉相机">✕</button><button class="tch" type="button" id="torch" hidden aria-label="手电筒">🔦</button></div>
+    <button class="x" type="button" id="camX" aria-label="关掉相机">✕</button><button class="tch" type="button" id="torch" hidden aria-label="手电筒">🔦</button><button class="lens" type="button" id="lens" hidden></button><span class="res" id="camR"></span></div>
   <div class="bot">
     <div><div class="last" id="last" title="看拍好的"><span id="lastN">0</span></div></div>
     <button class="shut" type="button" id="shut" aria-label="拍"></button>
@@ -484,14 +486,37 @@ async function camOpen(){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('fcap').click();return}
   $('cam').hidden=false;document.body.style.overflow='hidden';shots=0;$('lastN').textContent=0;$('last').style.backgroundImage='';
   $('autoS').classList.toggle('on',SET.auto);hint();
-  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:3840},height:{ideal:2160}},audio:false})}
-  catch(e){camClose();alert('开不了相机：'+(e.message||e.name)+'\n改用手机相机拍。');$('fcap').click();return}
-  const v=$('vid');v.srcObject=stream;try{await v.play()}catch(_){}
-  const tr=stream.getVideoTracks()[0],cap=tr.getCapabilities?tr.getCapabilities():{};$('torch').hidden=!cap.torch;$('torch').classList.remove('on');
-  try{if(cap.focusMode&&cap.focusMode.includes('continuous'))await tr.applyConstraints({advanced:[{focusMode:'continuous'}]})}catch(_){}
+  if(!await camStart(SET.camId))return;
   openCv().then(()=>hint()).catch(()=>hint());
   armed=true;hist_=[];loop();
 }
+// 4:3 like the phone's own camera: asking for 16:9 (4K) made phones crop the sides, so the paper had to be held further away
+let backs=[];
+async function camStart(id){
+  if(stream)for(const t of stream.getTracks())t.stop();stream=null;
+  const v43={width:{ideal:4032},height:{ideal:3024},aspectRatio:{ideal:4/3}};
+  try{stream=await navigator.mediaDevices.getUserMedia({video:id?{deviceId:{exact:id},...v43}:{facingMode:{ideal:'environment'},...v43},audio:false})}
+  catch(e){if(id){SET.camId='';keepSet();return camStart('')}camClose();alert('开不了相机：'+(e.message||e.name)+'\n改用手机相机拍。');$('fcap').click();return false}
+  const v=$('vid');v.srcObject=stream;try{await v.play()}catch(_){}
+  const tr=stream.getVideoTracks()[0],cap=tr.getCapabilities?tr.getCapabilities():{},st=tr.getSettings?tr.getSettings():{};
+  $('torch').hidden=!cap.torch;$('torch').classList.remove('on');
+  const adv=[];if(cap.focusMode&&cap.focusMode.includes('continuous'))adv.push({focusMode:'continuous'});
+  if(cap.zoom&&st.zoom>1&&cap.zoom.min<=1)adv.push({zoom:1});   // some phones open already zoomed in
+  for(const a of adv)try{await tr.applyConstraints({advanced:[a]})}catch(_){}
+  // the back cameras, for 🔄 (labels are known once the camera is allowed)
+  try{const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');backs=ds.filter(d=>!/front|user|facetime|前/i.test(d.label));if(backs.length<2&&ds.length>1&&!ds.some(d=>d.label))backs=ds}catch(_){backs=[]}
+  const cur=st.deviceId||'',i=backs.findIndex(d=>d.deviceId===cur);
+  $('lens').hidden=backs.length<2;$('lens').textContent=`🔄 镜头 ${i<0?1:i+1} / ${backs.length}`;
+  setTimeout(()=>{$('camR').textContent=v.videoWidth?`${v.videoWidth}×${v.videoHeight}`:''},600);
+  return true;
+}
+$('lens').onclick=async()=>{
+  if(backs.length<2)return;const st=stream&&stream.getVideoTracks()[0].getSettings?stream.getVideoTracks()[0].getSettings():{};
+  const i=backs.findIndex(d=>d.deviceId===st.deviceId),nx=backs[(i+1)%backs.length];
+  $('lens').disabled=true;hist_=[];
+  if(await camStart(nx.deviceId)){SET.camId=nx.deviceId;keepSet();hint('换了镜头：选画面最宽、最清楚的那个，下次会记住')}
+  $('lens').disabled=false;
+};
 function camClose(){clearTimeout(camT);if(stream)for(const t of stream.getTracks())t.stop();stream=null;$('cam').hidden=true;document.body.style.overflow='';render()}
 function hint(t){$('camH').textContent=t||(cvReady()?(SET.auto?'对准文件，框变绿就会自动拍':'对准文件，按白色按钮拍'):'正在下载找边工具（约 10 MB），已经可以拍了')}
 function vbox(){const v=$('vid'),W=v.clientWidth,H=v.clientHeight,k=Math.min(W/v.videoWidth,H/v.videoHeight);return{k,x:(W-v.videoWidth*k)/2,y:(H-v.videoHeight*k)/2}}
