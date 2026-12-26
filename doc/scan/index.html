@@ -57,7 +57,9 @@ input[type=text],select{font:inherit;font-size:16px;color:var(--ink);background:
 #ed .top{display:flex;align-items:center;gap:6px;padding:8px 10px;padding-top:max(8px,env(safe-area-inset-top));border-bottom:1px solid var(--line);background:var(--pan)}
 #ed .top b{flex:1;text-align:center;font-size:15px}
 #ed .view{flex:1;position:relative;display:grid;place-items:center;padding:12px;overflow:hidden;min-height:0}
-#ed .stage{position:relative;touch-action:none;user-select:none;-webkit-user-select:none}
+#ed .stage{position:relative;touch-action:none;user-select:none;-webkit-user-select:none;transform-origin:50% 50%}
+#ed .view{touch-action:none}
+#ed .zhint{position:absolute;top:10px;right:12px;font-size:12px;background:var(--pan);border:1px solid var(--line);border-radius:999px;padding:2px 9px;color:var(--mut)}
 #ed .stage canvas{display:block;width:100%;height:100%;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.35)}
 #ed .stage svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 #ed polygon{fill:rgba(200,55,30,.12);stroke:#fff;stroke-width:2;vector-effect:non-scaling-stroke;filter:drop-shadow(0 0 2px #000)}
@@ -131,7 +133,7 @@ input[type=text],select{font:inherit;font-size:16px;color:var(--ink);background:
 <div id="work" hidden>
 <div class="card">
   <div class="row" style="margin-bottom:10px">
-    <b style="font-size:15px" id="cnt"></b><span class="grow"></span>
+    <b style="font-size:15px" id="cnt"></b><button class="btn" type="button" id="pvAll" style="padding:4px 11px">👁 预览全部</button><span class="grow"></span>
     <label class="chk" style="font-size:14px"><input type="checkbox" id="oriOn">自动转正方向</label>
     <label style="display:flex;align-items:center;gap:6px">全部页<select id="allF" style="width:auto;min-height:36px;font-size:14px;padding:4px 8px"><option value="">换效果…</option><option value="color">去阴影 · 彩色</option><option value="gray">去阴影 · 灰阶</option><option value="bw">黑白</option><option value="orig">原图</option></select></label>
   </div>
@@ -166,7 +168,7 @@ input[type=text],select{font:inherit;font-size:16px;color:var(--ink);background:
 <!-- editor -->
 <div id="ed" hidden>
   <div class="top"><button class="btn" type="button" id="edPrev" aria-label="上一页">‹</button><b id="edT"></b><button class="btn" type="button" id="edNext" aria-label="下一页">›</button><button class="btn pri" type="button" id="edOk">完成</button></div>
-  <div class="view" id="edView"><div class="stage" id="stage"><canvas id="edC"></canvas><svg id="edS"></svg></div><div class="busy" id="busy"></div></div>
+  <div class="view" id="edView"><div class="stage" id="stage"><canvas id="edC"></canvas><svg id="edS"></svg></div><div class="busy" id="busy"></div><span class="zhint" id="zh" hidden></span></div>
   <div class="tools">
     <div class="row"><div class="seg" id="tabs"><button type="button" data-t="crop">✂ 裁切</button><button type="button" data-t="look" class="on">✨ 效果</button></div></div>
     <div class="row" id="tCrop" hidden>
@@ -183,6 +185,7 @@ input[type=text],select{font:inherit;font-size:16px;color:var(--ink);background:
         <button class="ib" type="button" id="txtB"><i>📋</i>拿文字</button>
       </div>
       <div class="slider" id="thRow" style="margin-top:6px"><span>字淡</span><input type="range" id="th" min="0.5" max="0.92" step="0.01" value="0.7"><span>字浓</span></div>
+      <div class="slider" id="angRow" style="margin-top:6px"><span>角度</span><input type="range" id="ang" min="-15" max="15" step="0.5" value="0"><b id="angV" style="min-width:3.2em;text-align:right;font-weight:600;color:var(--ink)">0°</b><button class="btn" type="button" id="ang0" style="padding:3px 9px">0°</button></div>
       <div class="slider" id="stRow" style="margin-top:6px"><span>纸白一点</span><input type="range" id="st" min="0" max="1" step="0.05" value="0.5"><span>更白</span></div>
     </div>
     <div class="row">
@@ -251,7 +254,7 @@ const keepSet=()=>localStorage.setItem('doc-scan',JSON.stringify(SET));
 /* ---------- pages ---------- */
 // page: {id, src (canvas), blob, quad (null = whole picture), filt, th, st, rot, fx, fy, inv, blank}
 let pages=[],seq=0;
-const newPage=(src,o={})=>({id:++seq,src,blob:o.blob||null,quad:o.quad||null,filt:o.filt||SET.filt,th:o.th??SET.th,st:o.st??SET.st,rot:o.rot||0,fx:!!o.fx,fy:!!o.fy,inv:!!o.inv,blank:!!o.blank,ori:o.ori??null});
+const newPage=(src,o={})=>({id:++seq,src,blob:o.blob||null,quad:o.quad||null,filt:o.filt||SET.filt,th:o.th??SET.th,st:o.st??SET.st,rot:o.rot||0,fx:!!o.fx,fy:!!o.fy,inv:!!o.inv,blank:!!o.blank,ori:o.ori??null,ang:o.ang||0});
 function fitCanvas(img,w,h,max=SRC){const s=Math.min(1,max/Math.max(w,h)),c=cvs(w*s,h*s),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);return c}
 async function imageFile(f){
   let url=URL.createObjectURL(f);const im=new Image();
@@ -430,16 +433,18 @@ function look(c,p){
   const o=cvs(W,H);o.getContext('2d').putImageData(im,0,0);return o;
 }
 function turn(c,p){
-  if(!p.rot&&!p.fx&&!p.fy)return c;
+  if(!p.rot&&!p.fx&&!p.fy&&!p.ang)return c;
+  // quarter turns and flips, then the fine angle (微调角度) about the centre; corners it uncovers become paper
   const s=p.rot%180,o=cvs(s?c.height:c.width,s?c.width:c.height),x=o.getContext('2d');
-  x.translate(o.width/2,o.height/2);x.rotate(p.rot*Math.PI/180);x.scale(p.fx?-1:1,p.fy?-1:1);x.drawImage(c,-c.width/2,-c.height/2);return o;
+  if(p.ang){x.fillStyle=p.inv?'#000':'#fff';x.fillRect(0,0,o.width,o.height)}
+  x.translate(o.width/2,o.height/2);x.rotate((p.rot+(p.ang||0))*Math.PI/180);x.scale(p.fx?-1:1,p.fy?-1:1);x.drawImage(c,-c.width/2,-c.height/2);return o;
 }
 const BLANK=[1240,1754];
 function finished(p,max){
   if(p.blank){const k=max/BLANK[1],c=cvs(BLANK[0]*k,BLANK[1]*k),x=c.getContext('2d');x.fillStyle=p.inv?'#000':'#fff';x.fillRect(0,0,c.width,c.height);return turn(c,p)}
   return turn(look(flat(p,max),p),p);
 }
-const key=p=>JSON.stringify([p.quad,p.filt,p.th,p.st,p.rot,p.fx,p.fy,p.inv,p.blank]);
+const key=p=>JSON.stringify([p.quad,p.filt,p.th,p.st,p.rot,p.fx,p.fy,p.inv,p.blank,p.ang]);
 async function prevOf(p){if(p.prev&&p.prevK===key(p))return p.prev;await new Promise(r=>setTimeout(r,0));p.prev=finished(p,PREV);p.prevK=key(p);return p.prev}
 
 /* ---------- grid ---------- */
@@ -504,7 +509,7 @@ async function edDraw(){
   $('edT').textContent=`第 ${ei+1} / ${pages.length} 页`;$('edPrev').disabled=ei<=0;$('edNext').disabled=ei>=pages.length-1;
   const crop=etab==='crop'&&!p.blank;
   for(const b of $('tabs').children)b.classList.toggle('on',b.dataset.t===(crop?'crop':'look'));
-  syncAuto();$('tabs').hidden=p.blank;$('tCrop').hidden=!crop;$('tLook').hidden=crop||p.blank;
+  syncAuto();$('ang').value=p.ang||0;$('angV').textContent=(p.ang||0)+'°';$('edC').style.transform='';if(vz.id!==p.id||vz.tab!==etab)vzReset(p);$('tabs').hidden=p.blank;$('tCrop').hidden=!crop;$('tLook').hidden=crop||p.blank;
   for(const b of $('filts').children)b.classList.toggle('on',b.dataset.f===p.filt);
   $('thRow').hidden=p.filt!=='bw';$('stRow').hidden=p.filt==='bw'||p.filt==='orig';$('th').value=p.th;$('st').value=p.st;
   document.querySelector('[data-o=inv]').classList.toggle('on',p.inv);document.querySelector('[data-o=fx]').classList.toggle('on',p.fx);document.querySelector('[data-o=fy]').classList.toggle('on',p.fy);
@@ -545,6 +550,51 @@ function loupe(e,pt){
   x.strokeStyle='#c8371e';x.lineWidth=2;x.beginPath();x.moveTo(R/2,R*.3);x.lineTo(R/2,R*.7);x.moveTo(R*.3,R/2);x.lineTo(R*.7,R/2);x.stroke();
   lp.style.left=Math.min(innerWidth-140,Math.max(8,e.clientX-66))+'px';lp.style.top=(e.clientY-180<8?e.clientY+50:e.clientY-180)+'px';
 }
+/* ---------- fine angle ---------- */
+$('ang').addEventListener('input',()=>{const p=cur(),v=+$('ang').value;$('angV').textContent=v+'°';if(etab!=='crop')$('edC').style.transform=`rotate(${v-(p.ang||0)}deg)`});
+$('ang').addEventListener('change',()=>{const p=cur();p.ang=+$('ang').value;saveSoon();edDraw()});
+$('ang0').onclick=()=>{const p=cur();p.ang=0;saveSoon();edDraw()};
+
+/* ---------- editor view (效果): pinch / double tap to zoom, drag to look around; at 1× a sideways swipe turns the page ---------- */
+const vz={z:1,x:0,y:0,id:0,tab:''};
+// zoomed in and still: paint the page sharp (the preview is only 1400 px)
+let sharpT=0;function sharpSoon(){clearTimeout(sharpT);if(vz.z<1.3||etab==='crop')return;sharpT=setTimeout(async()=>{const p=cur();if(!p||etab==='crop'||vz.z<1.3)return;
+  for(const q of pages)if(q!==p)q.big=q.bigK=null;   // one sharp copy at a time: they are big
+  if(p.bigK!==key(p)){$('busy').textContent='变清楚中…';await new Promise(r=>setTimeout(r,30));p.big=finished(p,3000);p.bigK=key(p);$('busy').textContent=''}
+  const c=$('edC');if(cur()===p&&c.width!==p.big.width){c.width=p.big.width;c.height=p.big.height;c.getContext('2d').drawImage(p.big,0,0)}},350)}
+function vzSet(){sharpSoon();$('stage').style.transform=vz.z>1.001||vz.x||vz.y?`translate(${vz.x}px,${vz.y}px) scale(${vz.z})`:'';$('zh').hidden=vz.z<1.05;$('zh').textContent=Math.round(vz.z*100)+'% · 双击还原'}
+function vzReset(p){vz.z=1;vz.x=vz.y=0;vz.id=p?p.id:0;vz.tab=etab;$('stage').style.transition='';vzSet()}
+const vp_=new Map();let vg=null,lastTap=0;
+const vC=()=>{const r=$('edView').getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]};
+function vzClamp(){const r=$('stage'),w=r.offsetWidth*vz.z,h=r.offsetHeight*vz.z,V=$('edView'),mx=Math.max(0,(w-V.clientWidth)/2+40),my=Math.max(0,(h-V.clientHeight)/2+40);if(vz.z<=1.001){vz.z=1;return}vz.x=Math.max(-mx,Math.min(mx,vz.x));vz.y=Math.max(-my,Math.min(my,vz.y))}
+$('edView').addEventListener('pointerdown',e=>{
+  if(etab==='crop'||e.target.closest('button'))return;vp_.set(e.pointerId,[e.clientX,e.clientY]);try{$('edView').setPointerCapture(e.pointerId)}catch(_){}
+  const P=[...vp_.values()];$('stage').style.transition='';
+  if(P.length===2){const[a,b]=P;vg={pinch:true,d:Math.hypot(a[0]-b[0],a[1]-b[1]),m:[(a[0]+b[0])/2,(a[1]+b[1])/2],z:vz.z,x:vz.x,y:vz.y}}
+  else if(P.length===1)vg={p:[e.clientX,e.clientY],x:vz.x,y:vz.y,t:Date.now(),moved:false};
+});
+$('edView').addEventListener('pointermove',e=>{
+  if(!vp_.has(e.pointerId)||!vg)return;vp_.set(e.pointerId,[e.clientX,e.clientY]);const P=[...vp_.values()];
+  if(vg.pinch&&P.length===2){const[a,b]=P,d=Math.hypot(a[0]-b[0],a[1]-b[1]),m=[(a[0]+b[0])/2,(a[1]+b[1])/2],c=vC(),z=Math.max(1,Math.min(6,vg.z*d/Math.max(20,vg.d)));
+    // keep the point between the fingers under the fingers
+    vz.x=m[0]-c[0]-(vg.m[0]-c[0]-vg.x)*z/vg.z;vz.y=m[1]-c[1]-(vg.m[1]-c[1]-vg.y)*z/vg.z;vz.z=z;vzClamp();vzSet();return}
+  if(vg.pinch)return;const dx=e.clientX-vg.p[0],dy=e.clientY-vg.p[1];if(Math.hypot(dx,dy)>8)vg.moved=true;
+  if(vz.z>1){vz.x=vg.x+dx;vz.y=vg.y+dy;vzClamp();vzSet()}
+  else if(Math.abs(dx)>Math.abs(dy)){$('stage').style.transform=`translateX(${dx}px)`;$('stage').style.opacity=Math.max(.4,1-Math.abs(dx)/600)}
+});
+const vEnd=e=>{
+  if(!vp_.has(e.pointerId))return;vp_.delete(e.pointerId);if(!vg)return;
+  if(vg.pinch){if(vp_.size<2){if(vp_.size===1){const q=[...vp_.values()][0];vg={p:q,x:vz.x,y:vz.y,t:0,moved:true}}else vg=null}return}
+  const dx=e.clientX-vg.p[0],dy=e.clientY-vg.p[1],g=vg;vg=null;$('stage').style.opacity='';
+  if(!g.moved){ // a tap: two quick ones zoom in on that spot, or back out
+    if(Date.now()-lastTap<320){lastTap=0;const c=vC();$('stage').style.transition='transform .2s';if(vz.z>1.05){vz.z=1;vz.x=vz.y=0}else{const z=2.5;vz.x=(c[0]-e.clientX)*(z-1);vz.y=(c[1]-e.clientY)*(z-1);vz.z=z;vzClamp()}vzSet()}else lastTap=Date.now();return}
+  if(vz.z<=1.001){
+    if(Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy)*1.5&&((dx<0&&ei<pages.length-1)||(dx>0&&ei>0))){$('stage').style.transition='transform .15s';$('stage').style.transform=`translateX(${dx<0?-innerWidth:innerWidth}px)`;setTimeout(()=>{(dx<0?$('edNext'):$('edPrev')).click();$('stage').style.transition='';},150)}
+    else{$('stage').style.transition='transform .15s';$('stage').style.transform='';setTimeout(()=>$('stage').style.transition='',160)}
+  }
+};
+for(const t of['pointerup','pointercancel'])$('edView').addEventListener(t,vEnd);
+
 $('tabs').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;if(etab==='crop')commitQuad();etab=b.dataset.t;eq=null;edDraw()};
 $('auto').onclick=async()=>{const p=cur();$('busy').textContent=cvReady()?'找边中…':cvLine()+(localStorage.getItem('doc-dl-cv')?'':'（约 10 MB，只要一次）');try{await openCv();const q=detect(p.src);$('busy').textContent=q?'':'找不到纸的边，请自己拖四个角。';if(q){eq=q;drawQuad();commitQuad()}}catch(_){$('busy').textContent='找边工具载入失败，请检查网络'}};
 $('whole').onclick=()=>{eq=full(cur());drawQuad();commitQuad()};
@@ -768,8 +818,15 @@ $('pvB').onclick=async()=>{
   if(!out)return;$('pv').hidden=false;document.body.style.overflow='hidden';pvZ=1;$('pvT').textContent='载入中…';
   await pdfLibs();pvDoc=await pdfjsLib.getDocument({data:new Uint8Array(await out[0].arrayBuffer()),...DOCOPT}).promise;pvDraw();
 };
+// before a PDF is made: every page as it will come out (tap one to edit it)
+$('pvAll').onclick=()=>{if(!pages.length)return;pvDoc=null;$('pv').hidden=false;document.body.style.overflow='hidden';pvZ=1;pvDraw()};
+$('pvG').addEventListener('click',e=>{if(pvDoc)return;const d=e.target.closest('[data-i]');if(!d)return;$('pvX').click();edOpen(+d.dataset.i)});
 async function pvDraw(){
-  const g=++pvGen,box=$('pvG');box.innerHTML='';$('pvT').textContent=`${out[0].name}（${pvDoc.numPages} 页）`;
+  const g=++pvGen,box=$('pvG');box.innerHTML='';
+  if(!pvDoc){$('pvT').textContent=`${pages.length} 页 · 点一页去修改`;const W=Math.min(box.clientWidth-20,900)*pvZ;
+    for(let i=0;i<pages.length;i++){const o=await prevOf(pages[i]);if(g!==pvGen)return;const d=document.createElement('div');d.dataset.i=i;d.style.cursor='pointer';const c=cvs(o.width,o.height);c.getContext('2d').drawImage(o,0,0);c.style.width=W+'px';c.style.height=W*o.height/o.width+'px';d.append(c);d.insertAdjacentHTML('beforeend',`<div class="pn">${i+1} / ${pages.length}</div>`);box.append(d)}
+    return}
+  $('pvT').textContent=`${out[0].name}（${pvDoc.numPages} 页）`;
   const W=Math.min(box.clientWidth-20,900)*pvZ,dpr=Math.min(2,devicePixelRatio||1);
   for(let i=1;i<=pvDoc.numPages;i++){
     const pg=await pvDoc.getPage(i);if(g!==pvGen)return;const v0=pg.getViewport({scale:1}),sc=W/v0.width,vp=pg.getViewport({scale:sc*dpr});
@@ -797,7 +854,7 @@ let ready=false,saveT=0;
 function saveSoon(){if(!ready)return;clearTimeout(saveT);saveT=setTimeout(saveNow,800)}
 async function saveNow(){
   const list=[];
-  for(const p of pages){if(p.src&&!p.blob)p.blob=await blobOf(p.src,'image/jpeg',.9);list.push({blob:p.blob,quad:p.quad,filt:p.filt,th:p.th,st:p.st,rot:p.rot,fx:p.fx,fy:p.fy,inv:p.inv,blank:p.blank,ori:p.ori})}
+  for(const p of pages){if(p.src&&!p.blob)p.blob=await blobOf(p.src,'image/jpeg',.9);list.push({blob:p.blob,quad:p.quad,filt:p.filt,th:p.th,st:p.st,rot:p.rot,fx:p.fx,fy:p.fy,inv:p.inv,blank:p.blank,ori:p.ori,ang:p.ang})}
   try{await kv('readwrite',x=>x.put({pages:list,name:$('name').value,paper:$('paper').value,q:$('q').value},'cur'))}catch(_){}
 }
 async function restore(){
