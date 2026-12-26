@@ -51,7 +51,7 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
 </head>
 <body>
 <main>
-<div class="row" style="justify-content:space-between"><h1>A4 证件</h1><button class="btn" type="button" id="reset" title="清掉全部照片和设置">↺ 重置</button></div>
+<div class="row" style="justify-content:space-between"><h1>A4 证件</h1><div class="row" style="gap:6px"><button class="btn" type="button" id="unB" title="复原（Ctrl+Z）" aria-label="复原" disabled style="padding:7px 11px"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><path d="M8.5 4.5L4 9l4.5 4.5M4.5 9H14a5 5 0 0 1 0 10h-3.5"/></svg></button><button class="btn" type="button" id="reB" title="重做（Ctrl+Y）" aria-label="重做" disabled style="padding:7px 11px"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><path d="M15.5 4.5L20 9l-4.5 4.5M19.5 9H10a5 5 0 0 0 0 10h3.5"/></svg></button><button class="btn" type="button" id="reset" title="清掉全部照片和设置">↺ 重置</button></div></div>
 <p class="sub">每一格放一张证件照片：自动找出证件的四个角、拉正、裁切，按实际尺寸排在 A4 上，可以加水印，存成 PDF。照片只在你的设备上处理，不会上传，原本的照片也不会被改动。</p>
 
 <div id="tray" hidden></div>
@@ -72,7 +72,7 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
     <label>水印文字（不填就没有）<input type="text" id="wm" placeholder="例如：只供申请 XX 银行贷款用" autocomplete="off"></label>
     <label>盖在<select id="wmWhere"><option value="card">每张证件上</option><option value="page">整页</option></select></label>
     <label>样式<select id="wmS"><option value="diag">中间斜字</option><option value="tile">重复铺满</option><option value="corner" selected>角落斜条</option><option value="horiz">中间横字</option></select></label>
-    <label>大小 <span id="wmZv">100%</span><input type="range" id="wmZ" min="30" max="300" step="10" value="100" style="accent-color:var(--acc);min-height:32px"></label><label id="l-ang" hidden>角度 <span id="wmRv">45°</span><input type="range" id="wmR" min="-90" max="90" step="5" value="45" style="accent-color:var(--acc);min-height:32px"></label><label id="l-pos" hidden>位置（在 A4 预览上按住斜条拖动）<input type="hidden" id="wmOx" value="0"><input type="hidden" id="wmOy" value="0"><span class="note" id="posv" style="margin:0"></span></label><label id="l-corner" hidden>放在哪个角<select id="wmK"><option value="tl">左上</option><option value="br">右下</option><option value="tl,br">左上 + 右下</option><option value="tr">右上</option><option value="bl">左下</option><option value="tr,bl">右上 + 左下</option><option value="tl,tr,bl,br">四个角</option></select></label>
+    <label>大小 <span id="wmZv">100%</span><input type="range" id="wmZ" min="30" max="300" step="10" value="100" style="accent-color:var(--acc);min-height:32px"></label><label id="l-ang" hidden>角度 <span id="wmRv">45°</span><input type="range" id="wmR" min="-90" max="90" step="5" value="45" style="accent-color:var(--acc);min-height:32px"></label><label id="l-pos" hidden>位置 <span class="note" id="posv" style="margin:0;display:inline"></span><input type="hidden" id="wmOx" value="0"><input type="hidden" id="wmOy" value="0"><span style="display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:center;font-size:13px">横向往内<input type="range" id="posX" min="-0.1" max="0.4" step="0.01" value="0" style="accent-color:var(--acc);min-height:28px">直向往内<input type="range" id="posY" min="-0.1" max="0.4" step="0.01" value="0" style="accent-color:var(--acc);min-height:28px"></span><span class="note" style="margin:0">也可以在 A4 预览上按住斜条（有 ✥ 的圈）直接拖</span></label><label id="l-corner" hidden>放在哪个角<select id="wmK"><option value="tl">左上</option><option value="br">右下</option><option value="tl,br">左上 + 右下</option><option value="tr">右上</option><option value="bl">左下</option><option value="tr,bl">右上 + 左下</option><option value="tl,tr,bl,br">四个角</option></select></label>
     <label>透明度 <span id="wmAv">90%</span><input type="range" id="wmA" min="5" max="100" step="5" value="90" style="accent-color:var(--acc);min-height:32px"></label>
     <label>颜色<select id="wmC"><option value="auto" selected>自动（深底白字、浅底黑字）</option><option value="60,60,60">灰黑</option><option value="200,40,30">红</option><option value="30,70,170">蓝</option><option value="255,255,255">白</option></select></label>
   </div>
@@ -101,7 +101,7 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
   <p class="note">打印时请选「实际大小 / 100%」，不要选「缩放至符合页面」，印出来才是真的 8.56 × 5.4 cm。</p>
 </div>
 </main>
-<script src="/doc/lib/wm.js?v=6"></script>
+<script src="/doc/lib/wm.js?v=7"></script>
 <script src="/doc/lib/tray.js?v=3"></script>
 <script>
 'use strict';
@@ -352,7 +352,16 @@ function paintRaw(ctx,k){
     ctx.fillText('这条线印出来应该刚好 10 cm（短一点 = 打印机缩小了）',105*k,y+1.2*k);
   }
 }
-function drawA4(){const c=$('a4');paint(c.getContext('2d'),c.width/210);saveSoon()}
+function drawA4(){const c=$('a4'),x=c.getContext('2d');paint(x,c.width/210);grips(x,c.width/210);saveSoon()}
+// on the preview only (never in the PDF): a dashed ring with ✥ where each corner band can be grabbed
+function grips(ctx,k){
+  const o=wmOpts();if(!o.text.trim()||o.style!=='corner'||$('wmWhere').value!=='card')return;
+  ctx.save();ctx.setLineDash([4,3]);ctx.lineWidth=1.5;
+  for(const it of layout())for(const cn of o.corners){const m=WM.cornerCentre({x:it.x*k,y:it.y*k,w:it.w*k,h:it.h*k},o,cn),R=Math.max(9,m.r*.45);
+    ctx.strokeStyle='rgba(255,255,255,.9)';ctx.beginPath();ctx.arc(m.x,m.y,R+1,0,7);ctx.stroke();ctx.strokeStyle='rgba(20,20,20,.75)';ctx.beginPath();ctx.arc(m.x,m.y,R,0,7);ctx.stroke();
+    ctx.setLineDash([]);ctx.fillStyle='rgba(20,20,20,.75)';ctx.font=`${Math.round(R*1.1)}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('✥',m.x,m.y);ctx.setLineDash([4,3])}
+  ctx.restore();
+}
 let bd=null,suppressZoom=false;
 function bandAt(e){   // the corner band under the pointer, if any
   const o=wmOpts();if(!o.text.trim()||o.style!=='corner'||$('wmWhere').value!=='card')return null;
@@ -365,12 +374,12 @@ $('a4').addEventListener('pointerdown',e=>{const h=bandAt(e);if(!h)return;e.prev
 $('a4').addEventListener('pointermove',e=>{
   if(!bd){$('a4').style.cursor=bandAt(e)?'grab':'zoom-in';return}
   const dx=(e.clientX-bd.x)*bd.h.scale,dy=(e.clientY-bd.y)*bd.h.scale;if(Math.hypot(dx,dy)>4)bd.moved=true;
-  const cl=v=>Math.max(-.6,Math.min(.6,v));
+  const cl=v=>Math.max(-.4,Math.min(.4,v));   // the band can't leave the card (wm.js keeps it on), so the stored offset stops too
   $('wmOx').value=cl(bd.ox+bd.h.sx*dx/bd.h.m).toFixed(3);$('wmOy').value=cl(bd.oy+bd.h.sy*dy/bd.h.m).toFixed(3);showPos();drawA4();
 });
 const bandUp=()=>{if(!bd)return;suppressZoom=bd.moved;bd=null;$('a4').style.cursor='';setTimeout(()=>suppressZoom=false,50)};
 $('a4').addEventListener('pointerup',bandUp);$('a4').addEventListener('pointercancel',bandUp);
-function showPos(){const moved=(+$('wmOx').value||0)||(+$('wmOy').value||0);$('posv').innerHTML=moved?'已移动 <button type="button" class="wm-rs" id="posrs" title="复原位置">↺</button>':'没移动';const b=$('posrs');if(b)b.onclick=e=>{e.preventDefault();$('wmOx').value=0;$('wmOy').value=0;showPos();drawA4()}}
+function showPos(){$('posX').value=+$('wmOx').value||0;$('posY').value=+$('wmOy').value||0;const moved=(+$('wmOx').value||0)||(+$('wmOy').value||0);$('posv').innerHTML=moved?'已移动 <button type="button" class="wm-rs" id="posrs" title="复原位置">↺</button>':'没移动';const b=$('posrs');if(b)b.onclick=e=>{e.preventDefault();$('wmOx').value=0;$('wmOy').value=0;showPos();drawA4()}}
 $('a4').onclick=()=>{if(suppressZoom)return;const k=Math.min(6,Math.max(3,innerWidth*2/210)),c=cv_(210*k,297*k);paint(c.getContext('2d'),k);const bk=document.createElement('div');bk.className='pv';bk.append(c);bk.onclick=()=>bk.remove();document.body.append(bk)};
 
 /* ---------- PDF: the page is painted at 300 dpi, so cards, lines and watermark come out exactly as previewed ---------- */
@@ -401,7 +410,24 @@ const IDB=()=>new Promise((ok,no)=>{const r=indexedDB.open('doc-idcopy',1);r.onu
 async function kv(mode,fn){const d=await IDB();return new Promise((ok,no)=>{const t=d.transaction('kv',mode),q=fn(t.objectStore('kv'));t.oncomplete=()=>{d.close();ok(q&&q.result)};t.onerror=()=>no(t.error)})}
 const OPT_IDS=['ruler','compOn','compPct','wmOx','wmOy','wmR','wm','wmWhere','wmS','wmZ','wmA','wmC','wmK','margin','gap','lines','gray'];
 let ready=false,saveT=0;
-function saveSoon(){if(!ready)return;clearTimeout(saveT);saveT=setTimeout(saveNow,700)}
+function saveSoon(){if(!ready)return;clearTimeout(saveT);saveT=setTimeout(()=>{histTick();saveNow()},700)}
+/* 复原 / 重做: whenever things have been still for a moment the state is compared with the last one; a change is a step
+   (one drag of a corner is one step). Photos are kept by reference, not copied. */
+const UN=[],RE=[];let hist=null,histOff=false;const sid_=new WeakMap();let sidN=0;
+const optsNow=()=>{const o={};for(const id of OPT_IDS){const e=$(id);o[id]=e.type==='checkbox'?e.checked:e.value}return o};
+const stNow=()=>({slots:slots.map(s=>({id:s.id,type:s.type,label:s.label,w:s.w,h:s.h,src:s.src,blob:s.blob,quad:s.quad&&s.quad.map(p=>p.slice()),rot:s.rot})),opts:optsNow()});
+const stKey=st=>JSON.stringify({o:st.opts,s:st.slots.map(x=>{if(x.src&&!sid_.has(x.src))sid_.set(x.src,++sidN);return[x.id,x.type,x.label,x.w,x.h,x.src?sid_.get(x.src):0,x.quad&&x.quad.map(p=>p.map(v=>Math.round(v))),x.rot]})});
+function histTick(){if(histOff)return;const now=stNow();if(!hist){hist=now;return}if(stKey(now)===stKey(hist))return;UN.push(hist);if(UN.length>60)UN.shift();RE.length=0;hist=now;syncUR()}
+function syncUR(){$('unB').disabled=!UN.length;$('reB').disabled=!RE.length}
+function histGo(from,to){clearTimeout(saveT);histTick();const st=from.pop();if(!st)return;to.push(stNow());histOff=true;
+  for(const id in st.opts){const e=$(id);if(!e)continue;if(e.type==='checkbox')e.checked=st.opts[id];else e.value=st.opts[id]}
+  slots=st.slots.map(o=>({...o,quad:o.quad&&o.quad.map(p=>p.slice()),out:null}));
+  $('slots').innerHTML='';renderSlots();for(const s of slots)if(s.src){drawEditor(s);warp(s)}
+  $('wmAv').textContent=$('wmA').value+'%';$('wmZv').textContent=$('wmZ').value+'%';$('wmRv').textContent=$('wmR').value+'°';syncCorner();WM.resync();syncComp();
+  hist=stNow();histOff=false;syncUR();drawA4();}
+$('unB').onclick=()=>histGo(UN,RE);$('reB').onclick=()=>histGo(RE,UN);
+document.addEventListener('keydown',e=>{if(e.target.matches('input[type=text],input[type=number],textarea,select'))return;const k=e.key.toLowerCase();
+  if((e.ctrlKey||e.metaKey)&&k==='z'){e.preventDefault();e.shiftKey?histGo(RE,UN):histGo(UN,RE)}else if((e.ctrlKey||e.metaKey)&&k==='y'){e.preventDefault();histGo(RE,UN)}});
 async function saveNow(){
   const opts={};for(const id of OPT_IDS){const e=$(id);opts[id]=e.type==='checkbox'?e.checked:e.value}
   const list=[];
@@ -424,8 +450,9 @@ $('reset').onclick=async()=>{if(!confirm('清掉全部照片和设置，从头�
 window.trayReady=restore().then(()=>{
   renderSlots();for(const s of slots)if(s.src){drawEditor(s);warp(s)}
   $('wmAv').textContent=$('wmA').value+'%';$('wmZv').textContent=$('wmZ').value+'%';$('wmRv').textContent=$('wmR').value+'°';syncCorner();
-  WM.resync();syncComp();ready=true;drawA4();
+  WM.resync();syncComp();ready=true;hist=stNow();drawA4();
 });
+for(const[id,h]of[['posX','wmOx'],['posY','wmOy']])$(id).addEventListener('input',()=>{$(h).value=(+$(id).value).toFixed(3);showPos();drawA4()});
 $('wmA').addEventListener('input',()=>{$('wmAv').textContent=$('wmA').value+'%';drawA4()});
 $('wmZ').addEventListener('input',()=>{$('wmZv').textContent=$('wmZ').value+'%';drawA4()});
 $('wmK').addEventListener('change',()=>{drawA4()});

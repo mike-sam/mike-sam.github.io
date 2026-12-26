@@ -20,9 +20,10 @@
     } else if (style === 'corner') {
       // a band across a corner, lines above and below the text; o.corners: any of tl, tr, bl, br (default tl)
       const d = m * .34 * S, band = m * .085 * S, L = d * Math.SQRT2 * 1.25;
+      // the band stays on the card: drawn only inside the box, its centre kept within it however far it was dragged
+      ctx.beginPath(); ctx.rect(b.x, b.y, b.w, b.h); ctx.clip();
       for (const k of (o.corners && o.corners.length ? o.corners : ['tl'])) {
-        const off = o.offset || { x: 0, y: 0 }, sx = k[1] === 'l' ? 1 : -1, sy = k[0] === 't' ? 1 : -1;
-        const cx = (k[1] === 'l' ? b.x + d / 2 : b.x + b.w - d / 2) + sx * off.x * m, cy = (k[0] === 't' ? b.y + d / 2 : b.y + b.h - d / 2) + sy * off.y * m;
+        const { x: cx, y: cy } = cornerCentre(b, o, k);
         ctx.save(); ctx.translate(cx, cy); const a = (o.angle == null ? 45 : o.angle) * Math.PI / 180; ctx.rotate(k === 'tl' || k === 'br' ? -a : a);   // always reads left to right
         ctx.lineWidth = Math.max(1, band * .07);
         for (const y of [-band / 2, band / 2]) { ctx.beginPath(); ctx.moveTo(-L / 2, y); ctx.lineTo(L / 2, y); ctx.stroke() }
@@ -77,7 +78,8 @@
   // where a corner band sits (canvas px), for hit-testing a drag
   function cornerCentre(b, o, k) {
     const S = o.size || 1, m = Math.min(b.w, b.h), d = m * .34 * S, off = o.offset || { x: 0, y: 0 }, sx = k[1] === 'l' ? 1 : -1, sy = k[0] === 't' ? 1 : -1;
-    return { x: (k[1] === 'l' ? b.x + d / 2 : b.x + b.w - d / 2) + sx * off.x * m, y: (k[0] === 't' ? b.y + d / 2 : b.y + b.h - d / 2) + sy * off.y * m, r: d * .75, sx, sy, m };
+    const cl = (v, a, z) => Math.max(a, Math.min(z, v)), e = Math.min(d * .3, Math.min(b.w, b.h) / 2);
+    return { x: cl((k[1] === 'l' ? b.x + d / 2 : b.x + b.w - d / 2) + sx * off.x * m, b.x + e, b.x + b.w - e), y: cl((k[0] === 't' ? b.y + d / 2 : b.y + b.h - d / 2) + sy * off.y * m, b.y + e, b.y + b.h - e), r: d * .75, sx, sy, m };
   }
   window.WM = { cornerCentre, resync, draw, adapt, colorize, resets, styles: [['diag', '中间斜字'], ['tile', '重复铺满'], ['corner', '角落斜条'], ['horiz', '中间横字']] };
 })();
