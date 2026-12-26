@@ -151,6 +151,8 @@ input[type=text],select{font:inherit;font-size:16px;color:var(--ink);background:
   <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
     <label class="chk"><input type="checkbox" id="ocr">识别文字（PDF 里可以搜索、选取、复制）</label>
     <div id="ocrBox" hidden><div class="langs" id="langs"></div><p class="note" id="ocrN"></p></div>
+    <div id="rawBox" hidden style="margin-top:10px"><label class="chk"><input type="checkbox" id="raw">相机拍的原图也一起存（没切边、没调色的 JPG）</label>
+      <div class="langs" id="rawHow" hidden><label><input type="radio" name="rawHow" value="each" checked>一张张照片</label><label><input type="radio" name="rawHow" value="zip">打包成一个 zip</label></div><p class="note" id="rawN" style="margin:4px 0 0"></p></div>
   </div>
   <div class="row" style="margin-top:12px"><button class="btn pri" type="button" id="go">做好 PDF</button><span class="note" id="msg" style="margin:0"></span></div>
 </div>
@@ -262,7 +264,7 @@ addEventListener('popstate',()=>{if(skipPop){skipPop--;if(!skipPop){const l=late
 /* ---------- pages ---------- */
 // page: {id, src (canvas), blob, quad (null = whole picture), filt, th, st, rot, fx, fy, inv, blank}
 let pages=[],seq=0;
-const newPage=(src,o={})=>({id:++seq,src,blob:o.blob||null,quad:o.quad||null,filt:o.filt||SET.filt,th:o.th??SET.th,st:o.st??SET.st,rot:o.rot||0,fx:!!o.fx,fy:!!o.fy,inv:!!o.inv,blank:!!o.blank,ori:o.ori??null,ang:o.ang||0});
+const newPage=(src,o={})=>({id:++seq,src,blob:o.blob||null,quad:o.quad||null,filt:o.filt||SET.filt,th:o.th??SET.th,st:o.st??SET.st,rot:o.rot||0,fx:!!o.fx,fy:!!o.fy,inv:!!o.inv,blank:!!o.blank,ori:o.ori??null,ang:o.ang||0,cam:!!o.cam});
 function fitCanvas(img,w,h,max=SRC){const s=Math.min(1,max/Math.max(w,h)),c=cvs(w*s,h*s),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);return c}
 async function imageFile(f){
   let url=URL.createObjectURL(f);const im=new Image();
@@ -470,7 +472,7 @@ function render(){
   });
   let add=g.querySelector('.tile.add');if(!add){add=document.createElement('div');add.className='tile add';add.innerHTML='<div><i>＋</i>再拍 / 加页</div>';add.onclick=addMenu}
   els.push(add);placeIn(g,els);
-  $('cnt').textContent=`${pages.length} 页`;resetOut();saveSoon();
+  $('cnt').textContent=`${pages.length} 页`;syncRaw();resetOut();saveSoon();
 }
 function addMenu(){
   const m=document.createElement('div');m.style.cssText='position:fixed;inset:0;z-index:900;background:rgba(0,0,0,.4);display:grid;place-items:end center';
@@ -718,9 +720,9 @@ function loop(){
 async function shoot(q){
   const v=$('vid');if(!v.videoWidth||busyShot)return;busyShot=true;
   const f=$('flash');f.style.transition='none';f.style.opacity=.8;requestAnimationFrame(()=>{f.style.transition='opacity .3s';f.style.opacity=0});navigator.vibrate&&navigator.vibrate(30);
-  const C=crop(),k=Math.min(1,SRC/Math.max(C.sw,C.sh)),c=cvs(C.sw*k,C.sh*k);c.getContext('2d').drawImage(v,C.sx,C.sy,C.sw,C.sh,0,0,c.width,c.height);
+  const C=crop(),k=Math.min(1,4096/Math.max(C.sw,C.sh)),c=cvs(C.sw*k,C.sh*k);   // camera shots keep the frame's own size (they are also the 原图)c.getContext('2d').drawImage(v,C.sx,C.sy,C.sw,C.sh,0,0,c.width,c.height);
   q=q||(lastQ&&Date.now()-lastSeen<600?lastQ:null);
-  const p=newPage(c,{quad:q?q.map(p=>[Math.max(0,Math.min(c.width,(p[0]-C.sx)*k)),Math.max(0,Math.min(c.height,(p[1]-C.sy)*k))]):null});pages.push(p);shots++;$('lastN').textContent=shots;
+  const p=newPage(c,{cam:true,quad:q?q.map(p=>[Math.max(0,Math.min(c.width,(p[0]-C.sx)*k)),Math.max(0,Math.min(c.height,(p[1]-C.sy)*k))]):null});pages.push(p);shots++;$('lastN').textContent=shots;
   const t=cvs(92,116);t.getContext('2d').drawImage(c,0,0,92,116);$('last').style.backgroundImage=`url(${t.toDataURL()})`;
   hint(SET.auto?'拍好了，换下一页':'拍好了，可以拍下一页');setTimeout(()=>hint(),1400);
   if(!q)autoQuad(p);else setTimeout(()=>orientPage(p),300);
@@ -806,7 +808,14 @@ $('go').onclick=async()=>{
     }
     const name=($('name').value.trim()||'扫描_'+today()).replace(/[\\/:*?"<>|]+/g,'_').replace(/\.pdf$/i,'')+'.pdf';
     out=[new File([await doc.save()],name,{type:'application/pdf'})];
-    $('outs').innerHTML=out.map(f=>`<li>${f.name.replace(/</g,'&lt;')} — <b>${fmt(f.size)}</b>，${pages.length} 页</li>`).join('');
+    const cams=pages.filter(p=>p.cam&&p.src);
+    if(SET.raw&&cams.length){
+      msg('准备原图…');const base=name.replace(/\.pdf$/i,''),pad=n=>String(n).padStart(2,'0'),imgs=[];
+      for(let i=0;i<cams.length;i++){const p=cams[i];if(!p.blob)p.blob=await blobOf(p.src,'image/jpeg',.92);imgs.push(new File([p.blob],`${base}_原图_${pad(i+1)}.jpg`,{type:'image/jpeg'}))}
+      if(SET.rawHow==='zip'&&imgs.length>1){const ents=[];for(const f of imgs)ents.push({name:f.name,data:new Uint8Array(await f.arrayBuffer())});out.push(new File([zipOf(ents)],base+'_原图.zip',{type:'application/zip'}))}
+      else out.push(...imgs);
+    }
+    $('outs').innerHTML=out.map((f,i)=>`<li>${f.name.replace(/</g,'&lt;')} — <b>${fmt(f.size)}</b>${i?'':`，${pages.length} 页`}</li>`).join('');
     $('res').hidden=false;$('save').textContent=PHONE&&navigator.canShare&&navigator.canShare({files:out})?'储存 / 分享':'下载';
     Tray.offer('resb',()=>out,'scan');
     ocrProg=null;msg(ocr?'文字已经识别，PDF 里可以搜索和复制。':'');$('res').scrollIntoView({behavior:'smooth',block:'nearest'});
@@ -820,6 +829,29 @@ $('save').onclick=async()=>{
   for(const f of out){const a=document.createElement('a'),u=URL.createObjectURL(f);a.href=u;a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)}
 };
 for(const id of['paper','q','name'])$(id).addEventListener('change',()=>{resetOut();saveSoon()});
+
+/* ---------- 原图: camera shots as they were taken ---------- */
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc32=b=>{let c=0xffffffff;for(let i=0;i<b.length;i++)c=CRC[(c^b[i])&255]^(c>>>8);return(c^0xffffffff)>>>0};
+function zipOf(entries){
+  const enc=new TextEncoder(),parts=[],central=[];let off=0;
+  for(const{name,data}of entries){
+    const nm=enc.encode(name),crc=crc32(data),h=new DataView(new ArrayBuffer(30));
+    h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint32(14,crc,true);h.setUint32(18,data.length,true);h.setUint32(22,data.length,true);h.setUint16(26,nm.length,true);
+    parts.push(new Uint8Array(h.buffer),nm,data);
+    const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint32(16,crc,true);c.setUint32(20,data.length,true);c.setUint32(24,data.length,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);
+    central.push(new Uint8Array(c.buffer),nm);off+=30+nm.length+data.length;
+  }
+  const cs=central.reduce((s,b)=>s+b.length,0),e=new DataView(new ArrayBuffer(22));
+  e.setUint32(0,0x06054b50,true);e.setUint16(8,entries.length,true);e.setUint16(10,entries.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
+  return new Blob([...parts,...central,new Uint8Array(e.buffer)],{type:'application/zip'});
+}
+
+function syncRaw(){const n=pages.filter(p=>p.cam).length;$('rawBox').hidden=!n;$('raw').checked=!!SET.raw;$('rawHow').hidden=!SET.raw||n<2;
+  for(const i of document.querySelectorAll('[name=rawHow]'))i.checked=i.value===(SET.rawHow||'each');
+  $('rawN').textContent=n?`${n} 张是相机拍的。`+(SET.raw?(SET.rawHow==='zip'&&n>1?'会多一个 zip。':'手机上可以一起存进相册。'):''):''}
+$('raw').onchange=()=>{SET.raw=$('raw').checked;keepSet();syncRaw();resetOut()};
+$('rawHow').onchange=()=>{SET.rawHow=document.querySelector('[name=rawHow]:checked').value;keepSet();syncRaw();resetOut()};
 
 /* ---------- preview of the finished PDF (phones don't show PDFs inside a page) ---------- */
 let pvZ=1,pvDoc=null,pvGen=0;
@@ -864,7 +896,7 @@ let ready=false,saveT=0;
 function saveSoon(){if(!ready)return;clearTimeout(saveT);saveT=setTimeout(saveNow,800)}
 async function saveNow(){
   const list=[];
-  for(const p of pages){if(p.src&&!p.blob)p.blob=await blobOf(p.src,'image/jpeg',.9);list.push({blob:p.blob,quad:p.quad,filt:p.filt,th:p.th,st:p.st,rot:p.rot,fx:p.fx,fy:p.fy,inv:p.inv,blank:p.blank,ori:p.ori,ang:p.ang})}
+  for(const p of pages){if(p.src&&!p.blob)p.blob=await blobOf(p.src,'image/jpeg',.9);list.push({blob:p.blob,quad:p.quad,filt:p.filt,th:p.th,st:p.st,rot:p.rot,fx:p.fx,fy:p.fy,inv:p.inv,blank:p.blank,ori:p.ori,ang:p.ang,cam:p.cam})}
   try{await kv('readwrite',x=>x.put({pages:list,name:$('name').value,paper:$('paper').value,q:$('q').value},'cur'))}catch(_){}
 }
 async function restore(){
