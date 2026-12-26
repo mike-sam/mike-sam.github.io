@@ -115,6 +115,12 @@ input[type=text],select{font:inherit;font-size:16px;color:var(--ink);background:
 #pv .pgs{flex:1;overflow:auto;padding:14px 10px 40px;display:grid;gap:14px;justify-items:center;align-content:start;-webkit-overflow-scrolling:touch}
 #pv canvas{background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.5);display:block}
 #pv .pn{color:#bbb;font-size:12px;text-align:center;margin-top:4px}
+#pv .sb{display:flex;gap:6px;align-items:center;padding:6px 10px;background:var(--pan);border-bottom:1px solid var(--line)}
+#pv .sb input{flex:1;min-height:36px;font-size:16px;padding:5px 10px}
+#pv .sb span{font-size:13px;color:var(--mut);white-space:nowrap}
+#pv .pw{position:relative}
+#pv .hl{position:absolute;background:rgba(255,214,0,.45);outline:1px solid rgba(200,150,0,.8);border-radius:2px;pointer-events:none}
+#pv .hl.cur{background:rgba(255,120,0,.55);outline:2px solid #e05a00}
 </style>
 </head>
 <body>
@@ -166,7 +172,7 @@ input[type=text],select{font:inherit;font-size:16px;color:var(--ink);background:
 </div>
 </main>
 
-<div id="pv" hidden><div class="top"><b id="pvT"></b><button class="btn" type="button" id="pvM" aria-label="缩小">−</button><button class="btn" type="button" id="pvP" aria-label="放大">＋</button><button class="btn pri" type="button" id="pvX">关闭</button></div><div class="pgs" id="pvG"></div></div>
+<div id="pv" hidden><div class="top"><b id="pvT"></b><button class="btn" type="button" id="pvM" aria-label="缩小">−</button><button class="btn" type="button" id="pvP" aria-label="放大">＋</button><button class="btn pri" type="button" id="pvX">关闭</button></div><div class="sb" id="pvS" hidden><input type="search" id="pvQ" placeholder="搜索 PDF 里的字" autocomplete="off" enterkeyhint="search"><span id="pvN"></span><button class="btn" type="button" id="pvUp" aria-label="上一个">▲</button><button class="btn" type="button" id="pvDn" aria-label="下一个">▼</button></div><div class="pgs" id="pvG"></div></div>
 <!-- editor -->
 <div id="ed" hidden>
   <div class="top"><button class="btn" type="button" id="edPrev" aria-label="上一页">‹</button><b id="edT"></b><button class="btn" type="button" id="edNext" aria-label="下一页">›</button><button class="btn pri" type="button" id="edOk">完成</button></div>
@@ -864,17 +870,49 @@ $('pvAll').onclick=()=>{if(!pages.length)return;pvDoc=null;$('pv').hidden=false;
 $('pvG').addEventListener('click',e=>{if(pvDoc)return;const d=e.target.closest('[data-i]');if(!d)return;$('pvX').click();edOpen(+d.dataset.i)});
 async function pvDraw(){
   const g=++pvGen,box=$('pvG');box.innerHTML='';
-  if(!pvDoc){$('pvT').textContent=`${pages.length} 页 · 点一页去修改`;const W=Math.min(box.clientWidth-20,900)*pvZ;
+  if(!pvDoc){$('pvS').hidden=true;pvPg=[];$('pvT').textContent=`${pages.length} 页 · 点一页去修改`;const W=Math.min(box.clientWidth-20,900)*pvZ;
     for(let i=0;i<pages.length;i++){const o=await prevOf(pages[i]);if(g!==pvGen)return;const d=document.createElement('div');d.dataset.i=i;d.style.cursor='pointer';const c=cvs(o.width,o.height);c.getContext('2d').drawImage(o,0,0);c.style.width=W+'px';c.style.height=W*o.height/o.width+'px';d.append(c);d.insertAdjacentHTML('beforeend',`<div class="pn">${i+1} / ${pages.length}</div>`);box.append(d)}
     return}
-  $('pvT').textContent=`${out[0].name}（${pvDoc.numPages} 页）`;
-  const W=Math.min(box.clientWidth-20,900)*pvZ,dpr=Math.min(2,devicePixelRatio||1);
+  $('pvT').textContent=`${out[0].name}（${pvDoc.numPages} 页）`;$('pvS').hidden=false;
+  const W=Math.min(box.clientWidth-20,900)*pvZ,dpr=Math.min(2,devicePixelRatio||1);pvPg=[];
   for(let i=1;i<=pvDoc.numPages;i++){
-    const pg=await pvDoc.getPage(i);if(g!==pvGen)return;const v0=pg.getViewport({scale:1}),sc=W/v0.width,vp=pg.getViewport({scale:sc*dpr});
-    const d=document.createElement('div'),c=cvs(vp.width,vp.height);c.style.width=W+'px';c.style.height=v0.height*sc+'px';d.append(c);d.insertAdjacentHTML('beforeend',`<div class="pn">${i} / ${pvDoc.numPages}</div>`);box.append(d);
+    const pg=await pvDoc.getPage(i);if(g!==pvGen)return;const v0=pg.getViewport({scale:1}),sc=W/v0.width,vp=pg.getViewport({scale:sc*dpr}),vc=pg.getViewport({scale:sc});
+    const d=document.createElement('div'),w=document.createElement('div'),c=cvs(vp.width,vp.height);w.className='pw';c.style.width=W+'px';c.style.height=v0.height*sc+'px';w.append(c);d.append(w);d.insertAdjacentHTML('beforeend',`<div class="pn">${i} / ${pvDoc.numPages}</div>`);box.append(d);
+    pvPg.push({w,vc,tc:pg.getTextContent()});
     await pg.render({canvasContext:c.getContext('2d'),viewport:vp,intent:'print'}).promise;
   }
+  pvFind(false);
 }
+/* search in the preview: spaces are ignored (Chinese comes back with one between characters); a hit marks the words it covers */
+let pvPg=[],pvHits=[],pvAt=0;
+async function pvFind(jump=true){
+  for(const P of pvPg)P.w.querySelectorAll('.hl').forEach(e=>e.remove());pvHits=[];
+  const q=$('pvQ').value.replace(/\s+/g,'').toLowerCase();
+  let any=false;
+  for(let pi=0;pi<pvPg.length;pi++){
+    const P=pvPg[pi],tc=await P.tc;let str='',own=[];
+    tc.items.forEach((it,k)=>{const t=(it.str||'').replace(/\s+/g,'').toLowerCase();if(t)any=true;for(const ch of t){str+=ch;own.push(k)}});
+    if(!q)continue;
+    for(let at=str.indexOf(q);at>=0;at=str.indexOf(q,at+1)){
+      const ks=[...new Set(own.slice(at,at+q.length))],els=[];
+      for(const k of ks){const it=tc.items[k],tr=it.transform,h=Math.hypot(tr[2],tr[3])||it.height||10,[x1,y1,x2,y2]=P.vc.convertToViewportRectangle([tr[4],tr[5]-h*.2,tr[4]+it.width,tr[5]+h*.9]);
+        const e=document.createElement('div');e.className='hl';e.style.cssText=`left:${Math.min(x1,x2)}px;top:${Math.min(y1,y2)}px;width:${Math.abs(x2-x1)}px;height:${Math.abs(y2-y1)}px`;P.w.append(e);els.push(e)}
+      pvHits.push(els);
+    }
+  }
+  if(!any){$('pvQ').disabled=true;$('pvQ').placeholder='这份 PDF 没有文字：做 PDF 时勾「识别文字」才能搜';$('pvN').textContent='';return}
+  $('pvQ').disabled=false;$('pvQ').placeholder='搜索 PDF 里的字';
+  pvAt=0;pvShow(jump);
+}
+function pvShow(jump){
+  pvHits.forEach((h,i)=>h.forEach(e=>e.classList.toggle('cur',i===pvAt)));
+  $('pvN').textContent=!$('pvQ').value.trim()?'':pvHits.length?`第 ${pvAt+1} / ${pvHits.length} 个`:'找不到';
+  if(jump&&pvHits[pvAt])pvHits[pvAt][0].scrollIntoView({behavior:'smooth',block:'center',inline:'center'});
+}
+let pvQT=0;$('pvQ').addEventListener('input',()=>{clearTimeout(pvQT);pvQT=setTimeout(()=>pvFind(true),250)});
+$('pvQ').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();(e.shiftKey?$('pvUp'):$('pvDn')).click()}});
+$('pvDn').onclick=()=>{if(!pvHits.length)return;pvAt=(pvAt+1)%pvHits.length;pvShow(true)};
+$('pvUp').onclick=()=>{if(!pvHits.length)return;pvAt=(pvAt-1+pvHits.length)%pvHits.length;pvShow(true)};
 $('pvP').onclick=()=>{pvZ=Math.min(4,pvZ*1.5);pvDraw()};
 $('pvM').onclick=()=>{pvZ=Math.max(.5,pvZ/1.5);pvDraw()};
 function pvClose(back){pvGen++;$('pv').hidden=true;document.body.style.overflow=$('ed').hidden?'':'hidden';$('pvG').innerHTML='';pvDoc=null;if(!back)layerDone('pv')}
