@@ -156,7 +156,8 @@ input[type=text],select{font:inherit;font-size:16px;color:var(--ink);background:
   <h2>存成 PDF</h2>
   <div class="opts">
     <label>文件名<input type="text" id="name" autocomplete="off" autocorrect="off" spellcheck="false"></label>
-    <label>纸张<select id="paper"><option value="auto">自动（接近 A4 就用 A4）</option><option value="a4">全部 A4</option><option value="orig">照拍到的比例</option></select></label>
+    <label>纸张<select id="paper"><option value="auto">自动（接近 A4 就用 A4）</option><option value="a4">全部 A4</option><option value="a5">全部 A5</option><option value="a3">全部 A3</option><option value="orig">跟着裁切的形状（不留白）</option><option value="cus">自订尺寸…</option></select></label>
+    <label id="cusBox" hidden>宽 × 高（毫米 mm）<span style="display:flex;align-items:center;gap:8px"><input type="text" inputmode="decimal" id="pw" value="80" aria-label="宽，毫米" autocomplete="off" style="flex:1;min-width:0;width:0">×<input type="text" inputmode="decimal" id="ph" value="" placeholder="按图片" aria-label="高，毫米；留空就按图片" autocomplete="off" style="flex:1;min-width:0;width:0"></span><small>高留空：按你裁好的形状算。两个都填：横的页面会自动对调</small></label>
     <label>清晰度<select id="q"><option value="hi">清晰（大约 300 dpi）</option><option value="mid" selected>标准（大约 200 dpi）</option><option value="lo">小档案（大约 130 dpi）</option></select></label>
   </div>
   <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
@@ -953,9 +954,14 @@ $('txtB').onclick=()=>{
 /* ---------- PDF ---------- */
 let out=null;
 function resetOut(){out=null;$('res').hidden=true}
+// 自订尺寸: 10–2000 mm; anything else falls back to the last good number; an empty height (0) = as the picture
+const mmLast={pw:80,ph:0},mmOf=id=>{if(id==='ph'&&!$(id).value.trim())return mmLast.ph=0;const v=parseFloat($(id).value.replace(',','.'));if(v>0)mmLast[id]=Math.min(2000,Math.max(10,Math.round(v*10)/10));return mmLast[id]};
+const cusShow=()=>{$('cusBox').hidden=$('paper').value!=='cus'};
 function pageSize(c){
   const r=c.height/c.width,land=r<1,rr=land?1/r:r,mode=$('paper').value;
-  const A4=[595.28,841.89];
+  const A4=[595.28,841.89],FIX={a3:[841.89,1190.55],a5:[419.53,595.28],cus:[mmOf('pw'),mmOf('ph')].sort((a,b)=>a-b).map(v=>v*72/25.4)}[mode];
+  if(mode==='cus'&&!mmOf('ph')){const w=mmOf('pw')*72/25.4;return[w,w*r]} // only the width given: the height follows the picture
+  if(FIX)return land?[FIX[1],FIX[0]]:FIX; // lying pages get the paper lying
   // photos taken at an angle come out a little short, so 'auto' takes anything from about 1.25 to 1.6 as A4
   if(mode==='a4'||(mode==='auto'&&rr>1.25&&rr<1.6))return land?[A4[1],A4[0]]:A4;
   return land?[A4[1],A4[1]/rr]:[A4[0],A4[0]*rr];
@@ -1000,7 +1006,7 @@ $('save').onclick=async()=>{
   if(PHONE&&navigator.canShare&&navigator.canShare({files:out})){try{await navigator.share({files:out});return}catch(e){if(e&&e.name==='AbortError')return}}
   for(const f of out){const a=document.createElement('a'),u=URL.createObjectURL(f);a.href=u;a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)}
 };
-for(const id of['paper','q','name'])$(id).addEventListener('change',()=>{resetOut();saveSoon()});
+for(const id of['paper','q','name','pw','ph'])$(id).addEventListener('change',()=>{if(id==='pw'||id==='ph')$(id).value=mmOf(id)||'';cusShow();resetOut();saveSoon()});
 
 /* ---------- 原图: camera shots as they were taken ---------- */
 const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
@@ -1101,11 +1107,11 @@ function saveSoon(){if(!ready)return;clearTimeout(saveT);saveT=setTimeout(saveNo
 async function saveNow(){
   const list=[];
   for(const p of pages){if(p.src&&!p.blob)p.blob=await blobOf(p.src,'image/jpeg',.9);list.push({blob:p.blob,quad:p.quad,filt:p.filt,th:p.th,st:p.st,rot:p.rot,fx:p.fx,fy:p.fy,inv:p.inv,blank:p.blank,ori:p.ori,ang:p.ang,cam:p.cam,bends:p.bends,angFit:p.angFit,ar:p.ar,arK:p.arK})}
-  try{await kv('readwrite',x=>x.put({pages:list,name:$('name').value,paper:$('paper').value,q:$('q').value},'cur'))}catch(_){}
+  try{await kv('readwrite',x=>x.put({pages:list,name:$('name').value,paper:$('paper').value,pw:mmOf('pw'),ph:mmOf('ph'),q:$('q').value},'cur'))}catch(_){}
 }
 async function restore(){
   let st=null;try{st=await kv('readonly',x=>x.get('cur'))}catch(_){}
-  if(!st)return;$('name').value=st.name||'';if(st.paper)$('paper').value=st.paper;if(st.q)$('q').value=st.q;
+  if(!st)return;$('name').value=st.name||'';if(st.paper)$('paper').value=st.paper;for(const k of['pw','ph'])if(st[k])$(k).value=mmLast[k]=st[k];cusShow();if(st.q)$('q').value=st.q;
   for(const o of st.pages||[]){
     if(o.blank){pages.push(newPage(null,o));continue}
     try{const u=URL.createObjectURL(o.blob),im=new Image();await new Promise((ok,no)=>{im.onload=ok;im.onerror=no;im.src=u});const c=fitCanvas(im,im.naturalWidth,im.naturalHeight);URL.revokeObjectURL(u);pages.push(newPage(c,o))}catch(_){}
