@@ -92,6 +92,9 @@ h1{flex:none;font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;whi
   </div>
   <div id="sm" hidden>
     <label class="fnl">文件名<input id="o-file" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" data-1p-ignore></label>
+    <div class="pz"><label>页面尺寸<select id="o-pz"><option value="orig">不改</option><option value="a4">A4</option><option value="a3">A3</option><option value="a5">A5</option><option value="letter">Letter</option><option value="cus">自订…</option></select></label>
+      <span id="o-pzc" hidden><input id="o-pw" inputmode="decimal" enterkeyhint="done" autocomplete="off" maxlength="6" placeholder="宽" aria-label="页面宽度（mm）">×<input id="o-ph" inputmode="decimal" enterkeyhint="done" autocomplete="off" maxlength="6" placeholder="高" aria-label="页面高度（mm），空着就按比例">mm</span>
+      <small id="o-pzn"></small></div>
     <label class="chk o2"><input type="checkbox" id="o-keep" checked><span>自己留底，可继续编辑<small id="o-kn"></small></span></label>
     <label class="chk o2"><input type="checkbox" id="o-send" checked><span>给别人，已拍平不能再改<small id="o-sn"></small></span></label>
     <label class="chk o2" id="o-zipw"><input type="checkbox" id="o-zip"><span>两份打包成一个 zip<small id="o-zn"></small></span></label>
@@ -299,6 +302,12 @@ body.m-adj #pages .pg{cursor:crosshair}body.m-adj .f{cursor:move}
 #bar .mm input:disabled{opacity:.5}
 #bar .mm select{height:36px;padding:0 2px;border:1px solid rgba(127,127,127,.6);border-radius:8px;background:var(--ink);color:var(--bg);font:inherit;font-size:14px;max-width:84px}
 #bar .mm select[hidden]{display:none}
+.pz{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:14px;color:var(--mut)}
+.pz label{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.pz select,.pz input{height:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px;padding:0 8px}
+.pz input{width:66px;text-align:center}
+.pz #o-pzc{display:inline-flex;align-items:center;gap:5px}.pz #o-pzc[hidden]{display:none}
+.pz small{flex-basis:100%;font-size:12px;line-height:1.4}.pz small:empty{display:none}
 @media(max-width:560px){#bar .sep.sgrp{display:none}#bar .mm{order:1;gap:5px;padding:0 4px}#bar .mm input{width:50px}#bar .mm select{appearance:none;-webkit-appearance:none;width:50px;text-align:center;text-align-last:center}#bar .mm select option{text-align:left}#bar #done{order:2}#bar #del{order:3}} /* two rows on phones: colours + lock / copy, then size + done / delete */
 #bar .sep{width:1px;align-self:stretch;margin:6px 4px;background:currentColor;opacity:.25}
 </style>
@@ -336,7 +345,7 @@ body.m-adj #pages .pg{cursor:crosshair}body.m-adj .f{cursor:move}
   <span class="sgrp"><button data-sc="orig" title="改回签名原来的颜色">原色</button><button data-sc="#0a0a0a">黑</button><button data-sc="#1d3fbf">蓝</button></span>
   <span class="sgrp"><label class="wsw" title="签名改成任何颜色"><input type="color" tabindex="-1" id="sgc" aria-label="签名颜色"></label></span>
   <span class="sep sgrp"></span>
-  <span class="sgrp mm" role="group" aria-label="签名尺寸（mm）" title="印出来的尺寸；改一个，另一个按比例跟着变"><label>宽<input id="sgw" inputmode="decimal" enterkeyhint="done" autocomplete="off" maxlength="6" data-noremember aria-label="签名宽度（mm）"></label><label>高<input id="sgh" inputmode="decimal" enterkeyhint="done" autocomplete="off" maxlength="6" data-noremember aria-label="签名高度（mm）"></label>mm<select id="sgp" hidden title="这份 PDF 记的页面尺寸不是真的纸张大小（照片、扫描常见），所以按这里选的纸来算" aria-label="按哪种纸来算 mm"><option value="a4">按 A4</option><option value="a3">按 A3</option><option value="a5">按 A5</option><option value="pdf">按 PDF</option></select></span>
+  <span class="sgrp mm" role="group" aria-label="签名尺寸（mm）" title="印出来的尺寸；改一个，另一个按比例跟着变"><label>宽<input id="sgw" inputmode="decimal" enterkeyhint="done" autocomplete="off" maxlength="6" data-noremember aria-label="签名宽度（mm）"></label><label>高<input id="sgh" inputmode="decimal" enterkeyhint="done" autocomplete="off" maxlength="6" data-noremember aria-label="签名高度（mm）"></label>mm<select id="sgp" hidden title="存成多大的页面；mm 按这个尺寸算" aria-label="存成多大的页面"></select></span>
   <span class="sep sgrp"></span>
   <button id="lock" class="selg ibt"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg><span>锁定</span></button>
   <button id="dup" class="selg ibt"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h12v12H8zM16 8V4H4v12h4"/></svg><span>复制</span></button>
@@ -645,6 +654,7 @@ async function openDoc(file,pre){
       renderPage(pg);
       await new Promise(r=>setTimeout(r,0));
     }
+    psize=(restored&&restored.paper)||psDef();pzSync();
     if(restored){const rs=Array.isArray(restored)?{fields:restored}:restored;Object.assign(imgs,rs.imgs||{});
       fields=(rs.fields||[]).filter(f=>f.p<pages.length&&(f.t!=='s'||imgs[f.img])).map(f=>({...f,id:nid++}));pages.forEach(renderPage);
       say(`已还原上次的 ${fields.length} 个格子和内容，可以继续编辑。`);syncUi();return}
@@ -849,10 +859,25 @@ var MM; // PDF points per mm, set right below (syncUi runs early)
 MM=72/25.4;
 /* photos and scans turned into a PDF often record a page of half a metre or more (one pixel = one point). Such a page is
    printed to fit a sheet, so mm are worked out for that sheet (A4 unless chosen otherwise in #sgp) */
-const KNOWN=[[841,1189],[594,841],[420,594],[297,420],[250,353],[257,364],[279.4,431.8],[305,457]],SHEET={a5:[148,210],a4:[210,297],a3:[297,420]}; // big sizes that are real paper
+const KNOWN=[[841,1189],[594,841],[420,594],[297,420],[250,353],[257,364],[279.4,431.8],[305,457]],SHEET={a5:[148,210],a4:[210,297],a3:[297,420],letter:[215.9,279.4]}; // KNOWN: big sizes that are real paper
 const oddPage=pg=>{const a=pg.vp1.width/MM,b=pg.vp1.height/MM,s=Math.min(a,b),l=Math.max(a,b);return s>220&&!KNOWN.some(k=>Math.abs(k[0]-s)<4&&Math.abs(k[1]-l)<4)};
-let paper='a4';try{const v=localStorage.getItem('fill-paper');if(v==='pdf'||SHEET[v])paper=v}catch(_){}
-const mmPt=pg=>{const S=SHEET[paper];if(!S||!oddPage(pg))return MM;const a=pg.vp1.width,b=pg.vp1.height;return Math.max(Math.min(a,b)/S[0],Math.max(a,b)/S[1])};
+/* page size of the saved PDF, one setting per form: v = orig / a sheet / cus (w x h mm, h empty = keep the proportions).
+   auto = nobody chose yet: only the odd pages change. Signature mm are worked out for the size that gets saved */
+let psize={v:'orig'};
+const psDef=()=>pages.some(oddPage)?{v:'a4',auto:1}:{v:'orig'};
+function outSize(pg){ // null = page stays as it is; else size in points as shown, and the scale
+  if(!pg||psize.v==='orig'||(psize.auto&&!oddPage(pg)))return null;
+  const W=pg.vp1.width,H=pg.vp1.height;let S=SHEET[psize.v];
+  if(!S){const w=psize.w,h=psize.h;if(!(w>=10&&w<=2000))return null;if(!(h>=10&&h<=2000)){const k=w*MM/W;return{w:W*k,h:H*k,k}}S=[w,h]}
+  const lie=W>H,a=Math.min(...S)*MM,b=Math.max(...S)*MM,w=lie?b:a,h=lie?a:b;return{w,h,k:Math.min(w/W,h/H)}}
+const mmPt=pg=>{const o=outSize(pg);return o?MM/o.k:MM};
+function pzSync(){const v=psize.v,mm=x=>Math.round(x/MM),pg=pages.find(p=>outSize(p))||pages[0],o=pg&&outSize(pg);
+  $('#o-pz').value=v;$('#o-pzc').hidden=v!=='cus';
+  for(const[id,x]of[['#o-pw',psize.w],['#o-ph',psize.h]])if($(id)!==document.activeElement)$(id).value=x||'';
+  $('#o-pzn').textContent=!pg?'':(oddPage(pg)&&v==='orig'?'这份记的页面是 ':'原来 ')+mm(pg.vp1.width)+' × '+mm(pg.vp1.height)+' mm'+(o?' → '+mm(o.w)+' × '+mm(o.h)+' mm':v==='cus'?'。请填宽度（10–2000），高度空着就按比例':oddPage(pg)?'，不是一般纸张大小':'');
+  const sp=$('#sgp'),op=[['a4','A4'],['a3','A3'],['a5','A5'],['letter','Letter']];if(v==='cus')op.push(['cus','自订']);op.push(['orig','不改']);
+  sp.innerHTML=op.map(([k,t])=>`<option value="${k}">${t}</option>`).join('');sp.value=v}
+function setPz(o){psize=o;lastAuto=null;pzSync();syncUi();reprep()}
 function setMode(m){mode=m;document.body.className='m-'+m;closePick();
   document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));
   edit(null);select(null);syncUi();if(document.activeElement&&document.activeElement.blur)document.activeElement.blur()}
@@ -863,7 +888,7 @@ function syncUi(){document.body.classList.toggle('home',!srcBytes);
   $('#bar').hidden=mode!=='adj'||!srcBytes;barPos();document.querySelectorAll('.seg button').forEach(b=>b.disabled=!srcBytes);
   const show=(c,on)=>document.querySelectorAll(c).forEach(e=>e.style.display=on?'':'none');
   show('.addg',!sel);show('.sgrp',sel&&sel.t==='s');{const nl=fields.filter(f=>f.lock).length,u=$('#unl');u.hidden=!nl;u.textContent='🔒 '+nl+' · 全部解锁'}show('.selg',!!sel);show('.tgrp',sel&&sel.t==='t');show('.cgrp',sel&&!!sel.comb);show('.lgrp',sel&&sel.t==='t'&&!sel.comb);if(sel&&sel.t==='t'){$('#tcomb').textContent=sel.comb?'取消方框格':'▦ 方框格';$('#lsv').textContent=(sel.ls||0)+' pt'}show('.wgrp',sel&&sel.t==='w');show('.wigrp',sel&&sel.t==='w'&&!!sel.ink);if(sel&&sel.t==='w'){$('#wln').setAttribute('aria-pressed',!!sel.lines);$('#wik').setAttribute('aria-pressed',!!sel.ink);$('#wix').setAttribute('aria-pressed',!sel.lines&&!sel.ink)}if(sel&&sel.t==='w'){$('#wc').value=sel.col||'#ffffff';$('#wt').value=sel.tol||60;$('#wik').innerHTML=`<svg class="dp" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 4.5a2.1 2.1 0 0 0-3 0L14 7l-1-1-1.5 1.5 1 1L5 16v3h3l7.5-7.5 1 1L18 11l-1-1 2.5-2.5a2.1 2.1 0 0 0 0-3z"/><path d="M5 19l-1.5 1.5"/></svg>按颜色清`+(sel.ink?`<i style="background:${sel.ink}"></i>`:'');$('#wkp').innerHTML=`<svg class="dp" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 4.5a2.1 2.1 0 0 0-3 0L14 7l-1-1-1.5 1.5 1 1L5 16v3h3l7.5-7.5 1 1L18 11l-1-1 2.5-2.5a2.1 2.1 0 0 0 0-3z"/><path d="M5 19l-1.5 1.5"/></svg>保留某色`+(sel.keep?`<i style="background:${sel.keep}"></i>`:'')}
-  if(sel&&sel.t==='s'){const sp=$('#sgp');sp.hidden=!oddPage(pages[sel.p]);sp.value=paper}
+  if(sel&&sel.t==='s'){$('#sgp').hidden=psize.v==='orig'&&!oddPage(pages[sel.p])}
   if(sel&&sel.t==='s')for(const[id,v]of[['#sgw',sel.w],['#sgh',sel.h]]){const i=$(id);i.disabled=!!sel.lock;if(i!==document.activeElement)i.value=+(v/mmPt(pages[sel.p])).toFixed(1)}
   if(sel){$('#fsv').textContent=fsOf(sel)+' pt';if(sel.comb){$('#cv').textContent=sel.comb+' 格';$('#rwv').textContent=(sel.rows||1)+' 行'}
     $('#lock').innerHTML=(sel.lock?'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9.5" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 7.6-1.7"/></svg>':'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg>')+'<span>'+(sel.lock?'解锁':'锁定')+'</span>';$('#del').disabled=!!sel.lock}
@@ -1217,6 +1242,21 @@ addEventListener('keydown',e=>{
 });
 
 /* ---------- export ---------- */
+/* a page on another sheet: its content becomes one form that is drawn scaled (patterns and shadings only follow the scale
+   that way), boxes, links and live fields are scaled with it, and the new page box is centred around the lot */
+async function resizePage(doc,pg,o){
+  const{PDFName,PDFString,PDFHexString,PDFDict}=PDFLib,N=PDFName.of,k=o.k,m=pg.getMediaBox(),c=pg.getCropBox(),n=pg.node;
+  const x0=Math.max(m.x,c.x),y0=Math.max(m.y,c.y),x1=Math.min(m.x+m.width,c.x+c.width),y1=Math.min(m.y+m.height,c.y+c.height);
+  const turn=(((pg.getRotation().angle||0)%180)+180)%180===90,W=turn?o.h:o.w,H=turn?o.w:o.h;
+  if(n.Contents()){const e=await doc.embedPage(pg,{left:x0,bottom:y0,right:x1,top:y1},[1,0,0,1,0,0]);await e.embed();
+    n.set(N('Contents'),doc.context.register(doc.context.stream(`q ${k} 0 0 ${k} 0 0 cm /MsPage Do Q`)));
+    n.set(N('Resources'),doc.context.obj({XObject:{MsPage:e.ref}}))}
+  pg.scaleAnnotations(k,k);
+  const an=n.Annots();if(an)for(let i=0;i<an.size();i++){const d=an.lookup(i);if(!(d instanceof PDFDict))continue; // font size of live fields
+    const da=d.lookup(N('DA'));if(da instanceof PDFString||da instanceof PDFHexString)d.set(N('DA'),PDFString.of(da.decodeText().replace(/([\d.]+)(\s+Tf)/,(_,v,t)=>+(v*k).toFixed(3)+t)))}
+  for(const b of['BleedBox','TrimBox','ArtBox','UserUnit'])n.delete(N(b));
+  const x=(x0+x1)/2*k-W/2,y=(y0+y1)/2*k-H/2;pg.setMediaBox(x,y,W,H);pg.setCropBox(x,y,W,H);
+}
 async function build(flat,meta,base){
   const{PDFDocument,StandardFonts,rgb,degrees,LineCapStyle}=PDFLib;
   const doc=await PDFDocument.load(srcBytes,{ignoreEncryption:true}),font=await doc.embedFont(StandardFonts.Helvetica);
@@ -1280,10 +1320,12 @@ async function build(flat,meta,base){
     }
   }
   if(flat&&form){try{form.flatten()}catch(_){try{form.flatten({updateFieldAppearances:false})}catch(__){}}}
+  if(pages.some(outSize)){if(form)try{form.updateFieldAppearances(font)}catch(_){}
+    for(let i=0;i<dps.length;i++){const o=pages[i]&&outSize(pages[i]);if(o)await resizePage(doc,dps[i],o)}}
   if(meta){
     await doc.attach(srcBytes.slice(),'fill-original.pdf',{mimeType:'application/pdf',description:'Blank form (for re-editing in PDF Fill & Sign)'});
     const used={};for(const f of fields)if(f.t==='s')for(const k of[f.img,f.img0])if(k&&imgs[k])used[k]=imgs[k];
-    await doc.attach(new TextEncoder().encode(JSON.stringify({v:2,name:base||fname,fields:JSON.parse(snap()),imgs:used})),'fill-fields.json',{mimeType:'application/json',description:'Field positions and values (for re-editing in PDF Fill & Sign)'});
+    await doc.attach(new TextEncoder().encode(JSON.stringify({v:2,name:base||fname,paper:psize,fields:JSON.parse(snap()),imgs:used})),'fill-fields.json',{mimeType:'application/json',description:'Field positions and values (for re-editing in PDF Fill & Sign)'});
   }
   try{return await doc.save()}catch(_){return await doc.save({updateFieldAppearances:false})}
 }
@@ -1352,7 +1394,7 @@ async function makeOuts(base,keep,send,zip){ // own copy: fields stay live and t
 /* phones: the files are made while the save panel is open, so the tap on 储存 / 分享 can open the share sheet at once
    (iOS only opens it straight from a tap; making the PDFs after the tap takes too long) */
 const prep={key:'',outs:null,busy:0};
-const prepKey=()=>[snap(),$('#o-keep').checked,$('#o-send').checked,$('#o-zip').checked,names(),inkHex].join('|');
+const prepKey=()=>[snap(),$('#o-keep').checked,$('#o-send').checked,$('#o-zip').checked,names(),inkHex,JSON.stringify(psize)].join('|');
 async function prebuild(){
   if(!PHONE||$('#sm').hidden||!srcBytes)return;const k=prepKey();if(prep.key===k&&(prep.outs||prep.busy))return;
   const my=++prep.busy;prep.key=k;prep.outs=null;$('#sv-go').classList.add('wait');
@@ -1598,7 +1640,10 @@ $('#sgc').addEventListener('change',e=>sigColor(e.target.value));
     f.w=w;f.h=h;f.x=Math.max(0,Math.min(W-w,st.x+st.w/2-w/2));f.y=Math.max(0,Math.min(H-h,st.y+st.h-h));place(f);syncUi()});
   i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();i.blur()}});
   i.addEventListener('blur',()=>{st=null;setTimeout(syncUi)})}}
-$('#sgp').onchange=e=>{paper=e.target.value;try{localStorage.setItem('fill-paper',paper)}catch(_){}syncUi()};
+$('#sgp').onchange=e=>setPz({...psize,v:e.target.value,auto:0});
+$('#o-pz').onchange=e=>{const v=e.target.value,pg=pages[0],o={...psize,v,auto:0};if(v==='cus'&&!o.w){const q=outSize(pg);o.w=Math.round((q?q.w:pg.vp1.width)/MM);o.h=Math.round((q?q.h:pg.vp1.height)/MM)}setPz(o)};
+for(const[id,k]of[['#o-pw','w'],['#o-ph','h']]){$(id).addEventListener('input',e=>setPz({...psize,[k]:parseFloat(e.target.value.replace(',','.'))||0,auto:0}));
+  $(id).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur()}})}
 function placeSig(url){
   if(!pages.length){say('先打开一份表格，再加签名。');return}
   const im=new Image();
@@ -1648,7 +1693,7 @@ async function autosave(force){
   if(!srcBytes||!docId)return;const s=snap();if(!force&&s===lastAuto)return;lastAuto=s;
   const used={};for(const f of fields)if(f.t==='s')for(const k of[f.img,f.img0])if(k&&imgs[k])used[k]=imgs[k];
   let thumb='';try{const c=pages[0].el.querySelector('canvas'),t=document.createElement('canvas');t.width=96;t.height=Math.round(96*c.height/c.width);t.getContext('2d').drawImage(c,0,0,t.width,t.height);thumb=t.toDataURL('image/jpeg',.6)}catch(_){}
-  const rec={id:docId,name:fname,t:Date.now(),n:fields.filter(f=>f.t==='s'||(f.t==='t'&&f.v)||(f.t==='c'&&f.s)).length,src:srcBytes,data:{v:2,name:fname,fields:JSON.parse(s),imgs:used},thumb};
+  const rec={id:docId,name:fname,t:Date.now(),n:fields.filter(f=>f.t==='s'||(f.t==='t'&&f.v)||(f.t==='c'&&f.s)).length,src:srcBytes,data:{v:2,name:fname,paper:psize,fields:JSON.parse(s),imgs:used},thumb};
   try{const old=await store('readonly',st=>st.get(docId));rec.fav=!!(old&&old.fav);
     await store('readwrite',st=>st.put(rec));
     const open=new Set(tabs.map(t=>t.id)),all=(await store('readonly',st=>st.getAll())).filter(r=>!open.has(r.id)&&!r.fav);all.sort((a,b)=>b.t-a.t);
