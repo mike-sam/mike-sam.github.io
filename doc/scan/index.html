@@ -56,6 +56,8 @@ input[type=text],select{font:inherit;font-size:16px;color:var(--ink);background:
 #ed{position:fixed;inset:0;z-index:1000;background:var(--bg);display:flex;flex-direction:column}
 #ed .top{display:flex;align-items:center;gap:6px;padding:8px 10px;padding-top:max(8px,env(safe-area-inset-top));border-bottom:1px solid var(--line);background:var(--pan)}
 #ed .top b{flex:1;text-align:center;font-size:15px}
+#edI{border:0;background:none;color:var(--mut);padding:8px 5px;margin:-4px 0;cursor:pointer;line-height:0}
+.info{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:15px;margin:0}.info dt{color:var(--mut)}.info dd{margin:0;font-weight:600}
 #ed .view{flex:1;position:relative;display:grid;place-items:center;padding:12px;overflow:hidden;min-height:0}
 #ed .stage{position:relative;touch-action:none;user-select:none;-webkit-user-select:none;transform-origin:50% 50%}
 #ed .view{touch-action:none}
@@ -181,7 +183,7 @@ input[type=text],select{font:inherit;font-size:16px;color:var(--ink);background:
 <div id="pv" hidden><div class="top"><b id="pvT"></b><button class="btn" type="button" id="pvM" aria-label="缩小">−</button><button class="btn" type="button" id="pvP" aria-label="放大">＋</button><button class="btn pri" type="button" id="pvX">关闭</button></div><div class="sb" id="pvS" hidden><input type="search" id="pvQ" placeholder="搜索 PDF 里的字" autocomplete="off" enterkeyhint="search"><span id="pvN"></span><button class="btn" type="button" id="pvUp" aria-label="上一个">▲</button><button class="btn" type="button" id="pvDn" aria-label="下一个">▼</button></div><div class="pgs" id="pvG"></div></div>
 <!-- editor -->
 <div id="ed" hidden>
-  <div class="top"><button class="btn" type="button" id="edPrev" aria-label="上一页">‹</button><b id="edT"></b><button class="btn" type="button" id="edNext" aria-label="下一页">›</button><button class="btn" type="button" id="unB" aria-label="复原" title="复原（Ctrl+Z）" disabled><svg class="ic s" viewBox="0 0 24 24" aria-hidden="true" style="margin:0"><path d="M8.5 4.5L4 9l4.5 4.5M4.5 9H14a5 5 0 0 1 0 10h-3.5"/></svg></button><button class="btn" type="button" id="reB" aria-label="重做" title="重做（Ctrl+Y）" disabled><svg class="ic s" viewBox="0 0 24 24" aria-hidden="true" style="margin:0"><path d="M15.5 4.5L20 9l-4.5 4.5M19.5 9H10a5 5 0 0 0 0 10h3.5"/></svg></button><button class="btn pri" type="button" id="edOk">完成</button></div>
+  <div class="top"><button class="btn" type="button" id="edPrev" aria-label="上一页">‹</button><b id="edT"></b><button type="button" id="edI" aria-label="照片资料：像素和清晰度" title="照片资料"><svg class="ic s" viewBox="0 0 24 24" aria-hidden="true" style="margin:0"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 11v5.5M12 7.6v.1"/></svg></button><button class="btn" type="button" id="edNext" aria-label="下一页">›</button><button class="btn" type="button" id="unB" aria-label="复原" title="复原（Ctrl+Z）" disabled><svg class="ic s" viewBox="0 0 24 24" aria-hidden="true" style="margin:0"><path d="M8.5 4.5L4 9l4.5 4.5M4.5 9H14a5 5 0 0 1 0 10h-3.5"/></svg></button><button class="btn" type="button" id="reB" aria-label="重做" title="重做（Ctrl+Y）" disabled><svg class="ic s" viewBox="0 0 24 24" aria-hidden="true" style="margin:0"><path d="M15.5 4.5L20 9l-4.5 4.5M19.5 9H10a5 5 0 0 0 0 10h3.5"/></svg></button><button class="btn pri" type="button" id="edOk">完成</button></div>
   <div class="view" id="edView"><div class="stage" id="stage"><canvas id="edC"></canvas><svg id="edS"></svg></div><div class="busy" id="busy"></div><span class="zhint" id="zh" hidden></span></div>
   <div class="tools">
     <div class="row"><div class="seg" id="tabs"><button type="button" data-t="crop"><svg class="ic s" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M8 8h3M8 8v3M16 16h-3M16 16v-3"/></svg>裁切</button><button type="button" data-t="look" class="on"><svg class="ic s" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a1.5 1.5 0 0 0-1.5 1.5v15A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5V10"/><circle cx="9" cy="10" r="1.6"/><path d="M6.5 17.5l3.5-3.5 2.5 2.5 2-2 2 2"/><path d="M18.5 2.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z" fill="currentColor" stroke="none"/></svg>效果</button></div></div>
@@ -628,6 +630,20 @@ $('allF').onchange=()=>{const f=$('allF').value;$('allF').value='';if(!f)return;
 /* ---------- editor ---------- */
 let ei=-1,etab='look',eq=null,lp=null;
 function edOpen(i){ei=i;$('ed').hidden=false;document.body.style.overflow='hidden';layerOpen('ed',()=>{if(etab==='crop')commitQuad();eq=null;etab='look';edClose(true)});edDraw()}
+// ⓘ: pixels of the photo, how many are on the paper, and whether that is enough
+async function photoInfo(p){
+  if(p.blank)return'<p class="note" style="margin:0">这是空白页，没有照片。</p>';
+  let nw=p.src.width,nh=p.src.height;if(p.blob)try{const u=URL.createObjectURL(p.blob),im=new Image();await new Promise((ok,no)=>{im.onload=ok;im.onerror=no;im.src=u});nw=im.naturalWidth;nh=im.naturalHeight;URL.revokeObjectURL(u)}catch(_){}
+  const k=nw/p.src.width,[a,b]=shape(p),w=a*k,h=b*k,sh=Math.min(w,h),strip=Math.max(w,h)/sh>2.5,m=$('paper').value;
+  const fix={a4:210,a5:148,a3:297,cus:mmOf('ph')?Math.min(mmOf('pw'),mmOf('ph')):mmOf('pw')}[m],mm=fix||(strip?80:p.ar==='card'?54:210),px=m==='cus'&&!mmOf('ph')?(p.rot%180?h:w):sh,dpi=Math.round(px/mm*25.4/5)*5;
+  const out=Math.min(1,longFor(w,h,Q[$('q').value].side)/Math.max(w,h)),qn=$('q').selectedOptions[0].textContent.split('（')[0],kb=p.blob?p.blob.size/1024:0;
+  const eff=dpi*out,say=eff>=195?'够清楚。':dpi>=195&&out<.97?`照片够清楚，但「${qn}」会缩小到约 ${Math.round(eff/5)*5} dpi，小字可能会糊。`:eff>=145?'一般够用，很小的字可能有点糊。':'偏低，小字会糊。拍近一点，让纸尽量占满画面。';
+  const old=!p.cam&&Math.max(nw,nh)===SRC?'<p class="note" style="margin:0">这页可能是缩小过的副本，重新加一次照片会更清楚。</p>':'';
+  return`<dl class="info"><dt>${p.cam?'工具相机':'照片'}</dt><dd>${nw} × ${nh}${kb?` · ${kb>=1000?(kb/1024).toFixed(1)+' MB':Math.round(kb)+' KB'}`:''}</dd><dt>裁出来</dt><dd>${Math.round(w)} × ${Math.round(h)}</dd><dt>清晰度</dt><dd>约 ${dpi} dpi</dd><dt>做成 PDF</dt><dd>「${qn}」${out>.97?'全部细节都用上':`会缩小到 ${Math.round(out*100)}%`}</dd></dl><p style="margin:0">${say}</p>${old}<p class="note" style="margin:0">dpi 是按纸宽 ${mm} mm 估的${fix?'':strip?'（长单据常见的宽度）':p.ar==='card'?'（证件卡片）':'（A4）'}。</p>`}
+$('edI').onclick=async()=>{const p=cur();if(!p||document.querySelector('.sheet'))return;const m=document.createElement('div');m.className='sheet';
+  m.innerHTML='<div><b>照片资料</b><div id="ifo" style="display:grid;gap:10px">读取中…</div><div class="row"><button class="btn" type="button" id="ifx">关闭</button></div></div>';document.body.append(m);layerOpen('info',()=>m.remove());
+  m.onclick=e=>{if(e.target===m||e.target.id==='ifx'){m.remove();layerDone('info')}};
+  m.querySelector('#ifo').innerHTML=await photoInfo(p)};
 function edClose(back){lassoOn=false;lasso=null;$('lasso').classList.remove('on');$('ed').hidden=true;document.body.style.overflow='';loupe(null);ei=-1;render();if(!back)layerDone('ed')}
 const cur=()=>pages[ei];
 async function edDraw(){
