@@ -275,7 +275,7 @@ body.m-adj .f.sel:not(.w){z-index:4} /* the selected box comes to the front so i
 .f.w{image-rendering:pixelated}
 .band{position:absolute;z-index:4;border:1.5px dashed var(--acc);background:color-mix(in srgb,var(--acc) 12%,transparent);pointer-events:none}
 body.m-adj #pages .pg{cursor:crosshair}body.m-adj .f{cursor:move}
-#bar{max-width:calc(100vw - 16px);flex-wrap:wrap;justify-content:center}
+#bar{width:max-content;max-width:calc(100vw - 16px);flex-wrap:wrap;justify-content:center}
 #bar .lbl{font-size:14px;padding:0 8px;opacity:.8;white-space:nowrap}
 .seg2{display:flex;background:rgba(127,127,127,.25);border-radius:10px;padding:2px}
 #bar .seg2 button[aria-pressed=true]{background:var(--bg);color:var(--ink)}
@@ -293,6 +293,11 @@ body.m-adj #pages .pg{cursor:crosshair}body.m-adj .f{cursor:move}
 #addq button{flex:1;min-height:38px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:inherit;font-size:14px;padding:0 10px;white-space:nowrap}
 #addq button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
 #bar .fs{min-width:52px;text-align:center;font-size:14px;font-variant-numeric:tabular-nums}
+#bar .mm{display:inline-flex;align-items:center;gap:6px;padding:0 6px;font-size:14px;white-space:nowrap}
+#bar .mm label{display:inline-flex;align-items:center;gap:4px}
+#bar .mm input{width:58px;height:36px;padding:0 4px;border:1px solid rgba(127,127,127,.6);border-radius:8px;background:rgba(127,127,127,.2);color:inherit;font:inherit;font-size:16px;text-align:center;font-variant-numeric:tabular-nums}
+#bar .mm input:disabled{opacity:.5}
+@media(max-width:560px){#bar .sep.sgrp{display:none}#bar .mm{order:1;gap:5px;padding:0 4px}#bar .mm input{width:54px}#bar #done{order:2}#bar #del{order:3}} /* two rows on phones: colours + lock / copy, then size + done / delete */
 #bar .sep{width:1px;align-self:stretch;margin:6px 4px;background:currentColor;opacity:.25}
 </style>
 <div id="pages" style="--z:1"></div>
@@ -328,6 +333,8 @@ body.m-adj #pages .pg{cursor:crosshair}body.m-adj .f{cursor:move}
   <button id="fillb" class="selg tgrp" title="切到填写模式，直接打这一格">✎ 填写</button>
   <span class="sgrp"><button data-sc="orig" title="改回签名原来的颜色">原色</button><button data-sc="#0a0a0a">黑</button><button data-sc="#1d3fbf">蓝</button></span>
   <span class="sgrp"><label class="wsw" title="签名改成任何颜色"><input type="color" tabindex="-1" id="sgc" aria-label="签名颜色"></label></span>
+  <span class="sep sgrp"></span>
+  <span class="sgrp mm" role="group" aria-label="签名尺寸（mm）" title="印出来的尺寸；改一个，另一个按比例跟着变"><label>宽<input id="sgw" inputmode="decimal" enterkeyhint="done" autocomplete="off" maxlength="6" data-noremember aria-label="签名宽度（mm）"></label><label>高<input id="sgh" inputmode="decimal" enterkeyhint="done" autocomplete="off" maxlength="6" data-noremember aria-label="签名高度（mm）"></label>mm</span>
   <span class="sep sgrp"></span>
   <button id="lock" class="selg ibt"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg><span>锁定</span></button>
   <button id="dup" class="selg ibt"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h12v12H8zM16 8V4H4v12h4"/></svg><span>复制</span></button>
@@ -432,7 +439,7 @@ const say=(t,keep)=>{const el=$('#toast');el.textContent=t;toastAct=null;el.clas
 if(window.visualViewport){const vv=visualViewport;let kbT=0;
   const fit=()=>{const kb=innerHeight-vv.height>80,b=document.body.style;
     if(kb){b.height=vv.height+'px';b.transform=vv.offsetTop?`translateY(${vv.offsetTop}px)`:''}else{b.height='';b.transform=''}
-    clearTimeout(kbT);kbT=setTimeout(()=>{if(cur)reveal(cur)},120)};
+    clearTimeout(kbT);kbT=setTimeout(()=>{if(cur)reveal(cur);else if(kb&&sel&&sel.el&&document.activeElement.closest('.mm')){const v=$('#view'),a=v.getBoundingClientRect(),r=sel.el.getBoundingClientRect(),room=a.height-$('#bar').offsetHeight-24;if(r.top<a.top||r.bottom>a.top+room)v.scrollTop+=r.top-a.top-Math.max(8,(room-r.height)/2);barPos()}},120)};
   vv.addEventListener('resize',fit);vv.addEventListener('scroll',fit)}
 let toastAct=null;const hush=()=>{clearTimeout(toastT);toastAct=null;$('#toast').classList.add('off');$('#toast').classList.remove('act')};
 const ask=(t,fn)=>{say(t,true);toastAct=fn;$('#toast').classList.add('act')}; // a hint that does something when tapped: shown as a button
@@ -836,16 +843,19 @@ for(const ev of['gesturestart','gesturechange'])document.addEventListener(ev,e=>
 $('#inf').onclick=()=>{const h=!$('#info').hidden;$('#info').hidden=h;$('#inf').setAttribute('aria-expanded',!h)};
 addEventListener('pointerdown',e=>{if(!$('#info').hidden&&!e.target.closest('#info,#inf')){$('#info').hidden=true;$('#inf').setAttribute('aria-expanded','false')}});
 addEventListener('keydown',e=>{if(!(e.metaKey||e.ctrlKey)||e.key.toLowerCase()!=='z'||document.activeElement===$('#edi'))return;e.preventDefault();(e.shiftKey?$('#redo'):$('#undo')).click()});
+var MM; // PDF points per mm, set right below (syncUi runs early)
+MM=72/25.4;
 function setMode(m){mode=m;document.body.className='m-'+m;closePick();
   document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));
   edit(null);select(null);syncUi();if(document.activeElement&&document.activeElement.blur)document.activeElement.blur()}
 document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{setDraw(false);if(picking)stopPick();setMode(b.dataset.m)}); // runs after init, so the later lets exist
-function select(f){if(sel&&sel.el)sel.el.classList.remove('sel');sel=f;if(f)f.el.classList.add('sel');syncUi()}
+function select(f){if(f!==sel){const a=document.activeElement;if(a&&a.closest&&a.closest('.mm'))a.blur()}if(sel&&sel.el)sel.el.classList.remove('sel');sel=f;if(f)f.el.classList.add('sel');syncUi()}
 function syncUi(){document.body.classList.toggle('home',!srcBytes);
   $('#undo').disabled=!undo.length;$('#redo').disabled=!redo.length;$('#exp').disabled=!srcBytes;$('#sig').disabled=!srcBytes;
   $('#bar').hidden=mode!=='adj'||!srcBytes;barPos();document.querySelectorAll('.seg button').forEach(b=>b.disabled=!srcBytes);
   const show=(c,on)=>document.querySelectorAll(c).forEach(e=>e.style.display=on?'':'none');
   show('.addg',!sel);show('.sgrp',sel&&sel.t==='s');{const nl=fields.filter(f=>f.lock).length,u=$('#unl');u.hidden=!nl;u.textContent='🔒 '+nl+' · 全部解锁'}show('.selg',!!sel);show('.tgrp',sel&&sel.t==='t');show('.cgrp',sel&&!!sel.comb);show('.lgrp',sel&&sel.t==='t'&&!sel.comb);if(sel&&sel.t==='t'){$('#tcomb').textContent=sel.comb?'取消方框格':'▦ 方框格';$('#lsv').textContent=(sel.ls||0)+' pt'}show('.wgrp',sel&&sel.t==='w');show('.wigrp',sel&&sel.t==='w'&&!!sel.ink);if(sel&&sel.t==='w'){$('#wln').setAttribute('aria-pressed',!!sel.lines);$('#wik').setAttribute('aria-pressed',!!sel.ink);$('#wix').setAttribute('aria-pressed',!sel.lines&&!sel.ink)}if(sel&&sel.t==='w'){$('#wc').value=sel.col||'#ffffff';$('#wt').value=sel.tol||60;$('#wik').innerHTML=`<svg class="dp" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 4.5a2.1 2.1 0 0 0-3 0L14 7l-1-1-1.5 1.5 1 1L5 16v3h3l7.5-7.5 1 1L18 11l-1-1 2.5-2.5a2.1 2.1 0 0 0 0-3z"/><path d="M5 19l-1.5 1.5"/></svg>按颜色清`+(sel.ink?`<i style="background:${sel.ink}"></i>`:'');$('#wkp').innerHTML=`<svg class="dp" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 4.5a2.1 2.1 0 0 0-3 0L14 7l-1-1-1.5 1.5 1 1L5 16v3h3l7.5-7.5 1 1L18 11l-1-1 2.5-2.5a2.1 2.1 0 0 0 0-3z"/><path d="M5 19l-1.5 1.5"/></svg>保留某色`+(sel.keep?`<i style="background:${sel.keep}"></i>`:'')}
+  if(sel&&sel.t==='s')for(const[id,v]of[['#sgw',sel.w],['#sgh',sel.h]]){const i=$(id);i.disabled=!!sel.lock;if(i!==document.activeElement)i.value=+(v/MM).toFixed(1)}
   if(sel){$('#fsv').textContent=fsOf(sel)+' pt';if(sel.comb){$('#cv').textContent=sel.comb+' 格';$('#rwv').textContent=(sel.rows||1)+' 行'}
     $('#lock').innerHTML=(sel.lock?'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9.5" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 7.6-1.7"/></svg>':'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg>')+'<span>'+(sel.lock?'解锁':'锁定')+'</span>';$('#del').disabled=!!sel.lock}
 }
@@ -1136,10 +1146,12 @@ let tabsY=0;function tabsOnScroll(){const V=$('#view'),y=V.scrollTop,h=$('header
 var barPin=null,barRaf=0;try{barPin=JSON.parse(localStorage.getItem('fill-bar'))}catch(_){} // var: syncUi runs barPos before this line
 function barPos(){const bar=$('#bar');cancelAnimationFrame(barRaf);barRaf=requestAnimationFrame(()=>{
   if(bar.hidden)return;const bw=bar.offsetWidth,bh=bar.offsetHeight,cl=(v,a,b)=>Math.max(a,Math.min(b,v));
-  if(barPin){bar.classList.add('fl');bar.style.left=cl(barPin.x,4,innerWidth-bw-4)+'px';bar.style.top=cl(barPin.y,4,innerHeight-bh-4)+'px';return}
-  const vr=$('#view').getBoundingClientRect(),r=sel&&sel.el&&sel.el.getBoundingClientRect();
-  if(!r||r.bottom<vr.top||r.top>vr.bottom){bar.classList.remove('fl');bar.style.left=bar.style.top='';return}
-  let top=r.bottom+12;if(top+bh>innerHeight-8)top=r.top-bh-12;if(top<vr.top+4)top=cl(r.bottom+12,vr.top+4,innerHeight-bh-8);
+  // with the keyboard up the body is only as tall as the space above it, and may be moved down (see fit)
+  const kb=parseFloat(document.body.style.height)||0,ih=kb||innerHeight,oy=document.body.style.transform?visualViewport.offsetTop:0;
+  if(barPin){bar.classList.add('fl');bar.style.left=cl(barPin.x,4,innerWidth-bw-4)+'px';bar.style.top=cl(barPin.y,4,ih-bh-4)+'px';return}
+  const v0=$('#view').getBoundingClientRect(),r0=sel&&sel.el&&sel.el.getBoundingClientRect(),vr={top:v0.top-oy,bottom:v0.bottom-oy},r=r0&&{left:r0.left,width:r0.width,top:r0.top-oy,bottom:r0.bottom-oy};
+  if(!r||r.bottom<vr.top||r.top>vr.bottom){if(kb){bar.classList.add('fl');bar.style.left=cl(innerWidth/2-bw/2,4,innerWidth-bw-4)+'px';bar.style.top=ih-bh-8+'px'}else{bar.classList.remove('fl');bar.style.left=bar.style.top=''}return}
+  let top=r.bottom+12;if(top+bh>ih-8)top=r.top-bh-12;if(top<vr.top+4)top=cl(r.bottom+12,vr.top+4,ih-bh-8);
   bar.classList.add('fl');bar.style.left=cl(r.left+r.width/2-bw/2,4,innerWidth-bw-4)+'px';bar.style.top=top+'px';
 })}
 addEventListener('resize',barPos);
@@ -1566,6 +1578,17 @@ async function sigColor(hex){
 }
 document.querySelectorAll('[data-sc]').forEach(b=>b.onclick=()=>sigColor(b.dataset.sc));
 $('#sgc').addEventListener('change',e=>sigColor(e.target.value));
+/* size in mm: one number sets the other (the signature keeps its shape). Everything is worked out from the size it had
+   when the box was entered, middle and bottom edge staying put, so half-typed numbers don't push it around */
+{let st=null;for(const id of['#sgw','#sgh']){const i=$(id);
+  i.addEventListener('focus',()=>{st=sel&&{f:sel,x:sel.x,y:sel.y,w:sel.w,h:sel.h,s:snap()};i.select()});
+  i.addEventListener('input',()=>{const f=sel,v=parseFloat(i.value.replace(',','.'));if(!st||!f||f!==st.f||f.lock||!(v>=1))return;
+    const{width:W,height:H}=pages[f.p].vp1,ar=st.w/st.h,want=id==='#sgw'?v*MM:v*MM*ar,w=Math.min(want,W,H*ar),h=w/ar;
+    if(want>w+.01)say('最大只能到整页那么大。');
+    if(st.s){pushUndo(st.s);st.s=null}
+    f.w=w;f.h=h;f.x=Math.max(0,Math.min(W-w,st.x+st.w/2-w/2));f.y=Math.max(0,Math.min(H-h,st.y+st.h-h));place(f);syncUi()});
+  i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();i.blur()}});
+  i.addEventListener('blur',()=>{st=null;setTimeout(syncUi)})}}
 function placeSig(url){
   if(!pages.length){say('先打开一份表格，再加签名。');return}
   const im=new Image();
@@ -1580,7 +1603,7 @@ function placeSig(url){
     pushUndo();
     const f={t:'s',img:key,ar,w,h,x:Math.max(0,Math.min(W-w,cx-w/2)),y:Math.max(0,Math.min(H-h,cy-h/2)),id:nid++,p:pg.i};
     fields.push(f);mount(f,pg);$('#sg').hidden=true;setMode('adj');select(f);
-    say('把签名拖到要签的位置，拖四角的圆点调大小。');
+    say('把签名拖到要签的位置，拖四角的圆点调大小，或在工具条填几 mm。');
   };
   im.onerror=()=>say('这个签名图片坏了，请重新加一次。');
   im.src=url;
