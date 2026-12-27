@@ -297,7 +297,9 @@ body.m-adj #pages .pg{cursor:crosshair}body.m-adj .f{cursor:move}
 #bar .mm label{display:inline-flex;align-items:center;gap:4px}
 #bar .mm input{width:58px;height:36px;padding:0 4px;border:1px solid rgba(127,127,127,.6);border-radius:8px;background:rgba(127,127,127,.2);color:inherit;font:inherit;font-size:16px;text-align:center;font-variant-numeric:tabular-nums}
 #bar .mm input:disabled{opacity:.5}
-@media(max-width:560px){#bar .sep.sgrp{display:none}#bar .mm{order:1;gap:5px;padding:0 4px}#bar .mm input{width:54px}#bar #done{order:2}#bar #del{order:3}} /* two rows on phones: colours + lock / copy, then size + done / delete */
+#bar .mm select{height:36px;padding:0 2px;border:1px solid rgba(127,127,127,.6);border-radius:8px;background:var(--ink);color:var(--bg);font:inherit;font-size:14px;max-width:84px}
+#bar .mm select[hidden]{display:none}
+@media(max-width:560px){#bar .sep.sgrp{display:none}#bar .mm{order:1;gap:5px;padding:0 4px}#bar .mm input{width:50px}#bar .mm select{appearance:none;-webkit-appearance:none;width:50px;text-align:center;text-align-last:center}#bar .mm select option{text-align:left}#bar #done{order:2}#bar #del{order:3}} /* two rows on phones: colours + lock / copy, then size + done / delete */
 #bar .sep{width:1px;align-self:stretch;margin:6px 4px;background:currentColor;opacity:.25}
 </style>
 <div id="pages" style="--z:1"></div>
@@ -334,7 +336,7 @@ body.m-adj #pages .pg{cursor:crosshair}body.m-adj .f{cursor:move}
   <span class="sgrp"><button data-sc="orig" title="改回签名原来的颜色">原色</button><button data-sc="#0a0a0a">黑</button><button data-sc="#1d3fbf">蓝</button></span>
   <span class="sgrp"><label class="wsw" title="签名改成任何颜色"><input type="color" tabindex="-1" id="sgc" aria-label="签名颜色"></label></span>
   <span class="sep sgrp"></span>
-  <span class="sgrp mm" role="group" aria-label="签名尺寸（mm）" title="印出来的尺寸；改一个，另一个按比例跟着变"><label>宽<input id="sgw" inputmode="decimal" enterkeyhint="done" autocomplete="off" maxlength="6" data-noremember aria-label="签名宽度（mm）"></label><label>高<input id="sgh" inputmode="decimal" enterkeyhint="done" autocomplete="off" maxlength="6" data-noremember aria-label="签名高度（mm）"></label>mm</span>
+  <span class="sgrp mm" role="group" aria-label="签名尺寸（mm）" title="印出来的尺寸；改一个，另一个按比例跟着变"><label>宽<input id="sgw" inputmode="decimal" enterkeyhint="done" autocomplete="off" maxlength="6" data-noremember aria-label="签名宽度（mm）"></label><label>高<input id="sgh" inputmode="decimal" enterkeyhint="done" autocomplete="off" maxlength="6" data-noremember aria-label="签名高度（mm）"></label>mm<select id="sgp" hidden title="这份 PDF 记的页面尺寸不是真的纸张大小（照片、扫描常见），所以按这里选的纸来算" aria-label="按哪种纸来算 mm"><option value="a4">按 A4</option><option value="a3">按 A3</option><option value="a5">按 A5</option><option value="pdf">按 PDF</option></select></span>
   <span class="sep sgrp"></span>
   <button id="lock" class="selg ibt"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg><span>锁定</span></button>
   <button id="dup" class="selg ibt"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h12v12H8zM16 8V4H4v12h4"/></svg><span>复制</span></button>
@@ -845,6 +847,12 @@ addEventListener('pointerdown',e=>{if(!$('#info').hidden&&!e.target.closest('#in
 addEventListener('keydown',e=>{if(!(e.metaKey||e.ctrlKey)||e.key.toLowerCase()!=='z'||document.activeElement===$('#edi'))return;e.preventDefault();(e.shiftKey?$('#redo'):$('#undo')).click()});
 var MM; // PDF points per mm, set right below (syncUi runs early)
 MM=72/25.4;
+/* photos and scans turned into a PDF often record a page of half a metre or more (one pixel = one point). Such a page is
+   printed to fit a sheet, so mm are worked out for that sheet (A4 unless chosen otherwise in #sgp) */
+const KNOWN=[[841,1189],[594,841],[420,594],[297,420],[250,353],[257,364],[279.4,431.8],[305,457]],SHEET={a5:[148,210],a4:[210,297],a3:[297,420]}; // big sizes that are real paper
+const oddPage=pg=>{const a=pg.vp1.width/MM,b=pg.vp1.height/MM,s=Math.min(a,b),l=Math.max(a,b);return s>220&&!KNOWN.some(k=>Math.abs(k[0]-s)<4&&Math.abs(k[1]-l)<4)};
+let paper='a4';try{const v=localStorage.getItem('fill-paper');if(v==='pdf'||SHEET[v])paper=v}catch(_){}
+const mmPt=pg=>{const S=SHEET[paper];if(!S||!oddPage(pg))return MM;const a=pg.vp1.width,b=pg.vp1.height;return Math.max(Math.min(a,b)/S[0],Math.max(a,b)/S[1])};
 function setMode(m){mode=m;document.body.className='m-'+m;closePick();
   document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));
   edit(null);select(null);syncUi();if(document.activeElement&&document.activeElement.blur)document.activeElement.blur()}
@@ -855,7 +863,8 @@ function syncUi(){document.body.classList.toggle('home',!srcBytes);
   $('#bar').hidden=mode!=='adj'||!srcBytes;barPos();document.querySelectorAll('.seg button').forEach(b=>b.disabled=!srcBytes);
   const show=(c,on)=>document.querySelectorAll(c).forEach(e=>e.style.display=on?'':'none');
   show('.addg',!sel);show('.sgrp',sel&&sel.t==='s');{const nl=fields.filter(f=>f.lock).length,u=$('#unl');u.hidden=!nl;u.textContent='🔒 '+nl+' · 全部解锁'}show('.selg',!!sel);show('.tgrp',sel&&sel.t==='t');show('.cgrp',sel&&!!sel.comb);show('.lgrp',sel&&sel.t==='t'&&!sel.comb);if(sel&&sel.t==='t'){$('#tcomb').textContent=sel.comb?'取消方框格':'▦ 方框格';$('#lsv').textContent=(sel.ls||0)+' pt'}show('.wgrp',sel&&sel.t==='w');show('.wigrp',sel&&sel.t==='w'&&!!sel.ink);if(sel&&sel.t==='w'){$('#wln').setAttribute('aria-pressed',!!sel.lines);$('#wik').setAttribute('aria-pressed',!!sel.ink);$('#wix').setAttribute('aria-pressed',!sel.lines&&!sel.ink)}if(sel&&sel.t==='w'){$('#wc').value=sel.col||'#ffffff';$('#wt').value=sel.tol||60;$('#wik').innerHTML=`<svg class="dp" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 4.5a2.1 2.1 0 0 0-3 0L14 7l-1-1-1.5 1.5 1 1L5 16v3h3l7.5-7.5 1 1L18 11l-1-1 2.5-2.5a2.1 2.1 0 0 0 0-3z"/><path d="M5 19l-1.5 1.5"/></svg>按颜色清`+(sel.ink?`<i style="background:${sel.ink}"></i>`:'');$('#wkp').innerHTML=`<svg class="dp" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 4.5a2.1 2.1 0 0 0-3 0L14 7l-1-1-1.5 1.5 1 1L5 16v3h3l7.5-7.5 1 1L18 11l-1-1 2.5-2.5a2.1 2.1 0 0 0 0-3z"/><path d="M5 19l-1.5 1.5"/></svg>保留某色`+(sel.keep?`<i style="background:${sel.keep}"></i>`:'')}
-  if(sel&&sel.t==='s')for(const[id,v]of[['#sgw',sel.w],['#sgh',sel.h]]){const i=$(id);i.disabled=!!sel.lock;if(i!==document.activeElement)i.value=+(v/MM).toFixed(1)}
+  if(sel&&sel.t==='s'){const sp=$('#sgp');sp.hidden=!oddPage(pages[sel.p]);sp.value=paper}
+  if(sel&&sel.t==='s')for(const[id,v]of[['#sgw',sel.w],['#sgh',sel.h]]){const i=$(id);i.disabled=!!sel.lock;if(i!==document.activeElement)i.value=+(v/mmPt(pages[sel.p])).toFixed(1)}
   if(sel){$('#fsv').textContent=fsOf(sel)+' pt';if(sel.comb){$('#cv').textContent=sel.comb+' 格';$('#rwv').textContent=(sel.rows||1)+' 行'}
     $('#lock').innerHTML=(sel.lock?'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9.5" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 7.6-1.7"/></svg>':'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg>')+'<span>'+(sel.lock?'解锁':'锁定')+'</span>';$('#del').disabled=!!sel.lock}
 }
@@ -1583,12 +1592,13 @@ $('#sgc').addEventListener('change',e=>sigColor(e.target.value));
 {let st=null;for(const id of['#sgw','#sgh']){const i=$(id);
   i.addEventListener('focus',()=>{st=sel&&{f:sel,x:sel.x,y:sel.y,w:sel.w,h:sel.h,s:snap()};i.select()});
   i.addEventListener('input',()=>{const f=sel,v=parseFloat(i.value.replace(',','.'));if(!st||!f||f!==st.f||f.lock||!(v>=1))return;
-    const{width:W,height:H}=pages[f.p].vp1,ar=st.w/st.h,want=id==='#sgw'?v*MM:v*MM*ar,w=Math.min(want,W,H*ar),h=w/ar;
+    const{width:W,height:H}=pages[f.p].vp1,ar=st.w/st.h,mp=mmPt(pages[f.p]),want=id==='#sgw'?v*mp:v*mp*ar,w=Math.min(want,W,H*ar),h=w/ar;
     if(want>w+.01)say('最大只能到整页那么大。');
     if(st.s){pushUndo(st.s);st.s=null}
     f.w=w;f.h=h;f.x=Math.max(0,Math.min(W-w,st.x+st.w/2-w/2));f.y=Math.max(0,Math.min(H-h,st.y+st.h-h));place(f);syncUi()});
   i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();i.blur()}});
   i.addEventListener('blur',()=>{st=null;setTimeout(syncUi)})}}
+$('#sgp').onchange=e=>{paper=e.target.value;try{localStorage.setItem('fill-paper',paper)}catch(_){}syncUi()};
 function placeSig(url){
   if(!pages.length){say('先打开一份表格，再加签名。');return}
   const im=new Image();
@@ -1599,7 +1609,7 @@ function placeSig(url){
     const r=pg.el.getBoundingClientRect(),W=pg.vp1.width,H=pg.vp1.height;
     const cx=((Math.max(r.left,vr.left)+Math.min(r.right,vr.right))/2-r.left)/r.width*W;
     const cy=((Math.max(r.top,vr.top)+Math.min(r.bottom,vr.bottom))/2-r.top)/r.height*H;
-    let w=Math.min(150,W*.35),h=w/ar;if(h>60){h=60;w=h*ar}
+    const k=mmPt(pg)/MM;let w=Math.min(150*k,W*.35),h=w/ar;if(h>60*k){h=60*k;w=h*ar}
     pushUndo();
     const f={t:'s',img:key,ar,w,h,x:Math.max(0,Math.min(W-w,cx-w/2)),y:Math.max(0,Math.min(H-h,cy-h/2)),id:nid++,p:pg.i};
     fields.push(f);mount(f,pg);$('#sg').hidden=true;setMode('adj');select(f);
