@@ -199,11 +199,21 @@ function handles(o){
     o.cuts.forEach((t,i)=>H.push([...g.at(t),q=>{const v=cutAt(o,q),lo=i?o.cuts[i-1]:0,hi=i<o.cuts.length-1?o.cuts[i+1]:1;if(v>lo+.004&&v<hi-.004)o.cuts[i]=v},i]))}
   return H;
 }
+// Samsung Internet's own dark mode recolours SVG (fills vanish, black turns grey, text turns white) but leaves canvases alone:
+// there the marks are painted onto the page canvas itself (?cvd=1 tries it elsewhere)
+const CVD=/SamsungBrowser/i.test(navigator.userAgent)||/[?&]cvd=1/.test(location.search);let pdfC=null,hideIds=null;
+function compose(){
+  if(!CVD||!pdfC||!vp)return;const t=$('cv'),x=t.getContext('2d');x.setTransform(1,0,0,1,0,0);x.globalAlpha=1;x.globalCompositeOperation='source-over';x.drawImage(pdfC,0,0);
+  const s=t.width/vp.width;x.setTransform(s,0,0,s,0,0);x.lineCap=x.lineJoin='round';
+  const O=list().filter(o=>vis(o)&&!(hideIds&&hideIds.has(o.id))).map(o=>[alpha(o),prims(o,!view).filter(p=>p.k!=='z')]);
+  const pass=(f,op)=>{x.globalCompositeOperation=op;for(const [al,P] of O){x.globalAlpha=al;for(const p of P)if(f(p))paintP(x,p)}};
+  pass(p=>p.k==='i'&&!p.top,'source-over');pass(p=>p.k==='f','multiply');pass(p=>p.k!=='f'&&(p.k!=='i'||p.top),'source-over');x.globalAlpha=1;x.globalCompositeOperation='source-over'}
 function draw(){
   if(!vp)return;const A={i:[],f:[],l:[]};
   for(const o of list())if(vis(o)){const P=prims(o,!view),al=alpha(o);for(const k in A){const a=P.filter(p=>(p.k==='t'||p.k==='z'||p.top?'l':p.k)===k);if(a.length)A[k].push(`<g data-o="${o.id}"${al<1?` opacity="${r2(al)}"`:''}>${a.map(svgOf).join('')}</g>`)}}
-  const sp=A.i.join('');if(draw.sp!==sp)$('sp').innerHTML=draw.sp=sp; // pictures only when they changed
-  $('sf').innerHTML=A.f.join('');$('si').innerHTML=A.l.join('');zfresh();drawSel();
+  if(CVD){hideIds=null;$('sp').innerHTML=$('sf').innerHTML=draw.sp='';$('si').innerHTML=list().filter(vis).map(o=>{const z=prims(o,!view).filter(p=>p.k==='z');return z.length?`<g data-o="${o.id}">${z.map(svgOf).join('')}</g>`:''}).join('');compose()}
+  else{const sp=A.i.join('');if(draw.sp!==sp)$('sp').innerHTML=draw.sp=sp; // pictures only when they changed
+  $('sf').innerHTML=A.f.join('');$('si').innerHTML=A.l.join('')}zfresh();drawSel();
   undoBtns();
 }
 function undoBtns(){
@@ -246,7 +256,7 @@ async function paint(){
   const j=++pjob,real=Math.min(cap,Math.max(3,want));let c=await render(cur,real);if(j!==pjob)return;
   const W=Math.round(vp.width*want),H=Math.round(vp.height*want),to=(w,h)=>{const n=document.createElement('canvas');n.width=w;n.height=h;const x=n.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(c,0,0,w,h);c=n};
   while(c.width>W*2)to(Math.ceil(c.width/2),Math.ceil(c.height/2));if(c.width!==W)to(W,H);
-  painted=want;const t=$('cv');t.width=c.width;t.height=c.height;t.getContext('2d').drawImage(c,0,0);
+  painted=want;const t=$('cv');t.width=c.width;t.height=c.height;t.getContext('2d').drawImage(c,0,0);if(CVD){pdfC=c;compose()}
 }
 async function analyse(){ // find lines and areas on the page shown
   const my=cur,d=doc,S=Math.min(3,Math.sqrt(5e6/(vp.width*vp.height))),c=await render(my,S);if(cur!==my||doc!==d)return;
@@ -260,7 +270,7 @@ async function goPage(n){
   const v=(await doc.getPage(to+1)).getViewport({scale:1});if(doc!==d)return;
   const dir=had&&goPage.doc===d&&to!==was&&!calm.matches?Math.sign(to-was):0,W=st.clientWidth,x0=V.x,old=dir?leaving():null;goPage.doc=d;
   document.querySelectorAll('.pgo').forEach(e=>{if(e!==old)e.remove()});
-  PK=null;$('pick').hidden=true;cur=to;sel=null;pend=null;det=base=null;painted=0;pjob++;lastInk=null;vp=v;
+  PK=null;$('pick').hidden=true;cur=to;sel=null;pend=null;det=base=null;painted=0;pdfC=null;pjob++;lastInk=null;vp=v;
   for(const s of ['sp','sf','si','sh'])$(s).setAttribute('viewBox',`0 0 ${vp.width} ${vp.height}`);
   here();if(view)viewBar();$('pno').textContent=cur+1+' / '+pageN;$('prev').disabled=!cur;$('next').disabled=cur>=pageN-1;
   const cv=$('cv'),t=tbase[cur];if(t){cv.width=t.c.width;cv.height=t.c.height;cv.getContext('2d').drawImage(t.c,0,0)}else cv.width=cv.width; // the small picture until the sharp one is ready
@@ -429,7 +439,7 @@ function liveStart(p){
 function liveFrame(){
   liveClear();liveC.style.opacity=1;const k=1/V.s,x=lx,G=g;
   if(G.o){
-    if(!G.hid){G.hid=true;draw.sp=null;for(const m of items(G.o))$('pg').querySelectorAll(`[data-o="${m.id}"]`).forEach(n=>n.style.display='none');$('sh').innerHTML=''}
+    if(!G.hid){G.hid=true;draw.sp=null;for(const m of items(G.o))$('pg').querySelectorAll(`[data-o="${m.id}"]`).forEach(n=>n.style.display='none');$('sh').innerHTML='';if(CVD){hideIds=new Set(items(G.o).map(m=>m.id));compose()}}
     const P=prims(G.o,1);x.globalAlpha=.6;for(const p of P)if(p.k==='f')paintP(x,p);x.globalAlpha=1;for(const p of P)if(p.k!=='f')paintP(x,p);
     if(G.h){x.strokeStyle='#1769e0';x.fillStyle='#fff';x.lineWidth=2*k;guides(x,G,k);for(const q of handles(G.o)){x.beginPath();if(q[4]){const R=KB()*k;if(q[4]==='s')x.rect(q[0]-R,q[1]-R,2*R,2*R);else x.arc(q[0],q[1],R,0,7);x.fillStyle='#1769e0';x.fill();x.fillStyle='#fff'}else{x.arc(q[0],q[1],(PHONE?7:5)*k,0,7);x.fill();x.stroke()}}}
   }
@@ -852,7 +862,7 @@ function inked(G){ // strokes written close together and soon after each other b
   if(k){const b=bbox(k),m=25;if(k.cs||k.lock||(k.op??1)!==dop('ink')||k.col!==pen()||!s.some(p=>p[0]>b.x0-m&&p[0]<b.x1+m&&p[1]>b.y0-m&&p[1]<b.y1+m))k=null}
   if(k)k.strokes.push(s);else k=add({t:'ink',strokes:[s],col:pen(),w:SET.inkW});
   lastInk={id:k.id,t:Date.now()};
-  if(vis(k)){const si=$('si');let G=si.querySelector(`[data-o="${k.id}"]`);if(!G){si.insertAdjacentHTML('beforeend',`<g data-o="${k.id}"${alpha(k)<1?` opacity="${r2(alpha(k))}"`:''}></g>`);G=si.lastElementChild}G.insertAdjacentHTML('beforeend',svgOf({k:'l',pts:s,col:k.col,w:k.w,sm:s.length>2}))} // only the new stroke, not everything again
+  if(vis(k)&&CVD)compose();else if(vis(k)){const si=$('si');let G=si.querySelector(`[data-o="${k.id}"]`);if(!G){si.insertAdjacentHTML('beforeend',`<g data-o="${k.id}"${alpha(k)<1?` opacity="${r2(alpha(k))}"`:''}></g>`);G=si.lastElementChild}G.insertAdjacentHTML('beforeend',svgOf({k:'l',pts:s,col:k.col,w:k.w,sm:s.length>2}))} // only the new stroke, not everything again
   commit(true);
 }
 const legBg=p=>(live().filter(o=>o.t==='fill'&&inRings(o.rings,...p)).pop()||{col:SET.hi}).col; // on a coloured part: that colour
