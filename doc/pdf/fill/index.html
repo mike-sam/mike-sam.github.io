@@ -253,6 +253,8 @@ body.all .f .tx,.f.sel .tx{cursor:move}
 .rz[data-h=n],.rz[data-h=s]{left:50%;width:26px;height:12px;margin:-6px 0 0 -13px;border-radius:6px;cursor:ns-resize}.rz[data-h=n]{top:0}.rz[data-h=s]{top:100%}
 .rz[data-h=e],.rz[data-h=w]{top:50%;width:12px;height:26px;margin:-13px 0 0 -6px;border-radius:6px;cursor:ew-resize}.rz[data-h=e]{left:100%}.rz[data-h=w]{left:0}
 body.m-adj .f.s.sel .rz[data-h=n],body.m-adj .f.s.sel .rz[data-h=s],body.m-adj .f.s.sel .rz[data-h=e],body.m-adj .f.s.sel .rz[data-h=w]{display:none}
+.mv{display:none;position:absolute;left:50%;top:calc(100% + var(--gy,0px) + 32px);width:36px;height:36px;margin:-18px 0 0 -18px;border-radius:50%;place-items:center;background:#fff;color:#c8371e;border:2px solid #c8371e;box-shadow:0 1px 5px rgba(0,0,0,.4);cursor:grab;touch-action:none;pointer-events:auto;z-index:3}.mv svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.f.mvup .mv{top:calc(0px - var(--gy,0px) - 32px)}.mv::after{content:"";position:absolute;inset:-6px;border-radius:50%}body.m-adj .f.sel:not([data-lock]) .mv{display:grid}
 .rz::after{content:"";position:absolute;inset:-10px}
 body.all .f[data-lock]{pointer-events:none;cursor:default;border:1.5px dashed #8a857d;background:rgba(120,115,108,.08)}
 body.all .f[data-lock]::before{content:"🔒";position:absolute;left:-3px;top:-15px;font-size:11px;line-height:1;pointer-events:none}
@@ -908,7 +910,7 @@ function mount(f,pg){
   else if(f.t==='i')el.innerHTML='<svg aria-hidden="true"><path class="ht"/><path/></svg>';
   else if(f.t==='s'){const im=document.createElement('img');im.alt='签名';im.draggable=false;im.src=imgs[f.img]||'';el.append(im)}
   else el.innerHTML='<svg viewBox="0 0 10 10" aria-hidden="true"></svg>';
-  for(const h of['nw','n','ne','e','se','s','sw','w']){const rz=document.createElement('div');rz.className='rz';rz.dataset.h=h;el.append(rz)} // grab any corner or side
+  for(const h of['nw','n','ne','e','se','s','sw','w']){const rz=document.createElement('div');rz.className='rz';rz.dataset.h=h;el.append(rz)}{const m=document.createElement('div');m.className='mv';m.title='按住拖动，移动位置';m.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></svg>';el.append(m)} // grab any corner or side
   if(f.lock)el.dataset.lock='';
   pg.lay.append(el);place(f);paint(f);
 }
@@ -1334,7 +1336,7 @@ $('#pages').addEventListener('click',e=>{
   if(arm){const f=at(pg,p);
     if(f&&f.t===arm&&(arm==='c'||arm==='t')){if(arm==='c')turnTick(f);else{arm='';syncUi();edit(f);setCaret(caretAt(f,p))}return}
     addAt1(arm,pg,p);return}
-  if(g){if(g.was&&!g.moved&&!g.rz&&g.f.t==='t'&&g.hits.length<2){select(null);edit(g.f);setCaret(caretAt(g.f,p))}return} // the selected text box tapped again: type in it
+  if(g){if(g.was&&!g.moved&&!g.rz&&!g.mv&&g.f.t==='t'&&g.hits.length<2){select(null);edit(g.f);setCaret(caretAt(g.f,p))}return} // the selected text box tapped again: type in it
   const f=at(pg,p),had=!!sel;if(had)select(null);
   if(!f){if(had)return;if(cur){edit(null);return}
     const L=fields.filter(x=>x.p===pg.i&&x.lock&&'siw'.includes(x.t)&&p.x>=x.x&&p.x<=x.x+x.w&&p.y>=x.y&&p.y<=x.y+x.h&&(x.t!=='i'||inkNear(x,p,9/Math.max(.2,p.k)))).pop();
@@ -1520,17 +1522,18 @@ addEventListener('pointerdown',()=>{grab=null;eat=false;hadSel=false},true);
 $('#pages').addEventListener('pointerdown',e=>{
   if(mode==='draw'||ptrs.size>1||e.button===2)return;closePick();
   const pg=pgOf(e.target);if(!pg)return;const p=ptOf(e,pg);
-  let onRz=false;
+  let onRz=false,onMv=false;
   if(!onRz&&sel&&!sel.lock&&sel.el){ // a handle of the selected box wins even when another box lies on top of it
     const r=sel.el.getBoundingClientRect(),gx=offBy(r.width),gy=offBy(r.height),xs={w:r.left-gx,c:r.left+r.width/2,e:r.right+gx},ys={n:r.top-gy,m:r.top+r.height/2,s:r.bottom+gy};let bd=e.pointerType==='mouse'?11:18;
-    for(const h of(sel.t==='s'?['nw','ne','se','sw']:['nw','n','ne','e','se','s','sw','w'])){const x=xs[h.includes('w')?'w':h.includes('e')?'e':'c'],y=ys[h.includes('n')?'n':h.includes('s')?'s':'m'],d=Math.hypot(e.clientX-x,e.clientY-y);if(d<bd){bd=d;onRz=h}}}
-  const hits=drawMode||arm?[]:onRz?[sel]:hitsAt(pg,p);
+    for(const h of(sel.t==='s'?['nw','ne','se','sw']:['nw','n','ne','e','se','s','sw','w'])){const x=xs[h.includes('w')?'w':h.includes('e')?'e':'c'],y=ys[h.includes('n')?'n':h.includes('s')?'s':'m'],d=Math.hypot(e.clientX-x,e.clientY-y);if(d<bd){bd=d;onRz=h}}
+    const mx=r.left+r.width/2,my=sel.el.classList.contains('mvup')?r.top-gy-32:r.bottom+gy+32,d=Math.hypot(e.clientX-mx,e.clientY-my);if(d<24&&(!onRz||d<bd)){onRz=false;onMv=true}} // ✥ moves it, without a finger over the words
+  const hits=drawMode||arm?[]:onRz||onMv?[sel]:hitsAt(pg,p);
   if(!arm&&!all){ // only the selected thing moves; a mouse can also take hold of a signature, drawing or tape straight away
     let f=sel&&!sel.lock&&hits.includes(sel)?sel:null;const was=!!f;
     if(!f&&e.pointerType==='mouse'){const h=at(pg,p);if(h&&'siw'.includes(h.t)){edit(null);f=h}}
     if(!f)return;
     e.preventDefault();select(f);
-    grab=drag={f,pg,hits,was,pk:{x:e.clientX,y:e.clientY},sx:e.clientX,sy:e.clientY,k:p.k,o:{x:f.x,y:f.y,w:f.w,h:f.h},rz:onRz,before:snap(),moved:false};
+    grab=drag={f,pg,hits,was,pk:{x:e.clientX,y:e.clientY},sx:e.clientX,sy:e.clientY,k:p.k,o:{x:f.x,y:f.y,w:f.w,h:f.h},rz:onRz,mv:onMv,before:snap(),moved:false};
     try{f.el.setPointerCapture(e.pointerId)}catch(_){}return}
   if(!hits.length){hadSel=!!sel;select(null);
     if(arm&&cur)edit(null);if(!arm)return;
@@ -1647,11 +1650,11 @@ let tabsY=0,tabsT=0;function tabsOnScroll(){const V=$('#view'),y=V.scrollTop,h=$
 var DOCK=matchMedia('(max-width:700px)'),shown='',fingers=0;for(const[ev,n]of[['pointerdown',1],['pointerup',0],['pointercancel',0]])addEventListener(ev,()=>{fingers=n;if(!n)setTimeout(barPos)},true);
 var barPin=null,barRaf=0;try{barPin=JSON.parse(localStorage.getItem('fill-bar'))}catch(_){} // var: syncUi runs barPos before this line
 function offBy(d){return Math.max(0,(44-d)/2)} // opposite handles are at least 44 px apart
-function barPos(){const bar=$('#bar');if(sel&&sel.el){const r=sel.el.getBoundingClientRect();sel.el.style.setProperty('--gx',offBy(r.width)+'px');sel.el.style.setProperty('--gy',offBy(r.height)+'px')}cancelAnimationFrame(barRaf);barRaf=requestAnimationFrame(()=>{
+function barPos(){const bar=$('#bar');if(sel&&sel.el){const r=sel.el.getBoundingClientRect();sel.el.style.setProperty('--gx',offBy(r.width)+'px');sel.el.style.setProperty('--gy',offBy(r.height)+'px');if(!drag)sel.el.classList.toggle('mvup',r.bottom+offBy(r.height)+52>pages[sel.p].el.getBoundingClientRect().bottom)}cancelAnimationFrame(barRaf);barRaf=requestAnimationFrame(()=>{
   document.body.classList.toggle('chosen',!!sel);const dk=DOCK.matches,on=!bar.hidden?bar:!$('#dbar').hidden?$('#dbar'):null;document.documentElement.style.setProperty('--bh',(dk&&on?on.offsetHeight:0)+'px');
   if(dk){bar.classList.remove('fl');bar.style.left=bar.style.top='';if(!sel||!sel.el){shown='';return}
     const k=[sel.id,sel.x,sel.y,sel.w,sel.h].join();if(k===shown||drag||fingers)return;shown=k; // chosen or just moved: keep it clear of the options
-    const V=$('#view'),a=V.getBoundingClientRect(),q=sel.el.getBoundingClientRect(),m=30,low=bar.getBoundingClientRect().top-m-16;
+    const V=$('#view'),a=V.getBoundingClientRect(),q=sel.el.getBoundingClientRect(),m=30,low=bar.getBoundingClientRect().top-m-16-(sel.lock||sel.el.classList.contains('mvup')?0:40);
     if(q.bottom>low){const dy=Math.min(q.bottom-low,q.top-a.top-m);if(dy>1)V.scrollBy({top:dy,behavior:'smooth'})}return}
   if(bar.hidden)return;const bw=bar.offsetWidth,bh=bar.offsetHeight,cl=(v,a,b)=>Math.max(a,Math.min(b,v));
   // with the keyboard up the body is only as tall as the space above it, and may be moved down (see fit)
@@ -1659,7 +1662,7 @@ function barPos(){const bar=$('#bar');if(sel&&sel.el){const r=sel.el.getBounding
   if(barPin){bar.classList.add('fl');bar.style.left=cl(barPin.x,4,innerWidth-bw-4)+'px';bar.style.top=cl(barPin.y,4,ih-bh-4)+'px';return}
   const v0=$('#view').getBoundingClientRect(),r0=sel&&sel.el&&sel.el.getBoundingClientRect(),vr={top:v0.top-oy,bottom:v0.bottom-oy},r=r0&&{left:r0.left,width:r0.width,top:r0.top-oy,bottom:r0.bottom-oy};
   if(!r||r.bottom<vr.top||r.top>vr.bottom){if(kb){bar.classList.add('fl');bar.style.left=cl(innerWidth/2-bw/2,4,innerWidth-bw-4)+'px';bar.style.top=ih-bh-8+'px'}else{bar.classList.remove('fl');bar.style.left=bar.style.top=''}return}
-  const gy=offBy(r.bottom-r.top)+14;let top=r.bottom+gy;if(top+bh>ih-8)top=r.top-bh-gy;if(top<vr.top+4)top=cl(r.bottom+gy,vr.top+4,ih-bh-8);
+  const g0=offBy(r.bottom-r.top)+14,mu=sel.el.classList.contains('mvup'),gy=g0+(sel.lock||mu?0:42),gu=g0+(!sel.lock&&mu?42:0);let top=r.bottom+gy;if(top+bh>ih-8)top=r.top-bh-gu;if(top<vr.top+4)top=cl(r.bottom+gy,vr.top+4,ih-bh-8);
   bar.classList.add('fl');bar.style.left=cl(r.left+r.width/2-bw/2,4,innerWidth-bw-4)+'px';bar.style.top=top+'px';
 })}
 addEventListener('resize',barPos);
