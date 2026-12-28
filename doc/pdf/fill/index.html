@@ -385,6 +385,7 @@ body.reading .f{pointer-events:none}body.reading .f.t .tx{pointer-events:auto;-w
 <div id="pwd" class="dlg" hidden role="dialog" aria-modal="true" aria-labelledby="pwt"><form><h3 id="pwt">这份 PDF 有密码</h3><p id="pwm"></p><input id="pwx" type="password" autocomplete="off" aria-label="密码"><div class="bs"><button type="button" class="btn" id="pwc">取消</button><button class="btn pri">打开</button></div></form></div>
 <div id="sm" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sm-t"><div class="shp"><div class="shh"><h3 id="sm-t">储存</h3><button class="shx" aria-label="关闭"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="shb">
     <label class="fnl">文件名<input id="o-file" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" data-1p-ignore></label>
+    <div id="sv-to"></div>
     <div class="pz"><label>页面尺寸<select id="o-pz"><option value="orig">不改</option><option value="a4">A4</option><option value="a3">A3</option><option value="a5">A5</option><option value="letter">Letter</option><option value="cus">自订…</option></select></label>
       <span id="o-pzc" hidden><input id="o-pw" inputmode="decimal" enterkeyhint="done" autocomplete="off" maxlength="6" placeholder="宽" aria-label="页面宽度（mm）">×<input id="o-ph" inputmode="decimal" enterkeyhint="done" autocomplete="off" maxlength="6" placeholder="高" aria-label="页面高度（mm），空着就按比例">mm</span>
       <small id="o-pzn"></small></div>
@@ -408,7 +409,7 @@ body.reading .f{pointer-events:none}body.reading .f.t .tx{pointer-events:auto;-w
       <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 13L4 8l5-5"/><path d="M4 8h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></dt><dd>撤销 / 重做，任何修改都能退回。</dd>
       <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M7.5 10.5h6M10.5 7.5v6M20 20l-4.5-4.5"/></svg></dt><dd>放大缩小表格。也可以在表格上用两指捏合，工具栏不会跟着动。</dd>
       <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 16c2.5-.5 3.5-9 6-9 2.2 0-.6 9 2.2 9 2.3 0 2.6-4.5 4.8-4.5 1.6 0 .8 3.5 2.6 3.5 1 0 1.6-.6 2.4-1.4"/><path d="M3 20.5h18"/></svg></dt><dd><b>签名</b>：用手指或笔直接写，或拍照上传（裁切、去背）后放到表格上，拖到位置、拖圆点调大小。签名可存在这台设备，下次直接选。</dd>
-      <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg></dt><dd>按「预览」先看成品，跟存出来的是同一份。保存时可改文件名，默认是「日期_保单号」（认不出保单号就用原文件名）。可一次存两份：<b>自己留底</b>（…_filled.pdf，之后用这里打开，格子和内容都还在）和<b>给别人</b>（已拍平，不带可编辑资料）。给别人的可以存成灰色或黑白，也可以加密码。有密码的 PDF 也能打开。</dd>
+      <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg></dt><dd>按「预览」先看成品，跟存出来的是同一份。保存时可改文件名，默认是「日期_保单号」（认不出保单号就用原文件名）。可一次存两份：<b>自己留底</b>（…_filled.pdf，之后用这里打开，格子和内容都还在）和<b>给别人</b>（已拍平，不带可编辑资料）。电脑的 Chrome / Edge 可以在「存到」选常用文件夹，之后直接存进去。给别人的可以存成灰色或黑白，也可以加密码。有密码的 PDF 也能打开。</dd>
     </dl>
     <p>认错的格子：点它，按「删除」。漏掉的：按下面的「文字」再点位置。</p>
     <p><button class="btn" id="home">回到首页（最近编辑）</button></p>
@@ -647,7 +648,7 @@ body.m-fill .f.s{cursor:pointer}
 
 <script src="lib/pdf.min.js" onload="window.__lp=1"></script>
 <script src="lib/pdf-lib.min.js"></script>
-<script src="/doc/lib/pins.js"></script>
+<script src="/doc/lib/pins.js?v=2"></script>
 <script src="/doc/lib/tray.js?v=4"></script>
 <script>
 {
@@ -2040,7 +2041,7 @@ async function build(flat,meta,base){
   }
   try{return await doc.save()}catch(_){return await doc.save({updateFieldAppearances:false})}
 }
-$('#exp').onclick=()=>{edit(null);const sm=$('#sm');sm.hidden=false;setTimeout(prebuild,50);
+$('#exp').onclick=()=>{edit(null);const sm=$('#sm');sm.hidden=false;saveTo.refresh();setTimeout(prebuild,50);
   if(!sm.hidden){if($('#o-file').dataset.auto||!$('#o-file').value)$('#o-file').value=baseName(),$('#o-file').dataset.auto='1';names()}};
 $('#sv-go').onclick=()=>save(false);
 $('#sv-share').onclick=()=>save(true);
@@ -2089,7 +2090,8 @@ $('#o-file').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault
 // Share is offered on phones only; on a computer the system share sheet hands the file to other apps instead of saving it.
 const PHONE=matchMedia('(pointer:coarse)').matches;
 $('#sv-share').hidden=true; // on phones 下载 already goes through the share sheet
-if(PHONE)$('#sv-go').textContent='储存 / 分享';
+/* 存到 a folder of one's own (Chrome / Edge), else the ordinary way */
+const goText=PHONE?'储存 / 分享':'下载',saveTo=window.Pins&&Pins.saver?Pins.saver($('#sv-to'),{key:'fill',other:PHONE?'分享':'下载',onchange:c=>{$('#pvs').textContent=$('#sv-go').textContent=c?'存到「'+(c.name.length>12?c.name.slice(0,11)+'…':c.name)+'」':goText}}):{cur:()=>null,refresh(){}};$('#sv-go').textContent=goText;
 function download(blob,name){
   const u=URL.createObjectURL(blob),a=document.createElement('a');
   a.href=u;a.download=name;a.rel='noopener';document.body.append(a);a.click();a.remove();
@@ -2149,6 +2151,10 @@ const canMake=()=>{if(!$('#o-keep').checked&&!$('#o-send').checked){say('请至�
   if($('#o-pwc').checked&&!pwOf()){say('请输入密码，或取消勾选「加密码」。');$('#o-pwi').focus();return false}return true};
 async function save(share){
   if(!canMake())return;$('#pvw').hidden=true;
+  if(!share&&saveTo.cur()){const c=saveTo.cur(),btn=$('#exp');if(!await saveTo.allow()){$('#sm').hidden=false;say('浏览器没有给「'+c.name+'」的写入权限，再按一次并选「允许」。');return}
+    $('#sm').hidden=true;btn.disabled=true;say('正在生成 PDF…',true);
+    try{const s=snap(),files=(await made()).map(o=>new File([o.blob],o.name,{type:o.blob.type||'application/pdf'})),n=await saveTo.save(files);exported=s;window.Tray&&Tray.saved(files,'fill');window.stat?.('save folder',{tool:'fill'});say('已存到「'+c.name+'」：'+n.join('、'))}
+    catch(e){console.error(e);$('#sm').hidden=false;say(e&&e.message||'生成失败')}finally{btn.disabled=!srcBytes}return}
   if(PHONE&&prep.outs&&prep.key===prepKey()){ // ready: straight to the share sheet, inside this tap
     const outs=prep.outs,list=outs.map(o=>o.name).join('、'),files=outs.map(o=>new File([o.blob],o.name,{type:o.blob.type||'application/pdf'}));let ok=false;window.Tray&&Tray.saved(files,'fill');
     try{ok=!!(navigator.canShare&&navigator.canShare({files}))}catch(_){}

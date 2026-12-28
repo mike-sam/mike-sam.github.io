@@ -104,5 +104,78 @@
     }
     render();
   }
-  window.Pins = { supported, mount };
+
+  /* 存到: a row of folders in a save dialog. The list is every pinned folder of all the tools (each folder once); the last choice is remembered per tool.
+     const s = Pins.saver(box, {key, other: '下载', onchange}) → s.cur() (null = the ordinary way), s.allow() first, straight from the tap, then s.save(files).
+     Nothing is ever overwritten: when a name is taken all files of that save get the same (2), (3)… */
+  const css2 = `.pto .pto-pl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.pto .pto-pt{font-size:14px;color:var(--mut)}
+.pto .pto-pc{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:40px;font:inherit;font-size:14px;color:inherit;background:none;border:1px solid var(--line);border-radius:999px;padding:0 14px;cursor:pointer}
+.pto .pto-pc span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:190px}.pto svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.pto .pto-pc[aria-checked=true]{background:var(--ink);color:var(--pan);border-color:var(--ink)}
+.pto .pto-pn{display:flex;align-items:center;gap:8px;margin:6px 0 0;font-size:12px;line-height:1.45;color:var(--mut)}.pto .pto-pn[hidden]{display:none}.pto .pto-pn>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.pto .pto-pd{flex:none;width:40px;height:40px;display:grid;place-items:center;padding:0;border:0;background:none;color:light-dark(#b3261e,#ef7a6d);cursor:pointer}`;
+  const BIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
+  let styled2 = false;
+  const same = (a, b) => a.isSameEntry(b).catch(() => false);
+  async function folders() { // one row per real folder; `ids` = all its records
+    const out = [];
+    for (const r of (await tx('readonly', s => s.getAll())).sort((a, b) => a.t - b.t)) {
+      let hit = null; for (const q of out) if (await same(q.handle, r.handle)) { hit = q; break }
+      if (hit) hit.ids.push(r.id); else out.push({ ...r, ids: [r.id] });
+    }
+    return out;
+  }
+  const taken = async (h, n) => { try { await h.getFileHandle(n); return true } catch (e) { if (e.name === 'NotFoundError') return false; if (e.name === 'TypeMismatchError') return true; throw e } };
+  const numbered = (n, k) => k < 2 ? n : n.replace(/(\.[^.]+)?$/, x => ` (${k})` + x);
+  async function writeAll(h, files) {
+    for await (const _ of h.keys()) break; // a folder that is gone says so here, not as "name is free"
+    let k = 1; for (; k < 1000; k++) { let hit = false; for (const f of files) if (await taken(h, numbered(f.name, k))) { hit = true; break } if (!hit) break }
+    const made = [];
+    try {
+      for (const f of files) {
+        const n = numbered(f.name, k), fh = await h.getFileHandle(n, { create: true }); made.push(fh.name || n);
+        const w = await fh.createWritable(); try { await w.write(f); await w.close() } catch (e) { try { await w.abort() } catch (_) {} throw e }
+        if ((await fh.getFile()).size !== f.size) throw new Error('short');
+      }
+    } catch (e) { for (const n of made) try { await h.removeEntry(n) } catch (_) {} throw e } // only the ones just made
+    return made;
+  }
+  function saver(box, o) {
+    let L = [], id = '', bad = '';
+    const K = 'doc-saveto-' + o.key, cur = () => L.find(r => r.ids.includes(id)) || null, keep = () => { try { localStorage.setItem(K, id) } catch (_) {} };
+    const api = { cur, refresh: async () => {}, allow: async () => false, save: async () => [] };
+    if (!supported || !box) { if (box) box.hidden = true; return api }
+    try { id = localStorage.getItem(K) || '' } catch (_) {}
+    if (!styled2) { styled2 = true; const s = document.createElement('style'); s.textContent = css2; document.head.append(s) }
+    box.classList.add('pto');
+    function draw() {
+      const c = cur(); box.innerHTML = '<div class="pto-pl" role="radiogroup" aria-label="存到"><span class="pto-pt">存到</span></div><div class="pto-pn"><span></span></div>';
+      const row = box.firstChild, note = box.lastChild, chip = (html, on, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pto-pc'; b.innerHTML = html; if (on !== null) { b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', on) } b.onclick = fn; row.append(b); return b };
+      chip('<span></span>', !c, () => set('')).firstChild.textContent = o.other;
+      for (const r of L) chip(FOLDER + '<span></span>', r === c, () => set(r.id)).lastChild.textContent = r.name;
+      chip('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>选文件夹</span>', null, add);
+      note.firstChild.textContent = bad || (c ? '直接存进「' + c.name + '」。有同名的会自动加 (2)，不会盖掉旧档。' : L.length ? '' : '选一次就会记住。「下载」「桌面」这些文件夹本身不能选，请选里面的一个文件夹。');
+      note.hidden = !note.firstChild.textContent;
+      if (c) { const b = document.createElement('button'); b.type = 'button'; b.className = 'pto-pd'; b.innerHTML = BIN; b.title = '从清单拿掉'; b.setAttribute('aria-label', '从清单拿掉「' + c.name + '」'); b.onclick = () => drop(c); note.append(b) }
+      if (o.onchange) o.onchange(c);
+    }
+    function set(v) { id = v; bad = ''; keep(); draw() }
+    async function add() {
+      let h; try { h = await showDirectoryPicker({ id: 'doc-save', mode: 'readwrite' }) } catch (e) { if (e.name !== 'AbortError') { bad = '这个浏览器打不开选文件夹的窗口，请用「' + o.other + '」。'; draw() } return }
+      for (const r of L) if (await same(r.handle, h)) return set(r.id);
+      const n = 'p' + Date.now().toString(36), r = { id: n, key: o.key, name: h.name, handle: h, t: Date.now() };
+      try { await tx('readwrite', s => s.put(r)) } catch (_) {} // not remembered then, but good for now
+      L.push({ ...r, ids: [n] }); set(n);
+    }
+    async function drop(c) {
+      if (!confirm('把「' + c.name + '」从清单拿掉？文件夹和里面的档案都不会删。')) return;
+      await tx('readwrite', s => { for (const i of c.ids) s.delete(i) }); L = L.filter(r => r !== c); set('');
+    }
+    api.refresh = async () => { try { L = await folders() } catch (_) {} bad = ''; draw() };
+    api.allow = async () => { const c = cur(); if (!c) return false; try { const m = { mode: 'readwrite' }; return (await c.handle.queryPermission(m)) === 'granted' || (await c.handle.requestPermission(m)) === 'granted' } catch (_) { return false } };
+    api.save = async files => { const c = cur(); try { return await writeAll(c.handle, files) } catch (e) { console.error(e);
+      throw new Error(e.name === 'NotFoundError' ? '找不到「' + c.name + '」了，可能被移动或删除，请重新选文件夹。' : e.name === 'NotAllowedError' ? '浏览器没有给「' + c.name + '」的写入权限。' : e.name === 'QuotaExceededError' ? '空间不够，存不进「' + c.name + '」。' : '存不进「' + c.name + '」，请换一个文件夹或用「' + o.other + '」。') } };
+    draw(); api.refresh(); return api;
+  }
+  window.Pins = { supported, mount, saver };
 })();
