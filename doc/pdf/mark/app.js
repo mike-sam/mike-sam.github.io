@@ -53,6 +53,10 @@ function txt(s,x,y,z,col){return String(s).split('\n').map((l,i)=>({k:'t',s:l,x,
 const tsz=(s,z)=>{const a=String(s).split('\n');return {w:Math.max(z*.5,...a.map(l=>tw(l,z))),h:a.length*z*LH}};
 const rect=(x,y,w,h)=>[[x,y],[x+w,y],[x+w,y+h],[x,y+h]];
 function head(p,u,z){const c=Math.cos(.45),s=Math.sin(.45),f=k=>[p[0]+z*(u[0]*c-k*u[1]*s),p[1]+z*(k*u[0]*s+u[1]*c)];return [f(1),p,f(-1)]}
+/* the numbers of a dimension. o.sum = the total typed by hand (then the parts are checked against it), else it is added up:
+   n = parts so far, left = empty ones, want = the typed total, rest = want - n, bad = the parts can't make up that total */
+function dimSum(o){const k=o.vals.map(num),n=r2(k.reduce((x,v)=>x+(v||0),0)),left=o.vals.filter(v=>!String(v).trim()).length,full=k.every(v=>!isNaN(v)),odd=!full&&k.filter(isNaN).length>left,want=o.vals.length>1&&!odd?num(o.sum||''):NaN,rest=r2(want-n);
+  return {n,left,full,odd,want,rest,bad:!isNaN(want)&&(left?rest<=0:rest!==0)}}
 function dimGeo(o){
   const L=Math.hypot(o.b[0]-o.a[0],o.b[1]-o.a[1])||1,u=[(o.b[0]-o.a[0])/L,(o.b[1]-o.a[1])/L],n=[u[1]*o.side,-u[0]*o.side],T=[0,...o.cuts,1];
   return {L,u,n,T,at:t=>[o.a[0]+u[0]*L*t,o.a[1]+u[1]*L*t]};
@@ -89,10 +93,10 @@ function shapes(o,screen){
       P.push(...txt(s,x,y,o.size,o.vals[i]?o.col:'#d97400').map(t=>({...t,i})));
     }
     if(o.tot&&o.vals.length>1){ // a second line further out with the sum
-      const k=o.vals.map(num),full=k.every(v=>!isNaN(v)),s=full?String(r2(k.reduce((x,v)=>x+v,0))):screen?'总?':'',D=far+6,q=t=>{const p=at(t);return [p[0]+n[0]*D,p[1]+n[1]*D]};
+      const S=dimSum(o),own=(o.sum||'').trim(),full=own?!S.bad:S.full,s=own||(full?String(S.n):screen?'总?':''),D=far+6,q=t=>{const p=at(t);return [p[0]+n[0]*D,p[1]+n[1]*D]};
       if(s){const m=tsz(s,o.size),e=D+(ticks?5:3)+(Math.abs(n[0])*m.w+Math.abs(n[1])*m.h)/2,p=at(.5);ln([q(0),q(1)]);
         if(ticks)for(const t of [0,1]){const c=q(t);ln([[c[0]+n[0]*4,c[1]+n[1]*4],[c[0]-n[0]*4,c[1]-n[1]*4]],o.w*1.2)}else{ln(head(q(0),u,6));ln(head(q(1),[-u[0],-u[1]],6))}
-        P.push(...txt(s,p[0]+n[0]*e-m.w/2,p[1]+n[1]*e-m.h/2,o.size,full?o.col:'#d97400').map(t=>({...t,i:-1})))}
+        P.push(...txt(s,p[0]+n[0]*e-m.w/2,p[1]+n[1]*e-m.h/2,o.size,full||!screen?o.col:'#d97400').map(t=>({...t,i:-1})))}
     }
   }else if(o.t==='door'){
     const [a,b,c,d]=o.q,m=(p,q)=>[(p[0]+q[0])/2,(p[1]+q[1])/2];
@@ -402,8 +406,9 @@ function makeDims(a,b){
   }
   return out;
 }
-function addCut(o,t){const T=[0,...o.cuts,1];if(T.some(v=>Math.abs(v-t)<.006)||t<=0||t>=1)return false;const i=T.findIndex(v=>v>t)-1;o.cuts.splice(i,0,t);o.vals.splice(i,1,'','');segI=i;return true}
-function dropCut(o,i){const x=+o.vals[i],y=+o.vals[i+1];o.vals.splice(i,2,o.vals[i]&&o.vals[i+1]&&x&&y?String(r2(x+y)):o.vals[i]||o.vals[i+1]||'');o.cuts.splice(i,1);segI=Math.min(i,o.vals.length-1)}
+function addCut(o,t){const T=[0,...o.cuts,1];if(T.some(v=>Math.abs(v-t)<.006)||t<=0||t>=1)return false;const i=T.findIndex(v=>v>t)-1;if(o.vals.length===1&&num(o.vals[0])&&!o.sum)o.sum=String(o.vals[0]).trim(); // the length it had is now the total
+  o.cuts.splice(i,0,t);o.vals.splice(i,1,'','');segI=i;return true}
+function dropCut(o,i){const x=+o.vals[i],y=+o.vals[i+1];o.vals.splice(i,2,o.vals[i]&&o.vals[i+1]&&x&&y?String(r2(x+y)):o.vals[i]||o.vals[i+1]||'');o.cuts.splice(i,1);if(o.vals.length===1&&o.sum){o.vals[0]=o.sum;delete o.sum}segI=Math.min(i,o.vals.length-1)}
 // the four corners of an area, for the opening lines
 function quad(l){const pts=det.rings(l).sort((a,b)=>b.length-a.length)[0]||[],B=det.box(l),c=[[B.x0,B.y0],[B.x1,B.y0],[B.x1,B.y1],[B.x0,B.y1]];
   return c.map(k=>{let b=k,d=1e9;for(const p of pts){const e=Math.hypot(p[0]-k[0],p[1]-k[1]);if(e<d){d=e;b=p}}return [...b]})}
@@ -582,7 +587,7 @@ function up(e){
     const o=G.o,U=under(G.p);if(U.length>1&&!(o.id===sel&&o.t==='dim'))return choose(U,G.c);
     if(o.t==='dim'&&o.id===sel&&G.seg===undefined){ // a tap on the line of the chosen dimension: a break point there
       if(addCut(o,cutAt(o,G.p))){commit();panel();drawSel();return tip('加了断点，可以拖动；点一下断点就去掉')}}
-    select(o,G.seg??(o.id===sel?segI:0));if(G.seg!==undefined)foc(segI);return}
+    select(o,G.seg??(o.id===sel?segI:0));if(G.seg===-1)focT();else if(G.seg!==undefined)foc(segI);return}
   if(G.mv)dragged(G);else tapped(G.p);
 }
 st.addEventListener('pointerup',up);st.addEventListener('pointercancel',up);
@@ -889,7 +894,7 @@ function tappedIn(p){
     const l=det.region(...p);if(!l)return tip('这里找不到门的边线',5000,['改用画框',()=>{SET.doorMode='box';keep();panel()}]);
     add({t:'door',q:quad(l),dir:'L',col:pen(),w:SET.w});sel=null;commit();return;
   }
-  if(h){const U=under(p).filter(o=>o.t!=='fill'&&o.t!=='img');if(U.length>1&&tool!=='sel')return choose(U);select(h.o,h.seg);if(h.seg!==undefined)foc(segI);return}
+  if(h){const U=under(p).filter(o=>o.t!=='fill'&&o.t!=='img');if(U.length>1&&tool!=='sel')return choose(U);select(h.o,h.seg);if(h.seg===-1)focT();else if(h.seg!==undefined)foc(segI);return}
   if(tool==='text'||tool==='leg'){
     tidy();const o=add(tool==='text'?{t:'text',x:p[0],y:p[1]-6,s:'',size:SET.size,col:pen(),bg:''}:{t:'leg',x:p[0],y:p[1]-8,...legFor(legBg(p)),size:SET.size,col:pen(),bg:legBg(p)});
     select(o);openFull();draw();const i=$('tx');if(i){i.focus({preventScroll:true});setTimeout(()=>reveal(),400)}return;
@@ -1093,7 +1098,8 @@ function panelDraw(){
   }else if(o.t==='dim'){
     const g=dimGeo(o);
     h=`<div class="seg">${o.vals.map((v,i)=>`<div><input type="text" inputmode="${SET.abc?'text':'decimal'}" enterkeyhint="next" autocomplete="off" data-i="${i}" value="${esc(v)}" aria-label="第 ${i+1} 段"><button class="fx" data-a="segx" data-i="${i}" tabindex="-1" hidden></button>${i<o.vals.length-1?`<button data-a="join" data-i="${i}" title="把第 ${i+1} 段和第 ${i+2} 段合成一段">合并</button>`:''}</div>`).join('')}</div>`
-      +R(B('nx','下一格 →'),B('abc',SET.abc?'123':'Abc'),B('cutpick','点图加断点'),icoB('split','这段分一半'),o.cuts.length?icoB('nocut','只留一段'):'',o.vals.length>1?SW('tot','计算总长',o.tot):'',B('more','其他设定 '+(SET.more?'▴':'▾')),'<span class="l" id="sum"></span>')
+      +R(B('nx','下一格 →'),B('abc',SET.abc?'123':'Abc'),B('cutpick','点图加断点'),icoB('split','这段分一半'),o.cuts.length?icoB('nocut','只留一段'):'',o.vals.length>1?'':B('more','其他设定 '+(SET.more?'▴':'▾')))
+      +(o.vals.length>1?`<div class="r tot">${SW('tot','总长',o.tot)}<span class="ti"><input type="text" id="tsum" inputmode="decimal" enterkeyhint="next" autocomplete="off" value="${esc(o.sum||'')}" aria-label="总长，空着就自动加"><button class="fx" data-a="sumx" tabindex="-1" aria-label="清空总长，改回自动加" title="清空，改回自动加" hidden>✕</button></span><span id="sum" role="status"></span>${B('more','其他 '+(SET.more?'▴':'▾'))}</div><div class="l">总长空着，就把分段加起来；先填总长，就告诉你还剩多少</div>`:'')
       +`<div class="sty"${SET.more?'':' hidden'}>`+R(B('side','数字换边'),SG(B('tick','工字',o.st==='tick'),B('arrow','箭头',o.st==='arrow')),sizer(o))+R(pal('pen',o.col))+'</div>';
   }else if(o.t==='fill')h=R(pal('hi',o.col))+R(B('legfor','加板材'),B('all','这一色全部换（所有页）'))+'<div class="l">拖圆点改形状</div>';
   else if(o.t==='text')h=`<div class="tt"><div class="r one"><textarea id="tx" rows="1" placeholder="打字…" ${noG}>${esc(o.s)}</textarea>${sizer(o)}</div>`+recents(o)+R('<span class="l">字</span>',pal('pen',o.ko&&o.bg?'':o.col,0,o.bg?`<button class="c ck" data-a="ko" aria-pressed="${!!o.ko}" aria-label="透明字" title="透明字：从字里看到底下的图纸"></button>`:''))+R('<span class="l">底</span>',pal('hi',o.bg,1))+'</div>';
@@ -1118,9 +1124,13 @@ const noG='spellcheck="false" data-gramm="false" data-gramm_editor="false" data-
 // words used before, offered while the box is still empty (tapping one fills it); kept on this device only
 const recents=o=>SET.recent.length&&!o.s.trim()?`<div class="rc"><small>最近用过</small><div>${SET.recent.map((s,i)=>`<button class="b" data-a="rec" data-i="${i}">${esc(s.replace(/\n/g,' '))}</button>`).join('')}</div><button class="b" data-a="recx" aria-label="清掉最近用过的字" title="清掉">✕</button></div>`:'';
 // total so far, and an estimate for the empty ones from the proportions on the drawing (grey, never saved)
-function sum(){const e=$('sum'),o=selO();if(!e||!o||o.t!=='dim')return;const T=[0,...o.cuts,1];let n=0,l=0,k=0;o.vals.forEach((v,i)=>{const x=num(v);if(x){n+=x;l+=T[i+1]-T[i];k++}});
-  $('pan').querySelectorAll('.seg input').forEach((f,i)=>{f.placeholder=l?'≈'+Math.round(n/l*(T[i+1]-T[i])):'第'+(i+1)+'段';const b=f.nextElementSibling,est=!f.value&&l;b.hidden=!f.value&&!est;b.textContent=f.value?'✕':'✓';b.classList.toggle('go',!!est);b.title=f.value?'清空这一格':'用这个估计的数字';b.setAttribute('aria-label',b.title)});
-  e.textContent=k>1?'合计 '+r2(n)+(k<o.vals.length?`（还差 ${o.vals.length-k} 段）`:''):''}
+function sum(){const e=$('sum'),o=selO();if(!e||!o||o.t!=='dim')return;const T=[0,...o.cuts,1],S=dimSum(o),giv=!isNaN(S.want);let n=0,l=0,k=0,u=0;o.vals.forEach((v,i)=>{const x=num(v),w=T[i+1]-T[i];if(x){n+=x;l+=w;k++}else if(!String(v).trim())u+=w});
+  $('pan').querySelectorAll('.seg input').forEach((f,i)=>{f.placeholder=giv?(S.rest>0&&S.left?(S.left===1?'='+S.rest:'≈'+Math.round(S.rest*(T[i+1]-T[i])/(u||1))):'第'+(i+1)+'段'):l?'≈'+Math.round(n/l*(T[i+1]-T[i])):'第'+(i+1)+'段';const b=f.nextElementSibling,est=!f.value&&/^[≈=]/.test(f.placeholder);b.hidden=!f.value&&!est;b.textContent=f.value?'✕':'✓';b.classList.toggle('go',!!est);b.title=f.value?'清空这一格':giv&&S.left===1?'填入剩下的长度':'用这个估计的数字';b.setAttribute('aria-label',b.title)});
+  const f=$('tsum');f.placeholder=S.full?'='+S.n:'自动';f.nextElementSibling.hidden=!f.value;
+  e.className=!giv?'':S.bad?'bad':S.left?'go':'ok';e.textContent=S.odd&&o.sum?'有文字，算不了':!giv?(k&&S.left?'已填 '+S.n:''):S.rest<0?'多了 '+r2(-S.rest):!S.left?(S.rest?'少了 '+S.rest:'✓ 刚好'):S.rest?'还剩 '+S.rest:'没剩了'}
+/* Enter or 下一格 in the last empty box: what is left goes in */
+function takeRest(o){const f=P.querySelector(`.seg input[data-i="${segI}"]`),m=f&&!f.value&&/^=(.+)$/.exec(f.placeholder);if(m){o.vals[segI]=m[1];commit();panel();drawSel()}}
+function focT(){openFull();const f=$('tsum');if(!f)return foc(segI);f.focus({preventScroll:true});f.select();reveal();setTimeout(()=>reveal(),400)}
 // the words last used with this colour, anywhere in the file
 const legFor=c=>{const k=objs.flatMap(L=>L||[]).filter(o=>o.t==='leg'&&o.bg===c&&o.s.trim()).pop();return {left:k?k.left:SET.legL||'E/P\nS/H\nABS',s:k?k.s:''}};
 function grpAct(o,a){
@@ -1191,7 +1201,7 @@ P.addEventListener('click',e=>{
   else if(a==='abc'){SET.abc=!SET.abc;keep();panel();return foc(segI)}
   else if(a==='m-op'||a==='m-ord'||a==='m-dim'||a==='m-ds'){more2=more2===a.slice(2)?'':a.slice(2);if(more2)setTimeout(()=>$('pan').scrollTop=1e4)}
   else if(a==='more')SET.more=!SET.more;
-  else if(a==='nx')return segI===o.vals.length-1&&nextDim()?0:foc((segI+1)%o.vals.length);
+  else if(a==='nx'){if(inTot&&$('tsum')){inTot=false;const e=o.vals.findIndex(v=>!String(v).trim());return foc(Math.max(0,e))}takeRest(o);return segI===o.vals.length-1&&nextDim()?0:foc((segI+1)%o.vals.length)}
   else if(a==='paste'&&clip){addCopy(cp(clip));return}
   else if(o){
     if(a==='del'){remove(o);commit();return panel()}
@@ -1211,8 +1221,9 @@ P.addEventListener('click',e=>{
     if(a==='join')dropCut(o,i);
     if(a==='split'){const T=[0,...o.cuts,1];addCut(o,(T[segI]+T[segI+1])/2);tip('加了断点，拖圆点到要的位置')}
     if(a==='cutpick')return tip('点蓝色线上要分开的地方，可以一直加；点圆点就去掉那个断点',6000);
-    if(a==='nocut'){const k=o.vals.map(num),t=k.every(v=>!isNaN(v)&&v)?String(r2(k.reduce((x,v)=>x+v,0))):'';o.cuts=[];o.vals=[t];segI=0}
-    if(a==='segx'){const f=P.querySelector(`.seg input[data-i="${i}"]`),g=/^≈(\d+)$/.exec(f.placeholder);o.vals[i]=f.value?'':g?g[1]:'';commit();panel();drawSel();return foc(i)}
+    if(a==='nocut'){const k=o.vals.map(num),t=o.sum||(k.every(v=>!isNaN(v)&&v)?String(r2(k.reduce((x,v)=>x+v,0))):'');delete o.sum;o.cuts=[];o.vals=[t];segI=0}
+    if(a==='segx'){const f=P.querySelector(`.seg input[data-i="${i}"]`),g=/^[≈=](.+)$/.exec(f.placeholder);o.vals[i]=f.value?'':g?g[1]:'';commit();panel();drawSel();return foc(i)}
+    if(a==='sumx'){delete o.sum;commit();panel();drawSel();return focT()}
     if(a==='side')o.side*=-1;if(a==='tot')SET.tot=o.tot=!o.tot;if(a==='tick'||a==='arrow')o.st=a;
     if(a==='z-'||a==='z+'){SET.size=o.size=stepT(o.size,a==='z+');if(typing())setTimeout(()=>reveal(),30)}
     if((a==='w-'||a==='w+')&&o.t!=='img'){o.w=Math.max(.3,Math.min(8,r2(o.w+(a==='w+'?.3:-.3))));if(o.cs)o.cs=o.cs.map(c=>[c[0],Math.max(.3,Math.min(8,r2(c[1]+(a==='w+'?.3:-.3)))),c[2],c[3]]);if(o.t!=='ink')SET.w=o.w}
@@ -1248,10 +1259,12 @@ function recolor(from){ // pick a colour, then every fill and label of this one 
 const glass=()=>$('app').style.setProperty('--pa',SET.pa+'%');glass();
 P.addEventListener('input',e=>{const t=e.target,o=selO();if(t.id==='zk'){const v=parseFloat(t.value.replace(',','.'));if(v>=100&&v<=2000)setZk(v/100);return}if(t.id==='opr'){const v=t.value/100;$('opv').textContent=t.value+'%';P.querySelector('[data-a=m-op]').textContent='◐ '+t.value+'%';if(!o){(SET.ops=SET.ops||{})[tool]=v;keep()}if(o){if(v<1)o.op=v;else delete o.op;$('pg').querySelectorAll(`[data-o="${o.id}"]`).forEach(n=>n.setAttribute('opacity',r2(alpha(o))))}return}
   if(!o)return;
-  if(t.dataset.i)o.vals[+t.dataset.i]=t.value;else if(t.id==='tx')o.s=t.value;else if(t.id==='lx'){o.left=t.value;SET.legL=t.value;keep()}draw();sum();if(t.id==='tx'||t.id==='lx'){tall1();clearTimeout(growT);growT=setTimeout(()=>{if(typing())reveal()},300)}});let growT;
+  if(t.id==='tsum'){if(t.value.trim())o.sum=t.value.trim();else delete o.sum}else if(t.dataset.i)o.vals[+t.dataset.i]=t.value;else if(t.id==='tx')o.s=t.value;else if(t.id==='lx'){o.left=t.value;SET.legL=t.value;keep()}draw();sum();if(t.id==='tx'||t.id==='lx'){tall1();clearTimeout(growT);growT=setTimeout(()=>{if(typing())reveal()},300)}});let growT;
 P.addEventListener('change',e=>{const t=e.target;if(t.id==='zk'){commit();return panel()}if(t.id==='tx'&&t.value.trim()){SET.recent=[t.value.trim(),...SET.recent.filter(s=>s!==t.value.trim())].slice(0,12);keep()}commit()});
-P.addEventListener('focusin',e=>{if(e.target.dataset.i&&e.target.tagName==='INPUT'){segI=+e.target.dataset.i;drawSel()}});
-P.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.i){e.preventDefault();const o=selO();if(segI<o.vals.length-1)foc(segI+1);else{commit();if(!nextDim())e.target.blur()}}if(e.key==='Escape')e.target.blur()});
+let inTot=false; // the total was the last box typed in
+P.addEventListener('focusin',e=>{if(e.target.id==='tsum')inTot=true;if(e.target.dataset.i&&e.target.tagName==='INPUT'){inTot=false;segI=+e.target.dataset.i;drawSel()}});
+P.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='tsum'){e.preventDefault();const o=selO(),i=o.vals.findIndex(v=>!String(v).trim());commit();if(i<0)e.target.blur();else foc(i);return}
+  if(e.key==='Enter'&&e.target.dataset.i){e.preventDefault();const o=selO();segI=+e.target.dataset.i;takeRest(o);if(segI<o.vals.length-1)foc(segI+1);else{commit();if(!nextDim()&&document.activeElement)document.activeElement.blur()}}if(e.key==='Escape')e.target.blur()});
 $('bar').innerHTML='<button class="u" data-u="-1" aria-label="撤销"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4.5L4 9l4.5 4.5M4.5 9H14a5 5 0 0 1 0 10h-3.5"/></svg></button><button class="u" data-u="1" aria-label="重做"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 4.5L20 9l-4.5 4.5M19.5 9H10a5 5 0 0 0 0 10h3.5"/></svg></button>'+TOOLS.map(([k,t,s])=>`<button data-t="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${s}</svg>${t}</button>`).join('');
 $('bar').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.t===tool&&!sel&&P.classList.contains('few')&&!floats()){const t=[...P.querySelectorAll('div.l:not(.wh)')].map(x=>x.textContent).join('');if(t)tip(t,5000)}epick=null;if(b&&b.dataset.u)return step(+b.dataset.u);if(b)unpick();if(b&&LP)LP.close();if(b){pend=null;autoFold=full=qcol=false;tool=b.dataset.t;sel=null;{const k=layOf(tool),n=(LAY.find(l=>l[0]===k)||[])[1];if(n&&(lay.hide[k]||lay.lock[k])){delete lay.hide[k];delete lay.lock[k];layBtn();tip('「'+n+'」图层已打开')}}lastInk=null;tidy();draw();panel()}};
 function tidy(){objs=objs.map(L=>(L||[]).filter(o=>!(o.t==='text'&&!o.s.trim())))} // text boxes left empty
@@ -1868,7 +1881,7 @@ async function recent(){
 }
 function saveDlg(){
   if(document.activeElement)document.activeElement.blur();sel=null;tidy();draw();panel();
-  const blank=objs.flat().filter(o=>o.t==='dim'&&vis(o)).reduce((n,o)=>n+o.vals.filter(v=>!String(v).trim()).length,0);
+  const blank=objs.flat().filter(o=>o.t==='dim'&&vis(o)).reduce((n,o)=>n+o.vals.filter(v=>!String(v).trim()).length,0),off2=objs.flat().filter(o=>o.t==='dim'&&vis(o)&&o.sum&&dimSum(o).bad).length;
   const used=k=>objs.some(L=>(L||[]).some(o=>layOf(o.t)===k)),pc=v=>Math.round(v*100)+'%',off=[];if((lay.base??1)<1)off.push('原图纸'+(lay.base>0?' '+pc(lay.base):'隐藏'));for(const [k,n] of LAY)if(used(k)){if(lay.hide[k])off.push(n+'隐藏');else if((lay.op[k]??1)<1)off.push(n+' '+pc(lay.op[k]))} // what makes the picture differ from the full drawing
   dlg(`<h2>储存</h2><input type="text" id="sn" aria-label="文件名" value="${esc(name)}_marked">
    <div id="sto" style="margin-top:12px"></div>
@@ -1876,6 +1889,7 @@ function saveDlg(){
    <label class="k"><input type="checkbox" id="s2" checked><span>可编辑版<small>文件名带 _edit，以后在这里打开可以接着改</small></span></label>
    ${papB()}
    ${blank?`<p class="note">有 ${blank} 段尺寸还没填数字，储存后会是空的。</p>`:''}
+   ${off2?`<p class="note" style="color:light-dark(#b3261e,#ef7a6d)">有 ${off2} 条尺寸，分段加起来跟总长对不上。</p>`:''}
    ${off.length?`<div class="sv"><b>现在画面上：${off.join('、')}</b><div class="r" style="margin:8px 0 6px;justify-content:flex-start"><button class="btn" data-as="now" aria-pressed="true">照现在的样子存</button><button class="btn" data-as="all" aria-pressed="false">还原再存</button></div><small id="svn"></small></div>`:''}
    <div class="r"><button class="btn" id="sx">取消</button>${window.Tray?'<button class="btn" id="st" disabled>📥 暂存区</button>':''}<button class="btn pri" id="sg" disabled>准备中…</button></div>`);
   $('papb').onclick=()=>{const n=$('sn').value,a=$('s1').checked,b=$('s2').checked;paperDlg(()=>{saveDlg();$('sn').value=n;$('s1').checked=a;$('s2').checked=b})};
@@ -1910,6 +1924,7 @@ recent();
 /* What the less obvious buttons are for: said the first time one is used, on holding it, and all together under ⓘ.
    Keys are element ids, or data-a of the option buttons. [name, text, quiet = says something of its own when used] */
 const HELP={
+  tot:['总长','开着，图上就多画一条总长。旁边的格子空着，会把分段自动加起来；先填总长，它就告诉你还剩多少，最后一段按 ✓ 就填好，填多或填少也会提醒。'],
   rulb:['尺','挡住笔，画到尺边就停，不会过线；手绘、荧光笔、橡皮都可以。一指移位，双指转角度、拉长缩短（鼠标拖圆点）；点角度换横竖。放手时会贴平旁边的线，0 会对齐转角。刻度是打印在纸上的 cm，大概值；磁铁 = 吸附，贴着尺边画成直线'],
   'm-ds':['线的样式','实线、虚线、点线、点划线',1],
   eye:['取色笔','先选好要换掉的颜色，再按它，从图上取一个颜色。确认以后才会取代，也可以改成新增',1],
