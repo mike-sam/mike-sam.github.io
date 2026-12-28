@@ -293,7 +293,7 @@ body.arm .pg,body.arm .f,body.arm .f .tx{cursor:crosshair}
 #ed .dl{color:light-dark(#b3261e,#ef7a6d);padding:0 9px}
 #addq{position:fixed;z-index:45;background:var(--pan);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 22px rgba(0,0,0,.28);padding:8px;display:grid;gap:6px;font-size:13px;min-width:170px}
 #addq[hidden]{display:none}
-#addq p{margin:0;text-align:center;color:var(--mut)}#addq p[hidden]{display:none}
+#addq .rdq{width:100%;min-height:40px}#addq [hidden]{display:none!important}#addq p{margin:0;text-align:center;color:var(--mut)}#addq p[hidden]{display:none}
 #addq .r{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 #addq button{display:grid;justify-items:center;align-content:center;gap:4px;min-width:84px;min-height:60px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:inherit;font-size:13px;line-height:1.2;padding:6px;white-space:nowrap;touch-action:manipulation}#addq .ic{width:24px;height:24px}
 #addq button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
@@ -305,8 +305,11 @@ body.arm .pg,body.arm .f,body.arm .f .tx{cursor:crosshair}
 #bar .mm input:disabled{opacity:.5}
 #bar .mm select{height:36px;padding:0 2px;border:1px solid rgba(127,127,127,.6);border-radius:8px;background:var(--ink);color:var(--bg);font:inherit;font-size:14px;max-width:84px}
 #bar .mm select[hidden]{display:none}
-#pzbar{position:sticky;left:0;width:100%;display:flex;justify-content:center;padding-top:8px;margin-bottom:-4px}body.home #pzbar{display:none}
-#pzb{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:18px;background:var(--pan);color:var(--mut);font-size:13px;font-variant-numeric:tabular-nums}#pzb .ic{width:16px;height:16px}
+.tl{display:none;position:absolute;inset:0;z-index:0;overflow:hidden;container-type:inline-size;-webkit-user-select:text;user-select:text;cursor:text;line-height:1}body.reading .tl{display:block}
+.tl span{position:absolute;white-space:pre;transform-origin:0 0;color:transparent;font-family:sans-serif;cursor:text;pointer-events:auto;-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;background:rgba(47,114,196,.13);border-radius:2px}.tl .gp{background:none}.tl br{-webkit-user-select:text;user-select:text}.tl ::selection{background:rgba(47,114,196,.45)}
+body.reading .f{pointer-events:none}body.reading .f.t .tx{pointer-events:auto;-webkit-user-select:text;user-select:text}body.reading .f.t .tx:empty{pointer-events:none}
+#pzbar{position:sticky;left:0;width:100%;display:flex;justify-content:center;gap:8px;padding-top:8px;margin-bottom:-4px}body.home #pzbar{display:none}
+#pzb,#rdb{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:18px;background:var(--pan);color:var(--mut);font-size:13px;font-variant-numeric:tabular-nums}#pzb .ic,#rdb .ic{width:16px;height:16px}#rdb[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 #pzp{position:fixed;z-index:46;width:min(340px,calc(100vw - 16px));padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--pan);color:var(--ink);box-shadow:0 8px 28px rgba(0,0,0,.3)}#pzp[hidden]{display:none}
 .pz{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:14px;color:var(--mut)}
 .pz label{display:flex;align-items:center;gap:8px;white-space:nowrap}
@@ -317,7 +320,7 @@ body.arm .pg,body.arm .f,body.arm .f .tx{cursor:crosshair}
 @media(max-width:560px){#bar .sep.sgrp,#bar .sep.igrp{display:none!important}#bar .igrp input[type=range]{width:72px!important}#bar .mm{order:1;gap:5px;padding:0 4px}#bar .mm input{width:50px}#bar .mm select{appearance:none;-webkit-appearance:none;width:50px;text-align:center;text-align-last:center}#bar .mm select option{text-align:left}#bar #done{order:2}#bar #del{order:3}} /* two rows on phones: colours + lock / copy, then size + done / delete */
 #bar .sep{width:1px;align-self:stretch;margin:6px 4px;background:currentColor;opacity:.25}
 </style>
-<div id="pzbar"><button id="pzb" aria-haspopup="dialog" title="改存出来的页面尺寸"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v4h4"/></svg><span></span></button></div>
+<div id="pzbar"><button id="pzb" aria-haspopup="dialog" title="改存出来的页面尺寸"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v4h4"/></svg><span></span></button><button id="rdb" aria-pressed="false" title="选取、复制 PDF 里的字"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h2a1 1 0 0 1 1 1 1 1 0 0 1 1-1h2M9 20h2a1 1 0 0 0 1-1 1 1 0 0 0 1 1h2M12 5v14M8 8H3v8h5M16 8h5v8h-5"/></svg><span>选字</span></button></div>
 <div id="pages" style="--z:1"></div>
 </main>
 <style>
@@ -342,7 +345,7 @@ body.arm .pg,body.arm .f,body.arm .f .tx{cursor:crosshair}
 </div>
 <div id="hd" hidden><button id="hx" title="取消：变回打开前的样子" aria-label="取消，变回打开前的样子"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><i></i><button id="hok2" title="完成" aria-label="完成"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button><button id="hdl" title="删除" aria-label="删除"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button></div>
 <nav id="tools" hidden aria-label="加东西">
-  <div id="hint" hidden><span class="ht"></span><span id="marks" role="group" aria-label="图案"><button data-s="v" aria-label="勾"></button><button data-s="x" aria-label="叉"></button><button data-s="o" aria-label="圆点"></button></span><button id="hul"></button><button id="hok">完成</button></div>
+  <div id="hint" hidden><span class="ht"></span><span id="marks" role="group" aria-label="图案"><button data-s="v" aria-label="勾"></button><button data-s="x" aria-label="叉"></button><button data-s="o" aria-label="圆点"></button></span><button id="hcp" hidden>整页复制</button><button id="hoc" hidden>识别文字</button><button id="hul"></button><button id="hok">完成</button></div>
   <div class="tr"><button data-k="t" aria-pressed="false" title="加文字"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7V5h14v2M12 5v14M9 19h6"/></svg><span>文字</span></button><button data-k="c" aria-pressed="false" title="加勾"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 12.5l3 3 5.5-6.5"/></svg><span>打勾</span></button><button data-k="comb" aria-pressed="false" title="一个字一格，例如身份证号码"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18v8H3zM9 8v8M15 8v8"/></svg><span>方框格</span></button><button data-k="sig" aria-pressed="false" title="加签名"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16c2.5-.5 3.5-9 6-9 2.2 0-.6 9 2.2 9 2.3 0 2.6-4.5 4.8-4.5 1.6 0 .8 3.5 2.6 3.5 1 0 1.6-.6 2.4-1.4M3 20.5h18"/></svg><span>签名</span></button><button data-k="draw" aria-pressed="false" title="笔、荧光笔、线、箭头、方框、圆圈"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/></svg><span>画图</span></button><button data-k="w" aria-pressed="false" title="盖住 PDF 上原有的字"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h13v8H3zM16 12h5M6.5 12h6"/></svg><span>修正带</span></button><button data-k="all" aria-pressed="false" title="一次整理很多格：移动、改大小、删除"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></svg><span>调整</span></button></div>
 </nav>
 <style>
@@ -381,7 +384,7 @@ body.arm .pg,body.arm .f,body.arm .f .tx{cursor:crosshair}
 <div id="cwd" class="dlg" hidden role="dialog" aria-modal="true" aria-labelledby="cwt"><form><h3 id="cwt">选颜色</h3><div class="cw"><canvas id="cw" role="img" aria-label="色盘，拖动来选"></canvas><label>深浅<input type="range" id="cwv" min="0" max="100"></label><div class="cr" id="cwf"></div><div class="cr" id="cwr"></div><div class="cs"><i id="cwo"></i><span>→</span><i id="cwn"></i><b id="cwh"></b></div></div><div class="bs"><button type="button" class="btn" id="cwx">取消</button><button class="btn pri">用这个颜色</button></div></form></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="pick" hidden role="menu" aria-label="选择格子"></div>
-<div id="addq" hidden role="dialog" aria-label="在这里新增"><div class="r"></div><p hidden>拖红圈，或长按空白处，可以对准位置</p></div><div id="addm" hidden aria-hidden="true"></div>
+<div id="addq" hidden role="dialog" aria-label="在这里新增"><div class="r"></div><button class="rdq" data-q="read" hidden>选取这里的字</button><p hidden>拖红圈，或长按空白处，可以对准位置</p></div><div id="addm" hidden aria-hidden="true"></div>
 <div id="pp" hidden><div class="pph"><span id="ppt"></span><button id="ppx">取消</button></div><canvas id="ppc"></canvas></div>
 <div id="loupe" hidden aria-hidden="true"><canvas width="132" height="132"></canvas><span></span></div>
 <div id="pzp" hidden role="dialog" aria-label="页面尺寸"></div>
@@ -600,6 +603,38 @@ if(window.visualViewport){const vv=visualViewport;let kbT=0,full=innerHeight,fw=
 const kbKey=()=>innerHeight<420||(visualViewport&&visualViewport.height<330)?'fill-kbmenu-low':'fill-kbmenu';
 function kbMenu(set){let v=null;try{if(set!=null)localStorage.setItem(kbKey(),set?1:0);v=localStorage.getItem(kbKey())}catch(_){}
   const on=v===null?kbKey()==='fill-kbmenu':v==='1',b=$('#edk');document.body.classList.toggle('kbmenu',on&&!$('#ed').hidden);b.classList.toggle('up',!on);b.title=on?'收起下面的主选单':'显示主选单';b.setAttribute('aria-label',b.title);b.setAttribute('aria-expanded',on);return on}
+/* ---------- 选字: the printed words of the PDF can be marked and copied (nothing else on the page can be); pictures of text are read first with Tesseract ---------- */
+let reading=false;const cjk=/[\u3000-\u9fff\uff00-\uffef]/;
+const apart=(a,b)=>{ // what goes between two pieces of text: a new line, a space or nothing
+  if(Math.abs(a.a-b.a)>.05)return'\n';const c=Math.cos(a.a),n=Math.sin(a.a),dx=b.x-a.x,dy=b.y-a.y,al=dx*c+dy*n,ac=Math.abs(dy*c-dx*n),h=Math.max(a.h,b.h);if(ac>h*.6||al<-h)return'\n';
+  const gap=al-a.w;return gap>h*.18&&!/\s$/.test(a.s)&&!/^\s/.test(b.s)&&!(gap<h*.8&&cjk.test(a.s.slice(-1))&&cjk.test(b.s[0]))?(gap>h*2?'\t':' '):''};
+const textOf=pg=>pg.tl.map((q,i)=>(i?apart(pg.tl[i-1],q):'')+q.s).join('');
+function layText(pg){if(pg.tle)return;const W=pg.vp1.width,H=pg.vp1.height,L=pg.tle=document.createElement('div');L.className='tl';
+  pg.tl.forEach((q,i)=>{const g=i<pg.tl.length-1?apart(q,pg.tl[i+1]):'',e=document.createElement('span');e.textContent=q.s;q.el=e;
+    const up=q.h*.88;e.style.cssText=`left:${(q.x+up*Math.sin(q.a))/W*100}%;top:${(q.y-up*Math.cos(q.a))/H*100}%;font-size:${q.h/W*100}cqw`;L.append(e);
+    if(g==='\n')L.append(document.createElement('br'));else if(g){const b=document.createElement('span');b.textContent=g==='\t'?'  ':' ';b.className='gp';b.style.cssText=`left:${(q.x+q.w*Math.cos(q.a))/W*100}%;top:${(q.y-up)/H*100}%;font-size:${q.h/W*100}cqw`;L.append(b)}});
+  pg.el.append(L);const k=pg.el.clientWidth/W,ws=pg.tl.map(q=>q.el.getBoundingClientRect().width); // as wide as the printed words, by this device's own letters at this size
+  pg.tl.forEach((q,i)=>{q.el.style.transform=`rotate(${q.a}rad) scaleX(${q.w>0&&ws[i]?q.w*k/ws[i]:1})`})}
+const pgNow=()=>{const v=$('#view').getBoundingClientRect();let b=pages[0],m=-1;for(const g of pages){const r=g.el.getBoundingClientRect(),o=Math.min(r.bottom,v.bottom)-Math.max(r.top,v.top);if(o>m){m=o;b=g}}return b};
+const rdHint=()=>{const g=pgNow(),no=g&&!g.tl.length;return !g?'':no?(g.ocr?'这一页没认出文字':'这一页是图片，字要先识别'):matchMedia('(pointer:coarse)').matches?'长按蓝底的字，再拉两边的点':'从蓝底的字开始拖，再按 Ctrl+C'};
+function rdLay(){if(!reading)return;const v=$('#view').getBoundingClientRect();for(const g of pages){const r=g.el.getBoundingClientRect();if(r.bottom>v.top-600&&r.top<v.bottom+600)layText(g)}
+  const g=pgNow(),no=!g||!g.tl.length;$('#hcp').hidden=no;$('#hoc').hidden=!no||!g||!!g.ocr;if(!rdBusy)$('#hint .ht').textContent=rdHint()}
+let rdBusy=false;
+function rd(on,at){if(!on){setMode('fill');return}setDraw(false);setMode('fill');addHide();reading=true;syncUi();rdLay();window.stat?.('fill select',{});
+  if(at&&at.el){const r=document.createRange();r.selectNodeContents(at.el);const q=getSelection();q.removeAllRanges();q.addRange(r)}}
+const copyT=async(s)=>{try{await navigator.clipboard.writeText(s)}catch(_){const a=document.createElement('textarea');a.value=s;a.style.cssText='position:fixed;opacity:0';document.body.append(a);a.select();document.execCommand('copy');a.remove()}say(`已复制 ${s.replace(/\s/g,'').length} 个字`)};
+/* the recogniser is the one 文件扫描 uses: same address, same languages, so what was downloaded there is used here */
+let tess=null;const ocrGot=()=>{try{return new Set(JSON.parse(localStorage.getItem('doc-dl-ocr')||'[]'))}catch(_){return new Set}},ocrL=()=>{let l=null;try{l=JSON.parse(localStorage.getItem('doc-scan')||'{}').langs}catch(_){}l=(l||[]).filter(k=>/^(chi_sim|chi_tra|eng|msa)$/.test(k));return l.length?l:['chi_sim','eng']};
+const ocrMB=()=>{const h=ocrGot(),mb={chi_sim:1.7,chi_tra:1.7,eng:3,msa:1.2};return Math.round((h.has('base')?0:4.1)+ocrL().reduce((a,k)=>a+(h.has(k)?0:mb[k]),0))};
+async function readPage(pg,tell){const ls=ocrL();
+  if(!window.Tesseract)for(const u of['https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js','https://unpkg.com/tesseract.js@5.1.1/dist/tesseract.min.js']){await new Promise(r=>{const c=document.createElement('script');c.src=u;c.onload=c.onerror=r;document.head.append(c)});if(window.Tesseract)break}
+  if(!window.Tesseract)throw Error('load');
+  if(!tess){tess={say:null};tess.w=Tesseract.createWorker(ls,1,{logger:m=>tess&&tess.say&&tess.say(m)});tess.w.catch(()=>{tess=null})}
+  tess.say=m=>tell(/recogn/i.test(m.status)?`正在识别 ${Math.round((m.progress||0)*100)}%`:'正在准备「文字识别」…');const w=await tess.w;{const h=ocrGot();h.add('base');ls.forEach(l=>h.add(l));try{localStorage.setItem('doc-dl-ocr',JSON.stringify([...h]))}catch(_){}}
+  const c=pg.el.querySelector('canvas'),k=Math.max(1,Math.min(3,2600/Math.max(c.width,c.height)));let o=c;if(k>1){o=document.createElement('canvas');o.width=c.width*k;o.height=c.height*k;const x=o.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(c,0,0,o.width,o.height)}
+  const{data}=await w.recognize(o),f=pg.vp1.width/o.width,L=[];
+  for(const l of data.lines||[]){const ws=(l.words||[]).filter(q=>q.text.trim()&&q.confidence>20);if(!ws.length)continue;const y0=Math.min(...ws.map(q=>q.bbox.y0)),y1=Math.max(...ws.map(q=>q.bbox.y1)),h=(y1-y0)*f;for(const q of ws)L.push({s:q.text,x:q.bbox.x0*f,y:y0*f+h*.88,w:(q.bbox.x1-q.bbox.x0)*f,h,a:0})}
+  return L}
 let toastAct=null;const hush=()=>{clearTimeout(toastT);toastAct=null;$('#toast').classList.add('off');$('#toast').classList.remove('act')};
 const ask=(t,fn)=>{say(t,true);toastAct=fn;$('#toast').classList.add('act')}; // a hint that does something when tapped: shown as a button
 $('#toast').addEventListener('click',()=>{const a=toastAct;hush();if(a)a()}); // tap a hint to close it, or to do what it offers
@@ -795,8 +830,8 @@ async function openDoc(file,pre){openOk=false;
       await drawPage(p,{canvasContext:ctx,viewport:vp,annotationMode:pdfjsLib.AnnotationMode.ENABLE});
       const el=document.createElement('div');el.className='pg';const lay=document.createElement('div');lay.className='lay';
       el.append(cv,lay);$('#pages').append(el);
-      const pg={i:i-1,vp1,el,lay,W:cv.width,H:cv.height,txt:[]};pages.push(pg);
-      try{for(const t of (await p.getTextContent()).items){if(!t.str||!t.str.trim())continue;const[x,y]=vp1.convertToViewportPoint(t.transform[4],t.transform[5]);pg.txt.push({s:t.str,x,y,w:t.width||0})}}catch(_){}
+      const pg={i:i-1,vp1,el,lay,W:cv.width,H:cv.height,txt:[],tl:[]};pages.push(pg);
+      try{for(const t of (await p.getTextContent()).items){if(t.str==null)continue;{const m=pdfjsLib.Util.transform(vp1.transform,t.transform),h=Math.hypot(m[2],m[3]);if(t.str.trim())pg.tl.push({s:t.str,x:m[4],y:m[5],w:t.width||0,h,a:Math.atan2(m[1],m[0])})}if(!t.str.trim())continue;const[x,y]=vp1.convertToViewportPoint(t.transform[4],t.transform[5]);pg.txt.push({s:t.str,x,y,w:t.width||0})}}catch(_){}
       const list=[];
       if(!restored)for(const a of await p.getAnnotations()){
         if(a.rect&&!['Widget','Link','Popup'].includes(a.subtype)){
@@ -1106,7 +1141,7 @@ function pzSync(){const v=psize.v,mm=x=>Math.round(x/MM),pg=pages.find(p=>outSiz
   sp.innerHTML=op.map(([k,t])=>`<option value="${k}">${t}</option>`).join('');sp.value=v}
 function setPz(o){psize=o;lastAuto=null;pzSync();syncUi();reprep()}
 function enter(m){mode=m;const c=document.body.classList;c.remove('m-fill','m-adj','m-draw');c.add('m-'+m)}
-function setMode(m){closePick();arm='';all=false;tickF=null;edit(null);if(sel&&sel.el)sel.el.classList.remove('sel');sel=null;enter(m);syncUi();if(document.activeElement&&document.activeElement.blur)document.activeElement.blur()}
+function setMode(m){reading=false;closePick();arm='';all=false;tickF=null;edit(null);if(sel&&sel.el)sel.el.classList.remove('sel');sel=null;enter(m);syncUi();if(document.activeElement&&document.activeElement.blur)document.activeElement.blur()}
 function select(f){if(f!==sel){const a=document.activeElement;if(a&&a.closest&&a.closest('.mm'))a.blur()}if(sel&&sel.el)sel.el.classList.remove('sel');sel=f;if(f)f.el.classList.add('sel');syncUi()}
 /* which button of the main row the thing in hand belongs to */
 const nowK=()=>{const f=cur||sel;return all?'all':arm||(mode==='draw'?'draw':f?{t:f.comb?'comb':'t',c:'c',w:'w',s:'sig',i:'draw'}[f.t]:tickF?'c':'')};
@@ -1120,12 +1155,12 @@ function ses(){const f=cur||sel,k=cur?'c'+cur.id:sel?'s'+sel.id:mode==='draw'?'d
   const d=!!B&&(cur&&cur===fresh||snap()!==B.s);document.body.classList.toggle('dirty',d);$('#hd').hidden=!B||!srcBytes;$('#hx').hidden=!d;$('#hdl').hidden=!f||!!f.lock}
 function giveUp(){const b=B;if(!b)return;popShut();edit(null);if(snap()!==b.s){pushUndo();restore(b.s);few('giveup','已取消，变回原来的样子。按复原可以拿回来。')}
   if(mode==='draw')setMode('fill');else select(null)}
-function syncUi(){document.body.classList.toggle('home',!srcBytes);
+function syncUi(){document.body.classList.toggle('home',!srcBytes);if(reading&&(cur||sel||arm||all||mode==='draw'||!srcBytes))reading=false;document.body.classList.toggle('reading',reading);$('#rdb').setAttribute('aria-pressed',reading);if(!reading)$('#hcp').hidden=$('#hoc').hidden=true;
   if(mode!=='draw'){const m=sel||arm||all?'adj':'fill';if(mode!==m)enter(m)} // nobody switches this by hand
   document.body.classList.toggle('arm',!!arm);document.body.classList.toggle('all',all);document.body.classList.toggle('selt',!!sel&&sel.t==='t');
   $('#tools').hidden=!srcBytes;document.querySelectorAll('#tools [data-k]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===nowK()));document.body.classList.toggle('busy',!!nowK());ses();
   if(tickF&&!fields.includes(tickF))tickF=null;
-  {const tk=!sel&&(arm==='c'||(!arm&&!all&&mode==='fill'&&tickF)),h={t:'点要打字的地方',c:'选图案，再点位置',w:'拖出要盖住的范围',comb:'拖出范围，空白处也可以',all:'点格子就能拖、改大小、删除'}[all?'all':arm]||(tk?'换图案':''),nl=fields.filter(f=>f.lock).length;
+  {const tk=!reading&&!sel&&(arm==='c'||(!arm&&!all&&mode==='fill'&&tickF)),h={t:'点要打字的地方',c:'选图案，再点位置',w:'拖出要盖住的范围',comb:'拖出范围，空白处也可以',all:'点格子就能拖、改大小、删除'}[all?'all':arm]||(reading?rdHint():tk?'换图案':''),nl=fields.filter(f=>f.lock).length;
     $('#hint').hidden=!h||!srcBytes;document.body.classList.toggle('hinting',!!h);$('#hint .ht').textContent=h;{const no=!!arm&&arm!=='c',b=$('#hok');b.classList.toggle('no',no);b.title=no?'取消':'完成';b.setAttribute('aria-label',b.title);b.innerHTML=no?'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>':'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'}
     $('#marks').hidden=!tk;const now=arm==='c'?tickS:tickF?tickF.s:'';document.querySelectorAll('#marks button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.s===now);if(!b.firstChild)b.innerHTML='<svg viewBox="0 0 10 10" aria-hidden="true">'+tick[b.dataset.s]+'</svg>'});
     $('#hul').hidden=!all||!nl;$('#hul').textContent='🔒 解锁 '+nl+' 个'}
@@ -1315,6 +1350,14 @@ $('#pages').addEventListener('click',e=>{
   addEventListener('pointermove',e=>{if(lp&&Math.hypot(e.clientX-lp.x,e.clientY-lp.y)>8)stop()});
   addEventListener('pointerdown',()=>{if(ptrs.size>1)stop()});for(const t of['pointerup','pointercancel'])addEventListener(t,stop);V.addEventListener('scroll',stop,{passive:true});
   $('#pages').addEventListener('contextmenu',e=>{if(mode==='draw'||e.target===edi)return;const pg=pgOf(e.target);if(!pg)return;e.preventDefault();if(e.button===2&&e.pointerType!=='touch'&&!arm&&!all&&!eat)pickAt(pg,ptOf(e,pg))})}
+/* 选字: taps on the pages belong to the browser's own text marking */
+for(const n of['pointerdown','click','contextmenu','dblclick'])$('#pages').addEventListener(n,e=>{if(reading)e.stopPropagation()},true);
+{let r=0;$('#view').addEventListener('scroll',()=>{if(reading&&!r)r=setTimeout(()=>{r=0;rdLay()},120)},{passive:true})}
+$('#rdb').onclick=()=>rd(!reading);
+$('#hcp').onclick=()=>{const g=pgNow();if(g)copyT(textOf(g))};
+$('#hoc').onclick=async()=>{const g=pgNow(),b=$('#hoc'),H=$('#hint .ht');if(!g||rdBusy)return;const mb=ocrMB();if(b.dataset.ok!=='1'&&mb>0&&!confirm(`第一次用要下载约 ${mb} MB，之后不用再下载。文件不会上传。现在下载吗？`))return;b.dataset.ok='1';rdBusy=true;b.disabled=true;H.textContent='正在准备「文字识别」…';
+  try{const L=await readPage(g,m=>{if(reading)H.textContent=m});g.ocr=true;g.tl=L;if(g.tle){g.tle.remove();g.tle=null}if(reading)say(L.length?'认好了，可以选字了。认出来的字可能有错，请核对。':'没认出文字。')}catch(e){say('文字识别打不开，请检查网络后再试。')}
+  rdBusy=false;b.disabled=false;rdLay()};
 /* a box made by tapping blank space stays even while empty once it is adjusted */
 function keepFresh(){if(cur&&cur===fresh){const s=freshPre;fresh=freshPre=curBefore=null;pushUndo(s)}}
 $('#edj').addEventListener('pointerdown',e=>e.preventDefault());
@@ -1621,6 +1664,7 @@ $('#fsm').onclick=()=>bump(-1);$('#fsp').onclick=()=>bump(1);
 let addAt=null;var sigAt=null; // where the next signature goes, when it was asked for at a spot
 function addAsk(e,pg,p){const q=$('#addq');addAt={pg,p};q.hidden=false;const m=$('#addm');m.hidden=false;m.style.left=e.clientX+'px';m.style.top=e.clientY+'px'; // the ring marks the spot
   if(!q.firstChild.firstChild)for(const b of document.querySelectorAll('#tools .tr [data-k]')){const k=b.dataset.k;if(k==='all')continue;const n=document.createElement('button');n.dataset.q=k;n.innerHTML=b.innerHTML;if(k==='t'){n.className='pri';n.lastChild.textContent='加入文字'}q.firstChild.append(n)}
+  addAt.w=pg.tl.find(o=>Math.abs(o.a)<.05&&p.x>=o.x-2&&p.x<=o.x+o.w+2&&p.y>=o.y-o.h&&p.y<=o.y+o.h*.3);q.querySelector('.rdq').hidden=!addAt.w; // on printed words: they can be marked from here
   try{const n=+localStorage.getItem('fill-few-aim')||0;q.lastChild.hidden=n>=3;if(n<3)localStorage.setItem('fill-few-aim',n+1)}catch(_){}
   const w=q.offsetWidth,h=q.offsetHeight;
   q.style.left=Math.max(8,Math.min(innerWidth-w-8,e.clientX-w/2))+'px';q.style.top=(e.clientY+26+h>innerHeight-8?e.clientY-h-26:e.clientY+26)+'px'}
@@ -1641,7 +1685,7 @@ for(const n of['pointerup','pointercancel'])addEventListener(n,e=>{if(aim&&e.poi
 addEventListener('pointerdown',e=>{if(aim&&e.pointerId!==aim.id)aimEnd(false)},true); // a second finger: zooming, not aiming
 for(const el of[$('#pages'),$('#addm')])el.addEventListener('touchmove',e=>{if(aim&&e.cancelable)e.preventDefault()},{passive:false}); // the page stays put meanwhile
 const addHide=()=>{$('#addq').hidden=$('#addm').hidden=true;addAt=null};
-$('#addq').onclick=e=>{const b=e.target.closest('[data-q]');if(!b||!addAt)return;const{pg,p}=addAt;addHide();
+$('#addq').onclick=e=>{const b=e.target.closest('[data-q]');if(!b||!addAt)return;const{pg,p,w}=addAt;addHide();if(b.dataset.q==='read'){rd(true,w);return}
   const k=b.dataset.q;if(k==='t')newText(pg,p);else if(k==='draw')use('draw');else if(k==='sig'){$('#sig').click();sigAt={pg,p}}else if(k!=='c')addAt1(k,pg,p) // right at the ring
   else{pushUndo();const f={t:'c',s:tickS,own:1,x:p.x-6,y:p.y-6,w:12,h:12,id:nid++,p:pg.i};fields.push(f);mount(f,pg);paint(f);tickF=f;syncUi()}};
 document.addEventListener('pointerdown',e=>{if(addAt&&!e.target.closest('#addq,#addm'))addHide()},true);
@@ -1681,14 +1725,14 @@ addEventListener('keydown',e=>{
 
 /* ---------- the row of tools ---------- */
 function use(k){ // the same button again puts the tool away
-  const on=k===arm||(k==='all'&&all)||(k==='draw'&&mode==='draw');if(picking)stopPick();setDraw(false);setMode('fill');if(on)return;
+  const on=k===arm||(k==='all'&&all)||(k==='draw'&&mode==='draw');if(picking)stopPick();if(reading)getSelection().removeAllRanges();setDraw(false);setMode('fill');if(on)return;
   if(k==='sig'){$('#sig').click();return}
   if(k==='draw'){setMode('draw');return}
   if(k==='all')all=true;else{arm=addType=k;if((k==='w'||k==='comb')&&matchMedia('(any-pointer:coarse)').matches)setDraw(true)}
   syncUi()}
 {$('#tools').addEventListener('pointerdown',e=>{if(e.target.closest('button'))e.preventDefault()});
   $('#tools .tr').onclick=e=>{const b=e.target.closest('[data-k]');if(b)use(b.dataset.k)};
-  $('#hok').onclick=()=>{setDraw(false);setMode('fill')};$('#drdone').onclick=()=>setMode('fill');$('#hul').onclick=()=>$('#unl').onclick();
+  $('#hok').onclick=()=>{getSelection().removeAllRanges();setDraw(false);setMode('fill')};$('#drdone').onclick=()=>setMode('fill');$('#hul').onclick=()=>$('#unl').onclick();
   addEventListener('keydown',e=>{if(e.key!=='Escape'||picking||cur||!$('#sg').hidden)return;if(!$('#med').hidden){$('#med').hidden=true;return}if(sel)select(null);else if(arm||all||mode==='draw'){setDraw(false);setMode('fill')}});
   const ft=new ResizeObserver(()=>{document.documentElement.style.setProperty('--ft',$('#tools').offsetHeight+$('#ed').offsetHeight+'px');barPos()});ft.observe($('#tools'));ft.observe($('#ed'))}
 
