@@ -508,6 +508,7 @@ body.m-fill .f.s{cursor:pointer}
 .sg-tabs{flex:1;display:flex;justify-content:center;gap:4px}.sg-tabs[hidden]{display:none}.sg-tabs button{flex:1;max-width:110px;display:grid;justify-items:center;gap:3px;padding:7px 0 6px;border:0;border-bottom:3px solid transparent;background:none;font-size:13px;color:var(--mut);touch-action:manipulation}.sg-tabs .ic{width:22px;height:22px}.sg-tabs button[aria-pressed=true]{color:var(--ink);border-color:var(--acc);font-weight:600}.sg-tabs button[hidden]{display:none}
 .sg-foot{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 14px 12px;border-top:1px solid var(--line)}.sg-foot .chk{min-height:40px}.sg-foot .btn[hidden],.sg-foot .chk[hidden]{display:none}
 @media(max-width:480px){.sgm.two .sg-foot .grow{display:none}.sgm.two .sg-foot .btn{flex:1;padding:0 6px}.sgm.two .sg-foot .chk{flex:1 0 100%}}
+#sg .sg-tools .ic{width:22px;height:22px}#sg .btn:disabled{opacity:.35}#sg input[type=range]{accent-color:var(--acc)}#sg .wsw{border-radius:10px}#sg .wsw.on{outline:2px solid var(--acc)}#sg .wsw:not(.on)::before{content:'';width:28px;height:28px;border-radius:50%;background:conic-gradient(#e33,#ec3,#3b4,#2bd,#33d,#c3c,#e33);border:1px solid var(--line)}#sg .wsw:not(.on) input{position:absolute;opacity:0}
 .sg-add{display:grid;grid-template-columns:1fr 1fr;gap:10px}.sg-add label{gap:8px;min-height:56px;cursor:pointer}.sg-add .ic{width:22px;height:22px;flex:none}
 #sg-tx{width:100%;min-height:48px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--pan);color:var(--ink);font-size:17px}
 #sg-tv{display:block;width:100%;height:150px;background:#fff;border-radius:8px}#sg-tf{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}#sg-tf button{min-height:50px;border:1px solid var(--line);border-radius:10px;background:var(--pan);font-size:22px;line-height:1.2;overflow:hidden;white-space:nowrap;padding:4px 8px}#sg-tf button[aria-pressed=true]{border:2px solid var(--acc)}#sg-tf small{font:13px system-ui,sans-serif}
@@ -566,13 +567,13 @@ body.m-fill .f.s{cursor:pointer}
       <input id="sg-tx" maxlength="40" autocomplete="off" enterkeyhint="done" placeholder="打你的名字" aria-label="打你的名字" data-noremember>
       <div class="sg-stage" style="padding:0;min-height:0"><canvas id="sg-tv" aria-label="预览"></canvas></div>
       <div id="sg-tf" role="group" aria-label="字体"></div>
-      <div class="sg-row"><span class="sg-seg" id="sg-tk"><button data-c="#0a0a0a" aria-pressed="true"><i class="sg-dot" style="background:#0a0a0a"></i>黑</button><button data-c="#1d3fbf" aria-pressed="false"><i class="sg-dot" style="background:#1d3fbf"></i>蓝</button></span><span class="sg-mut" id="sg-tm"></span></div>
+      <div class="sg-row"><span class="sg-seg" id="sg-tk"><button data-c="#0a0a0a" aria-pressed="true"><i class="sg-dot" style="background:#0a0a0a"></i>黑</button><button data-c="#1d3fbf" aria-pressed="false"><i class="sg-dot" style="background:#1d3fbf"></i>蓝</button></span><label class="wsw" title="其他颜色"><input type="color" tabindex="-1" id="sg-tc" value="#0a0a0a" aria-label="其他颜色"></label><span class="sg-mut" id="sg-tm"></span></div>
     </section>
     <section id="sg-draw" hidden>
       <div class="sg-stage" style="padding:0"><canvas id="sg-dc" aria-label="在这里签名"></canvas></div>
-      <div class="sg-row"><span class="sg-seg" id="sg-dk"><button data-c="#0a0a0a" aria-pressed="true"><i class="sg-dot" style="background:#0a0a0a"></i>黑</button><button data-c="#1d3fbf" aria-pressed="false"><i class="sg-dot" style="background:#1d3fbf"></i>蓝</button></span>
+      <div class="sg-row"><span class="sg-seg" id="sg-dk"><button data-c="#0a0a0a" aria-pressed="true"><i class="sg-dot" style="background:#0a0a0a"></i>黑</button><button data-c="#1d3fbf" aria-pressed="false"><i class="sg-dot" style="background:#1d3fbf"></i>蓝</button></span><label class="wsw" title="其他颜色"><input type="color" tabindex="-1" id="sg-dh" value="#0a0a0a" aria-label="其他颜色"></label>
         <label class="rg" style="flex:1;min-width:150px;display:grid;grid-template-columns:3em 1fr;align-items:center;gap:8px">粗细<input type="range" id="sg-dw" min="1.5" max="8" step="0.5" value="3.5"></label></div>
-      <div class="sg-tools"><button class="btn" id="sg-du">复原</button><button class="btn" id="sg-dr">重做</button><button class="btn" id="sg-dx">全部重写</button></div>
+      <div class="sg-tools"><button class="btn" id="sg-du" aria-label="复原" title="复原上一笔"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 13L4 8l5-5M4 8h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button class="btn" id="sg-dr" aria-label="重做" title="重做"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 13l5-5-5-5M20 8H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button><button class="btn" id="sg-dx" title="清空，从头再写">还原</button></div>
     </section>
     <section id="sg-crop" hidden>
       <div class="sg-stage"><canvas id="sg-cc"></canvas></div>
@@ -2067,12 +2068,15 @@ $('#sg .sg-tabs').onclick=e=>{const b=e.target.closest('[data-g]');if(b&&b.datas
 $('#sg-whole').onclick=()=>{const r=sg.crop,c=document.createElement('canvas');c.width=Math.max(1,Math.round(r.w));c.height=Math.max(1,Math.round(r.h));c.getContext('2d').drawImage(sg.src,r.x,r.y,r.w,r.h,0,0,c.width,c.height);placeSig(c.toDataURL('image/jpeg',.88),1)};
 $('#sg-x').onclick=()=>{$('#sg').hidden=true};
 $('#sg-back').onclick=()=>sgStep(sg.step==='clean'?'crop':'img');
+/* ink of a signature being made: black, blue or any colour from the wheel */
+function sgInk(seg,inp,set){const pick=v=>{set(v);let hit=false;for(const q of $(seg).children){const on=q.dataset.c===v;hit=hit||on;q.setAttribute('aria-pressed',on)}$(inp).value=v;$(inp).parentElement.classList.toggle('on',!hit)};
+  $(seg).onclick=e=>{const b=e.target.closest('button');if(b)pick(b.dataset.c)};$(inp).addEventListener('change',e=>pick(e.target.value))}
 /* a signature written on the screen: strokes thin out a little when the pen moves fast */
 const hand=(()=>{const c=$('#sg-dc'),x=c.getContext('2d');let S=[],R=[],g=null,col='#0a0a0a',W=0,H=0,raf=0;
   const paintTo=(x,k,ox,oy)=>{x.strokeStyle=x.fillStyle=col;x.lineCap=x.lineJoin='round';const w=+$('#sg-dw').value;
     for(const s of S){if(s.length<2){x.beginPath();x.arc((s[0].x-ox)*k,(s[0].y-oy)*k,w*k*.6,0,7);x.fill();continue}
       let px=s[0].x,py=s[0].y;for(let i=1;i<s.length;i++){const a=s[i-1],b=s[i],mx=i===s.length-1?b.x:(a.x+b.x)/2,my=i===s.length-1?b.y:(a.y+b.y)/2;x.lineWidth=w*k*b.w;x.beginPath();x.moveTo((px-ox)*k,(py-oy)*k);x.quadraticCurveTo((a.x-ox)*k,(a.y-oy)*k,(mx-ox)*k,(my-oy)*k);x.stroke();px=mx;py=my}}};
-  const draw=()=>{$('#sg-du').disabled=!S.length&&!R.all;$('#sg-dr').disabled=!R.length;cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{const d=c.width/Math.max(1,W);x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);x.fillStyle='#d8d3cb';x.fillRect(16*d,H*.72*d,(W-32)*d,Math.max(1,d));paintTo(x,d,0,0)})};
+  const draw=()=>{$('#sg-du').disabled=!S.length&&!R.all;$('#sg-dr').disabled=!R.length;$('#sg-dx').disabled=!S.length;cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{const d=c.width/Math.max(1,W);x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);x.fillStyle='#d8d3cb';x.fillRect(16*d,H*.72*d,(W-32)*d,Math.max(1,d));paintTo(x,d,0,0)})};
   const size=()=>{const r=c.getBoundingClientRect();if(!r.width)return;W=r.width;H=r.height;const d=Math.min(3,devicePixelRatio||1);c.width=Math.round(W*d);c.height=Math.round(H*d);draw()};
   new ResizeObserver(size).observe(c);
   const at=e=>{const r=c.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top,t:e.timeStamp,w:1}};
@@ -2080,7 +2084,7 @@ const hand=(()=>{const c=$('#sg-dc'),x=c.getContext('2d');let S=[],R=[],g=null,c
   c.addEventListener('pointermove',e=>{if(!g||e.pointerId!==g.id)return;const L=e.getCoalescedEvents?e.getCoalescedEvents():[];for(const q of L.length?L:[e]){const p=at(q),l=g.s[g.s.length-1],d=Math.hypot(p.x-l.x,p.y-l.y);if(d<1.5)continue;const v=d/Math.max(1,p.t-l.t);p.w=l.w*.7+.3*Math.max(.55,Math.min(1.15,1.2-v*.3));g.s.push(p)}draw()});
   const up=e=>{if(g&&e.pointerId===g.id)g=null};c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
   c.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
-  $('#sg-dk').onclick=e=>{const b=e.target.closest('button');if(!b)return;col=b.dataset.c;document.querySelectorAll('#sg-dk button').forEach(q=>q.setAttribute('aria-pressed',q===b));draw()};
+  sgInk('#sg-dk','#sg-dh',v=>{col=v;draw()});
   $('#sg-dw').oninput=draw;$('#sg-du').onclick=()=>{if(R.all&&!S.length){S=R.all;R=[]}else if(S.length)R.push(S.pop());draw()};$('#sg-dr').onclick=()=>{if(R.length)S.push(R.pop());draw()};$('#sg-dx').onclick=()=>{if(!S.length)return;const a=S;S=[];R=[];R.all=a;draw()};
   return{start(){S=[];R=[];g=null;size()},done(){if(!S.length){say('还没签名。');return}
     let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const s of S)for(const p of s){x0=Math.min(x0,p.x);x1=Math.max(x1,p.x);y0=Math.min(y0,p.y);y1=Math.max(y1,p.y)}
@@ -2099,7 +2103,7 @@ const typed1=(()=>{const c=$('#sg-tv'),inp=$('#sg-tx'),U=(f,k,v)=>`https://cdn.j
   const go=async()=>{const o=now(),m=$('#sg-tm');chips();draw();if(!o.ok)m.textContent=o.mb?'正在下载字体（约 '+o.mb+' MB，只要一次）…':'正在载入字体…';
     try{await Promise.all([load(o),load(la)]);if(o===now()){m.textContent='';chips();draw()}if(!isZh())for(const q of LA)if(!q.ok)load(q).then(()=>{if(!isZh()&&sg.step==='type')chips()},()=>{})}catch(_){if(o===now())m.textContent='字体下载不到，请检查网络再点一次字体。'}};
   let h=0;inp.addEventListener('input',()=>{clearTimeout(h);draw();h=setTimeout(go,isZh()&&!zh.ok?500:60)});inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();inp.blur()}});new ResizeObserver(()=>{if(sg.step==='type')draw()}).observe(c);
-  $('#sg-tk').onclick=e=>{const b=e.target.closest('button');if(!b)return;col=b.dataset.c;for(const q of $('#sg-tk').children)q.setAttribute('aria-pressed',q===b);draw()};
+  sgInk('#sg-tk','#sg-tc',v=>{col=v;draw()});
   return{start(){if(!inp.value){const m=meGet().find(m=>/姓名|名字|name/i.test(m.k)&&m.v);if(m)inp.value=m.v.slice(0,40)}go()},
     async done(){const v=inp.value.trim(),o=now();if(!v){say('还没打名字。');inp.focus();return}try{await Promise.all([load(o),load(la)])}catch(_){say('字体下载不到，请检查网络。');return}
       const k=document.createElement('canvas'),x=k.getContext('2d'),F=px=>px+'px '+fam(o);x.font=F(200);let m=x.measureText(v),px=200*Math.min(1,900/Math.max(1,m.actualBoundingBoxLeft+m.actualBoundingBoxRight));x.font=F(px);m=x.measureText(v);const g=6,l=Math.ceil(m.actualBoundingBoxLeft)+g,a=Math.ceil(m.actualBoundingBoxAscent)+g;
