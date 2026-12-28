@@ -1283,8 +1283,10 @@ addEventListener('pointerdown',e=>{if(!$('#pick').hidden&&!e.target.closest('#pi
 addEventListener('keydown',e=>{if(e.key==='Escape')closePick()});
 $('#view').addEventListener('scroll',()=>{if(!$('#pick').hidden)closePick();barPos();tabsOnScroll()},{passive:true});
 /* the tab strip tucks away while scrolling down the form and comes back on the way up (or at the top) */
-let tabsY=0;function tabsOnScroll(){const V=$('#view'),y=V.scrollTop,h=$('header');
-  if(y<30)h.classList.remove('tabs-up');else if(y-tabsY>12)h.classList.add('tabs-up');else if(tabsY-y>12)h.classList.remove('tabs-up');else return;
+let tabsY=0,tabsT=0;function tabsOnScroll(){const V=$('#view'),y=V.scrollTop,h=$('header'),up=h.classList.contains('tabs-up');
+  if(performance.now()<tabsT){tabsY=y;return} // the strip moving changes the view's height, and near the end of the page that scrolls it: not the user
+  const on=y<30?false:y-tabsY>12?V.scrollHeight-V.clientHeight>120:tabsY-y>12?false:null;if(on===null)return;
+  if(on!==up){h.classList.toggle('tabs-up',on);tabsT=performance.now()+400}
   tabsY=y;if(typeof refId!=='undefined'&&refId)setTimeout(placeRef,220)}
 /* tool bar: sits just under the selected box (above it if there's no room), or where you dragged it */
 var barPin=null,barRaf=0;try{barPin=JSON.parse(localStorage.getItem('fill-bar'))}catch(_){} // var: syncUi runs barPos before this line
