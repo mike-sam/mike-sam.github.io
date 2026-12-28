@@ -108,7 +108,7 @@ h1{flex:none;font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;whi
   <div id="info" hidden>
     <dl>
       <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A2 2 0 0 1 5 5.5h4l2 2h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></dt><dd>打开 PDF 表格。文件只在你的设备上处理，不会上传。</dd>
-      <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></dt><dd><b>填表</b>：点浅红色的格子打字，按 Tab 或 Enter 跳到下一格。点勾选框就打勾，再点一次清掉；要换成 ✗ 或 ●，在下面跳出来的图案里选。打字时键盘上方的 <b>Aa</b> 改字号、粗体、字体、多行，「常用」一点就填姓名、电话、今天日期。点空白处会问你要加字还是加勾。</dd>
+      <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></dt><dd><b>填表</b>：点浅红色的格子打字，按 Tab 或 Enter 跳到下一格。点勾选框就打勾，再点一次清掉；要换成 ✗ 或 ●，在下面跳出来的图案里选。打字时键盘上方的 <b>Aa</b> 改字号、粗体、字体、多行，「常用」一点就填姓名、电话、今天日期。点空白处会出现小选单，可以在那个位置加文字、勾、方框格、签名等。</dd>
       <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></dt><dd><b>加东西</b>：按下面那排，再点表格上的位置。方框格和修正带是拖出一个范围。再按一次同一个按钮就取消。</dd>
       <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></svg></dt><dd><b>移动、改大小、删除</b>：签名、画的线、修正带点一下就选起来。文字格打字时按「调整」；文字格和勾选框也可以按住不放（电脑按右键）。要一次整理很多格，用最右边的「调整」。</dd>
       <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 13L4 8l5-5"/><path d="M4 8h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></dt><dd>撤销 / 重做，任何修改都能退回。</dd>
@@ -292,10 +292,10 @@ body.arm .pg,body.arm .f,body.arm .f .tx{cursor:crosshair}
 #ed .dl{color:light-dark(#b3261e,#ef7a6d);padding:0 9px}
 #addq{position:fixed;z-index:45;background:var(--pan);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 22px rgba(0,0,0,.28);padding:8px;display:grid;gap:6px;font-size:13px;min-width:170px}
 #addq[hidden]{display:none}
-#addq p{margin:0 2px;color:var(--mut)}
-#addq .r{display:flex;gap:6px}
-#addq button{flex:1;min-height:38px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:inherit;font-size:14px;padding:0 10px;white-space:nowrap}
+#addq .r{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#addq button{display:grid;justify-items:center;align-content:center;gap:4px;min-width:84px;min-height:60px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:inherit;font-size:13px;line-height:1.2;padding:6px;white-space:nowrap;touch-action:manipulation}#addq .ic{width:24px;height:24px}
 #addq button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+#addm{position:fixed;z-index:44;width:30px;height:30px;margin:-15px 0 0 -15px;border:2.5px solid var(--acc);border-radius:50%;box-shadow:0 0 0 2px rgba(255,255,255,.85),inset 0 0 0 1.5px rgba(255,255,255,.7);pointer-events:none;background:radial-gradient(circle,var(--acc) 0 3px,#fff 3.5px 4.5px,transparent 5px);animation:addm .35s ease-out}#addm[hidden]{display:none}@keyframes addm{from{transform:scale(2);opacity:0}}@media(prefers-reduced-motion:reduce){#addm{animation:none}}
 #bar .fs{min-width:52px;text-align:center;font-size:14px;font-variant-numeric:tabular-nums}
 #bar .mm{display:inline-flex;align-items:center;gap:6px;padding:0 6px;font-size:14px;white-space:nowrap}
 #bar .mm label{display:inline-flex;align-items:center;gap:4px}
@@ -374,7 +374,7 @@ body.arm .pg,body.arm .f,body.arm .f .tx{cursor:crosshair}
 <div id="pwd" class="dlg" hidden role="dialog" aria-modal="true" aria-labelledby="pwt"><form><h3 id="pwt">这份 PDF 有密码</h3><p id="pwm"></p><input id="pwx" type="password" autocomplete="off" aria-label="密码"><div class="bs"><button type="button" class="btn" id="pwc">取消</button><button class="btn pri">打开</button></div></form></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="pick" hidden role="menu" aria-label="选择格子"></div>
-<div id="addq" hidden role="dialog" aria-label="在这里新增"><p>这里没有认出格子</p><div class="r"><button class="pri" data-q="t">＋ 在这里打字</button><button data-q="c">✓ 加一个勾</button></div></div>
+<div id="addq" hidden role="dialog" aria-label="在这里新增"><div class="r"></div></div><div id="addm" hidden aria-hidden="true"></div>
 <div id="pp" hidden><div class="pph"><span id="ppt"></span><button id="ppx">取消</button></div><canvas id="ppc"></canvas></div>
 <div id="loupe" hidden aria-hidden="true"><canvas width="132" height="132"></canvas><span></span></div>
 <div id="pzp" hidden role="dialog" aria-label="页面尺寸"></div>
@@ -814,7 +814,7 @@ async function openDoc(file,pre){openOk=false;
     if(foreign.length){const nt=foreign.filter(a=>a.v).length;
       $('#fa-t').textContent=`这份 PDF 里有 ${foreign.length} 个其他 App 加上去的注释`+(nt?`（其中 ${nt} 段文字，例如「${foreign.find(a=>a.v).v.slice(0,24)}」）`:'')+'。要清掉吗？';
       $('#fa-cv').hidden=!nt;$('#fa').hidden=false}
-    say(nT+nC?`识别到 ${nT} 个格子、${nC} 个勾选框。点空白处可以加字或加勾；打字时按 🗑 可以删掉那一格。`:'没认出格子。点要写字的地方，选「在这里打字」。');
+    say(nT+nC?`识别到 ${nT} 个格子、${nC} 个勾选框。点空白处可以加字或加勾；打字时按 🗑 可以删掉那一格。`:'没认出格子。点要写字的地方，选「加入文字」。');
   }catch(e){if(e&&e.cancel){say('没有打开。');syncUi();return}console.error(e);say('打不开这个文件：'+(e&&e.message||e))}
   syncUi();
 }
@@ -1253,7 +1253,7 @@ function addAt1(k,pg,p){let f;
   pushUndo();
   if(k==='c')f={t:'c',s:tickS,own:1,x:p.x-6,y:p.y-6,w:12,h:12};
   else if(k==='w'){f={t:'w',x:p.x-40,y:p.y-9,w:80,h:18};f.col=bgAt(pg,f)}
-  else{const b=smartBox(pg,p.x,p.y);f={t:'t',v:'',...b,w:Math.min(b.w,168),h:15,y:p.y-7.5};f.comb=Math.max(2,Math.round(f.w/14));if(!combCells(pg,f))f.grid=1}
+  else{const b=smartBox(pg,p.x,p.y);f={t:'t',v:'',...b,w:Math.min(b.w,168),h:15,y:p.y-7.5};if(p.x>f.x+f.w||b.w>168){f.x=Math.max(0,Math.min(pg.vp1.width-60,p.x-2));f.w=Math.min(168,pg.vp1.width-f.x-4)}f.comb=Math.max(2,Math.round(f.w/14));if(!combCells(pg,f))f.grid=1}
   f.id=nid++;f.p=pg.i;fields.push(f);mount(f,pg);placed(f)}
 function placed(f){ // ticks: ready for the next one; the rest: one at a time, then selected (text: start typing)
   if(f.t==='c'){f.s=f.s||tickS;f.own=1;paint(f);syncUi();return}
@@ -1586,12 +1586,14 @@ const bump=d=>{if(!sel)return;pushUndo();sel.fs=Math.max(5,Math.min(48*inkUnit(p
 $('#fsm').onclick=()=>bump(-1);$('#fsp').onclick=()=>bump(1);
 /* fill mode, a tap where no box was found: a small menu asks first (a box appearing on every stray tap, and only
    removable from 编辑, felt wrong); the box being typed in can be deleted right from the typing bar */
-let addAt=null;
-function addAsk(e,pg,p){const q=$('#addq');addAt={pg,p};q.hidden=false;const w=q.offsetWidth,h=q.offsetHeight;
-  q.style.left=Math.max(8,Math.min(innerWidth-w-8,e.clientX-w/2))+'px';q.style.top=(e.clientY+14+h>innerHeight-8?e.clientY-h-14:e.clientY+14)+'px'}
-const addHide=()=>{$('#addq').hidden=true;addAt=null};
+let addAt=null;var sigAt=null; // where the next signature goes, when it was asked for at a spot
+function addAsk(e,pg,p){const q=$('#addq');addAt={pg,p};q.hidden=false;const m=$('#addm');m.hidden=false;m.style.left=e.clientX+'px';m.style.top=e.clientY+'px'; // the ring marks the spot
+  if(!q.firstChild.firstChild)for(const b of document.querySelectorAll('#tools .tr [data-k]')){const k=b.dataset.k;if(k==='all')continue;const n=document.createElement('button');n.dataset.q=k;n.innerHTML=b.innerHTML;if(k==='t'){n.className='pri';n.lastChild.textContent='加入文字'}q.firstChild.append(n)}
+  const w=q.offsetWidth,h=q.offsetHeight;
+  q.style.left=Math.max(8,Math.min(innerWidth-w-8,e.clientX-w/2))+'px';q.style.top=(e.clientY+26+h>innerHeight-8?e.clientY-h-26:e.clientY+26)+'px'}
+const addHide=()=>{$('#addq').hidden=$('#addm').hidden=true;addAt=null};
 $('#addq').onclick=e=>{const b=e.target.closest('[data-q]');if(!b||!addAt)return;const{pg,p}=addAt;addHide();
-  if(b.dataset.q==='t')newText(pg,p)
+  const k=b.dataset.q;if(k==='t')newText(pg,p);else if(k==='draw')use('draw');else if(k==='sig'){$('#sig').click();sigAt={pg,p}}else if(k!=='c')addAt1(k,pg,p) // right at the ring
   else{pushUndo();const f={t:'c',s:tickS,own:1,x:p.x-6,y:p.y-6,w:12,h:12,id:nid++,p:pg.i};fields.push(f);mount(f,pg);paint(f);tickF=f;syncUi()}};
 document.addEventListener('pointerdown',e=>{if(addAt&&!e.target.closest('#addq'))addHide()},true);
 $('#view').addEventListener('scroll',()=>{if(addAt)addHide()},{passive:true});
@@ -1899,7 +1901,7 @@ function sgStep(s){
   if(s==='crop')requestAnimationFrame(drawCrop);
   if(s==='clean'){sg.wk=null;setErase(false);proc()}
 }
-$('#sig').onclick=()=>{edit(null);$('#sg').hidden=false;sgStep('pick')};
+$('#sig').onclick=()=>{sigAt=null;edit(null);$('#sg').hidden=false;sgStep('pick')};
 $('#sg-x').onclick=()=>{$('#sg').hidden=true};
 $('#sg-back').onclick=()=>sgStep(sg.step==='clean'?'crop':'pick');
 /* a signature written on the screen: strokes thin out a little when the pen moves fast */
@@ -2115,9 +2117,10 @@ function placeSig(url){
     const ar=im.naturalWidth/im.naturalHeight||3,key='sig'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);imgs[key]=url;
     const vr=V.getBoundingClientRect();let pg=pages[0],bv=-1;
     for(const p of pages){const r=p.el.getBoundingClientRect(),v=Math.max(0,Math.min(r.bottom,vr.bottom)-Math.max(r.top,vr.top));if(v>bv){bv=v;pg=p}}
-    const r=pg.el.getBoundingClientRect(),W=pg.vp1.width,H=pg.vp1.height;
-    const cx=((Math.max(r.left,vr.left)+Math.min(r.right,vr.right))/2-r.left)/r.width*W;
-    const cy=((Math.max(r.top,vr.top)+Math.min(r.bottom,vr.bottom))/2-r.top)/r.height*H;
+    if(sigAt)pg=sigAt.pg;const r=pg.el.getBoundingClientRect(),W=pg.vp1.width,H=pg.vp1.height;
+    let cx=((Math.max(r.left,vr.left)+Math.min(r.right,vr.right))/2-r.left)/r.width*W;
+    let cy=((Math.max(r.top,vr.top)+Math.min(r.bottom,vr.bottom))/2-r.top)/r.height*H;
+    if(sigAt){cx=sigAt.p.x;cy=sigAt.p.y;sigAt=null}
     const k=mmPt(pg)/MM;let w=Math.min(150*k,W*.35),h=w/ar;if(h>60*k){h=60*k;w=h*ar}
     pushUndo();
     const f={t:'s',img:key,ar,w,h,x:Math.max(0,Math.min(W-w,cx-w/2)),y:Math.max(0,Math.min(H-h,cy-h/2)),id:nid++,p:pg.i};
