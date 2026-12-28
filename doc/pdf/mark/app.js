@@ -1524,7 +1524,7 @@ let RL=null;const RH=27; // half its width on the screen
 const rulerL=()=>Math.min(560,Math.max(250,st.clientWidth*.8)),rulerIn=q=>{const C=Math.cos(RL.a),S=Math.sin(RL.a),x=q[0]-RL.x,y=q[1]-RL.y;return [x*C+y*S,y*C-x*S]},rulerAt=(u,v)=>{const C=Math.cos(RL.a),S=Math.sin(RL.a);return [RL.x+u*C-v*S,RL.y+u*S+v*C]};
 function rulerDraw(){const e=$('ruler');e.hidden=!RL||!vp;$('rulb').setAttribute('aria-pressed',!e.hidden);$('rst').setAttribute('aria-pressed',!!SET.rulS);if(e.hidden)return;const L=rulerL();e.style.width=L+'px';e.style.transform=`translate(${RL.x*V.s+V.x-L/2}px,${RL.y*V.s+V.y-RH}px) rotate(${RL.a}rad)`;$('rdeg').textContent=Math.round((((-RL.a*180/Math.PI)%180)+180)%180)+'°'}
 function rulerTog(){
-  const w=st.clientWidth,r=st.getBoundingClientRect(),d=$('dock').getBoundingClientRect(),h=floats()?st.clientHeight:Math.min(st.clientHeight,d.top-r.top);
+  const w=st.clientWidth,r=st.getBoundingClientRect(),d=$('dock').getBoundingClientRect(),h=floats()||!d.height?st.clientHeight:Math.min(st.clientHeight,d.top-r.top); // folded away, the palette has no place
   if(RL){const x=RL.x*V.s+V.x,y=RL.y*V.s+V.y;if(x>0&&x<w&&y>40&&y<h){RL=null;rulerDraw();return panel()}} // out of sight: fetched back instead of put away
   const c=pt0(w/2,h*.55);RL={x:c[0],y:c[1],a:RL?RL.a:0};rulerDraw();panel();window.stat?.('mark ruler')}
 // level or upright and close to a printed line: right onto it, with the nearer edge
