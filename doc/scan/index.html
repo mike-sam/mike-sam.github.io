@@ -174,6 +174,7 @@ input[type=text],select{font:inherit;font-size:16px;color:var(--ink);background:
 <div class="card res" id="res" hidden>
   <h2>PDF 生成好了</h2>
   <ul id="outs"></ul>
+  <div id="to" style="margin:12px 0"></div>
   <div class="row" id="resb"><button class="btn pri" type="button" id="save">储存 / 下载</button><button class="btn" type="button" id="pvB">👁 预览</button></div>
   <p class="note">放进暂存区后，打开 PDF 合并、压缩、填表、标注都能直接拿来用，不用先存到手机再选一次。</p>
 </div>
@@ -231,6 +232,7 @@ input[type=text],select{font:inherit;font-size:16px;color:var(--ink);background:
   </div>
 </div>
 
+<script src="/doc/lib/pins.js?v=4"></script>
 <script src="/doc/lib/tray.js?v=4"></script>
 <script>
 'use strict';
@@ -1076,15 +1078,16 @@ $('go').onclick=async()=>{
       else out.push(...imgs);
     }
     $('outs').innerHTML=out.map((f,i)=>`<li>${f.name.replace(/</g,'&lt;')} — <b>${fmt(f.size)}</b>${i?'':`，${pages.length} 页`}</li>`).join('');
-    $('res').hidden=false;$('save').textContent=PHONE&&navigator.canShare&&navigator.canShare({files:out})?'储存 / 分享':'下载';
+    $('res').hidden=false;saveTo.refresh();
     Tray.offer('resb',()=>out,'scan');
     ocrProg=null;msg(ocr?'文字已经识别，PDF 里可以搜索和复制。':'');$('res').scrollIntoView({behavior:'smooth',block:'nearest'});
     window.stat?.('scan save',{pages:pages.length,ocr:!!ocr});
   }catch(e){msg('做不出来：'+(e.message||e),1)}
   finally{$('go').disabled=false}
 };
+var saveLab=()=>{$('save').textContent=saveTo.label()||(PHONE&&out&&navigator.canShare&&navigator.canShare({files:out})?'储存 / 分享':'下载')},saveTo={label:()=>''};saveTo=Pins.saver($('to'),{key:'scan',other:PHONE?'分享':'下载',onchange:()=>saveLab()});
 $('save').onclick=async()=>{
-  if(!out)return;Tray.saved(out,'scan');
+  if(!out)return;if(saveTo.cur()){const f=out;if(await saveTo.go(f,$('save')))Tray.saved(f,'scan');return}Tray.saved(out,'scan');
   if(PHONE&&navigator.canShare&&navigator.canShare({files:out})){try{await navigator.share({files:out});return}catch(e){if(e&&e.name==='AbortError')return}}
   for(const f of out){const a=document.createElement('a'),u=URL.createObjectURL(f);a.href=u;a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)}
 };

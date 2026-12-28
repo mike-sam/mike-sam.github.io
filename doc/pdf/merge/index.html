@@ -126,11 +126,13 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
 <div class="card res" id="res" hidden>
   <h2>做好了</h2>
   <ul id="outs" style="margin:0 0 10px;padding-left:1.2em"></ul>
+  <div id="to" style="margin:12px 0"></div>
   <button class="btn pri" type="button" id="save">储存 / 下载</button>
 </div>
 </div>
 </main>
 <script src="/doc/lib/wm.js?v=7"></script>
+<script src="/doc/lib/pins.js?v=4"></script>
 <script src="/doc/lib/tray.js?v=4"></script>
 <script>
 'use strict';
@@ -456,12 +458,13 @@ $('go').onclick=async()=>{
     out=files_;
     $('outs').innerHTML=out.map(f=>`<li>${f.name.replace(/</g,'&lt;')} — <b>${fmt(f.size)}</b></li>`).join('');
     $('res').hidden=false;Tray.offer('res',()=>out,'merge');$('res').scrollIntoView({behavior:'smooth',block:'nearest'});
-    $('save').textContent=PHONE&&navigator.canShare&&navigator.canShare({files:out})?'储存 / 分享':(out.length>1?'下载两份':'下载');
+    saveTo.refresh();
   }catch(e){msg('做不出来：'+(e.message||e),1)}
   finally{$('go').disabled=false;$('bar').hidden=true;$('pt').textContent=''}
 };
+var saveLab=()=>{$('save').textContent=saveTo.label()||(PHONE&&out&&navigator.canShare&&navigator.canShare({files:out})?'储存 / 分享':(out&&out.length>1?'下载两份':'下载'))},saveTo={label:()=>''};saveTo=Pins.saver($('to'),{key:'merge',other:PHONE?'分享':'下载',onchange:()=>saveLab()});
 $('save').onclick=async()=>{
-  if(!out)return;Tray.saved(out,'merge');
+  if(!out)return;if(saveTo.cur()){const f=out;if(await saveTo.go(f,$('save')))Tray.saved(f,'merge');return}Tray.saved(out,'merge');
   if(PHONE&&navigator.canShare&&navigator.canShare({files:out})){try{await navigator.share({files:out});return}catch(e){if(e&&e.name==='AbortError')return}}
   for(const f of out){const a=document.createElement('a'),u=URL.createObjectURL(f);a.href=u;a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);await new Promise(r=>setTimeout(r,400))}
 };

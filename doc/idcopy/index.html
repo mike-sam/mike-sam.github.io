@@ -95,6 +95,7 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
   <div class="opts" style="margin-top:10px">
     <label>PDF 文件名<input type="text" id="name" autocomplete="off" autocorrect="off" spellcheck="false"></label>
   </div>
+  <div id="to" style="margin:12px 0 0"></div>
   <div class="row" style="margin-top:12px"><button class="btn pri" type="button" id="save">⬇ 存成 A4 PDF</button><span class="note" id="msg" style="margin:0"></span></div>
   <div class="row" id="trayOut" style="margin-top:8px"></div>
   <p class="note" id="comp-n" hidden></p>
@@ -102,6 +103,7 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
 </div>
 </main>
 <script src="/doc/lib/wm.js?v=7"></script>
+<script src="/doc/lib/pins.js?v=4"></script>
 <script src="/doc/lib/tray.js?v=4"></script>
 <script>
 'use strict';
@@ -383,8 +385,10 @@ function showPos(){$('posX').value=+$('wmOx').value||0;$('posY').value=+$('wmOy'
 $('a4').onclick=()=>{if(suppressZoom)return;const k=Math.min(6,Math.max(3,innerWidth*2/210)),c=cv_(210*k,297*k);paint(c.getContext('2d'),k);const bk=document.createElement('div');bk.className='pv';bk.append(c);bk.onclick=()=>bk.remove();document.body.append(bk)};
 
 /* ---------- PDF: the page is painted at 300 dpi, so cards, lines and watermark come out exactly as previewed ---------- */
+var saveLab=()=>{$('save').textContent=saveTo.label()||'⬇ 存成 A4 PDF'},saveTo={label:()=>''};saveTo=Pins.saver($('to'),{key:'idcopy',other:PHONE?'分享':'下载',onchange:()=>saveLab()});
 $('save').onclick=async()=>{
   if(!slots.some(s=>s.out)){msg('先放至少一张证件照片。',1);return}
+  const dir=saveTo.cur();if(dir&&!await saveTo.allow()){saveTo.deny();return}
   msg('做 PDF 中…');
   try{
     await pdfLibs();
@@ -392,7 +396,7 @@ $('save').onclick=async()=>{
     const o=await PDFLib.PDFDocument.create(),img=await o.embedJpg(new Uint8Array(await (await blobOf(c,'image/jpeg',.9)).arrayBuffer()));
     const pg=o.addPage([595.28,841.89]);pg.drawImage(img,{x:0,y:0,width:595.28,height:841.89});
     const name=($('name').value.trim()||'IC_'+today()).replace(/[\\/:*?"<>|]+/g,'_')+'.pdf',f=new File([await o.save()],name,{type:'application/pdf'});
-    Tray.offer('trayOut',[f],'idcopy');Tray.saved(f,'idcopy');
+    Tray.offer('trayOut',[f],'idcopy');if(dir){msg('');if(await saveTo.go([f],$('save')))Tray.saved(f,'idcopy');return}Tray.saved(f,'idcopy');
     if(PHONE&&navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});msg('');return}catch(e){if(e&&e.name==='AbortError'){msg('');return}}}
     const a=document.createElement('a'),u=URL.createObjectURL(f);a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);
     msg(`已存：${name}（${(f.size/1024).toFixed(0)} KB）`);

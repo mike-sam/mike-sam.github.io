@@ -106,8 +106,9 @@
   }
 
   /* 存到: a row of folders in a save dialog. The list is every pinned folder of all the tools (each folder once); the last choice is remembered per tool.
-     const s = Pins.saver(box, {key, other: '下载', onchange}) → s.cur() (null = the ordinary way), s.allow() first, straight from the tap, then s.save(files).
-     Nothing is ever overwritten: when a name is taken all files of that save get the same (2), (3)… */
+     const s = Pins.saver(box, {key, other: '下载', onchange}) → s.cur() (null = the ordinary way), s.allow() first, straight from the tap, then s.save(files);
+     or s.go(files, button, each), which does both and says the result in the row itself. s.label() = words for the save button, '' = its own.
+     Nothing is ever overwritten: when a name is taken all files of that save get the same (2), (3)…, with `each` every file its own. */
   const css2 = `.pto .pto-pl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.pto .pto-pt{font-size:14px;color:var(--mut)}
 .pto .pto-pc{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:40px;font:inherit;font-size:14px;color:inherit;background:none;border:1px solid var(--line);border-radius:999px;padding:0 14px;cursor:pointer}
 .pto .pto-pc span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:190px}.pto svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
@@ -127,13 +128,18 @@
   }
   const taken = async (h, n) => { try { await h.getFileHandle(n); return true } catch (e) { if (e.name === 'NotFoundError') return false; if (e.name === 'TypeMismatchError') return true; throw e } };
   const numbered = (n, k) => k < 2 ? n : n.replace(/(\.[^.]+)?$/, x => ` (${k})` + x);
-  async function writeAll(h, files) {
+  async function names(h, files, each) {
+    const used = new Set(), out = [];
+    for (const f of files) { let k = 1, n; do n = numbered(f.name, k++); while (used.has(n.toLowerCase()) || (each && await taken(h, n))); used.add(n.toLowerCase()); out.push(n) } // two of the same name in one go too
+    if (each) return out;
+    for (let k = 1; ; k++) { let hit = false; for (const n of out) if (await taken(h, numbered(n, k))) { hit = true; break } if (!hit) return out.map(n => numbered(n, k)) }
+  }
+  async function writeAll(h, files, each) {
     for await (const _ of h.keys()) break; // a folder that is gone says so here, not as "name is free"
-    let k = 1; for (; k < 1000; k++) { let hit = false; for (const f of files) if (await taken(h, numbered(f.name, k))) { hit = true; break } if (!hit) break }
-    const made = [];
+    const N = await names(h, files, each), made = [];
     try {
-      for (const f of files) {
-        const n = numbered(f.name, k), fh = await h.getFileHandle(n, { create: true }); made.push(fh.name || n);
+      for (const [i, f] of files.entries()) {
+        const n = N[i], fh = await h.getFileHandle(n, { create: true }); made.push(fh.name || n);
         const w = await fh.createWritable(); try { await w.write(f); await w.close() } catch (e) { try { await w.abort() } catch (_) {} throw e }
         if ((await fh.getFile()).size !== f.size) throw new Error('short');
       }
@@ -142,14 +148,14 @@
   }
   function whyNot() { // one line in place of the row, so nobody has to wonder where it is
     const ua = navigator.userAgent;
-    if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return '存到指定文件夹：iPhone / iPad 不支持。请按「储存 / 分享」→「储存到文件」，在那里选文件夹。';
+    if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return '存到指定文件夹：iPhone / iPad 不支持。储存时在分享选单里选「储存到文件」，就可以选文件夹。';
     if (navigator.brave) return '存到指定文件夹：Brave 默认关闭。可以改用 Chrome，或到 brave://flags 打开「File System Access API」。';
     return '存到指定文件夹：这个浏览器不支持，请用新版的 Chrome 或 Edge。';
   }
   function saver(box, o) {
     let L = [], id = '', bad = '';
     const K = 'doc-saveto-' + o.key, cur = () => L.find(r => r.ids.includes(id)) || null, keep = () => { try { localStorage.setItem(K, id) } catch (_) {} };
-    const api = { cur, refresh: async () => {}, allow: async () => false, save: async () => [] };
+    const api = { cur, refresh: async () => {}, allow: async () => false, save: async () => [], label: () => { const c = cur(); return c ? '存到「' + (c.name.length > 12 ? c.name.slice(0, 11) + '…' : c.name) + '」' : '' }, go: async () => false };
     if (!box) return api;
     if (!supported) { const p = document.createElement('small'); p.style.cssText = 'display:block;font-size:12px;line-height:1.45;color:var(--mut)'; p.textContent = whyNot(); box.replaceChildren(p); return api }
     try { id = localStorage.getItem(K) || '' } catch (_) {}
@@ -178,10 +184,18 @@
       if (!confirm('把「' + c.name + '」从清单拿掉？文件夹和里面的档案都不会删。')) return;
       await tx('readwrite', s => { for (const i of c.ids) s.delete(i) }); L = L.filter(r => r !== c); set('');
     }
-    api.refresh = async () => { try { L = await folders() } catch (_) {} bad = ''; draw() };
+    api.refresh = async () => { try { id = localStorage.getItem(K) || '' } catch (_) {} try { L = await folders() } catch (_) {} bad = ''; draw() };
     api.allow = async () => { const c = cur(); if (!c) return false; try { const m = { mode: 'readwrite' }; return (await c.handle.queryPermission(m)) === 'granted' || (await c.handle.requestPermission(m)) === 'granted' } catch (_) { return false } };
-    api.save = async files => { const c = cur(); try { return await writeAll(c.handle, files) } catch (e) { console.error(e);
+    api.save = async (files, each) => { const c = cur(); try { return await writeAll(c.handle, files, each) } catch (e) { console.error(e);
       throw new Error(e.name === 'NotFoundError' ? '找不到「' + c.name + '」了，可能被移动或删除，请重新选文件夹。' : e.name === 'NotAllowedError' ? '浏览器没有给「' + c.name + '」的写入权限。' : e.name === 'QuotaExceededError' ? '空间不够，存不进「' + c.name + '」。' : '存不进「' + c.name + '」，请换一个文件夹或用「' + o.other + '」。') } };
+    const say = t => { bad = t; draw() };
+    api.deny = () => say('浏览器没有给「' + cur().name + '」的写入权限，再按一次并选「允许」。');
+    api.go = async (files, btn, each) => { // true = saved
+      const c = cur(); if (!c || api.busy) return false; api.busy = true; if (btn) btn.disabled = true;
+      try { if (!await api.allow()) { api.deny(); return false }
+        const n = await api.save(files, each); say('✓ 已存到「' + c.name + '」：' + (n.length > 4 ? n.slice(0, 3).join('、') + '… 共 ' + n.length + ' 个' : n.join('、'))); if (window.stat) window.stat('save folder', { tool: o.key }); return true
+      } catch (e) { say(e.message); return false } finally { api.busy = false; if (btn) btn.disabled = false }
+    };
     draw(); api.refresh(); return api;
   }
   window.Pins = { supported, mount, saver };

@@ -138,6 +138,7 @@ body.fsopen{overflow:hidden}
     <span class="note" id="b-lim" style="margin:0"></span>
   </div>
   <ul id="b-list" style="list-style:none;margin:12px 0 0;padding:0;display:grid;gap:6px"></ul>
+  <div id="b-to" style="margin:12px 0" hidden></div>
   <div class="row" style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn pri" type="button" id="b-go">全部压缩</button><button class="btn" type="button" id="b-save" hidden>储存全部</button><span class="note" id="b-msg" style="margin:0"></span></div>
   <p class="note">一起压缩时每个档案用同一个程度和上面的大小上限，不能个别裁切或选页；要细调就一次选一个。压出来比原档还大的，会直接用原档。PDF 用“低”时保留文字，其他程度会把每页变成图片。</p>
 </div>
@@ -225,6 +226,7 @@ body.fsopen{overflow:hidden}
 <div class="card res" id="res" hidden>
   <div class="big" id="rsz"></div>
   <div class="note" id="rnote" style="margin-top:2px"></div>
+  <div id="to" style="margin:12px 0"></div>
   <div class="row"><button class="btn pri" id="save" type="button">下载</button><span class="note" id="rname" style="margin:0"></span></div>
   <div class="cmp" id="cmp">
     <div class="cmpw"><div class="cmpv" id="cmpv"><div class="cw" id="cw"><div class="ly" id="lb"></div><div class="ly af" id="la"></div><div class="ln"></div><div class="kn" id="kn" aria-label="拖动比较">⇆</div></div></div>
@@ -240,7 +242,7 @@ body.fsopen{overflow:hidden}
 </div>
 </div>
 </main>
-<script src="/doc/lib/pins.js?v=3"></script>
+<script src="/doc/lib/pins.js?v=4"></script>
 <script src="/doc/lib/tray.js?v=4"></script>
 <script>
 'use strict';
@@ -821,13 +823,14 @@ function showOut(blob,name,i){
   $('rnote').innerHTML=`原本 ${fmt(K.size)} → ${r>=1?(K.heic?'变大了，但 JPG 到处都能打开':'<b style="color:var(--bad)">没有变小</b>，原档已经压得很好，可以直接用原档'):'小了 '+Math.round((1-r)*100)+'%'}${lim?(blob.size<=lim?' · <span style="color:var(--good)">✓ 在上限 '+fmt(lim)+' 内</span>':' · <span style="color:var(--bad)">仍超过上限 '+fmt(lim)+'</span>'):''}`;
   $('rname').textContent=name;
   const canShare=PHONE&&navigator.canShare&&navigator.canShare({files:[new File([blob],name,{type:blob.type})]});
-  $('save').textContent=canShare?'储存 / 分享':'下载';out.share=canShare;
+  out.share=canShare;saveTo.refresh();
   $('res').hidden=false;Tray.offer($('save').parentNode,()=>[new File([out.blob],out.name,{type:out.blob.type})],'compress');
   buildCmp();
   $('res').scrollIntoView({behavior:'smooth',block:'nearest'});
 }
+var saveLab=()=>{$('save').textContent=saveTo.label()||(out&&out.share?'储存 / 分享':'下载')},saveTo={label:()=>''};saveTo=Pins.saver($('to'),{key:'compress',other:PHONE?'分享':'下载',onchange:()=>saveLab()});
 $('save').onclick=async()=>{
-  if(!out)return;Tray.saved(new File([out.blob],out.name,{type:out.blob.type}),'compress');
+  if(!out)return;if(saveTo.cur()){const f=new File([out.blob],out.name,{type:out.blob.type});if(await saveTo.go([f],$('save')))Tray.saved(f,'compress');return}Tray.saved(new File([out.blob],out.name,{type:out.blob.type}),'compress');
   if(out.share){
     try{await navigator.share({files:[new File([out.blob],out.name,{type:out.blob.type})]});return}
     catch(e){if(e&&e.name==='AbortError')return}
@@ -940,7 +943,7 @@ function startBatch(list){
   B=list.map(f=>({f,kind:kindOf(f),out:null,state:''}));
   fgen++;egen++;cleanup();K=null;out=null;
   $('info').hidden=$('work').hidden=$('res').hidden=true;$('drop').hidden=true;$('home').hidden=true;$('batch').hidden=false;
-  $('b-save').hidden=true;$('b-msg').textContent='';renderBatch();
+  $('b-save').hidden=$('b-to').hidden=true;$('b-msg').textContent='';renderBatch();
 }
 function renderBatch(){
   $('b-n').textContent=`${B.length} 个档案`;
@@ -962,7 +965,7 @@ async function compressOne(b,i){
   return{file:new File([blob],`${K.base}_${tag}.${ext}`,{type:blob.type})};
 }
 $('b-go').onclick=async()=>{
-  if(bBusy)return;bBusy=true;$('b-go').disabled=true;$('b-save').hidden=true;stopReq=false;
+  if(bBusy)return;bBusy=true;$('b-go').disabled=true;$('b-save').hidden=$('b-to').hidden=true;stopReq=false;
   const i=+$('b-lv').value;let ok=0;
   for(const b of B){
     b.state='压缩中…';b.out=null;renderBatch();
@@ -971,10 +974,11 @@ $('b-go').onclick=async()=>{
     renderBatch();
   }
   cleanup();K=null;bBusy=false;$('b-go').disabled=false;
-  $('b-msg').textContent=`完成 ${ok} / ${B.length} 个`;$('b-save').hidden=!ok;if(ok)Tray.offer($('b-save').parentNode,()=>B.filter(b=>b.out).map(b=>b.out),'compress');
+  $('b-msg').textContent=`完成 ${ok} / ${B.length} 个`;$('b-save').hidden=$('b-to').hidden=!ok;bTo.refresh();if(ok)Tray.offer($('b-save').parentNode,()=>B.filter(b=>b.out).map(b=>b.out),'compress');
 };
+var bLab=()=>{$('b-save').textContent=bTo.label()||'储存全部'},bTo={label:()=>''};bTo=Pins.saver($('b-to'),{key:'compress',other:PHONE?'分享':'下载',onchange:()=>bLab()});
 $('b-save').onclick=async()=>{
-  const files=B.filter(b=>b.out).map(b=>b.out);if(!files.length)return;Tray.saved(files,'compress');
+  const files=B.filter(b=>b.out).map(b=>b.out);if(!files.length)return;if(bTo.cur()){if(await bTo.go(files,$('b-save'),true))Tray.saved(files,'compress');return}Tray.saved(files,'compress');
   if(PHONE&&navigator.canShare&&navigator.canShare({files})){try{await navigator.share({files});return}catch(e){if(e&&e.name==='AbortError')return}}
   for(const f of files){const a=document.createElement('a'),u=URL.createObjectURL(f);a.href=u;a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);await new Promise(r=>setTimeout(r,400))}
 };
