@@ -1521,9 +1521,20 @@ function colorPick(from,done){
 /* ---------- 尺: a ruler laid on the drawing ----------
    Never part of the drawing. It keeps its place on the page and its size on the screen. Whatever is drawn stops at its edge (the paint itself, not the middle of the brush, ends there) and slides along;
    with 吸附 (SET.rulS) one begun close to an edge runs along it, dead straight. RL = middle (page points) and angle. */
-let RL=null;const RH=27; // half its width on the screen
-const rulerL=()=>Math.min(560,Math.max(250,st.clientWidth*.8)),rulerIn=q=>{const C=Math.cos(RL.a),S=Math.sin(RL.a),x=q[0]-RL.x,y=q[1]-RL.y;return [x*C+y*S,y*C-x*S]},rulerAt=(u,v)=>{const C=Math.cos(RL.a),S=Math.sin(RL.a);return [RL.x+u*C-v*S,RL.y+u*S+v*C]};
-function rulerDraw(){const e=$('ruler');e.hidden=!RL||!vp;$('rulb').setAttribute('aria-pressed',!e.hidden);$('rst').setAttribute('aria-pressed',!!SET.rulS);if(e.hidden)return;const L=rulerL();e.style.width=L+'px';e.style.transform=`translate(${RL.x*V.s+V.x-L/2}px,${RL.y*V.s+V.y-RH}px) rotate(${RL.a}rad)`;$('rdeg').textContent=Math.round((((-RL.a*180/Math.PI)%180)+180)%180)+'°'}
+let RL=null;const RH=32; // half its width on the screen
+const rulerL=()=>SET.rulL?Math.max(190,Math.min(Math.hypot(st.clientWidth,st.clientHeight),SET.rulL)):Math.min(560,Math.max(250,st.clientWidth*.8)),rulerIn=q=>{const C=Math.cos(RL.a),S=Math.sin(RL.a),x=q[0]-RL.x,y=q[1]-RL.y;return [x*C+y*S,y*C-x*S]},rulerAt=(u,v)=>{const C=Math.cos(RL.a),S=Math.sin(RL.a);return [RL.x+u*C-v*S,RL.y+u*S+v*C]};
+// What a point of the page stands for: by the nearest dimension with a number typed in, else the size on paper (cm); a scan bigger than any paper has none
+function rulerUnit(){
+  let b=null,bd=1e9;for(const o of list())if(o.t==='dim'&&vis(o)){const g=dimGeo(o);o.vals.forEach((v,i)=>{const n=num(v),l=(g.T[i+1]-g.T[i])*g.L;if(!(n>0)||l<4)return;const c=g.at((g.T[i]+g.T[i+1])/2),d=Math.hypot(c[0]-RL.x,c[1]-RL.y);if(d<bd){bd=d;b=n/l}})}
+  return b?{k:b,t:'≈ 依标注'}:Math.max(vp.width,vp.height)<3450?{k:2.54/72,t:'≈ 纸上 cm'}:null}
+function rulerMarks(L){
+  const u=rulerUnit(),px=u?V.s/u.k:0,key=[L,px,u&&u.t].join();if(rulerMarks.k===key)return;rulerMarks.k=key;$('ruu').textContent=u&&L>275?u.t:'';
+  const up=(from,min)=>{let e=10**Math.floor(Math.log10(from));for(;;e*=10)for(const m of [1,2,5])if(m*e>=from*.999&&m*e*px>=min)return m*e};let d='',t='';
+  if(u){const a=up(1e-3,5),z=Math.pow(10,Math.floor(Math.log10(a)+1e-9)),big=up(a,46),n=Math.min(2000,Math.floor(L/px/a)),B=Math.round(big/a*1e6)/1e6;
+    for(let i=1;i<=n;i++){const x=r2(i*a*px),q=i/B,on=Math.abs(q-Math.round(q))<1e-6,h=on?11:Math.abs(q*2-Math.round(q*2))<1e-6?8:5;d+=`M${x} 0v${h}M${x} 64v${-Math.min(h,6)}`;if(on&&x<L-14)t+=`<text x="${x}" y="21">${+(i*a).toFixed(4)}</text>`}
+    t+=`<text x="3" y="21" style="text-anchor:start">0${/cm/.test(u.t)?' cm':''}</text>`}
+  $('rmk').innerHTML=`<path d="${d}" stroke="#3c3228" stroke-width="1"/>${t}`}
+function rulerDraw(){const e=$('ruler');e.hidden=!RL||!vp;$('rulb').setAttribute('aria-pressed',!e.hidden);$('rst').setAttribute('aria-pressed',!!SET.rulS);if(e.hidden)return;const L=rulerL();rulerMarks(L);e.style.width=L+'px';e.style.transform=`translate(${RL.x*V.s+V.x-L/2}px,${RL.y*V.s+V.y-RH}px) rotate(${RL.a}rad)`;$('rdeg').textContent=Math.round((((-RL.a*180/Math.PI)%180)+180)%180)+'°'}
 function rulerTog(){
   const w=st.clientWidth,r=st.getBoundingClientRect(),d=$('dock').getBoundingClientRect(),h=floats()||!d.height?st.clientHeight:Math.min(st.clientHeight,d.top-r.top); // folded away, the palette has no place
   if(RL){const x=RL.x*V.s+V.x,y=RL.y*V.s+V.y;if(x>0&&x<w&&y>40&&y<h){RL=null;rulerDraw();return panel()}} // out of sight: fetched back instead of put away
@@ -1550,13 +1561,13 @@ function ruleEnds(G){if(!G.ruled||G.pen.length<2)return;const U=G.pen.map(q=>rul
 // a line pulled from close to an edge lies along it
 function ruleLine(a,b){if(!RL)return null;const [u,v]=rulerIn(a),hb=RH/V.s,o=Math.abs(v)-hb,m=Math.sign(v)*(hb+SET.w/2);return Math.abs(u)<rulerL()/2/V.s+8/V.s&&o>=0&&o<16/V.s?[rulerAt(u,m),rulerAt(rulerIn(b)[0],m)]:null}
 {const E=$('ruler'),on=new Map();let s=null,slid=false; // slid: a finger that came down on a button moved the ruler instead
-  const go=e=>{const A=[...on.values()];s={v:{...RL},A:A.map(q=>[...q]),turn:e.target.id==='rrot'&&A.length===1,mv:s&&s.mv}},near=a=>{const q=Math.PI/4,n=Math.round(a/q)*q;return Math.abs(a-n)<.05?n:Math.round(a*360/Math.PI)*Math.PI/360};
+  const go=e=>{const A=[...on.values()];s={v:{...RL},A:A.map(q=>[...q]),L:rulerL(),turn:e.target.id==='rrot'&&A.length===1,mv:s&&s.mv}},long=(d,z)=>{const x=Math.sign(d)*Math.max(0,Math.abs(d)-z);if(x||s.lg){s.lg=1;SET.rulL=Math.round(s.L+x);SET.rulL=Math.round(rulerL())}},near=a=>{const q=Math.PI/4,n=Math.round(a/q)*q;return Math.abs(a-n)<.05?n:Math.round(a*360/Math.PI)*Math.PI/360};
   E.addEventListener('pointerdown',e=>{e.stopPropagation();const b=e.target.closest('button');ctxOff();if(e.isPrimary){on.clear();slid=false}if(!b){e.preventDefault();try{E.setPointerCapture(e.pointerId)}catch(_){}}on.set(e.pointerId,[e.clientX,e.clientY]);if(on.size<3)go(e)});
   E.addEventListener('pointermove',e=>{e.stopPropagation();if(!on.has(e.pointerId)||!s||!RL)return;on.set(e.pointerId,[e.clientX,e.clientY]);const A=[...on.values()],B=s.A;if(!s.mv&&A.every((q,i)=>!B[i]||Math.hypot(q[0]-B[i][0],q[1]-B[i][1])<5))return;s.mv=slid=true;
-    if(s.turn){const r=st.getBoundingClientRect(),X=RL.x*V.s+V.x+r.left,Y=RL.y*V.s+V.y+r.top;RL.a=near(s.v.a+Math.atan2(A[0][1]-Y,A[0][0]-X)-Math.atan2(B[0][1]-Y,B[0][0]-X))}
-    else if(A.length>1&&B.length>1){const t=(P,k)=>Math.atan2(P[1][1]-P[0][1],P[1][0]-P[0][0]),m=(P,k)=>(P[0][k]+P[1][k])/2;RL.a=near(s.v.a+t(A)-t(B));RL.x=s.v.x+(m(A,0)-m(B,0))/V.s;RL.y=s.v.y+(m(A,1)-m(B,1))/V.s}
+    if(s.turn){const r=st.getBoundingClientRect(),X=RL.x*V.s+V.x+r.left,Y=RL.y*V.s+V.y+r.top;RL.a=near(s.v.a+Math.atan2(A[0][1]-Y,A[0][0]-X)-Math.atan2(B[0][1]-Y,B[0][0]-X));long(2*(Math.hypot(A[0][0]-X,A[0][1]-Y)-Math.hypot(B[0][0]-X,B[0][1]-Y)),16)} // the end follows the finger: round = turn, out and in = longer, shorter
+    else if(A.length>1&&B.length>1){const t=(P,k)=>Math.atan2(P[1][1]-P[0][1],P[1][0]-P[0][0]),m=(P,k)=>(P[0][k]+P[1][k])/2;RL.a=near(s.v.a+t(A)-t(B));RL.x=s.v.x+(m(A,0)-m(B,0))/V.s;RL.y=s.v.y+(m(A,1)-m(B,1))/V.s;const D=P=>Math.hypot(P[1][0]-P[0][0],P[1][1]-P[0][1]);long(D(A)-D(B),24)}
     else{RL.x=s.v.x+(A[0][0]-B[0][0])/V.s;RL.y=s.v.y+(A[0][1]-B[0][1])/V.s}rulerDraw()});
-  for(const n of ['pointerup','pointercancel'])E.addEventListener(n,e=>{e.stopPropagation();if(!on.delete(e.pointerId))return;if(on.size)return go({target:E});if(s&&s.mv)rulerSnap();s=null});
+  for(const n of ['pointerup','pointercancel'])E.addEventListener(n,e=>{e.stopPropagation();if(!on.delete(e.pointerId))return;if(on.size)return go({target:E});if(s&&s.mv){rulerSnap();keep()}s=null});
   E.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!RL||(slid&&e.detail))return;if(b.id==='rdeg'){const q=Math.PI/2,k=RL.a/q;RL.a=(Math.abs(k-Math.round(k))<.001?Math.round(k)+1:Math.round(k))*q;rulerDraw();rulerSnap()}else if(b.id==='rst'){SET.rulS=!SET.rulS;keep();rulerDraw();tip(SET.rulS?'吸附：开。从尺边附近下笔，会贴着尺边画成直线':'吸附：关。照样随手画，只是不会画过尺边',3500)}else{RL=null;rulerDraw();panel()}});
   $('rulb').addEventListener('pointerdown',e=>e.stopPropagation());$('rulb').onclick=rulerTog;
   addEventListener('resize',()=>rulerDraw())}
@@ -1850,7 +1861,7 @@ recent();
 /* What the less obvious buttons are for: said the first time one is used, on holding it, and all together under ⓘ.
    Keys are element ids, or data-a of the option buttons. [name, text, quiet = says something of its own when used] */
 const HELP={
-  rulb:['尺','挡住笔，画到尺边就停，不会过线；手绘、荧光笔、橡皮都可以。拖动尺来移位，拖圆点转角度，点角度换横竖；磁铁 = 吸附，贴着尺边画成直线'],
+  rulb:['尺','挡住笔，画到尺边就停，不会过线；手绘、荧光笔、橡皮都可以。拖动尺来移位；拖圆点或用双指转角度、拉长缩短；点角度换横竖。刻度是估算的：有标尺寸就依最近那条，没有就是纸上的 cm；磁铁 = 吸附，贴着尺边画成直线'],
   'm-ds':['线的样式','实线、虚线、点线、点划线',1],
   eye:['取色笔','先选好要换掉的颜色，再按它，从图上取一个颜色。确认以后才会取代，也可以改成新增',1],
   hiflat:['重叠不加深','同一个颜色重叠的地方深浅一样，不会越描越深。荧光笔和方框会跟碰到的同色合成一块；整格只补还没涂到的部分，再点还是能单独取消。关掉就是越描越深'],pown:['我画的线也算边','开：你自己画的线和圈也会挡住填色。关：只看图纸本身的线，像先把自己的图层藏起来再填'],swap:['换掉这页的图纸','图纸改版时用：从另一个 PDF 或照片挑一页，换掉这一页的底图，标注都留着'],
