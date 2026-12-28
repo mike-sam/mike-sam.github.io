@@ -59,7 +59,7 @@ h1{flex:none;font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;whi
 #info dl{display:grid;grid-template-columns:30px 1fr;gap:10px 8px;margin:0}#info dt{display:grid;place-items:center;color:var(--acc)}#info dd{margin:0}
 #info p{margin:12px 0 0;color:var(--mut);font-size:13px}
 #file{position:absolute;opacity:0;width:1px;height:1px}
-#toast{position:fixed;z-index:40;left:50%;transform:translateX(-50%);bottom:calc(var(--ft,0px) + 24px);max-width:calc(100vw - 24px);padding:10px 16px;border-radius:12px;background:var(--ink);color:var(--bg);font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.3);pointer-events:auto;cursor:pointer;transition:opacity .25s}
+#toast{position:fixed;z-index:64;left:50%;transform:translateX(-50%);bottom:calc(var(--ft,0px) + 24px);max-width:calc(100vw - 24px);padding:10px 16px;border-radius:12px;background:var(--ink);color:var(--bg);font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.3);pointer-events:auto;cursor:pointer;transition:opacity .25s}
 #toast:empty,#toast.off{opacity:0;pointer-events:none}
 #sv-go.wait{opacity:.75}#sv-go.wait::after{content:' …'}
 #toast.act{background:var(--acc);color:#fff;font-weight:600;font-size:16px;padding:14px 20px;box-shadow:0 8px 28px rgba(200,55,30,.45)}
@@ -146,6 +146,7 @@ h1{flex:none;font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;whi
       <li>空白的横线、表格格子和勾选框会自动标出来（浅红色），<b>点一下就填</b>；勾选框点一下打勾，再点清掉，下面可以换成 ✗ 或 ●。</li>
       <li><b>要加东西</b>，按下面那排：文字、打勾、方框格、签名、画图、修正带。</li>
       <li><b>签名、画的线、修正带</b>：点一下选起来，就能拖、改大小、删除。</li>
+      <li><b>很多页</b>：左下角「1 / 12」看全部页面，点一页就跳过去；也能加空白页、把几页复制到别的文件。</li>
       <li><b>改已经打好的字</b>：点一下，选「编辑」（改字）或「调整」（移动、改大小）；连点两下直接编辑。按住格子不放（电脑按右键）也是调整。</li>
       <li>保存时可以一次存两份：自己留底的（_filled，下次用这里打开还能改）和给别人的（已拍平）。</li>
     </ol>
@@ -261,6 +262,15 @@ body.all .f[data-lock]::before{content:"🔒";position:absolute;left:-3px;top:-1
 body.m-adj .f.sel[data-lock] .rz{display:none}
 .f .nb{position:absolute;left:-2px;top:-2px;transform:translate(-50%,-50%);z-index:5;min-width:22px;height:22px;padding:0 5px;border-radius:11px;background:var(--acc);color:#fff;font:600 13px/22px sans-serif;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.35);pointer-events:none}
 .f.hl{outline:3px solid var(--acc)!important;outline-offset:2px;z-index:4}
+#pgn{position:fixed;z-index:19;left:10px;bottom:calc(var(--ft,0px) + 12px);display:flex;align-items:center;gap:7px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:22px;background:var(--pan);color:var(--ink);box-shadow:0 2px 10px rgba(0,0,0,.18);font-size:15px;font-variant-numeric:tabular-nums;touch-action:manipulation}
+#pgn[hidden],body.home #pgn,body.busy #pgn,body.hinting #pgn,body.kb #pgn{display:none}#pgn .ic,#pgs .ic{width:20px;height:20px;flex:none}
+#pgs{position:fixed;inset:0;z-index:62;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#pgs[hidden]{display:none}
+#pgs .ph,#pgs .pf{flex:none;display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--pan)}#pgs .ph{border-bottom:1px solid var(--line);padding-top:max(8px,env(safe-area-inset-top))}#pgs .ph b{flex:1;font-size:17px}#pgs .pf{border-top:1px solid var(--line);justify-content:center;flex-wrap:wrap;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+#pgs .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 14px;white-space:nowrap}#pgs .btn[hidden]{display:none}#pgs .btn:disabled{opacity:.4}#pgsel[aria-pressed=true]{background:var(--ink);color:var(--bg)}#pgd{color:light-dark(#b3261e,#ef7a6d)}
+#pgg{flex:1;overflow:auto;overscroll-behavior:contain;display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:12px;padding:12px;align-content:start}
+.th{position:relative;display:grid;justify-items:center;gap:5px;padding:7px 5px 5px;border:2px solid transparent;border-radius:12px;background:none;color:inherit;font-size:14px;touch-action:manipulation}.th .bx{position:relative;overflow:hidden;background:#fff;color:#0a0a0a;box-shadow:0 1px 5px rgba(0,0,0,.3);pointer-events:none}.th .bx canvas{display:block}.th .ov{position:absolute;left:0;top:0;transform-origin:0 0}
+.th.now{border-color:var(--line);background:var(--pan)}.th.now span{font-weight:700}.th[aria-pressed=true]{border-color:var(--acc)}.th i{position:absolute;right:10px;top:12px;width:26px;height:26px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.35);display:none;place-items:center;box-shadow:0 0 3px rgba(0,0,0,.4)}#pgs.pk .th i{display:grid}.th[aria-pressed=true] i{background:var(--acc)}.th i .ic{display:none;color:#fff;width:18px;height:18px}.th[aria-pressed=true] i .ic{display:block}
+#cpd>div{width:min(420px,100%);padding:16px;border-radius:16px;background:var(--bg);color:var(--ink)}#cpt{font-size:17px}#cpd label{display:flex;align-items:center;gap:10px;margin-top:12px}#cpd label select{flex:1;min-width:0;min-height:44px;font-size:16px;padding:0 8px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:inherit}#cpd [hidden]{display:none!important}#cpd p{margin:14px 0 8px}#cpd .r{display:flex;gap:8px;margin-top:12px}#cpd #cpq .r{margin-top:0}#cpd .r .btn{flex:1;min-height:44px}#cpq .btn[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 #tq{position:fixed;z-index:45;display:flex;gap:6px;padding:6px;background:var(--pan);color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 26px rgba(0,0,0,.3)}#tq[hidden]{display:none}
 #tq button{display:flex;align-items:center;gap:7px;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:inherit;font-size:15px;white-space:nowrap;touch-action:manipulation}#tq .ic{width:20px;height:20px}
 .szg{display:inline-flex;align-items:center}.szg output{min-width:22px;text-align:center;font-size:14px;font-variant-numeric:tabular-nums}#ed .szg button{min-width:38px;padding:0 6px}@media(max-width:400px){#ed .szg button{min-width:32px;padding:0 3px}#ed .szg output{min-width:18px}#ed #edm,#ed #edj{padding:0 7px}#ed #eda{padding:0 6px;min-width:36px}#ed .inkw{width:30px}#ed{gap:4px}}
@@ -351,7 +361,7 @@ body.reading .f{pointer-events:none}body.reading .f.t .tx{pointer-events:auto;-w
 <div id="hd" hidden><button id="hx" title="取消：变回打开前的样子" aria-label="取消，变回打开前的样子"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><i></i><button id="hok2" title="完成" aria-label="完成"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button><button id="hdl" title="删除" aria-label="删除"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button></div>
 <nav id="tools" hidden aria-label="加东西">
   <div id="hint" hidden><span class="ht"></span><span id="marks" role="group" aria-label="图案"><button data-s="v" aria-label="勾"></button><button data-s="x" aria-label="叉"></button><button data-s="o" aria-label="圆点"></button></span><button id="hcp" hidden>整页复制</button><button id="hoc" hidden>识别文字</button><button id="hul"></button><button id="hok">完成</button></div>
-  <div class="tr"><button data-k="t" aria-pressed="false" title="加文字"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7V5h14v2M12 5v14M9 19h6"/></svg><span>文字</span></button><button data-k="c" aria-pressed="false" title="加勾"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 12.5l3 3 5.5-6.5"/></svg><span>打勾</span></button><button data-k="comb" aria-pressed="false" title="一个字一格，例如身份证号码"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18v8H3zM9 8v8M15 8v8"/></svg><span>方框格</span></button><button data-k="sig" aria-pressed="false" title="加签名"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16c2.5-.5 3.5-9 6-9 2.2 0-.6 9 2.2 9 2.3 0 2.6-4.5 4.8-4.5 1.6 0 .8 3.5 2.6 3.5 1 0 1.6-.6 2.4-1.4M3 20.5h18"/></svg><span>签名</span></button><button data-k="draw" aria-pressed="false" title="笔、荧光笔、线、箭头、方框、圆圈"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/></svg><span>画图</span></button><button data-k="w" aria-pressed="false" title="盖住 PDF 上原有的字"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h13v8H3zM16 12h5M6.5 12h6"/></svg><span>修正带</span></button><button data-k="all" aria-pressed="false" title="一次整理很多格：移动、改大小、删除"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></svg><span>调整</span></button></div>
+  <div class="tr"><button data-k="t" aria-pressed="false" title="加文字"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7V5h14v2M12 5v14M9 19h6"/></svg><span>文字</span></button><button data-k="c" aria-pressed="false" title="加勾"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 12.5l3 3 5.5-6.5"/></svg><span>打勾</span></button><button data-k="comb" aria-pressed="false" title="一个字一格，例如身份证号码"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18v8H3zM9 8v8M15 8v8"/></svg><span>方框格</span></button><button data-k="sig" aria-pressed="false" title="加签名"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16c2.5-.5 3.5-9 6-9 2.2 0-.6 9 2.2 9 2.3 0 2.6-4.5 4.8-4.5 1.6 0 .8 3.5 2.6 3.5 1 0 1.6-.6 2.4-1.4M3 20.5h18"/></svg><span>签名</span></button><button data-k="pic" aria-pressed="false" title="插入一张图片"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 16l4.5-4.5 3.5 3.5 3-3 5 5M15.5 9h.01"/></svg><span>图片</span></button><button data-k="draw" aria-pressed="false" title="笔、荧光笔、线、箭头、方框、圆圈"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/></svg><span>画图</span></button><button data-k="w" aria-pressed="false" title="盖住 PDF 上原有的字"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h13v8H3zM16 12h5M6.5 12h6"/></svg><span>修正带</span></button><button data-k="all" aria-pressed="false" title="一次整理很多格：移动、改大小、删除"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></svg><span>调整</span></button></div>
 </nav>
 <style>
 @media(max-width:560px){#edl{display:none}#ed button{padding:0 9px}#ed{gap:5px}}
@@ -389,6 +399,19 @@ body.reading .f{pointer-events:none}body.reading .f.t .tx{pointer-events:auto;-w
 <div id="cwd" class="dlg" hidden role="dialog" aria-modal="true" aria-labelledby="cwt"><form><h3 id="cwt">选颜色</h3><div class="cw"><canvas id="cw" role="img" aria-label="色盘，拖动来选"></canvas><label>深浅<input type="range" id="cwv" min="0" max="100"></label><div class="cr" id="cwf"></div><div class="cr" id="cwr"></div><div class="cs"><i id="cwo"></i><span>→</span><i id="cwn"></i><b id="cwh"></b></div></div><div class="bs"><button type="button" class="btn" id="cwx">取消</button><button class="btn pri">用这个颜色</button></div></form></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="tq" hidden role="menu" aria-label="编辑或调整"><button data-q="e"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/></svg>编辑</button><button data-q="a"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></svg>调整</button></div>
+<button id="pgn" hidden title="所有页面：跳页、加空白页、复制到别的文件"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg><span></span></button>
+<div id="pgs" hidden role="dialog" aria-modal="true" aria-label="所有页面">
+  <div class="ph"><b id="pgt"></b><button class="btn" id="pgsel" aria-pressed="false">选择</button><button class="btn" id="pgx" aria-label="关闭"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div id="pgg"></div>
+  <div class="pf"><button class="btn" id="pgb"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM12 10v7M8.5 13.5h7"/></svg><span></span></button><button class="btn" id="pgall">全选</button><button class="btn pri" id="pgc"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h12v12H8zM16 8V4H4v12h4"/></svg>复制到…</button><button class="btn dl" id="pgd"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>删除</button></div>
+</div>
+<div id="cpd" class="dlg" hidden role="dialog" aria-modal="true" aria-labelledby="cpt"><div>
+  <b id="cpt"></b>
+  <label>放到<select id="cpto"></select></label><label id="cpwl">位置<select id="cpw"></select></label>
+  <div id="cpq"><p>这几页有填写或加上去的东西（字、勾、签名、图片、画线、修正带），要一起复制吗？</p><div class="r"><button class="btn" data-w="1" aria-pressed="true">一起复制</button><button class="btn" data-w="" aria-pressed="false">只要原本的页面</button></div></div>
+  <div class="r"><button class="btn" id="cpx">取消</button><button class="btn pri" id="cpok">复制</button></div>
+</div></div>
+<input id="picf" type="file" accept="image/*" hidden>
 <div id="pick" hidden role="menu" aria-label="选择格子"></div>
 <div id="addq" hidden role="dialog" aria-label="在这里新增"><div class="r"></div><button class="rdq" data-q="read" hidden>选取这里的字</button><p hidden>拖红圈，或长按空白处，可以对准位置</p></div><div id="addm" hidden aria-hidden="true"></div>
 <div id="pp" hidden><div class="pph"><span id="ppt"></span><button id="ppx">取消</button></div><canvas id="ppc"></canvas></div>
@@ -421,8 +444,8 @@ body.reading .f{pointer-events:none}body.reading .f.t .tx{pointer-events:auto;-w
   <span class="wigrp"><input type="range" id="wt" min="15" max="160" aria-label="颜色范围" title="颜色范围：越大清得越多"></span>
   <span class="wigrp"><button id="wkp" title="吸取要保留的颜色（例如格线），它永远不会被盖掉"><svg class="dp" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 4.5a2.1 2.1 0 0 0-3 0L14 7l-1-1-1.5 1.5 1 1L5 16v3h3l7.5-7.5 1 1L18 11l-1-1 2.5-2.5a2.1 2.1 0 0 0 0-3z"/><path d="M5 19l-1.5 1.5"/></svg>保留某色</button></span>
   <span class="sep wgrp"></span>
-  <span class="sgrp"><button data-sc="orig" title="改回签名原来的颜色">原色</button><button data-sc="#0a0a0a">黑</button><button data-sc="#1d3fbf">蓝</button></span>
-  <span class="sgrp"><label class="wsw" title="签名改成任何颜色"><input type="color" tabindex="-1" id="sgc" aria-label="签名颜色"></label></span>
+  <span class="sgrp scl"><button data-sc="orig" title="改回签名原来的颜色">原色</button><button data-sc="#0a0a0a">黑</button><button data-sc="#1d3fbf">蓝</button></span>
+  <span class="sgrp scl"><label class="wsw" title="签名改成任何颜色"><input type="color" tabindex="-1" id="sgc" aria-label="签名颜色"></label></span>
   <span class="sep sgrp"></span>
   <span class="sgrp mm" role="group" aria-label="签名尺寸（mm）" title="印出来的尺寸；改一个，另一个按比例跟着变"><label>宽<input id="sgw" inputmode="decimal" enterkeyhint="done" autocomplete="off" maxlength="6" data-noremember aria-label="签名宽度（mm）"></label><label>高<input id="sgh" inputmode="decimal" enterkeyhint="done" autocomplete="off" maxlength="6" data-noremember aria-label="签名高度（mm）"></label>mm<select id="sgp" hidden title="存成多大的页面；mm 按这个尺寸算" aria-label="存成多大的页面"></select></span>
   <span class="sep sgrp"></span>
@@ -578,7 +601,7 @@ const S=2; // canvas pixels per PDF point
     try{const r=await fetch(location.pathname,{cache:'no-cache'});if(!r.ok)return;const h=await r.text();if(!h.includes('</html>')||code(new DOMParser().parseFromString(h,'text/html')).every(c=>mine.has(c)))return; // styles added by scripts don't count
       const tell=()=>{if(cur||!$('#sg').hidden||!$('#sm').hidden||drag){setTimeout(tell,8000);return}off=true;ask('这个页面有新版本，点这里更新（填的内容会保留）',async()=>{if(srcBytes)await autosave(true);exported=snap();location.reload()})};tell()}catch(_){}};
   setTimeout(look,4000);document.addEventListener('visibilitychange',look)}
-let srcBytes=null,fname='form',pages=[],fields=[],mode='fill',arm='',all=false,grab=null,eat=false,tickS='v',tickF=null,sel=null,undo=[],nid=1,drag=null,dl=null;
+let srcV=0,srcBytes=null,fname='form',pages=[],fields=[],mode='fill',arm='',all=false,grab=null,eat=false,tickS='v',tickF=null,sel=null,undo=[],nid=1,drag=null,dl=null;
 const imgs={}; // signature images by key: fields hold the key, so undo snapshots stay small
 let toastT=0;
 const say=(t,keep)=>{const el=$('#toast');el.textContent=t;toastAct=null;el.classList.remove('act');el.classList.remove('off');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.add('off'),keep?15000:4500)};
@@ -808,6 +831,15 @@ async function drawPage(p,opt){
   await p.render({...opt,intent:'print'}).promise;
 }
 let openOk=false; // false: the form that was open stays as it is
+async function pgMake(p,i){const vp1=p.getViewport({scale:1}),vp=p.getViewport({scale:S}),cv=document.createElement('canvas');cv.width=Math.floor(vp.width);cv.height=Math.floor(vp.height);
+  const ctx=cv.getContext('2d',{willReadFrequently:true});ctx.fillStyle='#fff';ctx.fillRect(0,0,cv.width,cv.height);
+  await drawPage(p,{canvasContext:ctx,viewport:vp,annotationMode:pdfjsLib.AnnotationMode.ENABLE});
+  const el=document.createElement('div');el.className='pg';const lay=document.createElement('div');lay.className='lay';el.append(cv,lay);
+  const pg={i,vp1,el,lay,W:cv.width,H:cv.height,txt:[],tl:[]};
+  try{for(const t of (await p.getTextContent()).items){if(t.str==null)continue;{const m=pdfjsLib.Util.transform(vp1.transform,t.transform),h=Math.hypot(m[2],m[3]);if(t.str.trim())pg.tl.push({s:t.str,x:m[4],y:m[5],w:t.width||0,h,a:Math.atan2(m[1],m[0])})}if(!t.str.trim())continue;const[x,y]=vp1.convertToViewportPoint(t.transform[4],t.transform[5]);pg.txt.push({s:t.str,x,y,w:t.width||0})}}catch(_){}
+  const d=ctx.getImageData(0,0,pg.W,pg.H).data,bin=new Uint8Array(pg.W*pg.H),gray=new Uint8Array(pg.W*pg.H);
+  for(let k=0,j=0;k<bin.length;k++,j+=4){const g=(d[j]*299+d[j+1]*587+d[j+2]*114)/1000;gray[k]=g;bin[k]=g<170?1:0}
+  pg.bin=bin;return{pg,gray}}
 async function openDoc(file,pre){openOk=false;
   const miss=await libs();
   if(miss.length){say('组件加载失败（'+miss.join('、')+'），请检查网络后重新整理页面。');return}
@@ -822,18 +854,12 @@ async function openDoc(file,pre){openOk=false;
       if(at&&at['fill-original.pdf']&&at['fill-fields.json']){restored=JSON.parse(new TextDecoder().decode(at['fill-fields.json'].content));buf=new Uint8Array(at['fill-original.pdf'].content);fname=(!Array.isArray(restored)&&restored.name)||fname.replace(/[_-]filled( \(\d+\))?$/,'')}
       probe.destroy()}catch(_){restored=null}
     openOk=true;$('#o-pwc').checked=false;$('#o-pwi').value='';$('#o-pwi').hidden=$('#o-pwn').hidden=$('#o-bwn').hidden=true;$('#o-bw').value='';
+    docId=null; // until open() names it: the autosave timer must not write this file into the form that was open before
     srcBytes=buf.slice();fields=[];undo=[];redo=[];sel=null;pages=[];foreign=[];$('#fa').hidden=true;$('#pages').innerHTML='';$('#empty').hidden=true;syncUi();
     const doc=await pdfjsLib.getDocument({...DOCOPT,data:buf.slice()}).promise;let nT=0,nC=0;
     for(let i=1;i<=doc.numPages;i++){
       say(`正在识别第 ${i} / ${doc.numPages} 页…`,true);
-      const p=await doc.getPage(i),vp1=p.getViewport({scale:1}),vp=p.getViewport({scale:S});
-      const cv=document.createElement('canvas');cv.width=Math.floor(vp.width);cv.height=Math.floor(vp.height);
-      const ctx=cv.getContext('2d',{willReadFrequently:true});ctx.fillStyle='#fff';ctx.fillRect(0,0,cv.width,cv.height);
-      await drawPage(p,{canvasContext:ctx,viewport:vp,annotationMode:pdfjsLib.AnnotationMode.ENABLE});
-      const el=document.createElement('div');el.className='pg';const lay=document.createElement('div');lay.className='lay';
-      el.append(cv,lay);$('#pages').append(el);
-      const pg={i:i-1,vp1,el,lay,W:cv.width,H:cv.height,txt:[],tl:[]};pages.push(pg);
-      try{for(const t of (await p.getTextContent()).items){if(t.str==null)continue;{const m=pdfjsLib.Util.transform(vp1.transform,t.transform),h=Math.hypot(m[2],m[3]);if(t.str.trim())pg.tl.push({s:t.str,x:m[4],y:m[5],w:t.width||0,h,a:Math.atan2(m[1],m[0])})}if(!t.str.trim())continue;const[x,y]=vp1.convertToViewportPoint(t.transform[4],t.transform[5]);pg.txt.push({s:t.str,x,y,w:t.width||0})}}catch(_){}
+      const p=await doc.getPage(i),{pg,gray}=await pgMake(p,i-1),vp1=pg.vp1,bin=pg.bin;$('#pages').append(pg.el);pages.push(pg);
       const list=[];
       if(!restored)for(const a of await p.getAnnotations()){
         if(a.rect&&!['Widget','Link','Popup'].includes(a.subtype)){
@@ -845,9 +871,6 @@ async function openDoc(file,pre){openOk=false;
         else if(a.fieldType==='Btn'&&(a.checkBox||a.radioButton)){const on=a.checkBox?(!!a.fieldValue&&a.fieldValue!=='Off'&&a.fieldValue===a.exportValue):a.fieldValue===a.buttonValue;list.push({...g,t:'c',s:on?'v':'',acro:a.checkBox?a.fieldName:null})}
         else if(a.fieldType==='Ch')list.push({...g,t:'t',v:String(Array.isArray(a.fieldValue)?(a.fieldValue[0]||''):(a.fieldValue||''))});
       }
-      const d=ctx.getImageData(0,0,pg.W,pg.H).data,bin=new Uint8Array(pg.W*pg.H),gray=new Uint8Array(pg.W*pg.H);
-      for(let k=0,j=0;k<bin.length;k++,j+=4){const g=(d[j]*299+d[j+1]*587+d[j+2]*114)/1000;gray[k]=g;bin[k]=g<170?1:0}
-      pg.bin=bin;
       if(!restored)for(const f of detect(bin,gray,pg.W,pg.H)){const g={...f,x:f.x/S,y:f.y/S,w:f.w/S,h:f.h/S};if(!list.some(h=>ov(g,h)>.3))list.push(g)}
       if(pre&&pre.conv)for(const c of pre.conv){if(c.p!==i-1)continue; // old typed text: drop it into the box under it, or make a box of its own
         const ar=g=>{const ix=Math.max(0,Math.min(g.x+g.w,c.g.x+c.g.w)-Math.max(g.x,c.g.x)),iy=Math.max(0,Math.min(g.y+g.h,c.g.y+c.g.h)-Math.max(g.y,c.g.y));return ix*iy/Math.max(1e-6,c.g.w*c.g.h)};
@@ -1082,9 +1105,12 @@ new ResizeObserver(()=>{for(const f of fields)if(f.el&&f.t==='t')place(f)}).obse
 const snap=()=>JSON.stringify(fields.map(({el,_q,...r})=>r));
 let redo=[];
 function pushUndo(s){undo.push(s||snap());if(undo.length>80)undo.shift();redo=[];syncUi()}
-function restore(s){const id=sel&&sel.id;fields=JSON.parse(s);sel=null;pages.forEach(renderPage);const f=id!=null&&fields.find(f=>f.id===id);if(f)select(f);else syncUi()} // the chosen box stays chosen
-$('#undo').onclick=()=>{edit(null);const s=undo.pop();if(!s){syncUi();return}redo.push(snap());restore(s)};
-$('#redo').onclick=()=>{edit(null);const s=redo.pop();if(!s)return;undo.push(snap());restore(s)};
+const pgState=()=>({src:srcBytes,pages:pages.slice(),s:snap(),foreign}); // an undo step for added / removed pages: the pages themselves are kept, nothing is painted again
+function layPages(){pages.forEach((p,i)=>{p.i=i});const P=$('#pages');for(const e of P.querySelectorAll('.pg'))if(!pages.some(p=>p.el===e))e.remove();let a=null;for(const p of pages){if(a?a.nextElementSibling!==p.el:P.querySelector('.pg')!==p.el){a?a.after(p.el):P.prepend(p.el)}a=p.el}}
+const unStep=(s,to)=>{to.push(typeof s==='string'?snap():pgState());restore(s);if(typeof s!=='string'){exported='';autosave(true);if(!$('#pgs').hidden)pgsDraw()}};
+function restore(s){if(typeof s!=='string'){srcBytes=s.src;srcV++;pages=s.pages.slice();foreign=s.foreign;layPages();s=s.s}const id=sel&&sel.id;fields=JSON.parse(s);sel=null;pages.forEach(renderPage);const f=id!=null&&fields.find(f=>f.id===id);if(f)select(f);else syncUi()} // the chosen box stays chosen
+$('#undo').onclick=()=>{edit(null);const s=undo.pop();if(!s){syncUi();return}unStep(s,redo)};
+$('#redo').onclick=()=>{edit(null);const s=redo.pop();if(!s)return;unStep(s,undo)};
 $('#bun').onclick=()=>$('#undo').click();$('#bre').onclick=()=>$('#redo').click();
 $('#edi').addEventListener('input',()=>{$('#undo').disabled=false;setTimeout(ses)});
 for(const b of document.querySelectorAll('.cxl,#hd button'))b.addEventListener('pointerdown',e=>e.preventDefault());
@@ -1146,13 +1172,13 @@ function enter(m){mode=m;const c=document.body.classList;c.remove('m-fill','m-ad
 function setMode(m){reading=false;tqShut();closePick();arm='';all=false;tickF=null;edit(null);if(sel&&sel.el)sel.el.classList.remove('sel');sel=null;enter(m);syncUi();if(document.activeElement&&document.activeElement.blur)document.activeElement.blur()}
 function select(f){if(f!==sel){const a=document.activeElement;if(a&&a.closest&&a.closest('.mm'))a.blur()}if(sel&&sel.el)sel.el.classList.remove('sel');sel=f;if(f)f.el.classList.add('sel');syncUi()}
 /* which button of the main row the thing in hand belongs to */
-const nowK=()=>{const f=cur||sel;return all?'all':arm||(mode==='draw'?'draw':f?{t:f.comb?'comb':'t',c:'c',w:'w',s:'sig',i:'draw'}[f.t]:tickF?'c':'')};
+const nowK=()=>{const f=cur||sel;return all?'all':arm||(mode==='draw'?'draw':f?{t:f.comb?'comb':'t',c:'c',w:'w',s:f.pic?'pic':'sig',i:'draw'}[f.t]:tickF?'c':'')};
 /* one go at something (a box being typed in, one chosen, a round of drawing): how the form was before it, for 取消 */
 let B=null;const seen=new Set;
 function ses(){const f=cur||sel,k=cur?'c'+cur.id:sel?'s'+sel.id:mode==='draw'?'d':'';
   if(!k||!B||B.k!==k){if(B&&B.id!=null)seen.add(B.id);B=null;
     if(k){let s0=cur?(cur===fresh?freshPre:curBefore&&curBefore.s)||snap():snap();const u=undo[undo.length-1];
-      if(sel&&!cur&&u&&!seen.has(sel.id)&&!JSON.parse(u).some(q=>q.id===sel.id))s0=u; // only just added: 取消 takes it away again
+      if(sel&&!cur&&typeof u==='string'&&!seen.has(sel.id)&&!JSON.parse(u).some(q=>q.id===sel.id))s0=u; // only just added: 取消 takes it away again
       B={k,id:f?f.id:null,s:s0}}}
   const d=!!B&&(cur&&cur===fresh||snap()!==B.s);document.body.classList.toggle('dirty',d);$('#hd').hidden=!B||!srcBytes;$('#hx').hidden=!d;$('#hdl').hidden=!f||!!f.lock}
 function giveUp(){const b=B;if(!b)return;popShut();edit(null);if(snap()!==b.s){pushUndo();restore(b.s);few('giveup','已取消，变回原来的样子。按复原可以拿回来。')}
@@ -1169,7 +1195,7 @@ function syncUi(){document.body.classList.toggle('home',!srcBytes);if(reading&&(
   $('#undo').disabled=!undo.length;$('#redo').disabled=!redo.length;$('#bun').disabled=!undo.length;$('#bre').disabled=!redo.length;$('#exp').disabled=!srcBytes;$('#sig').disabled=!srcBytes;
   $('#bar').hidden=!sel||!srcBytes;barPos();document.querySelectorAll('.seg button').forEach(b=>b.disabled=!srcBytes);
   const show=(c,on)=>document.querySelectorAll(c).forEach(e=>e.style.display=on?'':'none');
-  show('.addg',false);show('.sgrp',sel&&sel.t==='s');{const nl=fields.filter(f=>f.lock).length,u=$('#unl');u.hidden=!nl;u.textContent='🔒 '+nl+' · 全部解锁'}show('.selg',!!sel);show('.igrp',sel&&sel.t==='i');if(sel&&sel.t==='i'){$('#igc').value=sel.col;$('#igw').value=sel.lw/inkUnit(pages[sel.p])}$('#dbar').hidden=mode!=='draw'||!srcBytes;show('.tgrp',sel&&sel.t==='t');show('.mkg',sel&&sel.t==='c');if(sel&&sel.t==='c')for(const b of $('#mk2').children){b.setAttribute('aria-pressed',b.dataset.s===sel.s);b.disabled=!!sel.lock;if(!b.firstChild)b.innerHTML='<svg viewBox="0 0 10 10" aria-hidden="true">'+tick[b.dataset.s]+'</svg>'}show('.cgrp',sel&&!!sel.comb);if(sel&&sel.t==='t'){$('#tcomb').textContent=sel.comb?'改成普通文字':'改成方框格';stSync()}show('.wgrp',sel&&sel.t==='w');show('.wigrp',sel&&sel.t==='w'&&!!sel.ink);if(sel&&sel.t==='w'){$('#wln').setAttribute('aria-pressed',!!sel.lines);$('#wik').setAttribute('aria-pressed',!!sel.ink);$('#wix').setAttribute('aria-pressed',!sel.lines&&!sel.ink)}if(sel&&sel.t==='w'){$('#wc').value=sel.col||'#ffffff';$('#wt').value=sel.tol||60;$('#wik').innerHTML=`<svg class="dp" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 4.5a2.1 2.1 0 0 0-3 0L14 7l-1-1-1.5 1.5 1 1L5 16v3h3l7.5-7.5 1 1L18 11l-1-1 2.5-2.5a2.1 2.1 0 0 0 0-3z"/><path d="M5 19l-1.5 1.5"/></svg>按颜色清`+(sel.ink?`<i style="background:${sel.ink}"></i>`:'');$('#wkp').innerHTML=`<svg class="dp" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 4.5a2.1 2.1 0 0 0-3 0L14 7l-1-1-1.5 1.5 1 1L5 16v3h3l7.5-7.5 1 1L18 11l-1-1 2.5-2.5a2.1 2.1 0 0 0 0-3z"/><path d="M5 19l-1.5 1.5"/></svg>保留某色`+(sel.keep?`<i style="background:${sel.keep}"></i>`:'')}
+  show('.addg',false);show('.sgrp',sel&&sel.t==='s');show('.scl',sel&&sel.t==='s'&&!sel.pic);{const nl=fields.filter(f=>f.lock).length,u=$('#unl');u.hidden=!nl;u.textContent='🔒 '+nl+' · 全部解锁'}show('.selg',!!sel);show('.igrp',sel&&sel.t==='i');if(sel&&sel.t==='i'){$('#igc').value=sel.col;$('#igw').value=sel.lw/inkUnit(pages[sel.p])}$('#dbar').hidden=mode!=='draw'||!srcBytes;show('.tgrp',sel&&sel.t==='t');show('.mkg',sel&&sel.t==='c');if(sel&&sel.t==='c')for(const b of $('#mk2').children){b.setAttribute('aria-pressed',b.dataset.s===sel.s);b.disabled=!!sel.lock;if(!b.firstChild)b.innerHTML='<svg viewBox="0 0 10 10" aria-hidden="true">'+tick[b.dataset.s]+'</svg>'}show('.cgrp',sel&&!!sel.comb);if(sel&&sel.t==='t'){$('#tcomb').textContent=sel.comb?'改成普通文字':'改成方框格';stSync()}show('.wgrp',sel&&sel.t==='w');show('.wigrp',sel&&sel.t==='w'&&!!sel.ink);if(sel&&sel.t==='w'){$('#wln').setAttribute('aria-pressed',!!sel.lines);$('#wik').setAttribute('aria-pressed',!!sel.ink);$('#wix').setAttribute('aria-pressed',!sel.lines&&!sel.ink)}if(sel&&sel.t==='w'){$('#wc').value=sel.col||'#ffffff';$('#wt').value=sel.tol||60;$('#wik').innerHTML=`<svg class="dp" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 4.5a2.1 2.1 0 0 0-3 0L14 7l-1-1-1.5 1.5 1 1L5 16v3h3l7.5-7.5 1 1L18 11l-1-1 2.5-2.5a2.1 2.1 0 0 0 0-3z"/><path d="M5 19l-1.5 1.5"/></svg>按颜色清`+(sel.ink?`<i style="background:${sel.ink}"></i>`:'');$('#wkp').innerHTML=`<svg class="dp" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 4.5a2.1 2.1 0 0 0-3 0L14 7l-1-1-1.5 1.5 1 1L5 16v3h3l7.5-7.5 1 1L18 11l-1-1 2.5-2.5a2.1 2.1 0 0 0 0-3z"/><path d="M5 19l-1.5 1.5"/></svg>保留某色`+(sel.keep?`<i style="background:${sel.keep}"></i>`:'')}
   if(sel&&sel.t==='s'){$('#sgp').hidden=psize.v==='orig'&&!oddPage(pages[sel.p])}
   if(sel&&sel.t==='s')for(const[id,v]of[['#sgw',sel.w],['#sgh',sel.h]]){const i=$(id);i.disabled=!!sel.lock;if(i!==document.activeElement)i.value=+(v/mmPt(pages[sel.p])).toFixed(1)}
   if(sel){$('#grd').setAttribute('aria-pressed',!!sel.grid);if(sel.comb){$('#cv').textContent=sel.comb+' 格';$('#rwv').textContent=(sel.rows||1)+' 行'}
@@ -1700,7 +1726,7 @@ addEventListener('pointerdown',e=>{if(aim&&e.pointerId!==aim.id)aimEnd(false)},t
 for(const el of[$('#pages'),$('#addm')])el.addEventListener('touchmove',e=>{if(aim&&e.cancelable)e.preventDefault()},{passive:false}); // the page stays put meanwhile
 const addHide=()=>{$('#addq').hidden=$('#addm').hidden=true;addAt=null};
 $('#addq').onclick=e=>{const b=e.target.closest('[data-q]');if(!b||!addAt)return;const{pg,p,w}=addAt;addHide();if(b.dataset.q==='read'){rd(true,w);return}
-  const k=b.dataset.q;if(k==='t')newText(pg,p);else if(k==='draw')use('draw');else if(k==='sig'){$('#sig').click();sigAt={pg,p}}else if(k!=='c')addAt1(k,pg,p) // right at the ring
+  const k=b.dataset.q;if(k==='t')newText(pg,p);else if(k==='draw')use('draw');else if(k==='sig'){$('#sig').click();sigAt={pg,p}}else if(k==='pic'){use('pic');sigAt={pg,p}}else if(k!=='c')addAt1(k,pg,p) // right at the ring
   else{pushUndo();const f={t:'c',s:tickS,own:1,x:p.x-6,y:p.y-6,w:12,h:12,id:nid++,p:pg.i};fields.push(f);mount(f,pg);paint(f);tickF=f;syncUi()}};
 document.addEventListener('pointerdown',e=>{if(addAt&&!e.target.closest('#addq,#addm'))addHide()},true);
 $('#view').addEventListener('scroll',()=>{if(addAt&&!aim)addHide()},{passive:true});
@@ -1739,6 +1765,7 @@ addEventListener('keydown',e=>{
 function use(k){ // the same button again puts the tool away
   const on=k===arm||(k==='all'&&all)||(k==='draw'&&mode==='draw');if(picking)stopPick();if(reading)getSelection().removeAllRanges();setDraw(false);setMode('fill');if(on)return;
   if(k==='sig'){$('#sig').click();return}
+  if(k==='pic'){sigAt=null;edit(null);$('#picf').click();return}
   if(k==='draw'){setMode('draw');return}
   if(k==='all')all=true;else{arm=addType=k;if((k==='w'||k==='comb')&&matchMedia('(any-pointer:coarse)').matches)setDraw(true)}
   syncUi()}
@@ -1781,7 +1808,7 @@ async function build(flat,meta,base){
       dp.pushOperators(PDFLib.popGraphicsState());continue}
     if(f.t==='s'){
       if(!imgs[f.img])continue;
-      const img=emb[f.img]||(emb[f.img]=await doc.embedPng(imgs[f.img]));
+      const img=emb[f.img]||(emb[f.img]=await(imgs[f.img].startsWith('data:image/jpeg')?doc.embedJpg(imgs[f.img]):doc.embedPng(imgs[f.img])));
       const o=P(f.x,f.y+f.h);dp.drawImage(img,{x:o.x,y:o.y,width:f.w,height:f.h,rotate:degrees(rot)});
       continue;
     }
@@ -1934,7 +1961,7 @@ async function makeOuts(base,keep,send,zip){ // own copy: fields stay live and t
 /* phones: the files are made while the save panel is open, so the tap on 储存 / 分享 can open the share sheet at once
    (iOS only opens it straight from a tap; making the PDFs after the tap takes too long) */
 const prep={key:'',outs:null,busy:0};const bwOf=()=>$('#o-send').checked?$('#o-bw').value:'',pwOf=()=>$('#o-pwc').checked?$('#o-pwi').value:'';
-const prepKey=()=>[snap(),$('#o-keep').checked,$('#o-send').checked,$('#o-zip').checked,names(),inkHex,JSON.stringify(psize),bwOf(),$('#o-pwc').checked,pwOf()].join('|');
+const prepKey=()=>[srcV,docId,snap(),$('#o-keep').checked,$('#o-send').checked,$('#o-zip').checked,names(),inkHex,JSON.stringify(psize),bwOf(),$('#o-pwc').checked,pwOf()].join('|');
 async function prebuild(){
   if(!PHONE||$('#sm').hidden||!srcBytes)return;if($('#o-pwc').checked&&!pwOf())return;const k=prepKey();if(prep.key===k&&(prep.outs||prep.busy))return;
   const my=++prep.busy;prep.key=k;prep.outs=null;$('#sv-go').classList.add('wait');
@@ -2215,7 +2242,13 @@ $('#sgp').onchange=e=>setPz({...psize,v:e.target.value,auto:0});
 $('#o-pz').onchange=e=>{const v=e.target.value,pg=pages[0],o={...psize,v,auto:0};if(v==='cus'&&!o.w){const q=outSize(pg);o.w=Math.round((q?q.w:pg.vp1.width)/MM);o.h=Math.round((q?q.h:pg.vp1.height)/MM)}setPz(o)};
 for(const[id,k]of[['#o-pw','w'],['#o-ph','h']]){$(id).addEventListener('input',e=>setPz({...psize,[k]:parseFloat(e.target.value.replace(',','.'))||0,auto:0}));
   $(id).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur()}})}
-function placeSig(url){
+/* a picture for the page: a photo or screenshot as it is (no background removal), kept at 1600 px at most; from there on it behaves like a signature */
+$('#picf').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const u=URL.createObjectURL(f);say('正在读取图片…',true);
+  try{const im=new Image();im.src=u;await im.decode();const k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.naturalWidth*k));c.height=Math.max(1,Math.round(im.naturalHeight*k));
+    const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,c.width,c.height);let clear=false;if(!/jpe?g/i.test(f.type)){const d=x.getImageData(0,0,c.width,c.height).data;for(let i=3;i<d.length;i+=4)if(d[i]<250){clear=true;break}}
+    placeSig(clear?c.toDataURL('image/png'):c.toDataURL('image/jpeg',.85),1)}
+  catch(_){say('这张图片打不开，换一张 JPG 或 PNG 试试。')}finally{URL.revokeObjectURL(u)}});
+function placeSig(url,pic){
   if(!pages.length){say('先打开一份表格，再加签名。');return}
   const im=new Image();
   im.onload=()=>{
@@ -2226,13 +2259,13 @@ function placeSig(url){
     let cx=((Math.max(r.left,vr.left)+Math.min(r.right,vr.right))/2-r.left)/r.width*W;
     let cy=((Math.max(r.top,vr.top)+Math.min(r.bottom,vr.bottom))/2-r.top)/r.height*H;
     if(sigAt){cx=sigAt.p.x;cy=sigAt.p.y;sigAt=null}
-    const k=mmPt(pg)/MM;let w=Math.min(150*k,W*.35),h=w/ar;if(h>60*k){h=60*k;w=h*ar}
+    const k=mmPt(pg)/MM;let w=Math.min(150*k,W*.35),h=w/ar;if(h>60*k){h=60*k;w=h*ar}if(pic){w=W*.45;h=w/ar;if(h>H*.4){h=H*.4;w=h*ar}}
     pushUndo();
-    const f={t:'s',img:key,ar,w,h,x:Math.max(0,Math.min(W-w,cx-w/2)),y:Math.max(0,Math.min(H-h,cy-h/2)),id:nid++,p:pg.i};
+    const f={t:'s',...(pic?{pic:1}:{}),img:key,ar,w,h,x:Math.max(0,Math.min(W-w,cx-w/2)),y:Math.max(0,Math.min(H-h,cy-h/2)),id:nid++,p:pg.i};
     fields.push(f);mount(f,pg);$('#sg').hidden=true;setMode('adj');select(f);
-    say('把签名拖到要签的位置，拖四角的圆点调大小，或在工具条填几 mm。点别的地方就放好了。');
+    if(pic)say('按住 ✥ 拖到要的位置，拖四角调大小。');else say('把签名拖到要签的位置，拖四角的圆点调大小，或在工具条填几 mm。点别的地方就放好了。');
   };
-  im.onerror=()=>say('这个签名图片坏了，请重新加一次。');
+  im.onerror=()=>say(pic?'这张图片打不开，换一张试试。':'这个签名图片坏了，请重新加一次。');
   im.src=url;
 }
 
@@ -2268,7 +2301,7 @@ async function autosave(force){
   const rec={id:docId,name:fname,t:Date.now(),n:fields.filter(f=>f.t==='s'||f.t==='i'||(f.t==='t'&&f.v)||(f.t==='c'&&f.s)).length,src:srcBytes,data:{v:2,name:fname,paper:psize,fields:JSON.parse(s),imgs:used},thumb};
   try{const old=await store('readonly',st=>st.get(docId));rec.fav=!!(old&&old.fav);
     await store('readwrite',st=>st.put(rec));
-    const open=new Set(tabs.map(t=>t.id)),all=(await store('readonly',st=>st.getAll())).filter(r=>!open.has(r.id)&&!r.fav);all.sort((a,b)=>b.t-a.t);
+    const open=new Set([...tabs.map(t=>t.id),rec.id]),all=(await store('readonly',st=>st.getAll())).filter(r=>!open.has(r.id)&&!r.fav);all.sort((a,b)=>b.t-a.t);
     for(const r of all.slice(Math.max(0,10-open.size)))await store('readwrite',st=>st.delete(r.id))}catch(e){console.warn('autosave',e)}
 }
 setInterval(autosave,3000);
@@ -2365,6 +2398,19 @@ $('#tdup').onclick=async()=>{
 };
 $('#tnew').onclick=()=>$('#file').click();
 /* side by side: another tab on the right, read-only; only the left one is edited */
+function roPaint(wrap,fl,im,k){
+  for(const f of fl){const d=document.createElement('div');d.className='rf';
+      Object.assign(d.style,{left:f.x*k+'px',top:f.y*k+'px',width:f.w*k+'px',height:f.h*k+'px'});
+      if(f.t==='t'&&(f.v||f.grid)){if(f.comb&&f.grid){d.style.border='1px solid #222';d.style.backgroundImage='linear-gradient(to right,#222 1px,transparent 1px),linear-gradient(to bottom,#222 1px,transparent 1px)';d.style.backgroundSize=`${100/f.comb}% 100%,100% ${100/(f.rows||1)}%`}d.style.fontSize=fsOf(f)*k+'px';if(f.tc)d.style.color=f.tc;if(f.b)d.style.fontWeight='bold';if(f.ff&&!f.comb)d.style.fontFamily=FONTS[f.ff].css;
+        if(f.comb){d.style.display='block';const rh=f.h/(f.rows||1);for(const q of combLayout(f)){const sp=document.createElement('span');sp.textContent=q.ch.toUpperCase();sp.style.cssText=`position:absolute;left:${q.c*f.w/f.comb*k}px;top:${q.r*rh*k}px;width:${f.w/f.comb*k}px;height:${rh*k}px;display:flex;align-items:center;justify-content:center`;d.append(sp)}}
+        else if(f.ml){d.style.display='block';d.style.overflow='visible';d.style.paddingTop='.1em';d.style.lineHeight=mlH(f)*k+'px';d.textContent=mlLines(f).map(l=>l.s).join('\n')}
+        else d.textContent=f.v}
+      else if(f.t==='c'&&f.s){d.textContent={v:'✓',x:'✗',o:'●'}[f.s]||'';d.style.fontSize=Math.min(f.w,f.h)*k*.9+'px';d.style.justifyContent='center'}
+      else if(f.t==='s'&&im[f.img]){const g=document.createElement('img');g.src=im[f.img];g.alt='';g.style.cssText='width:100%;height:100%';d.append(g)}
+      else if(f.t==='i'){d.style.overflow='visible';d.innerHTML=`<svg viewBox="0 0 ${f.w} ${f.h}" style="width:100%;height:100%;overflow:visible"><path d="${inkD(f)}" fill="none" stroke="${f.col}" stroke-width="${f.lw}" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="${f.op||1}"/></svg>`}
+      else if(f.t==='w'&&!f.ink&&!f.lines)d.style.background=f.col||'#fff';
+      else continue;
+      wrap.append(d)}}
 async function showRef(id){
   const r=await loadRec(id);if(!r||!window.pdfjsLib){hideRef();return}
   refId=id;document.body.classList.add('split');$('#ref').hidden=false;$('#refn').textContent=r.name;placeRef();renderTabs();setBase();
@@ -2376,18 +2422,7 @@ async function showRef(id){
     const pg=await doc.getPage(i),v1=pg.getViewport({scale:1}),k=W/v1.width,vp=pg.getViewport({scale:k*dpr});
     const wrap=document.createElement('div');wrap.className='rpg';const cv=document.createElement('canvas');cv.width=Math.floor(vp.width);cv.height=Math.floor(vp.height);cv.style.width=W+'px';
     wrap.append(cv);box.append(wrap);await drawPage(pg,{canvasContext:cv.getContext('2d'),viewport:vp});
-    for(const f of fl){if(f.p!==i-1)continue;const d=document.createElement('div');d.className='rf';
-      Object.assign(d.style,{left:f.x*k+'px',top:f.y*k+'px',width:f.w*k+'px',height:f.h*k+'px'});
-      if(f.t==='t'&&(f.v||f.grid)){if(f.comb&&f.grid){d.style.border='1px solid #222';d.style.backgroundImage='linear-gradient(to right,#222 1px,transparent 1px),linear-gradient(to bottom,#222 1px,transparent 1px)';d.style.backgroundSize=`${100/f.comb}% 100%,100% ${100/(f.rows||1)}%`}d.style.fontSize=fsOf(f)*k+'px';if(f.tc)d.style.color=f.tc;if(f.b)d.style.fontWeight='bold';if(f.ff&&!f.comb)d.style.fontFamily=FONTS[f.ff].css;
-        if(f.comb){d.style.display='block';const rh=f.h/(f.rows||1);for(const q of combLayout(f)){const sp=document.createElement('span');sp.textContent=q.ch.toUpperCase();sp.style.cssText=`position:absolute;left:${q.c*f.w/f.comb*k}px;top:${q.r*rh*k}px;width:${f.w/f.comb*k}px;height:${rh*k}px;display:flex;align-items:center;justify-content:center`;d.append(sp)}}
-        else if(f.ml){d.style.display='block';d.style.overflow='visible';d.style.paddingTop='.1em';d.style.lineHeight=mlH(f)*k+'px';d.textContent=mlLines(f).map(l=>l.s).join('\n')}
-        else d.textContent=f.v}
-      else if(f.t==='c'&&f.s){d.textContent={v:'✓',x:'✗',o:'●'}[f.s]||'';d.style.fontSize=Math.min(f.w,f.h)*k*.9+'px';d.style.justifyContent='center'}
-      else if(f.t==='s'&&im[f.img]){const g=document.createElement('img');g.src=im[f.img];g.alt='';g.style.cssText='width:100%;height:100%';d.append(g)}
-      else if(f.t==='i'){d.style.overflow='visible';d.innerHTML=`<svg viewBox="0 0 ${f.w} ${f.h}" style="width:100%;height:100%;overflow:visible"><path d="${inkD(f)}" fill="none" stroke="${f.col}" stroke-width="${f.lw}" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="${f.op||1}"/></svg>`}
-      else if(f.t==='w'&&!f.ink&&!f.lines)d.style.background=f.col||'#fff';
-      else continue;
-      wrap.append(d)}
+    roPaint(wrap,fl.filter(f=>f.p===i-1),im,k);
   }
   doc.destroy();
 }
@@ -2407,6 +2442,74 @@ $('#refsw').onclick=()=>{if(refId)switchTab(refId)};
 {let act=null;try{act=JSON.parse(localStorage.getItem(TK)||'null').active}catch(_){} // read before renderTabs saves over it
   renderTabs();const first=tabs.find(t=>t.id===act)||null;if(first)switchTab(first.id)} // reopen where we left off
 renderRecent();
+
+/* ---------- pages: jump, blank page, copy to another form, delete ---------- */
+const pgHere=()=>{const v=V.getBoundingClientRect(),y=v.top+v.height*.4;let k=0;pages.forEach((p,i)=>{if(p.el.getBoundingClientRect().top<=y)k=i});return k};
+function pgSync(){const b=$('#pgn');b.hidden=!pages.length||!srcBytes;if(!b.hidden)b.lastChild.textContent=(pgHere()+1)+' / '+pages.length}
+V.addEventListener('scroll',pgSync,{passive:true});new MutationObserver(pgSync).observe($('#pages'),{childList:true});
+function pgGo(i){const p=pages[i];if(p)V.scrollTop+=p.el.getBoundingClientRect().top-V.getBoundingClientRect().top-8;pgSync()}
+let pgOn=new Set,pgPick=false,pgBusy=false;
+const has=f=>f.t==='t'?!!f.v:f.t==='c'?!!f.s:true;
+function pgsBar(){const n=pgOn.size;$('#pgs').classList.toggle('pk',pgPick);$('#pgt').textContent=pgPick?'已选 '+n+' 页':'共 '+pages.length+' 页';$('#pgsel').textContent=pgPick?'取消选择':'选择';$('#pgsel').setAttribute('aria-pressed',pgPick);
+  $('#pgb').hidden=pgPick;$('#pgb span').textContent='在第 '+(pgHere()+1)+' 页后面加空白页';for(const k of['#pgall','#pgc','#pgd'])$(k).hidden=!pgPick;$('#pgc').disabled=!n;$('#pgd').disabled=!n||n>=pages.length;
+  $('#pgall').textContent=n===pages.length?'全不选':'全选';for(const b of $('#pgg').children)pgPick?b.setAttribute('aria-pressed',pgOn.has(b._p)):b.removeAttribute('aria-pressed')}
+function pgsDraw(){const g=$('#pgg'),now=pgHere(),W=92,q=Math.min(3,devicePixelRatio||1);g.textContent='';for(const p of[...pgOn])if(!pages.includes(p))pgOn.delete(p);
+  pages.forEach((p,i)=>{const b=document.createElement('button');b._p=p;b.className='th'+(i===now?' now':'');b.setAttribute('aria-label','第 '+(i+1)+' 页');b.innerHTML='<div class="bx"><canvas></canvas><div class="ov"></div></div><span></span><i><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i>';
+    const k=Math.min(W/p.vp1.width,150/p.vp1.height),c=b.querySelector('canvas'),o=b.querySelector('.ov');c.width=Math.max(1,p.vp1.width*k*q);c.height=Math.max(1,p.vp1.height*k*q);c.style.width=p.vp1.width*k+'px';c.style.height=p.vp1.height*k+'px';const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(p.el.querySelector('canvas'),0,0,c.width,c.height);
+    o.style.cssText=`width:${p.vp1.width}px;height:${p.vp1.height}px;transform:scale(${k});--txt:${inkHex}`;o.style.color=inkHex;roPaint(o,fields.filter(f=>f.p===i&&has(f)).sort((a,b)=>(b.t==='w')-(a.t==='w')),imgs,1);b.querySelector('span').textContent=i+1;g.append(b)});
+  pgsBar();const n=g.children[now];if(n)g.scrollTop=n.offsetTop-g.offsetTop-g.clientHeight/2+n.offsetHeight/2}
+function pgsShow(){if(!srcBytes)return;edit(null);select(null);setDraw(false);setMode('fill');pgOn.clear();pgPick=false;hush();$('#pgs').hidden=false;pgsDraw()}
+const pgsHide=()=>{$('#pgs').hidden=true;$('#cpd').hidden=true};
+$('#pgn').onclick=pgsShow;$('#pgx').onclick=pgsHide;
+addEventListener('keydown',e=>{if(e.key!=='Escape'||$('#pgs').hidden)return;e.stopImmediatePropagation();if(!$('#cpd').hidden)$('#cpd').hidden=true;else pgsHide()},true);
+$('#pgsel').onclick=()=>{pgPick=!pgPick;pgOn.clear();pgsBar()};
+$('#pgg').onclick=e=>{const b=e.target.closest('.th');if(!b)return;if(!pgPick){const i=pages.indexOf(b._p);pgsHide();pgGo(i);return}pgOn.has(b._p)?pgOn.delete(b._p):pgOn.add(b._p);pgsBar()};
+$('#pgg').addEventListener('contextmenu',e=>{const b=e.target.closest('.th');if(!b)return;e.preventDefault();if(!pgPick){pgPick=true;pgOn.clear()}pgOn.add(b._p);pgsBar()});
+$('#pgall').onclick=()=>{if(pgOn.size===pages.length)pgOn.clear();else pages.forEach(p=>pgOn.add(p));pgsBar()};
+const pdfOf=b=>PDFLib.PDFDocument.load(b,{ignoreEncryption:true,updateMetadata:false});
+async function pgDo(fn){if(pgBusy)return;pgBusy=true;const id=docId;say('正在处理页面…',true);try{await fn(id)}catch(e){console.error(e);say('没有成功，这份 PDF 的页面改不了：'+(e&&e.message||e))}pgBusy=false}
+/* the open form gets other bytes: plan = for every page of the new file, the page it was, or null for a new one */
+async function pgSwap(bytes,plan,F,id){const made={};if(plan.includes(null)){const d=await pdfjsLib.getDocument({...DOCOPT,data:bytes.slice()}).promise;for(let i=0;i<plan.length;i++)if(plan[i]==null)made[i]=await pgMake(await d.getPage(i+1),i);d.destroy()}
+  if(docId!==id)throw Error('换了分页');const old=pgState();const to=new Map;plan.forEach((k,i)=>{if(k!=null)to.set(k,i)});
+  undo.push(old);if(undo.length>80)undo.shift();redo=[];srcBytes=bytes;srcV++;foreign=foreign.filter(a=>to.has(a.p)).map(a=>({...a,p:to.get(a.p)}));
+  pages=plan.map((k,i)=>k!=null?old.pages[k]:made[i].pg);
+  fields=JSON.parse(old.s).filter(f=>to.has(f.p)).map(f=>({...f,p:to.get(f.p)})).concat(F?F(made):[]);layPages();pages.forEach(renderPage);exported='';syncUi();pgSync();await autosave(true)}
+$('#pgb').onclick=()=>pgDo(async id=>{const at=pgHere()+1,v=pages[at-1].vp1,d=await pdfOf(srcBytes);d.insertPage(at,[v.width,v.height]);const b=await d.save({updateFieldAppearances:false}),plan=pages.map((_,i)=>i);plan.splice(at,0,null);
+  await pgSwap(b,plan,null,id);pgsHide();pgGo(at);say('加好了，这是第 '+(at+1)+' 页。点空白处可以打字、画图或放图片。')});
+$('#pgd').onclick=()=>{const out=pages.map((p,i)=>pgOn.has(p)?i:-1).filter(i=>i>=0);if(!out.length||out.length>=pages.length)return;pgDo(async id=>{const d=await pdfOf(srcBytes),ps=d.getPages();
+  try{const form=d.getForm(),refs=new Set;for(const i of out){const a=ps[i].node.Annots();if(a)for(let k=0;k<a.size();k++)refs.add(a.lookup(k))}for(const f of form.getFields())if(f.acroField.getWidgets().some(w=>refs.has(w.dict)))try{form.removeField(f)}catch(_){}}catch(_){} // their form fields go with them
+  for(const i of[...out].reverse())d.removePage(i);
+  await pgSwap(await d.save({updateFieldAppearances:false}),pages.map((_,i)=>i).filter(i=>!out.includes(i)),null,id);pgPick=false;pgOn.clear();pgsDraw();ask('已删除 '+out.length+' 页。点这里拿回来',()=>$('#undo').click())})};
+/* copying: pages of this form into this one, another tab or a new one */
+let cpWith=true;
+async function cpWhere(){const to=$('#cpto').value,w=$('#cpw');$('#cpwl').hidden=to==='new';$('#cpok').disabled=false;if(to==='new')return;let n=pages.length;
+  if(to!==docId){$('#cpok').disabled=true;const r=await loadRec(to);if(!r){say('那份文件的资料找不到了。');return}n=(await pdfOf(new Uint8Array(r.src))).getPageCount();if($('#cpto').value!==to)return;$('#cpok').disabled=false}
+  w.textContent='';const add=(v,s)=>{const o=document.createElement('option');o.value=v;o.textContent=s;w.append(o)};add(n,'最后面');add(0,'最前面');for(let i=1;i<n;i++)add(i,'第 '+i+' 页后面')}
+$('#pgc').onclick=()=>{const ix=pages.map((p,i)=>pgOn.has(p)?i:-1).filter(i=>i>=0);if(!ix.length)return;hush();$('#cpt').textContent='复制第 '+ix.map(i=>i+1).join('、')+' 页';
+  const s=$('#cpto');s.textContent='';const add=(v,n)=>{const o=document.createElement('option');o.value=v;o.textContent=n;s.append(o)};const rest=tabs.filter(t=>t.id!==docId);rest.sort((a,b)=>(b.id===refId)-(a.id===refId));for(const t of rest)add(t.id,t.name);add('new','＋ 新的分页');add(docId,'这一份（多一份同样的页）');
+  $('#cpq').hidden=!fields.some(f=>ix.includes(f.p)&&has(f));cpWith=true;cpSeg();$('#cpd').hidden=false;cpWhere().catch(()=>say('那份文件读不到。'))};
+const cpSeg=()=>{for(const b of document.querySelectorAll('#cpq [data-w]'))b.setAttribute('aria-pressed',!!b.dataset.w===cpWith)};
+$('#cpq').onclick=e=>{const b=e.target.closest('[data-w]');if(b){cpWith=!!b.dataset.w;cpSeg()}};
+$('#cpto').onchange=()=>cpWhere().catch(()=>say('那份文件读不到。'));$('#cpx').onclick=()=>{$('#cpd').hidden=true};
+$('#cpok').onclick=()=>{const ix=pages.map((p,i)=>pgOn.has(p)?i:-1).filter(i=>i>=0),to=$('#cpto').value,at=+$('#cpw').value||0,n=ix.length;if(!n||pgBusy)return;$('#cpd').hidden=true;pgDo(async id=>{
+  const from=await pdfOf(srcBytes),{PDFName,PDFDict}=PDFLib;
+  for(const i of ix){const a=from.getPage(i).node.Annots();if(a)for(let k=a.size()-1;k>=0;k--){const w=a.lookup(k);if(w instanceof PDFDict&&w.lookup(PDFName.of('Subtype'))===PDFName.of('Widget'))a.remove(k)}} // form boxes come along as our own boxes, so they can't tie up with the first ones
+  const src=JSON.parse(snap()),im={};
+  const F=(made,at)=>{const out=[];ix.forEach((k,j)=>{const mine=src.filter(f=>f.p===k),bare=({acro,id,...f})=>({...f,p:at+j,id:nid++});
+      if(cpWith){for(const f of mine)out.push(bare(f));return}
+      const own=mine.filter(f=>f.acro).map(f=>{const g=bare(f);if(g.t==='t')g.v='';else g.s='';return g}),m=made[at+j];out.push(...own);
+      for(const f of detect(m.pg.bin,m.gray,m.pg.W,m.pg.H)){const g={...f,x:f.x/S,y:f.y/S,w:f.w/S,h:f.h/S};if(!own.some(h=>ov(g,h)>.3))out.push({...g,...(f.t==='t'?{v:f.v||''}:{s:f.s||''}),id:nid++,p:at+j})}});return out};
+  if(cpWith)for(const f of src)if(f.t==='s'&&ix.includes(f.p))for(const k of[f.img,f.img0])if(k&&imgs[k])im[k]=imgs[k];
+  const put=async(d,at)=>{const c=await d.copyPages(from,ix);c.forEach((p,j)=>d.insertPage(at+j,p));return d.save({updateFieldAppearances:false})};
+  if(to===id){const b=await put(await pdfOf(srcBytes),at),plan=pages.map((_,i)=>i);plan.splice(at,0,...ix.map(()=>null));await pgSwap(b,plan,m=>F(m,at),id);pgPick=false;pgOn.clear();pgsHide();pgGo(at);say('已复制，从第 '+(at+1)+' 页开始。按 ↶ 可以拿掉。');return}
+  const isNew=to==='new',r=isNew?null:await loadRec(to);if(!isNew&&!r)throw Error('那份文件找不到了');
+  const b=await put(isNew?await PDFLib.PDFDocument.create():await pdfOf(new Uint8Array(r.src)),isNew?0:at),made={},a0=isNew?0:at;
+  if(!cpWith){const d=await pdfjsLib.getDocument({...DOCOPT,data:b.slice()}).promise;for(let j=0;j<n;j++)made[a0+j]=await pgMake(await d.getPage(a0+j+1),a0+j);d.destroy()}
+  const add=F(made,a0),cnt=l=>l.filter(has).length;let tid=to,name;
+  if(isNew){tid=newId();name=fname+' 第'+ix.map(i=>i+1).slice(0,3).join('、')+(n>3?'…':'')+'页';tabs.splice(tabs.findIndex(t=>t.id===docId)+1,0,{id:tid,name});await store('readwrite',st=>st.put({id:tid,name,t:Date.now(),n:cnt(add),src:b,data:{v:2,name,paper:psize,fields:add,imgs:im},thumb:''}));renderTabs()}
+  else{name=r.name;const d=Array.isArray(r.data)?{v:2,name,fields:r.data,imgs:{}}:r.data,l=d.fields.map(f=>f.p>=at?{...f,p:f.p+n}:f).concat(add);await store('readwrite',st=>st.put({...r,src:b,t:Date.now(),n:cnt(l),data:{...d,fields:l,imgs:{...d.imgs,...im}}}));if(refId===to)await showRef(to)}
+  pgPick=false;pgOn.clear();pgsBar();ask('已复制 '+n+' 页到「'+name+'」。点这里过去看',async()=>{pgsHide();await switchTab(tid);pgGo(a0)})})};
+pgSync();
 
 /* ---------- inputs ---------- */
 const isPdf=f=>f.type==='application/pdf'||/\.pdf$/i.test(f.name||'');
