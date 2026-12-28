@@ -108,7 +108,7 @@ h1{flex:none;font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;whi
   <div id="info" hidden>
     <dl>
       <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A2 2 0 0 1 5 5.5h4l2 2h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></dt><dd>打开 PDF 表格。文件只在你的设备上处理，不会上传。</dd>
-      <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></dt><dd><b>填表</b>：点浅红色的格子打字，按 Tab 或 Enter 跳到下一格。点勾选框就打勾，再点一次清掉；要换成 ✗ 或 ●，在下面跳出来的图案里选。打字时键盘上方的 <b>Aa</b> 改字号、粗体、字体、多行，「常用」一点就填姓名、电话、今天日期。点空白处会出现小选单，可以在那个位置加文字、勾、方框格、签名等。</dd>
+      <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></dt><dd><b>填表</b>：点浅红色的格子打字，按 Tab 或 Enter 跳到下一格。点勾选框就打勾，再点一次清掉；要换成 ✗ 或 ●，在下面跳出来的图案里选。打字时键盘上方的 <b>Aa</b> 改字号、粗体、字体、多行，「常用」一点就填姓名、电话、今天日期。点空白处会出现小选单，可以在那个位置加文字、勾、方框格、签名等；拖红圈，或长按空白处不放，会出现放大镜，可以对准位置。</dd>
       <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></dt><dd><b>加东西</b>：按下面那排，再点表格上的位置。方框格和修正带是拖出一个范围。再按一次同一个按钮就取消。</dd>
       <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></svg></dt><dd><b>移动、改大小、删除</b>：签名、画的线、修正带点一下就选起来。文字格打字时按「调整」；文字格和勾选框也可以按住不放（电脑按右键）。要一次整理很多格，用最右边的「调整」。</dd>
       <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 13L4 8l5-5"/><path d="M4 8h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></dt><dd>撤销 / 重做，任何修改都能退回。</dd>
@@ -181,12 +181,13 @@ body.arm .lay{cursor:crosshair}
 .f{position:absolute;z-index:1}
 .f.w{z-index:0;background:#fff}
 .wsw{display:inline-grid;place-items:center;width:40px;height:36px}.wsw input{width:30px;height:30px;padding:0;border:1px solid var(--line);border-radius:8px;background:none;cursor:pointer}
-header,#bar,#pages,#pick,#fa{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea,#info,#info *{-webkit-user-select:text;user-select:text} /* a long press must not mark the words on buttons */
 header input,#bar input{-webkit-user-select:text;user-select:text}
 #tabs{display:flex;align-items:flex-end;gap:6px;padding:4px 8px 0;margin:5px -8px -8px;border-top:1px solid var(--line);max-height:40px;overflow:hidden;transition:max-height .2s,opacity .2s,padding .2s,margin .2s}
 header.tabs-up #tabs{max-height:0;opacity:0;padding-top:0;margin-top:0;border-top-color:transparent} /* tucked away while scrolling down the form */#tabs[hidden]{display:none}
 #tablist{flex:1;min-width:0;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}#tablist::-webkit-scrollbar{display:none}
 .tab{flex:none;display:flex;align-items:center;max-width:220px;border:1px solid var(--line);border-bottom:0;border-radius:10px 10px 0 0;background:var(--pan);color:var(--mut)}
+.tab.lift{position:relative;z-index:3;box-shadow:0 3px 12px rgba(0,0,0,.4);cursor:grabbing}
 .tab.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}.tab.ref{box-shadow:inset 0 -3px 0 var(--acc)}
 .tab .tn .ic{flex:none;width:13px;height:13px;opacity:.65}.tab .tn span{overflow:hidden;text-overflow:ellipsis}.tab .tn{display:flex;align-items:center;gap:5px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;min-width:0;border:0;background:none;color:inherit;font:inherit;font-size:12.5px;padding:5px 2px 5px 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
 .tab .tx{flex:none;width:26px;height:26px;border:0;background:none;color:inherit;opacity:.6;font-size:13px;cursor:pointer}.tab .tx:hover{opacity:1}
@@ -292,10 +293,11 @@ body.arm .pg,body.arm .f,body.arm .f .tx{cursor:crosshair}
 #ed .dl{color:light-dark(#b3261e,#ef7a6d);padding:0 9px}
 #addq{position:fixed;z-index:45;background:var(--pan);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 22px rgba(0,0,0,.28);padding:8px;display:grid;gap:6px;font-size:13px;min-width:170px}
 #addq[hidden]{display:none}
+#addq p{margin:0;text-align:center;color:var(--mut)}#addq p[hidden]{display:none}
 #addq .r{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 #addq button{display:grid;justify-items:center;align-content:center;gap:4px;min-width:84px;min-height:60px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:inherit;font-size:13px;line-height:1.2;padding:6px;white-space:nowrap;touch-action:manipulation}#addq .ic{width:24px;height:24px}
 #addq button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
-#addm{position:fixed;z-index:44;width:30px;height:30px;margin:-15px 0 0 -15px;border:2.5px solid var(--acc);border-radius:50%;box-shadow:0 0 0 2px rgba(255,255,255,.85),inset 0 0 0 1.5px rgba(255,255,255,.7);pointer-events:none;background:radial-gradient(circle,var(--acc) 0 3px,#fff 3.5px 4.5px,transparent 5px);animation:addm .35s ease-out}#addm[hidden]{display:none}@keyframes addm{from{transform:scale(2);opacity:0}}@media(prefers-reduced-motion:reduce){#addm{animation:none}}
+#addm{position:fixed;z-index:44;width:30px;height:30px;margin:-15px 0 0 -15px;border:2.5px solid var(--acc);border-radius:50%;box-shadow:0 0 0 2px rgba(255,255,255,.85),inset 0 0 0 1.5px rgba(255,255,255,.7);touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;background:radial-gradient(circle,var(--acc) 0 3px,#fff 3.5px 4.5px,transparent 5px);animation:addm .35s ease-out}#addm::before{content:'';position:absolute;inset:-14px;border-radius:50%}#addm.on{cursor:grabbing;animation:none}#addm[hidden]{display:none}@keyframes addm{from{transform:scale(2);opacity:0}}@media(prefers-reduced-motion:reduce){#addm{animation:none}}
 #bar .fs{min-width:52px;text-align:center;font-size:14px;font-variant-numeric:tabular-nums}
 #bar .mm{display:inline-flex;align-items:center;gap:6px;padding:0 6px;font-size:14px;white-space:nowrap}
 #bar .mm label{display:inline-flex;align-items:center;gap:4px}
@@ -379,7 +381,7 @@ body.arm .pg,body.arm .f,body.arm .f .tx{cursor:crosshair}
 <div id="cwd" class="dlg" hidden role="dialog" aria-modal="true" aria-labelledby="cwt"><form><h3 id="cwt">选颜色</h3><div class="cw"><canvas id="cw" role="img" aria-label="色盘，拖动来选"></canvas><label>深浅<input type="range" id="cwv" min="0" max="100"></label><div class="cr" id="cwf"></div><div class="cr" id="cwr"></div><div class="cs"><i id="cwo"></i><span>→</span><i id="cwn"></i><b id="cwh"></b></div></div><div class="bs"><button type="button" class="btn" id="cwx">取消</button><button class="btn pri">用这个颜色</button></div></form></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="pick" hidden role="menu" aria-label="选择格子"></div>
-<div id="addq" hidden role="dialog" aria-label="在这里新增"><div class="r"></div></div><div id="addm" hidden aria-hidden="true"></div>
+<div id="addq" hidden role="dialog" aria-label="在这里新增"><div class="r"></div><p hidden>拖红圈，或长按空白处，可以对准位置</p></div><div id="addm" hidden aria-hidden="true"></div>
 <div id="pp" hidden><div class="pph"><span id="ppt"></span><button id="ppx">取消</button></div><canvas id="ppc"></canvas></div>
 <div id="loupe" hidden aria-hidden="true"><canvas width="132" height="132"></canvas><span></span></div>
 <div id="pzp" hidden role="dialog" aria-label="页面尺寸"></div>
@@ -1309,7 +1311,7 @@ $('#pages').addEventListener('click',e=>{
   const pickAt=(pg,p)=>{const f=at(pg,p);if(!f||f===sel)return false;if(f.lock){ask('🔒 这一格锁住了，点这里解锁',()=>{pushUndo();delete f.lock;if(f.el)delete f.el.dataset.lock;edit(null);select(f)});return true}
     keepFresh();edit(null);select(f);return true};
   $('#pages').addEventListener('pointerdown',e=>{stop();if(e.pointerType==='mouse'||mode==='draw'||arm||all||drag||ptrs.size>1)return;const pg=pgOf(e.target);if(!pg)return;
-    const p=ptOf(e,pg);lp={x:e.clientX,y:e.clientY};lt=setTimeout(()=>{lp=null;if(!drag&&pickAt(pg,p)){eat=true;try{navigator.vibrate&&navigator.vibrate(12)}catch(_){}}},480)});
+    const p=ptOf(e,pg);lp={x:e.clientX,y:e.clientY};lt=setTimeout(()=>{lp=null;const buzz=()=>{eat=true;try{navigator.vibrate&&navigator.vibrate(12)}catch(_){}};if(drag)return;if(pickAt(pg,p))buzz();else if(!cur&&!at(pg,p)&&!aim){buzz();select(null);aimStart(e,pg,0,0)}},480)});
   addEventListener('pointermove',e=>{if(lp&&Math.hypot(e.clientX-lp.x,e.clientY-lp.y)>8)stop()});
   addEventListener('pointerdown',()=>{if(ptrs.size>1)stop()});for(const t of['pointerup','pointercancel'])addEventListener(t,stop);V.addEventListener('scroll',stop,{passive:true});
   $('#pages').addEventListener('contextmenu',e=>{if(mode==='draw'||e.target===edi)return;const pg=pgOf(e.target);if(!pg)return;e.preventDefault();if(e.button===2&&e.pointerType!=='touch'&&!arm&&!all&&!eat)pickAt(pg,ptOf(e,pg))})}
@@ -1619,14 +1621,31 @@ $('#fsm').onclick=()=>bump(-1);$('#fsp').onclick=()=>bump(1);
 let addAt=null;var sigAt=null; // where the next signature goes, when it was asked for at a spot
 function addAsk(e,pg,p){const q=$('#addq');addAt={pg,p};q.hidden=false;const m=$('#addm');m.hidden=false;m.style.left=e.clientX+'px';m.style.top=e.clientY+'px'; // the ring marks the spot
   if(!q.firstChild.firstChild)for(const b of document.querySelectorAll('#tools .tr [data-k]')){const k=b.dataset.k;if(k==='all')continue;const n=document.createElement('button');n.dataset.q=k;n.innerHTML=b.innerHTML;if(k==='t'){n.className='pri';n.lastChild.textContent='加入文字'}q.firstChild.append(n)}
+  try{const n=+localStorage.getItem('fill-few-aim')||0;q.lastChild.hidden=n>=3;if(n<3)localStorage.setItem('fill-few-aim',n+1)}catch(_){}
   const w=q.offsetWidth,h=q.offsetHeight;
   q.style.left=Math.max(8,Math.min(innerWidth-w-8,e.clientX-w/2))+'px';q.style.top=(e.clientY+26+h>innerHeight-8?e.clientY-h-26:e.clientY+26)+'px'}
+/* the ring can be dragged to the exact spot, and holding blank paper starts right there; the magnifier follows, the menu comes back on release */
+let aim=null;
+function aimTo(e){const x=e.clientX+aim.dx,y=e.clientY+aim.dy,q=pages.find(g=>{const r=g.el.getBoundingClientRect();return y>=r.top&&y<=r.bottom})||aim.pg,r=q.el.getBoundingClientRect(),cx=Math.max(r.left,Math.min(r.right,x)),cy=Math.max(r.top,Math.min(r.bottom,y)),at={clientX:cx,clientY:cy},m=$('#addm');
+  aim.pg=q;aim.at=at;aim.p=ptOf(at,q);m.hidden=false;m.style.left=cx+'px';m.style.top=cy+'px';
+  const R=16,Z=132,k=Z/(2*R),g=loupe.firstChild.getContext('2d'),p=aim.p,c=q.el.querySelector('canvas');g.imageSmoothingEnabled=true;g.fillStyle='#fff';g.fillRect(0,0,Z,Z);g.drawImage(c,T(p.x-R),T(p.y-R),T(2*R),T(2*R),0,0,Z,Z);
+  g.strokeStyle='rgba(200,55,30,.55)';g.lineWidth=1;g.setLineDash([4,3]);for(const f of fields)if(f.p===q.i&&f.t!=='i')g.strokeRect((f.x-p.x+R)*k,(f.y-p.y+R)*k,f.w*k,f.h*k);g.setLineDash([]);
+  g.strokeStyle='#c8371e';g.lineWidth=1.5;g.beginPath();g.moveTo(Z/2,Z/2-16);g.lineTo(Z/2,Z/2+16);g.moveTo(Z/2-16,Z/2);g.lineTo(Z/2+16,Z/2);g.stroke();loupe.lastChild.textContent='对准位置';
+  const up=cy-184>=4,lx=up?cx-66:cx+(cx<innerWidth/2?48:-186),ly=up?cy-184:cy-66;loupe.style.left=Math.max(4,Math.min(innerWidth-140,lx))+'px';loupe.style.top=Math.max(4,Math.min(innerHeight-160,ly))+'px';loupe.hidden=false}
+function aimStart(e,pg,dx,dy){aim={id:e.pointerId,pg,dx,dy};$('#addq').hidden=true;$('#addm').classList.add('on');aimTo(e)}
+function aimEnd(show){if(!aim)return;try{localStorage.setItem('fill-few-aim',9)}catch(_){} // found it: no more hint
+  const a=aim;aim=null;loupe.hidden=true;$('#addm').classList.remove('on');if(show)addAsk(a.at,a.pg,a.p);else addHide()}
+$('#addm').addEventListener('pointerdown',e=>{if(!addAt||aim||(e.pointerType==='mouse'&&e.button))return;e.preventDefault();const m=$('#addm');try{m.setPointerCapture(e.pointerId)}catch(_){}aimStart(e,addAt.pg,parseFloat(m.style.left)-e.clientX,parseFloat(m.style.top)-e.clientY)});
+addEventListener('pointermove',e=>{if(aim&&e.pointerId===aim.id)aimTo(e)});
+for(const n of['pointerup','pointercancel'])addEventListener(n,e=>{if(aim&&e.pointerId===aim.id)aimEnd(true)});
+addEventListener('pointerdown',e=>{if(aim&&e.pointerId!==aim.id)aimEnd(false)},true); // a second finger: zooming, not aiming
+for(const el of[$('#pages'),$('#addm')])el.addEventListener('touchmove',e=>{if(aim&&e.cancelable)e.preventDefault()},{passive:false}); // the page stays put meanwhile
 const addHide=()=>{$('#addq').hidden=$('#addm').hidden=true;addAt=null};
 $('#addq').onclick=e=>{const b=e.target.closest('[data-q]');if(!b||!addAt)return;const{pg,p}=addAt;addHide();
   const k=b.dataset.q;if(k==='t')newText(pg,p);else if(k==='draw')use('draw');else if(k==='sig'){$('#sig').click();sigAt={pg,p}}else if(k!=='c')addAt1(k,pg,p) // right at the ring
   else{pushUndo();const f={t:'c',s:tickS,own:1,x:p.x-6,y:p.y-6,w:12,h:12,id:nid++,p:pg.i};fields.push(f);mount(f,pg);paint(f);tickF=f;syncUi()}};
-document.addEventListener('pointerdown',e=>{if(addAt&&!e.target.closest('#addq'))addHide()},true);
-$('#view').addEventListener('scroll',()=>{if(addAt)addHide()},{passive:true});
+document.addEventListener('pointerdown',e=>{if(addAt&&!e.target.closest('#addq,#addm'))addHide()},true);
+$('#view').addEventListener('scroll',()=>{if(addAt&&!aim)addHide()},{passive:true});
 $('#edx').onclick=()=>{const f=cur;if(!f)return;if(f===fresh){f.v='';edit(null);return}   // a box just made here goes away with nothing to undo
   edit(null);pushUndo();fields=fields.filter(x=>x!==f);if(f.el)f.el.remove();syncUi();say('已删除这一格（可以按 ↶ 复原）')};
 $('#del').onclick=()=>{if(!sel||sel.lock)return;pushUndo();fields=fields.filter(f=>f!==sel);sel.el.remove();sel=null;syncUi()};
@@ -2231,14 +2250,28 @@ $('#home').onclick=async()=>{await autosave();goHome()};
 const TK='fill-tabs';let tabs=[],refId=null;
 try{const t=JSON.parse(localStorage.getItem(TK)||'null');if(t&&Array.isArray(t.list))tabs=t.list}catch(_){}
 function keepTabs(){try{localStorage.setItem(TK,JSON.stringify({list:tabs,active:docId}))}catch(_){}}
-function renderTabs(){
+let tabDrag=null; // a tab held (finger) or pulled sideways (mouse) moves along the row; held and let go without moving = rename
+{const l=$('#tablist');let h=0;
+  const lift=()=>{clearTimeout(h);const g=tabDrag;if(!g||g.on)return;g.on=true;g.d.classList.add('lift');g.left=g.d.getBoundingClientRect().left;if(g.touch)try{navigator.vibrate&&navigator.vibrate(12)}catch(_){}};
+  const put=()=>{const g=tabDrag,d=g.d;d.style.transform='';const lr=l.getBoundingClientRect(),w=d.offsetWidth;let want=Math.max(lr.left,Math.min(lr.right-w,g.left+g.x-g.sx));
+    for(let i=0;i<50;i++){const a=d.previousElementSibling,b=d.nextElementSibling;if(a){const r=a.getBoundingClientRect();if(want<r.left+r.width/2){d.after(a);continue}}if(b){const r=b.getBoundingClientRect();if(want+w>r.left+r.width/2){d.before(b);continue}}break} // the neighbours step aside; the held one stays in place in the page
+    d.style.transform=`translateX(${want-d.getBoundingClientRect().left}px)`};
+  const end=ok=>{clearTimeout(h);const g=tabDrag;if(!g)return;tabDrag=null;if(!g.on)return;g.d.classList.remove('lift');g.d.style.transform='';eatTab=true;setTimeout(()=>{eatTab=false},60); // the click that follows
+    if(g.mv)tabs=[...l.children].map(d=>tabs.find(t=>t.id===d.tid)).filter(Boolean);renderTabs();if(!g.mv&&g.touch&&ok)renameTab(g.d.tid)};
+  let eatTab=false;
+  l.addEventListener('pointerdown',e=>{const b=e.target.closest('.tn');if(tabDrag){end(false);return}if(!b||e.button)return;tabDrag={id:e.pointerId,d:b.parentElement,sx:e.clientX,x:e.clientX,sy:e.clientY,touch:e.pointerType!=='mouse'};if(tabDrag.touch)h=setTimeout(lift,400)});
+  addEventListener('pointermove',e=>{const g=tabDrag;if(!g||e.pointerId!==g.id)return;g.x=e.clientX;if(!g.on){const m=Math.hypot(e.clientX-g.sx,e.clientY-g.sy);if(g.touch){if(m>8){clearTimeout(h);tabDrag=null}return}if(m<6)return;lift()}if(!g.mv&&Math.abs(g.x-g.sx)<5)return;g.mv=true;put()});
+  setInterval(()=>{const g=tabDrag;if(!g||!g.mv||l.scrollWidth<=l.clientWidth)return;const r=l.getBoundingClientRect(),d=g.x<r.left+30?-9:g.x>r.right-30?9:0;if(d){l.scrollLeft+=d;put()}},30); // held at the end of the row: it slides on
+  addEventListener('pointerup',e=>{if(tabDrag&&e.pointerId===tabDrag.id)end(true)});addEventListener('pointercancel',e=>{if(tabDrag&&e.pointerId===tabDrag.id)end(false)});
+  l.addEventListener('touchmove',e=>{if(tabDrag&&tabDrag.on&&e.cancelable)e.preventDefault()},{passive:false});
+  l.addEventListener('click',e=>{if(eatTab){eatTab=false;e.preventDefault();e.stopImmediatePropagation()}},true);
+  l.addEventListener('contextmenu',e=>{const d=e.target.closest('.tab');if(!d)return;e.preventDefault();if(tabDrag&&tabDrag.touch)return;tabDrag=null;renameTab(d.tid)})}
+function renderTabs(){if(tabDrag&&tabDrag.on)return;
   const box=$('#tabs'),l=$('#tablist');box.hidden=!tabs.length;l.textContent='';
-  for(const t of tabs){const d=document.createElement('div');d.className='tab'+(t.id===docId?' on':'')+(t.id===refId?' ref':'');d.title=t.name+'.pdf（点一下打开，再点一下或按住改名）';
+  for(const t of tabs){const d=document.createElement('div');d.className='tab'+(t.id===docId?' on':'')+(t.id===refId?' ref':'');d.title=t.name+'.pdf（点一下打开，再点一下改名，按住拖动换位置）';
     d.innerHTML='<button class="tn" role="tab"></button><button class="tx" aria-label="关闭这个分页">✕</button>';
     {const n=document.createElement('span');n.textContent=t.name;d.firstChild.append(n);if(t.id===docId)d.firstChild.insertAdjacentHTML('beforeend','<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/></svg>')}d.firstChild.setAttribute('aria-selected',t.id===docId);
-    {const b=d.firstChild;let h=0,held=false;const off=()=>clearTimeout(h); // the open tab: a tap renames it; any tab: holding does
-      b.onpointerdown=e=>{held=false;off();if(e.pointerType!=='mouse')h=setTimeout(()=>{held=true},500)};b.onpointercancel=b.onpointerleave=()=>{off();held=false};b.onpointerup=off;b.oncontextmenu=e=>{e.preventDefault();off();held=false;renameTab(t.id)};
-      b.onclick=()=>{if(held||t.id===docId){held=false;renameTab(t.id)}else switchTab(t.id)}}d.lastChild.onclick=()=>closeTab(t.id);l.append(d)}
+    d.tid=t.id;d.firstChild.onclick=()=>{if(t.id===docId)renameTab(t.id);else switchTab(t.id)};d.lastChild.onclick=()=>closeTab(t.id);l.append(d)}
   $('#tdup').disabled=!docId;$('#tsplit').hidden=!(tabs.length>1&&docId&&matchMedia('(min-width:900px)').matches);
   $('#tsplit').textContent=refId?'◫ 取消并排':'◫ 并排';
   const on=l.querySelector('.on');if(on)on.scrollIntoView({block:'nearest',inline:'nearest'});
