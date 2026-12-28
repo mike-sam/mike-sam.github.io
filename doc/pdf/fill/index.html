@@ -1216,7 +1216,7 @@ $('#inf').onclick=()=>{edit(null);$('#info').hidden=false};
 for(const o of document.querySelectorAll('.sheet'))o.addEventListener('click',e=>{if(e.target===o||e.target.closest('.shx'))o.hidden=true});
 /* whatever lies over the page closes with Esc, and with the back button / gesture on Android (CloseWatcher: no history entries needed) */
 {const L={pvw:0,sm:0,info:0,sg:'#sg-x',cwd:'#cwx',cpd:'#cpx',med:0,pgs:'#pgx'},W={};
-  const close=id=>{const o=$('#'+id),b=L[id]&&$(L[id]);if(b)b.click();if(!o.hidden)o.hidden=true};
+  const close=id=>{const o=$('#'+id),b=L[id]&&$(L[id]);if(b)b.click();if(id==='sg'){if(!o.hidden)watch(id);return}if(!o.hidden)o.hidden=true};
   const watch=id=>{const o=$('#'+id);if(o.hidden){if(W[id]){W[id].destroy();W[id]=null}}else if(!W[id]&&window.CloseWatcher)try{const w=W[id]=new CloseWatcher;w.onclose=()=>{W[id]=null;close(id)}}catch(_){}};
   for(const id in L)new MutationObserver(()=>watch(id)).observe($('#'+id),{attributes:true,attributeFilter:['hidden']});
   // Esc: only the topmost, and handled here so that the browser doesn't close the one below as well
@@ -2228,12 +2228,14 @@ function renderSaved(){
 }
 /* is there anything made in the dialog yet? 使用签名 only works then */
 const sgHas=()=>sg.step==='draw'?hand.has():sg.step==='type'?!!$('#sg-tx').value.trim():sg.step==='crop'||sg.step==='clean';
+/* would closing lose anything? a name counts once it was changed, a picture being cut again once the cut was */
+const sgKey=()=>JSON.stringify([sg.crop,sg.turn]),sgLose=()=>sg.step==='type'?sgHas()&&$('#sg-tx').value!==sg.v0:sg.edit!=null?sgKey()!==sg.c0:sgHas(),sgWarn=()=>sg.edit!=null?'裁切还没完成。':'这个签名还没使用。';
 const sgBtn=()=>{$('#sg-next').disabled=(sg.step==='draw'||sg.step==='type')&&!sgHas()};
 /* a tap beside the dialog closes it, but never by accident: it takes two, three when something would be lost */
 {let n=0,last=0,on=false;$('#sg').addEventListener('pointerdown',e=>{on=e.target===$('#sg');if(!on)n=0});
-  $('#sg').addEventListener('click',e=>{if(e.target!==$('#sg')||!on)return;const now=Date.now();if(now-last>5000)n=0;else if(now-last<350)return;last=now;n++;const has=sgHas();
-    if(n>(has?2:1)){n=0;$('#toast').classList.add('off');$('#sg-x').click()}else say(n===1?'点到外面了。要关闭的话，再点一次外面。':'这个签名还没使用，关掉就没有了。确定要关，再点一次外面。')})}
-function sgStep(s){
+  $('#sg').addEventListener('click',e=>{if(e.target!==$('#sg')||!on)return;const now=Date.now();if(now-last>5000)n=0;else if(now-last<350)return;last=now;n++;const has=sgLose();
+    if(n>(has?2:1)){n=0;sgOff()}else say(n===1?'点到外面了。要关闭的话，再点一次外面。':sgWarn()+'确定要关，再点一次外面。')})}
+function sgStep(s){sgAsk=0;
   sg.step=s;for(const k of['pick','draw','type','img','crop','clean'])$('#sg-'+k).hidden=k!==s;const two=s==='crop'||s==='clean',put=s==='clean'||s==='draw'||s==='type';
   $('.sgm').classList.toggle('two',two);$('#sg .sg-tabs').hidden=two;$('#sg-t').hidden=!two;$('#sg-t').textContent={crop:'1/2 裁切',clean:'2/2 去背、微调'}[s]||'签名';
   for(const b of document.querySelectorAll('#sg [data-g]')){b.setAttribute('aria-pressed',b.dataset.g===s);if(b.dataset.g==='pick')b.hidden=!savedSigs().length}
@@ -2248,13 +2250,15 @@ function sgStep(s){
 $('#sig').onclick=()=>{sigAt=null;edit(null);$('#sg').hidden=false;sgStep('draw')};
 $('#sg .sg-tabs').onclick=e=>{const b=e.target.closest('[data-g]');if(b&&b.dataset.g!==sg.step)sgStep(b.dataset.g)};
 $('#sg-whole').onclick=()=>{const r=sg.crop,c=document.createElement('canvas');c.width=Math.max(1,Math.round(r.w));c.height=Math.max(1,Math.round(r.h));c.getContext('2d').drawImage(sg.src,r.x,r.y,r.w,r.h,0,0,c.width,c.height);const cut=r.x>=1||r.y>=1||r.w<=sg.src.width-2||r.h<=sg.src.height-2;placeSig(c.toDataURL('image/jpeg',.88),1,cut&&{url:sg.src.toDataURL('image/jpeg',.88),cr:{x:r.x,y:r.y,w:r.w,h:r.h}})};
-$('#sg-x').onclick=()=>{$('#sg').hidden=true;sg.edit=null};
+/* ✕, Esc and the back button ask once more when something would be lost */
+let sgAsk=0;const sgOff=()=>{sgAsk=0;$('#toast').classList.add('off');$('#sg').hidden=true;sg.edit=null};
+$('#sg-x').onclick=()=>{const now=Date.now(),gap=now-sgAsk;if(!sgLose()||(gap>350&&gap<5000)){sgOff();return}if(gap<=350)return;sgAsk=now;say(sgWarn()+'确定要关，再按一次 ✕。')};
 /* a picture already on the page cut again: the whole one stays in f.img0 and the cut-out in f.cr (its pixels), so what was cut off can come back; what stays keeps its size and place */
 {let go=null;$('#pico').addEventListener('input',e=>{const f=sel;if(!f||!f.pic||f.lock)return;const v=+e.target.value/100;if(go!==f){go=f;pushUndo()}if(v<1)f.op=v;else delete f.op;f.el.querySelector('img').style.opacity=v;syncUi()});$('#pico').addEventListener('change',()=>{go=null})}
 {let b=null,f0=null;const end=()=>{b=f0=rotQ=null};$('#rota').addEventListener('input',e=>{const f=sel,v=+e.target.value;if(!f||f.t!=='s'||f.lock)return;if(f0!==f){f0=f;rotQ=Math.round((f.rot||0)/90)*90;b={...inner(f),cx:f.x+f.w/2,cy:f.y+f.h/2};pushUndo()}let d=rotQ+v;d=((d+180)%360+360)%360-180;const q=rotQ;turnTo(f,d,b);rotQ=d-v;place(f);syncUi();rotQ=q});$('#rota').addEventListener('change',end)}
 $('#rotb').onclick=()=>{const f=sel;if(!f||f.t!=='s'||f.lock)return;pushUndo();turnTo(f,(f.rot||0)+90);place(f);syncUi()};
 $('#picc').onclick=async()=>{const f=sel;if(!f||!f.pic||f.lock)return;const im=new Image();im.src=imgs[f.img0||f.img];try{await im.decode()}catch(_){say('这张图片打不开。');return}if(sel!==f)return;
-  const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext('2d').drawImage(im,0,0);sg.src=c;sg.ver++;sg.turn=0;sg.edit=f.id;sg.crop=f.cr?{...f.cr}:{x:0,y:0,w:c.width,h:c.height};$('#sg').hidden=false;sgStep('crop')};
+  const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext('2d').drawImage(im,0,0);sg.src=c;sg.ver++;sg.turn=0;sg.edit=f.id;sg.crop=f.cr?{...f.cr}:{x:0,y:0,w:c.width,h:c.height};sg.c0=sgKey();$('#sg').hidden=false;sgStep('crop')};
 function cropPic(){const f=fields.find(f=>f.id===sg.edit),r=sg.crop,s=sg.src;$('#sg').hidden=true;sg.edit=null;if(!f||r.w<4||r.h<4)return;
   const old=f.cr||{x:0,y:0,w:sg.turn%2?s.height:s.width,h:sg.turn%2?s.width:s.height},full=r.x<1&&r.y<1&&r.w>s.width-2&&r.h>s.height-2;if(!sg.turn&&['x','y','w','h'].every(k=>Math.abs(old[k]-r[k])<1))return;
   const png=imgs[f.img0||f.img].startsWith('data:image/png'),url=c=>png?c.toDataURL('image/png'):c.toDataURL('image/jpeg',.9),put=u=>{const k='pic'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);imgs[k]=u;return k};
@@ -2318,7 +2322,7 @@ const typed1=(()=>{const c=$('#sg-tv'),inp=$('#sg-tx'),U=(f,k,v)=>`https://cdn.j
     try{await Promise.all([load(o),load(la)]);if(o===now()){m.textContent='';chips();draw()}if(!isZh())for(const q of LA)if(!q.ok)load(q).then(()=>{if(!isZh()&&sg.step==='type')chips()},()=>{})}catch(_){if(o===now())m.textContent='字体下载不到，请检查网络再点一次字体。'}};
   let h=0;inp.addEventListener('input',()=>{sgBtn();clearTimeout(h);draw();h=setTimeout(go,isZh()&&!zh.ok?500:60)});inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();inp.blur()}});new ResizeObserver(()=>{if(sg.step==='type')draw()}).observe(c);
   sgInk('#sg-tk','#sg-tc',v=>{col=v;draw()});
-  return{start(){if(!inp.value){const m=meGet().find(m=>/姓名|名字|name/i.test(m.k)&&m.v);if(m)inp.value=m.v.slice(0,40)}sgBtn();go()},
+  return{start(){if(!inp.value){const m=meGet().find(m=>/姓名|名字|name/i.test(m.k)&&m.v);if(m)inp.value=m.v.slice(0,40)}sg.v0=inp.value;sgBtn();go()},
     async done(){const v=inp.value.trim(),o=now();if(!v){say('还没打名字。');inp.focus();return}try{await Promise.all([load(o),load(la)])}catch(_){say('字体下载不到，请检查网络。');return}
       const k=document.createElement('canvas'),x=k.getContext('2d'),F=px=>px+'px '+fam(o);x.font=F(200);let m=x.measureText(v),px=200*Math.min(1,900/Math.max(1,m.actualBoundingBoxLeft+m.actualBoundingBoxRight));x.font=F(px);m=x.measureText(v);const g=6,l=Math.ceil(m.actualBoundingBoxLeft)+g,a=Math.ceil(m.actualBoundingBoxAscent)+g;
       k.width=l+Math.ceil(m.actualBoundingBoxRight)+g;k.height=a+Math.ceil(m.actualBoundingBoxDescent)+g;x.font=F(px);x.fillStyle=col;x.fillText(v,l,a);const url=k.toDataURL('image/png');if($('#sg-keep').checked)keepSig(url);placeSig(url)}}})();
