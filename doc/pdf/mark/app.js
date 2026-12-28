@@ -1359,9 +1359,9 @@ function pickPage(send){ // send: the marks to put on the page chosen; without i
   const V3=[['pic','缩略图'],['list','清单'],['num','页码']],v=SET.pv||'pic',N=Array.from({length:pageN},(_,i)=>i),cnt=i=>(objs[i]||[]).length;
   const nm=i=>`<span class="pn"><b>${i+1}</b> <span>${esc(pname(i))}</span></span>`,ed=i=>send?(i===cur?'<small>这一页</small>':''):`<button class="pe" data-e="${i}" aria-label="改第 ${i+1} 页的名字">✎</button>`;
   const cb=typeof send==='function'?send:null;if(cb)send=null;if(send&&!send.length)return;const mv=SET.sendMove!==false;
-  dlg(`<div class="ph"><h2>${send?'放到哪一页？':cb?'参照哪一页？':'页面'}</h2><div class="r" style="margin:0">${V3.map(([k,t])=>`<button class="btn" data-v="${k}" aria-pressed="${v===k}">${t}</button>`).join('')}</div></div>${send?`<div class="r sd"><button class="btn" data-m="1" aria-pressed="${mv}">移动</button><button class="btn" data-m="" aria-pressed="${!mv}">复制</button><span class="l">${send.length} 个标注，点一页就放过去</span></div>`:''}<div class="pg-${v}" id="pgs">${N.map(i=>v==='num'?`<button class="btn${i===cur?' pri':''}" data-p="${i}"${send&&i===cur?' disabled':''}>${i+1}${cnt(i)?'•':''}</button>`
+  dlg(`<div class="ph"><h2>${send?'放到哪一页？':cb?'参照哪一页？':'页面'}</h2><div class="r" style="margin:0">${V3.map(([k,t])=>`<button class="btn" data-v="${k}" aria-pressed="${v===k}">${t}</button>`).join('')}</div></div>${send?`<div class="r sd"><button class="btn" data-m="1" aria-pressed="${mv}">移动</button><button class="btn" data-m="" aria-pressed="${!mv}">复制</button><span class="l">${send.length} 个标注，点一页就放过去</span></div>`:''}${send||cb?'':papB()+pageB()}<div class="pg-${v}" id="pgs">${N.map(i=>v==='num'?`<button class="btn${i===cur?' pri':''}" data-p="${i}"${send&&i===cur?' disabled':''}>${i+1}${cnt(i)?'•':''}</button>`
     :`<div class="pc${i===cur?' on':''}"><button class="pt" data-p="${i}" data-t="${i}"${send&&i===cur?' disabled':''} aria-label="第 ${i+1} 页"></button><div class="pl">${nm(i)}${ed(i)}</div>${v==='list'?`<small>${cnt(i)?cnt(i)+' 个标注':'还没标注'}</small>`:cnt(i)?'<i title="有标注"></i>':''}</div>`).join('')}</div><p class="note" style="margin:10px 0 0">${send?'放过去后会跳到那一页，位置不变。可以撤销。':v==='num'?'有 • 的页已经有标注。':'点 ✎ 可以改名字。'+(v==='pic'?'有红点的页已经有标注。':'')}</p>`);
-  const D=$('dlg');D.classList.add('wide');const open=D.firstElementChild;
+  const D=$('dlg');D.classList.add('wide');const open=D.firstElementChild;if($('papb')){$('papb').onclick=()=>paperDlg();$('pgsw').onclick=()=>{D.hidden=true;$('swap').click()};if($('pgrm'))$('pgrm').onclick=()=>{const m=list().length;if(confirm(`删除第 ${cur+1} 页${m?'和上面的 '+m+' 个标注':''}？不能撤销。`)){D.hidden=true;pages('rm')}}}
   D.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{SET.pv=b.dataset.v;keep();pickPage(cb||send)});
   D.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{SET.sendMove=!!b.dataset.m;keep();D.querySelectorAll('[data-m]').forEach(q=>q.setAttribute('aria-pressed',q===b))});
   D.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{D.hidden=true;if(cb)cb(+b.dataset.p);else if(send)sendTo(send,+b.dataset.p,SET.sendMove!==false);else goPage(+b.dataset.p)});
@@ -1524,9 +1524,10 @@ function colorPick(from,done){
 let RL=null;const RH=32; // half its width on the screen
 const rulerL=()=>SET.rulL?Math.max(190,Math.min(Math.hypot(st.clientWidth,st.clientHeight),SET.rulL)):Math.min(560,Math.max(250,st.clientWidth*.8)),rulerIn=q=>{const C=Math.cos(RL.a),S=Math.sin(RL.a),x=q[0]-RL.x,y=q[1]-RL.y;return [x*C+y*S,y*C-x*S]},rulerAt=(u,v)=>{const C=Math.cos(RL.a),S=Math.sin(RL.a);return [RL.x+u*C-v*S,RL.y+u*S+v*C]};
 // Centimetres on the printed sheet: k per point of the page. A photo or scan bigger than any paper is taken as printed on A4
+const PAPER=[['A5',210,148],['A4',297,210],['A3',420,297],['A2',594,420],['A1',841,594],['A0',1189,841],['Letter',279.4,215.9]];
 function rulerUnit(){
   const l=Math.max(vp.width,vp.height),s=Math.min(vp.width,vp.height);if(l>3450)return {k:Math.min(29.7/l,21/s),n:'当 A4'};
-  const c=2.54/72,f=[['A4',29.7,21],['A3',42,29.7],['A2',59.4,42],['A1',84.1,59.4],['A0',118.9,84.1],['A5',21,14.8],['Letter',27.94,21.59]].find(q=>Math.abs(l*c-q[1])<.4&&Math.abs(s*c-q[2])<.4);return {k:c,n:f?f[0]:''}}
+  const c=2.54/72,f=PAPER.find(q=>Math.abs(l*c-q[1]/10)<.4&&Math.abs(s*c-q[2]/10)<.4);return {k:c,n:f?f[0]:''}}
 function rulerMarks(L){
   const u=rulerUnit(),px=V.s/u.k,key=[L,px,u.n].join();if(rulerMarks.k===key)return;rulerMarks.k=key;$('ruu').innerHTML=L>235?'打印尺寸<br>cm'+(u.n?' · '+u.n:''):'';
   const up=(from,min)=>{let e=10**Math.floor(Math.log10(from));for(;;e*=10)for(const m of [1,2,5])if(m*e>=from*.999&&m*e*px>=min)return m*e};let d='',t='';
@@ -1534,16 +1535,36 @@ function rulerMarks(L){
     for(let i=1;i<=n;i++){const x=r2(i*a*px),q=i/B,on=Math.abs(q-Math.round(q))<1e-6,h=on?11:Math.abs(q*2-Math.round(q*2))<1e-6?8:5;d+=`M${x} 0v${h}M${x} 64v${-Math.min(h,6)}`;if(on&&x<L-14)t+=`<text x="${x}" y="21">${+(i*a).toFixed(4)}</text>`}
     t+=`<text x="3" y="21" style="text-anchor:start">0 cm</text>`}
   $('rmk').innerHTML=`<path d="${d}" stroke="#3c3228" stroke-width="1"/>${t}`}
-function rulerDraw(){const e=$('ruler');e.hidden=!RL||!vp;$('rulb').setAttribute('aria-pressed',!e.hidden);$('rst').setAttribute('aria-pressed',!!SET.rulS);if(e.hidden)return;const L=rulerL();$('rrot').hidden=!mouse;rulerMarks(L);e.style.width=L+'px';e.style.transform=`translate(${RL.x*V.s+V.x-L/2}px,${RL.y*V.s+V.y-RH}px) rotate(${RL.a}rad)`;$('rdeg').textContent=Math.round((((-RL.a*180/Math.PI)%180)+180)%180)+'°'}
+function rulerDraw(){const e=$('ruler');e.hidden=!RL||!vp;$('rulb').setAttribute('aria-pressed',!e.hidden);$('rst').setAttribute('aria-pressed',!!SET.rulS);if(e.hidden)return;const L=rulerL();$('rrot').hidden=!mouse;rulerMarks(L);e.style.width=L+'px';e.style.transform=`translate(${RL.x*V.s+V.x-L/2}px,${RL.y*V.s+V.y-RH}px) rotate(${RL.a}rad)`;$('rdeg').textContent=+((((-RL.a*180/Math.PI+45)%180)+180)%180-45).toFixed(1)+'°'}
 function rulerTog(){
   const w=st.clientWidth,r=st.getBoundingClientRect(),d=$('dock').getBoundingClientRect(),h=floats()||!d.height?st.clientHeight:Math.min(st.clientHeight,d.top-r.top); // folded away, the palette has no place
   if(RL){const x=RL.x*V.s+V.x,y=RL.y*V.s+V.y;if(x>0&&x<w&&y>40&&y<h){RL=null;rulerDraw();return panel()}} // out of sight: fetched back instead of put away
   const c=pt0(w/2,h*.55);RL={x:c[0],y:c[1],a:RL?RL.a:0};rulerDraw();panel();window.stat?.('mark ruler')}
-// level or upright and close to a printed line: right onto it, with the nearer edge
-function rulerSnap(){
-  if(!RL||!det||SET.level===false)return;const q=((RL.a/(Math.PI/2))%2+2)%2,up=Math.abs(q-1)<.001;if(!up&&q>.001&&q<1.999)return;const i=up?0:1,c=[RL.x,RL.y],R=6/V.s,hb=RH/V.s;let best=null;
-  for(const e of [-hb,hb])for(const k of [0,-60,60,-110,110]){for(const l of det.lines(up?'h':'v',c[1-i]+k/V.s,c[i]+e-R,c[i]+e+R,14)){const m=l.p-c[i]-e;if(best===null||Math.abs(m)<Math.abs(best))best=m}}
-  if(best!==null){RL[i?'y':'x']+=best;rulerDraw()}}
+/* Let go close to a printed line: the nearer edge lies down on it, also when that line is a little askew (up to 2.5°), and the 0 goes
+   to a line crossing there. Looked for in a strip of the page along the edge, turned level. flat = the angle was asked for: only moved. */
+function rulerStrip(u0,u1,v0,v1){ // brightness of the page in the ruler's own directions
+  const w=u1-u0,h=v1-v0,k=Math.min(1600/w,Math.max(base.S*2,V.s)),c=document.createElement('canvas');c.width=Math.max(2,Math.round(w*k));c.height=Math.max(2,Math.round(h*k));const x=c.getContext('2d',{willReadFrequently:true}),C=Math.cos(RL.a),N=Math.sin(RL.a);
+  x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.setTransform(k,0,0,k,-u0*k,-v0*k);x.transform(C,-N,N,C,-(RL.x*C+RL.y*N),RL.x*N-RL.y*C);x.drawImage(base.c,0,0,vp.width,vp.height);
+  const d=x.getImageData(0,0,c.width,c.height).data,g=new Float32Array(c.width*c.height);for(let i=0;i<g.length;i++)g[i]=d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11;return {g,w:c.width,h:c.height,k}}
+function rulerFind(e,flat){
+  const L=rulerL(),hl=L/2/V.s,R=16/V.s,s=rulerStrip(-hl,hl,e-R,e+R),step=Math.max(1,Math.floor(s.w/240)),pts=[],thick=Math.max(2.5,2/base.S)*s.k;let cols=0;
+  for(let x=0;x<s.w;x+=step){cols++;let m=0;for(let y=0;y<s.h;y++)m=Math.max(m,s.g[y*s.w+x]);if(m<60)continue;
+    for(let y=0;y<s.h;y++){if(s.g[y*s.w+x]>=m*.65)continue;const a=y;let n=0,q=0;while(y<s.h&&s.g[y*s.w+x]<m*.65){const z=m-s.g[y*s.w+x];n+=z;q+=z*y;y++}if(a>0&&y<s.h&&y-a<=thick)pts.push([x/s.k-hl,(q/n+.5)/s.k-R,x])}}
+  const px=1/V.s,bin=Math.max(.35,1.2*px),near=(m,c,t)=>pts.filter(p=>Math.abs(p[1]-m*p[0]-c)<t);let best=null;
+  for(let i=flat?0:-25;i<=(flat?0:25);i++){const m=Math.tan(i*Math.PI/1800),H=new Map();for(const p of pts){const b=Math.round((p[1]-m*p[0])/bin);let a=H.get(b);if(!a)H.set(b,a=[0,0]);a[0]++;a[1]+=p[0]}
+    for(const [b,[n,u]] of H){const at=m*u/n+b*bin,sc=n-Math.abs(at)*V.s*cols*.012-Math.abs(i)*.02;if(Math.abs(at)<9*px&&(!best||sc>best.sc))best={sc,m,c:b*bin,n}}}
+  if(!best||best.n*step/s.k<Math.max(34*px,hl*.24))return null;
+  for(let k=0;k<3;k++){const A=near(best.m,best.c,bin*1.3);if(A.length<6)break;const n=A.length,u=A.reduce((t,p)=>t+p[0],0)/n,v=A.reduce((t,p)=>t+p[1],0)/n,xx=A.reduce((t,p)=>t+(p[0]-u)**2,0),xy=A.reduce((t,p)=>t+(p[0]-u)*(p[1]-v),0);best.m=flat||!xx?0:xy/xx;best.c=v-best.m*u;best.u=u;best.v=v}
+  return best.u===undefined?null:{...best,e}}
+function rulerSnap(flat){
+  if(!RL||!base)return;const q=Math.PI/4,round=w=>{const n=Math.round(RL.a/q)*q;if(Math.abs(RL.a-n)<w)RL.a=n},hb=RH/V.s;
+  const F=SET.level===false?[]:[rulerFind(-hb,flat),rulerFind(hb,flat)].filter(Boolean).sort((a,b)=>b.sc-a.sc);
+  if(!F.length){round(.026);return rulerDraw()}
+  const f=F[0],P=rulerAt(f.u,f.e+f.v);RL.a+=Math.atan(f.m);round(.0022);const d=rulerIn(P)[1]-f.e;RL.x-=Math.sin(RL.a)*d;RL.y+=Math.cos(RL.a)*d;
+  const hl=rulerL()/2/V.s,o=Math.sign(f.e),r=9/V.s,a=o>0?hb+3/V.s:-hb-13/V.s,s=rulerStrip(-hl-r,-hl+r,a,a+10/V.s);let z=null,n=0,sum=0; // a line that crosses at the 0
+  const dark=x=>{let k=0;for(let y=0;y<s.h;y++)if(s.g[y*s.w+x]<140)k++;return k>s.h*.8};
+  for(let x=0;x<=s.w;x++){if(x<s.w&&dark(x)){n++;sum+=x+.5}else if(n){const c=sum/n/s.k-r;if(n/s.k<Math.max(2.5,2/base.S)&&(z===null||Math.abs(c)<Math.abs(z)))z=c;n=sum=0}}
+  if(z!==null){RL.x+=Math.cos(RL.a)*z;RL.y+=Math.sin(RL.a)*z}rulerDraw()}
 // G = the stroke; w = its width. Where the pen may go from here
 function ruleStart(G,w){
   if(!RL)return;const [u,v]=rulerIn(G.p),hb=RH/V.s,hl=rulerL()/2/V.s,out=Math.abs(v)-hb;G.rw=w;G.ru=[u,v];G.rs=Math.abs(v)>=hb?Math.sign(v):0;
@@ -1561,14 +1582,14 @@ function ruleEnds(G){if(!G.ruled||G.pen.length<2)return;const U=G.pen.map(q=>rul
 // a line pulled from close to an edge lies along it
 function ruleLine(a,b){if(!RL)return null;const [u,v]=rulerIn(a),hb=RH/V.s,o=Math.abs(v)-hb,m=Math.sign(v)*(hb+SET.w/2);return Math.abs(u)<rulerL()/2/V.s+8/V.s&&o>=0&&o<16/V.s?[rulerAt(u,m),rulerAt(rulerIn(b)[0],m)]:null}
 {const E=$('ruler'),on=new Map();let s=null,slid=false; // slid: a finger that came down on a button moved the ruler instead
-  const go=e=>{const A=[...on.values()];s={v:{...RL},A:A.map(q=>[...q]),L:rulerL(),turn:e.target.id==='rrot'&&A.length===1,mv:s&&s.mv}},long=(d,z)=>{const x=Math.sign(d)*Math.max(0,Math.abs(d)-z);if(x||s.lg){s.lg=1;SET.rulL=Math.round(s.L+x);SET.rulL=Math.round(rulerL())}},near=a=>{const q=Math.PI/4,n=Math.round(a/q)*q;return Math.abs(a-n)<.05?n:Math.round(a*360/Math.PI)*Math.PI/360};
+  const go=e=>{const A=[...on.values()];s={v:{...RL},A:A.map(q=>[...q]),L:rulerL(),turn:e.target.id==='rrot'&&A.length===1,mv:s&&s.mv}},long=(d,z)=>{const x=Math.sign(d)*Math.max(0,Math.abs(d)-z);if(x||s.lg){s.lg=1;SET.rulL=Math.round(s.L+x);SET.rulL=Math.round(rulerL())}},near=a=>{const q=Math.PI/4,n=Math.round(a/q)*q;return Math.abs(a-n)<.004?n:a};
   E.addEventListener('pointerdown',e=>{e.stopPropagation();const b=e.target.closest('button');ctxOff();if(e.isPrimary){on.clear();slid=false}if(!b){e.preventDefault();try{E.setPointerCapture(e.pointerId)}catch(_){}}on.set(e.pointerId,[e.clientX,e.clientY]);if(on.size<3)go(e)});
   E.addEventListener('pointermove',e=>{e.stopPropagation();if(!on.has(e.pointerId)||!s||!RL)return;on.set(e.pointerId,[e.clientX,e.clientY]);const A=[...on.values()],B=s.A;if(!s.mv&&A.every((q,i)=>!B[i]||Math.hypot(q[0]-B[i][0],q[1]-B[i][1])<5))return;s.mv=slid=true;
-    if(s.turn){const r=st.getBoundingClientRect(),X=RL.x*V.s+V.x+r.left,Y=RL.y*V.s+V.y+r.top;RL.a=near(s.v.a+Math.atan2(A[0][1]-Y,A[0][0]-X)-Math.atan2(B[0][1]-Y,B[0][0]-X));long(2*(Math.hypot(A[0][0]-X,A[0][1]-Y)-Math.hypot(B[0][0]-X,B[0][1]-Y)),16)} // the end follows the finger: round = turn, out and in = longer, shorter
+    if(s.turn){const r=st.getBoundingClientRect(),X=RL.x*V.s+V.x+r.left,Y=RL.y*V.s+V.y+r.top;const o=(B[0][1]-Y)*Math.cos(s.v.a)-(B[0][0]-X)*Math.sin(s.v.a),R=Math.hypot(A[0][0]-X,A[0][1]-Y)||1;RL.a=near(Math.atan2(A[0][1]-Y,A[0][0]-X)-Math.asin(Math.max(-1,Math.min(1,o/R))));long(2*(Math.hypot(A[0][0]-X,A[0][1]-Y)-Math.hypot(B[0][0]-X,B[0][1]-Y)),16)} // the end follows the finger: round = turn, out and in = longer, shorter
     else if(A.length>1&&B.length>1){const t=(P,k)=>Math.atan2(P[1][1]-P[0][1],P[1][0]-P[0][0]),m=(P,k)=>(P[0][k]+P[1][k])/2;RL.a=near(s.v.a+t(A)-t(B));RL.x=s.v.x+(m(A,0)-m(B,0))/V.s;RL.y=s.v.y+(m(A,1)-m(B,1))/V.s;const D=P=>Math.hypot(P[1][0]-P[0][0],P[1][1]-P[0][1]);long(D(A)-D(B),24)}
     else{RL.x=s.v.x+(A[0][0]-B[0][0])/V.s;RL.y=s.v.y+(A[0][1]-B[0][1])/V.s}rulerDraw()});
   for(const n of ['pointerup','pointercancel'])E.addEventListener(n,e=>{e.stopPropagation();if(!on.delete(e.pointerId))return;if(on.size)return go({target:E});if(s&&s.mv){rulerSnap();keep()}s=null});
-  E.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!RL||(slid&&e.detail))return;if(b.id==='rdeg'){const q=Math.PI/2,k=RL.a/q;RL.a=(Math.abs(k-Math.round(k))<.001?Math.round(k)+1:Math.round(k))*q;rulerDraw();rulerSnap()}else if(b.id==='rst'){SET.rulS=!SET.rulS;keep();rulerDraw();tip(SET.rulS?'吸附：开。从尺边附近下笔，会贴着尺边画成直线':'吸附：关。照样随手画，只是不会画过尺边',3500)}else{RL=null;rulerDraw();panel()}});
+  E.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!RL||(slid&&e.detail))return;if(b.id==='rdeg'){const q=Math.PI/2,k=RL.a/q;RL.a=(Math.abs(k-Math.round(k))<.001?Math.round(k)+1:Math.round(k))*q;rulerDraw();rulerSnap(1)}else if(b.id==='rst'){SET.rulS=!SET.rulS;keep();rulerDraw();tip(SET.rulS?'吸附：开。从尺边附近下笔，会贴着尺边画成直线':'吸附：关。照样随手画，只是不会画过尺边',3500)}else if(b.id==='ruu')paperDlg();else{RL=null;rulerDraw();panel()}});
   $('rulb').addEventListener('pointerdown',e=>e.stopPropagation());$('rulb').onclick=rulerTog;
   addEventListener('resize',()=>rulerDraw())}
 /* ---------- 取色: a colour off the drawing ----------
@@ -1625,10 +1646,10 @@ function clearAll(all){
   $('sx').onclick=()=>$('dlg').hidden=true;$('cy').onclick=()=>{const too=$('ck')&&$('ck').checked,n=N();objs=objs.map((L,i)=>in_(i)?(L||[]).filter(o=>!too&&held(o)):L);sel=null;lastInk=null;draw.sp=null;$('dlg').hidden=true;commit();panel();tip('清空了 '+n+' 个（可以按「撤销」）',4500)}}
 /* ---------- pictures and pages ---------- */
 $('ins').onclick=()=>{
-  dlg(`<h2>插入</h2><div class="menu"><button class="btn" data-k="cam">${pic('<path d="M4 8h4l2-3h4l2 3h4v11H4z"/><circle cx="12" cy="13" r="3"/>')}拍照</button><button class="btn" data-k="pic">${pic('<path d="M3 5h18v14H3zM4 17l5-5 4 4 3-3 4 4"/>')}图片<small>从相册或档案选，可以选几张</small></button><button class="btn" data-k="blank">${pic('<path d="M6 3h8l4 4v14H6zM14 3v4h4M12 11v6M9 14h6"/>')}空白页<small>加在第 ${cur+1} 页后面，大小一样</small></button><button class="btn" data-k="swap">${pic('<path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6l-2-2M15 16H9l2 2"/>')}换掉这页的图纸<small>标注留着；从另一个 PDF 或照片选一页</small></button>${pageN>1?`<button class="btn" data-k="rm" style="color:light-dark(#b3261e,#ef7d6c)">${pic('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>')}删除第 ${cur+1} 页</button>`:''}</div><div class="r"><button class="btn" id="sx">取消</button></div>`);
+  dlg(`<h2>插入</h2><div class="menu"><button class="btn" data-k="cam">${pic('<path d="M4 8h4l2-3h4l2 3h4v11H4z"/><circle cx="12" cy="13" r="3"/>')}拍照</button><button class="btn" data-k="pic">${pic('<path d="M3 5h18v14H3zM4 17l5-5 4 4 3-3 4 4"/>')}图片<small>从相册或档案选，可以选几张</small></button><button class="btn" data-k="blank">${pic('<path d="M6 3h8l4 4v14H6zM14 3v4h4M12 11v6M9 14h6"/>')}空白页<small>加在第 ${cur+1} 页后面，大小一样</small></button></div><div class="r"><button class="btn" id="sx">取消</button></div>`);
   if(!PHONE)$('dlg').querySelector('[data-k=cam]').remove(); // a computer has no camera button to offer
   $('sx').onclick=()=>$('dlg').hidden=true;
-  $('dlg').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;$('dlg').hidden=true;if(k==='cam'||k==='pic'||k==='swap')$(k).click();else if(k==='blank')pages('add');else{const m=list().length;if(confirm(`删除第 ${cur+1} 页${m?'和上面的 '+m+' 个标注':''}？不能撤销。`))pages('rm')}})};
+  $('dlg').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;$('dlg').hidden=true;if(k==='blank')pages('add');else $(k).click()})};
 $('swap').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)swapFrom(f)};
 for(const k of ['cam','pic'])$(k).onchange=async e=>{const F=[...e.target.files];e.target.value='';for(const [i,f] of F.entries())await addPic(f,i)};
 const loadImg=u=>new Promise((ok,no)=>{const m=new Image();m.onload=()=>ok(m);m.onerror=no;m.src=u});
@@ -1671,6 +1692,28 @@ async function swapPage(b,d,i){
     tip(same||!list().length?'换好了，标注都留着':scale?'换好了，标注跟着缩放了':'换好了；新的一页大小不同，标注留在原来的位置',6000,['换回原来的',async()=>{if(paging)return;paging=true;try{await swapDoc(old);objs[cur]=was;commit();tip('换回原来的了',1800)}finally{paging=false}}]);
   }catch(e){console.error(e);tip('这一页换不了')}finally{paging=false}}
 async function swapDoc(nb){const d=await pdfjsLib.getDocument({data:nb.slice(),...DOCOPT}).promise;src=nb;doc=d;kept=0;thumb=null;tbase=[];ptitles[cur]='';det=base=null;for(const k in zcache)delete zcache[k];draw.sp=null;await goPage(cur);readTitles();store()}
+/* 纸张大小: the page itself is scaled onto another sheet, the marks with it (kept in proportion, white at the sides when the shape differs).
+   Content and annotations are scaled, then the page box is laid round them, so nothing has to be redrawn. */
+const PICN=pic('<path d="M5 3h9l5 5v13H5zM14 3v5h5M8.500 17.500v-4M8.500 17.500h7M15.500 17.500l-7-4"/>'),papB=()=>`<button class="btn papb" id="papb">${PICN}<span>纸张大小</span><small>${paperName()}</small><b>›</b></button>`,pageB=()=>`<div class="pgb"><button class="btn" id="pgsw" title="标注留着；从另一个 PDF 或照片选一页">${pic('<path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6l-2-2M15 16H9l2 2"/>')}换掉第 ${cur+1} 页的图纸</button>${pageN>1?`<button class="btn" id="pgrm" style="color:light-dark(#b3261e,#ef7a6d)">${pic('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>')}删除第 ${cur+1} 页</button>`:''}</div>`;
+const MMP=72/25.4,paperName=()=>{const u=rulerUnit(),m=x=>Math.round(x/MMP);return (u.n&&!u.n.startsWith('当')?u.n+' · ':'')+m(vp.width)+' × '+m(vp.height)+' mm'};
+function paperDlg(then){ // then = what to go back to
+  if(!vp)return;let v=(PAPER.find(q=>q[0]===rulerUnit().n)||[''])[0];const m=x=>Math.round(x/MMP);
+  dlg(`<h2>纸张大小</h2><p class="note" style="margin:0 0 10px">现在：${paperName()}。图纸和标注一起放大缩小，比例不变。</p><div class="ppr">${PAPER.map(q=>`<button class="btn" data-p="${q[0]}">${q[0]}</button>`).join('')}<button class="btn" data-p="cus">自订</button></div>
+    <div class="ppc" hidden><label>宽 <input type="text" inputmode="decimal" id="pw" value="${m(vp.width)}"></label><label>高 <input type="text" inputmode="decimal" id="ph" value="${m(vp.height)}"></label><span>mm</span></div>${pageN>1?`<label class="k"><input type="checkbox" id="pall" checked><span>全部 ${pageN} 页<small>不勾就只改第 ${cur+1} 页</small></span></label>`:''}<div class="r"><button class="btn" id="sx">取消</button><button class="btn pri" id="pok">改</button></div>`);
+  const D=$('dlg'),val=k=>parseFloat($(k).value.replace(',','.')),good=x=>x>=20&&x<=2000,upd=()=>{D.querySelectorAll('[data-p]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===v));D.querySelector('.ppc').hidden=v!=='cus';$('pok').disabled=!v||(v==='cus'&&!(good(val('pw'))&&good(val('ph'))))};upd();
+  D.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{v=b.dataset.p;upd()});$('pw').oninput=$('ph').oninput=upd;$('sx').onclick=()=>{D.hidden=true;if(then)then()};
+  $('pok').onclick=async()=>{const q=PAPER.find(q=>q[0]===v),all=!!($('pall')&&$('pall').checked),S=q?null:[val('pw'),val('ph')];D.hidden=true;await paper(q?q[0]:'',q?(w,h)=>w>h?[q[1],q[2]]:[q[2],q[1]]:()=>S,all);if(then)then()}}
+async function paper(name,size,all){ // size(w, h) = the sheet in mm, lying or standing like the page
+  if(paging)return;paging=true;const old={src,hist,hp};try{
+    refClose();sel=null;lastInk=null;const pdf=await PDFLib.PDFDocument.load(src,{updateMetadata:false}),T={};
+    for(let i=0;i<pageN;i++){if(!all&&i!==cur)continue;const pg=pdf.getPage(i),v=(await doc.getPage(i+1)).getViewport({scale:1}),[W,H]=size(v.width,v.height).map(x=>x*MMP),k=Math.min(W/v.width,H/v.height);if(Math.abs(W-v.width)<1.5&&Math.abs(H-v.height)<1.5)continue;
+      const [x0,y0,x1,y1]=v.viewBox,turn=v.rotation%180!==0,w=turn?H:W,h=turn?W:H,X=(x0+x1)/2*k-w/2,Y=(y0+y1)/2*k-h/2;
+      pg.scaleContent(k,k);pg.scaleAnnotations(k,k);for(const b of ['BleedBox','TrimBox','ArtBox'])pg.node.delete(PDFLib.PDFName.of(b));pg.setMediaBox(X,Y,w,h);pg.setCropBox(X,Y,w,h);T[i]={k,x:(W-v.width*k)/2,y:(H-v.height*k)/2}}
+    if(!Object.keys(T).length)return tip('已经是这个大小了',2000);
+    const ch=A=>{for(const i in T){const {k,x,y}=T[i];for(const o of A[i]||[]){scaleBy(o,k,0,0);if(o.t!=='img'&&o.w)o.w=Math.max(.2,r2(o.w*k));if(o.cs)o.cs=o.cs.map(c=>[c[0],r2(c[1]*k),c[2],c[3]]);if(o.hd)o.hd=r2(o.hd*k);if(o.t==='dim'&&o.size)o.size=r2(o.size*k);shift(o,x,y)}}return A};
+    const nb=await pdf.save();hist=hist.map(h=>JSON.stringify(ch(JSON.parse(h))));objs=JSON.parse(hist[hp]);const rl=RL;RL=null;await swapDoc(nb);if(rl)rulerTog();panel();window.stat?.('mark paper',{size:name||'custom'});
+    tip('纸张改成 '+paperName(),6000,['改回来',async()=>{if(paging)return;paging=true;try{if(hist.length!==old.hist.length)return tip('之后又画了东西，请点上面的页码 → 纸张大小改回来');hist=old.hist;objs=JSON.parse(hist[hp]);sel=null;RL=null;await swapDoc(old.src);panel();tip('改回来了',1800)}finally{paging=false}}]);
+  }catch(e){console.error(e);tip('这份 PDF 改不了纸张大小')}finally{paging=false}}
 let paging=false;
 async function pages(k){ // the PDF itself changes; every step of the history gets the page too, so undo keeps working
   if(paging)return;paging=true;try{
@@ -1830,9 +1873,11 @@ function saveDlg(){
   dlg(`<h2>储存</h2><input type="text" id="sn" aria-label="文件名" value="${esc(name)}_marked">
    <label class="k"><input type="checkbox" id="s1" checked><span>扁平版<small>给别人看或打印，标注已经固定在图上</small></span></label>
    <label class="k"><input type="checkbox" id="s2" checked><span>可编辑版<small>文件名带 _edit，以后在这里打开可以接着改</small></span></label>
+   ${papB()}
    ${blank?`<p class="note">有 ${blank} 段尺寸还没填数字，储存后会是空的。</p>`:''}
    ${off.length?`<div class="sv"><b>现在画面上：${off.join('、')}</b><div class="r" style="margin:8px 0 6px;justify-content:flex-start"><button class="btn" data-as="now" aria-pressed="true">照现在的样子存</button><button class="btn" data-as="all" aria-pressed="false">还原再存</button></div><small id="svn"></small></div>`:''}
    <div class="r"><button class="btn" id="sx">取消</button>${window.Tray?'<button class="btn" id="st" disabled>📥 暂存区</button>':''}<button class="btn pri" id="sg" disabled>准备中…</button></div>`);
+  $('papb').onclick=()=>{const n=$('sn').value,a=$('s1').checked,b=$('s2').checked;paperDlg(()=>{saveDlg();$('sn').value=n;$('s1').checked=a;$('s2').checked=b})};
   let out=null;const upd=()=>{if(!$('sg'))return;$('sg').disabled=!out||!($('s1').checked||$('s2').checked);$('sg').textContent=out?(PHONE?'储存 / 分享':'下载'):'准备中…';if($('st'))$('st').disabled=$('sg').disabled};
   let job=0;const make=all=>{const me=++job;out=null;upd();if($('svn'))$('svn').textContent=all?'存出来的都是 100%、全部显示；画面上不变。':'看到什么就存什么。可编辑版里原图纸和隐藏的标注都还在，打开后可以调回来。';
     const as=all?{hide:{},lock:lay.lock,op:{}}:cp(lay);Promise.all([build(false,as),build(true,as)]).then(r=>{if(me===job){out=r;upd()}},e=>{console.error(e);if(me===job&&$('sg'))$('sg').textContent='做不出来，请再试一次'})};
@@ -1861,7 +1906,7 @@ recent();
 /* What the less obvious buttons are for: said the first time one is used, on holding it, and all together under ⓘ.
    Keys are element ids, or data-a of the option buttons. [name, text, quiet = says something of its own when used] */
 const HELP={
-  rulb:['尺','挡住笔，画到尺边就停，不会过线；手绘、荧光笔、橡皮都可以。一指移位，双指转角度、拉长缩短（鼠标拖圆点）；点角度换横竖。刻度是打印在纸上的 cm，大概值；磁铁 = 吸附，贴着尺边画成直线'],
+  rulb:['尺','挡住笔，画到尺边就停，不会过线；手绘、荧光笔、橡皮都可以。一指移位，双指转角度、拉长缩短（鼠标拖圆点）；点角度换横竖。放手时会贴平旁边的线，0 会对齐转角。刻度是打印在纸上的 cm，大概值；磁铁 = 吸附，贴着尺边画成直线'],
   'm-ds':['线的样式','实线、虚线、点线、点划线',1],
   eye:['取色笔','先选好要换掉的颜色，再按它，从图上取一个颜色。确认以后才会取代，也可以改成新增',1],
   hiflat:['重叠不加深','同一个颜色重叠的地方深浅一样，不会越描越深。荧光笔和方框会跟碰到的同色合成一块；整格只补还没涂到的部分，再点还是能单独取消。关掉就是越描越深'],pown:['我画的线也算边','开：你自己画的线和圈也会挡住填色。关：只看图纸本身的线，像先把自己的图层藏起来再填'],swap:['换掉这页的图纸','图纸改版时用：从另一个 PDF 或照片挑一页，换掉这一页的底图，标注都留着'],
