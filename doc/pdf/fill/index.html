@@ -454,10 +454,10 @@ body.m-draw #view,body.m-draw .pg,body.m-draw .f{touch-action:none}body.m-draw .
 #dbar input[type=range]{width:110px!important}#dbar .ok{order:1;background:var(--ink)!important;color:var(--bg)}#dbar #dsty,#dbar .dh{order:2;flex:1 0 100%;justify-content:center}#dbar [data-t]{min-width:40px}#dbar [data-c]{min-width:40px}
 body.chosen #hint{display:none}#toast,body.hinting #toast{bottom:calc(var(--ft,0px) + var(--bh,0px) + 36px)}body.hinting:not(.chosen) #toast{bottom:calc(var(--ft,0px) + 72px)}
 #pages{margin-bottom:var(--bh,0px)}
-#bar,#bar.fl,#dbar{background:var(--pan);padding:24px 6px 5px!important;border-radius:16px 16px 0 0}#ed{background:var(--pan);padding-top:26px;border-radius:16px 16px 0 0;margin-top:-16px;box-shadow:0 -6px 16px rgba(0,0,0,.1)}#ed button{background:var(--bg)}body.kb #ed{box-shadow:0 -6px 16px rgba(0,0,0,.1),0 90px 0 var(--pan)}
+#bar,#bar.fl,#dbar{background:var(--pan);padding:24px 6px 5px!important;border-radius:16px 16px 0 0}#ed{background:var(--pan);padding-top:18px;border-radius:16px 16px 0 0;margin-top:-16px;box-shadow:0 -6px 16px rgba(0,0,0,.1)}#ed button{background:var(--bg)}body.kb #ed::after{content:'';position:absolute;left:0;right:0;top:100%;height:120px;background:var(--pan)}
 #edd,#edx,#drdone,#bar #done,#bar #del{display:none!important}
 #bar .sep.cgrp:not([style*=none]){display:block!important;flex:0 0 100%;width:auto;height:0;margin:0}
-#hd{position:absolute;z-index:32;left:12px;right:12px;bottom:calc(var(--ft,0px) + var(--bh,0px) - 21px);display:flex;gap:12px;pointer-events:none}#hd[hidden],#hd [hidden]{display:none}#hd i{flex:1}
+#hd{position:absolute;z-index:32;left:12px;right:12px;bottom:calc(var(--ft,0px) + var(--bh,0px) - 21px);display:flex;gap:12px;pointer-events:none}body:has(#ed:not([hidden])) #hd{bottom:calc(var(--ft,0px) - 14px)}#hd[hidden],#hd [hidden]{display:none}#hd i{flex:1}
 #hd button{pointer-events:auto;width:44px;height:44px;display:grid;place-items:center;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--pan);color:var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.22);touch-action:manipulation}#hd .ic{width:22px;height:22px;stroke-width:2.2}
 #hint{padding:6px 14px}#hint .ht{margin-left:auto}#hint #hok{margin-left:auto}#hint #hok.no{margin:0}#hint:has(#hok.no) .ht{margin-right:auto;padding-right:50px}
 #hd #hok2{background:#1b7f45;color:#fff;border-color:#1b7f45}#hd #hdl{color:light-dark(#b3261e,#ef7a6d)}}
@@ -580,7 +580,11 @@ if(window.visualViewport){const vv=visualViewport;let kbT=0;
   // a browser bar at the bottom goes away a moment after the keyboard comes, not always with an event of its own: look again
   let seenH='';const again=()=>{const k=[innerHeight,vv.height,vv.offsetTop].join();if(k!==seenH){seenH=k;fit()}};
   for(const e of['resize','focusin','focusout'])addEventListener(e,()=>{for(const ms of[60,350,800,1500])setTimeout(again,ms)});
-  if(/[?&]kb=1/.test(location.search))setInterval(()=>{if(document.body.classList.contains('kb'))say(`inner ${innerHeight} · vv ${vv.height.toFixed(1)} · top ${vv.offsetTop.toFixed(1)} · scale ${vv.scale.toFixed(2)} · outer ${outerHeight} · screen ${screen.height}/${screen.availHeight} · doc ${document.documentElement.clientHeight} · body ${document.body.offsetHeight}`,true)},1000)} // ?kb=1: the numbers, for a phone where the bar doesn't meet the keyboard
+  const kbT0=(/[?&]kb=(\d)/.exec(location.search)||[])[1]; // ?kb=1: the numbers while the keyboard is up; ?kb=2: the same with the browser asked to shrink the page itself
+  if(kbT0){if(kbT0==='2'){const m=document.querySelector('meta[name=viewport]');m.content+=',interactive-widget=resizes-content'}
+    const N=()=>`${innerHeight}/${vv.height.toFixed(0)}/${vv.offsetTop.toFixed(0)}/${outerHeight}/${document.documentElement.clientHeight}`;let was='';
+    const box=document.createElement('div');box.style.cssText='position:fixed;left:8px;right:8px;top:120px;z-index:99;padding:8px;background:#000;color:#fff;font:600 15px/1.5 monospace;pointer-events:none';document.body.append(box);
+    setInterval(()=>{if(!cur)was=N();box.textContent=`测试 ${kbT0} · 键盘前 ${was} · 现在 ${N()} · body ${document.body.offsetHeight} · scr ${screen.height}/${screen.availHeight} · x${vv.scale.toFixed(2)} r${devicePixelRatio.toFixed(2)}`},500)}}
 let toastAct=null;const hush=()=>{clearTimeout(toastT);toastAct=null;$('#toast').classList.add('off');$('#toast').classList.remove('act')};
 const ask=(t,fn)=>{say(t,true);toastAct=fn;$('#toast').classList.add('act')}; // a hint that does something when tapped: shown as a button
 $('#toast').addEventListener('click',()=>{const a=toastAct;hush();if(a)a()}); // tap a hint to close it, or to do what it offers
