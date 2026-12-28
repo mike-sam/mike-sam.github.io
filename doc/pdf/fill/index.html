@@ -1181,7 +1181,7 @@ function layPages(){pages.forEach((p,i)=>{p.i=i});const P=$('#pages');for(const 
 const unStep=(s,to)=>{if(s.tl){to.push({s:snap(),tl:inks()});restore(s.s);setInks(s.tl);return} // 统一颜色 changed the tools' own colours too
   to.push(typeof s==='string'?snap():pgState());restore(s);if(typeof s!=='string'){exported='';autosave(true);if(!$('#pgs').hidden)pgsDraw()}};
 function restore(s){if(typeof s!=='string'){srcBytes=s.src;srcV++;pages=s.pages.slice();foreign=s.foreign;layPages();s=s.s}const id=sel&&sel.id;fields=JSON.parse(s);sel=null;pages.forEach(renderPage);const f=id!=null&&fields.find(f=>f.id===id);if(f)select(f);else syncUi()} // the chosen box stays chosen
-$('#undo').onclick=()=>{edit(null);const s=undo.pop();if(!s){syncUi();return}unStep(s,redo)};
+$('#undo').onclick=()=>{edit(null);const s=undo.pop();if(!s){syncUi();return}tickGo(()=>unStep(s,redo))};
 $('#redo').onclick=()=>{edit(null);const s=redo.pop();if(!s)return;unStep(s,undo)};
 $('#bun').onclick=()=>$('#undo').click();$('#bre').onclick=()=>$('#redo').click();
 $('#edi').addEventListener('input',()=>{$('#undo').disabled=false;setTimeout(ses)});
@@ -1410,10 +1410,11 @@ const tint=f=>{if(tickC)f.tc=tickC;else delete f.tc};
 const drop1=f=>{fields=fields.filter(x=>x!==f);if(f.el)f.el.remove()};
 /* a tap puts the chosen mark, the same again takes it off (a tick the user added goes away with it) */
 const turnTick=f=>{pushUndo();if(f.s===tickS){f.s='';tickF=null;if(f.own)drop1(f);else paint(f)}else{f.s=tickS;tint(f);paint(f);tickF=f}syncUi();if(f.s&&!arm)few('tick','再点一下这个勾，可以移动、改大小、换颜色或删除。')};
-$('#mk2').onclick=e=>{const b=e.target.closest('[data-s]'),f=sel;if(!b||!f||f.t!=='c'||f.lock)return;const v=b.dataset.s;if(f.s===v&&f.own)return;pushUndo();f.s=f.s===v?'':v;paint(f);syncUi()}; // the chosen mark becomes another one; on a printed box the same one again clears it
-$('#tkc').addEventListener('change',e=>{tickC=e.target.value;try{localStorage.setItem('fill-tickc',tickC)}catch(_){}if(arm!=='c'&&tickF){pushUndo();tint(tickF);paint(tickF)}syncUi()}); // while adding: for the next ones only
-$('#mkc').addEventListener('change',e=>{const f=sel,v=e.target.value;if(!f||f.t!=='c'||f.lock)return;pushUndo();f.tc=v;paint(f);syncUi()});
-$('#marks').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;tickS=b.dataset.s;try{localStorage.setItem('fill-tick',tickS)}catch(_){}
+$('#mk2').onclick=e=>{const b=e.target.closest('[data-s]'),f=sel;if(!b||!f||f.t!=='c'||f.lock)return;const v=b.dataset.s;if(f.s===v&&f.own)return;pushUndo();f.s=f.s===v?'':v;if(f.s&&f.id===tickBack)markKeep(v);paint(f);syncUi()}; // the chosen mark becomes another one; on a printed box the same one again clears it
+$('#tkc').addEventListener('change',e=>{tintKeep(e.target.value);if(arm!=='c'&&tickF){pushUndo();tint(tickF);paint(tickF)}syncUi()}); // while adding: for the next ones only
+$('#mkc').addEventListener('change',e=>{const f=sel,v=e.target.value;if(!f||f.t!=='c'||f.lock)return;pushUndo();f.tc=v;if(f.id===tickBack)tintKeep(v);paint(f);syncUi()});
+const markKeep=v=>{tickS=v;try{localStorage.setItem('fill-tick',v)}catch(_){}},tintKeep=v=>{tickC=v;try{localStorage.setItem('fill-tickc',v)}catch(_){}}; // for the next ticks
+$('#marks').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;markKeep(b.dataset.s);
   if(arm!=='c'&&tickF&&tickF.s!==tickS){pushUndo();tickF.s=tickS;paint(tickF)}syncUi()}; // while adding: for the next ones only
 const few=(k,t)=>{try{const n=+localStorage.getItem('fill-few-'+k)||0;if(n>=2)return;localStorage.setItem('fill-few-'+k,n+1)}catch(_){}say(t)};
 /* new text: fills the space between printed lines (a table cell); on open paper it starts at the finger and grows with the words */
@@ -1464,14 +1465,14 @@ function addAt1(k,pg,p){let f;
   else if(k==='w'){f={t:'w',x:p.x-40,y:p.y-9,w:80,h:18};f.col=bgAt(pg,f)}
   else{const b=smartBox(pg,p.x,p.y);f={t:'t',v:'',...b,w:Math.min(b.w,168),h:15,y:p.y-7.5};if(p.x>f.x+f.w||b.w>168){f.x=Math.max(0,Math.min(pg.vp1.width-60,p.x-2));f.w=Math.min(168,pg.vp1.width-f.x-4)}f.comb=Math.max(2,Math.round(f.w/14));if(!combCells(pg,f))f.grid=1}
   f.id=nid++;f.p=pg.i;fields.push(f);mount(f,pg);placed(f)}
-function placed(f){ // ticks: ready for the next one; the rest: one at a time, then selected (text: start typing)
-  if(f.t==='c'){f.s=f.s||tickS;f.own=1;tint(f);paint(f);syncUi();return}
+function placed(f){ // ticks: chosen at once (handles, size, colour), a tap elsewhere makes the next one; the rest: one at a time, then selected (text: start typing)
+  if(f.t==='c'){f.s=f.s||tickS;f.own=1;tint(f);paint(f);tickAdj(f);return}
   arm='';setDraw(false);if(f.t==='t'&&!f.comb){syncUi();edit(f)}else select(f)}
 $('#pages').addEventListener('click',e=>{
   if(mode==='draw'||e.target===edi)return; // taps inside the box being typed in move the caret natively
   const pg=pgOf(e.target),g=grab;grab=null;if(!pg||eat){eat=false;return}const p=ptOf(e,pg);
   if(tickF){tickF=null;if(!arm)syncUi()}if(all)return;
-  if(tickBack){const f=sel,back=f&&f.id===tickBack&&!g;if(!f||f.id!==tickBack)tickBack=0;if(back&&at(pg,p)!==f){tickBack=0;setMode('fill');arm=addType='c';syncUi()}}
+  if(tickBack){const f=sel,h=at(pg,p),back=f&&f.id===tickBack&&(!g||(!g.moved&&(g.rz||g.mv)&&h&&h.t==='c'));if(!f||f.id!==tickBack)tickBack=0;if(back&&h!==f)tickOn()} // a handle only tapped, with another box to tick under it: that box
   if(arm){const f=at(pg,p);
     if(f&&f.t===arm&&(arm==='c'||arm==='t')){if(arm==='c')tapTick(f,p);else{arm='';syncUi();edit(f);setCaret(caretAt(f,p))}return}
     addAt1(arm,pg,p);return}
@@ -1504,7 +1505,10 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&tqF)tqShut()});
 $('#tq').onclick=e=>{const b=e.target.closest('[data-q]'),f=tqF,p=tqP;if(!b||!f)return;tqShut();if(!fields.includes(f))return;if(b.dataset.q==='e'){edit(f);setCaret(caretAt(f,p))}else if(b.dataset.q==='x'){pushUndo();f.s='';tickF=null;if(f.own)drop1(f);else paint(f);syncUi()}else tickAdj(f)};
 const tapTick=f=>{if(f.s)tickAdj(f);else turnTick(f)}; // a tick that is there never goes away by a tap: it is chosen, to move, resize, recolour or delete
 let tickBack=0; // the tick chosen while adding ticks: the next tap elsewhere goes on adding
-const tickAdj=f=>{const back=arm==='c';if(arm)setMode('fill');tickBack=back?f.id:0;select(f);if(back)few('tickback','可以拖动、改大小、换图案或颜色。点别的地方就继续打勾。')};
+const tickOn=()=>{tickBack=0;setMode('fill');arm=addType='c';syncUi()};
+/* undo or 删除 took the tick away that was just made: go on ticking */
+const tickGo=fn=>{const w=sel&&sel.id===tickBack;fn();if(w&&!sel&&srcBytes)tickOn()};
+const tickAdj=f=>{const back=arm==='c';if(arm)setMode('fill');tickBack=back?f.id:0;select(f);if(back)few('tickback2','拉角就能改大小。点别的地方就继续打勾。')};
 /* 选字: taps on the pages belong to the browser's own text marking */
 for(const n of['pointerdown','click','contextmenu','dblclick'])$('#pages').addEventListener(n,e=>{if(reading)e.stopPropagation()},true);
 {let r=0;$('#view').addEventListener('scroll',()=>{if(reading&&!r)r=setTimeout(()=>{r=0;rdLay()},120)},{passive:true})}
@@ -1735,7 +1739,7 @@ addEventListener('pointermove',e=>{
     if(f.t==='s'||(f.t==='c'&&(f.own||e.shiftKey))){ // signatures keep their shape: follow the larger change, pin the opposite corner
       const ar=f.t==='s'?f.ar:1;let w=x2-x1,hh=y2-y1;if(Math.abs(w-o.w)>=Math.abs(hh-o.h)*ar)hh=w/ar;else w=hh*ar;
       if(L)x1=x2-w;else x2=x1+w;if(T2)y1=y2-hh;else y2=y1+hh}
-    f.x=x1;f.y=y1;f.w=x2-x1;f.h=y2-y1;if(f.ml&&(T2||B))f.mh=f.h;if(f.t==='c'&&f.own)tickW=Math.max(6,Math.min(80,tickPt()))}
+    f.x=x1;f.y=y1;f.w=x2-x1;f.h=y2-y1;if(f.ml&&(T2||B))f.mh=f.h;if(f.t==='c'&&f.own){tickW=Math.max(6,Math.min(80,tickPt()));try{localStorage.setItem('fill-tickw',tickW)}catch(_){}}}
   place(f);if(f===sel)syncUi();
 });
 /* magnifier while dragging with a finger: hold still about a second and it shows what is under the finger
@@ -1826,6 +1830,7 @@ function barPos(){const bar=$('#bar');if(sel&&sel.el){const r=sel.el.getBounding
     const k=[sel.id,sel.x,sel.y,sel.w,sel.h].join();if(k===shown||drag||fingers)return;shown=k; // chosen or just moved: keep it clear of the options
     const V=$('#view'),a=V.getBoundingClientRect(),q=sel.el.getBoundingClientRect(),m=30,low=bar.getBoundingClientRect().top-m-16-(sel.lock||sel.el.classList.contains('mvup')?0:40);
     if(q.bottom>low){const dy=Math.min(q.bottom-low,q.top-a.top-m);if(dy>1)V.scrollBy({top:dy,behavior:'smooth'})}return}
+  if(!bar.hidden&&sel&&sel.id===tickBack&&!barPin){bar.classList.remove('fl');bar.style.left=bar.style.top='';return} // ticking one after another: not over the next box
   if(bar.hidden)return;const bw=bar.offsetWidth,bh=bar.offsetHeight,cl=(v,a,b)=>Math.max(a,Math.min(b,v));
   // with the keyboard up the body is only as tall as the space above it, and may be moved down (see fit)
   const kb=parseFloat(document.body.style.height)||0,ih=(kb||innerHeight)-$('#tools').offsetHeight,oy=document.body.style.transform?visualViewport.offsetTop:0;
@@ -1871,12 +1876,13 @@ for(const el of[$('#pages'),$('#addm')])el.addEventListener('touchmove',e=>{if(a
 const addHide=()=>{$('#addq').hidden=$('#addm').hidden=true;addAt=null};
 $('#addq').onclick=e=>{const b=e.target.closest('[data-q]');if(!b||!addAt)return;const{pg,p,w}=addAt;addHide();if(b.dataset.q==='read'){rd(true,w);return}
   const k=b.dataset.q;if(k==='t')newText(pg,p);else if(k==='draw')use('draw');else if(k==='sig'){$('#sig').click();sigAt={pg,p}}else if(k==='pic'){use('pic');sigAt={pg,p}}else if(k!=='c')addAt1(k,pg,p) // right at the ring
-  else{pushUndo();const f={t:'c',s:tickS,own:1,...tickBox(pg,p),id:nid++,p:pg.i};fields.push(f);mount(f,pg);paint(f);tickF=f;syncUi()}};
+  else{pushUndo();const f={t:'c',s:tickS,own:1,...tickBox(pg,p),id:nid++,p:pg.i};fields.push(f);mount(f,pg);placed(f)}};
 document.addEventListener('pointerdown',e=>{if(addAt&&!e.target.closest('#addq,#addm'))addHide()},true);
 $('#view').addEventListener('scroll',()=>{if(addAt&&!aim)addHide()},{passive:true});
 $('#edx').onclick=()=>{const f=cur;if(!f)return;if(f===fresh){f.v='';edit(null);return}   // a box just made here goes away with nothing to undo
   edit(null);pushUndo();fields=fields.filter(x=>x!==f);if(f.el)f.el.remove();syncUi();say('已删除这一格（可以按 ↶ 复原）')};
-$('#del').onclick=()=>{if(!sel||sel.lock)return;pushUndo();if(sel.t==='c'&&sel.s&&!sel.own){const f=sel;f.s='';paint(f);select(null);say('勾清掉了，方格还在。');return} // a printed box: the tick first
+$('#del').onclick=()=>tickGo(delSel);
+function delSel(){if(!sel||sel.lock)return;pushUndo();if(sel.t==='c'&&sel.s&&!sel.own){const f=sel;f.s='';paint(f);select(null);say('勾清掉了，方格还在。');return} // a printed box: the tick first
   fields=fields.filter(f=>f!==sel);sel.el.remove();sel=null;syncUi()};
 $('#dup').onclick=()=>{if(!sel)return;pushUndo();const{el,...r}=sel,pg=pages[sel.p];
   const f={...r,id:nid++,y:Math.min(pg.vp1.height-r.h,r.y+r.h+4)};fields.push(f);mount(f,pg);select(f)};
@@ -1913,7 +1919,7 @@ addEventListener('keydown',e=>{
 
 /* ---------- the row of tools ---------- */
 function use(k){ // the same button again puts the tool away
-  const on=k===arm||(k==='all'&&all)||(k==='draw'&&mode==='draw');if(picking)stopPick();if(reading)getSelection().removeAllRanges();setDraw(false);setMode('fill');if(on)return;
+  const on=k===arm||(k==='c'&&!!sel&&sel.id===tickBack)||(k==='all'&&all)||(k==='draw'&&mode==='draw');if(picking)stopPick();if(reading)getSelection().removeAllRanges();setDraw(false);setMode('fill');if(on)return;
   if(k==='sig'){$('#sig').click();return}
   if(k==='pic'){sigAt=null;edit(null);$('#picf').click();return}
   if(k==='draw'){setMode('draw');return}
