@@ -460,11 +460,11 @@ body.chosen #hint{display:none}#toast,body.hinting #toast{bottom:calc(var(--ft,0
 #hd{position:absolute;z-index:32;left:12px;right:12px;bottom:calc(var(--ft,0px) + var(--bh,0px) - 21px);display:flex;gap:12px;pointer-events:none}#hd[hidden],#hd [hidden]{display:none}#hd i{flex:1}
 #hd button{pointer-events:auto;width:44px;height:44px;display:grid;place-items:center;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--pan);color:var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.22);touch-action:manipulation}#hd .ic{width:22px;height:22px;stroke-width:2.2}
 #hint{padding:6px 14px}#hint .ht{margin-left:auto}#hint #hok{margin-left:auto}#hint #hok.no{margin:0}#hint:has(#hok.no) .ht{margin-right:auto;padding-right:50px}
-#hd #hok2{background:var(--ink);color:var(--bg);border-color:var(--ink)}#hd #hdl{color:light-dark(#b3261e,#ef7a6d)}}
+#hd #hok2{background:#1b7f45;color:#fff;border-color:#1b7f45}#hd #hdl{color:light-dark(#b3261e,#ef7a6d)}}
 .cxl{display:none!important}@media(min-width:701px){#hd{display:none}body.dirty .cxl{display:inline-grid!important;place-items:center}}
 /* the main row: what is being worked on is lit, the rest steps back */
 body.busy #tools .tr button:not([aria-pressed=true]){opacity:.45}
-#hint #hok{display:grid;place-items:center;width:40px;min-height:40px;padding:0;border-radius:50%}#hint #hok.no{order:-1}#hint #hok:not(.no){background:var(--ink);color:var(--bg)}
+#hint #hok{display:grid;place-items:center;width:40px;min-height:40px;padding:0;border-radius:50%}#hint #hok.no{order:-1}#hint #hok:not(.no),#ed #edd,#dbar #drdone{background:#1b7f45!important;color:#fff!important;border-color:#1b7f45}#bar #done{background:#1b7f45;color:#fff}
 .f.s img{display:block;width:100%;height:100%;pointer-events:none;-webkit-user-drag:none;user-select:none}
 body.m-fill .f.s{cursor:pointer}
 #sg{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;background:var(--bg);color:var(--ink)}
