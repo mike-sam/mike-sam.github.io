@@ -1050,12 +1050,12 @@ const navPrev=navPx(-1),navNext=navPx(1);
     const a=h*Math.PI/180,px=C+Math.cos(a)*s*rad,py=C+Math.sin(a)*s*rad;x.beginPath();x.arc(px,py,9*D,0,7);x.fillStyle=col;x.fill();x.lineWidth=3*D;x.strokeStyle='#fff';x.stroke();x.lineWidth=D;x.strokeStyle='#000';x.beginPath();x.arc(px,py,10.5*D,0,7);x.stroke();$('#cwn').style.background=col;$('#cwh').textContent=col;return col};
   const set=q=>{[h,s,v]=hsv(q);$('#cwv').value=Math.round(v*100);show()},dots=(el,L)=>{el.textContent='';for(const q of L){const b=document.createElement('button');b.type='button';b.style.background=q;b.setAttribute('aria-label','颜色 '+q);b.onclick=()=>set(q);el.append(b)}};
   const shut=()=>{$('#cwd').hidden=true;const f=typed;to=typed=null;if(f&&cur===f)edi.focus()};
-  const ALL={inkc:'全部的字和勾一起换',tcx:'全部的字和勾一起换',mkc:'全部的字和勾一起换',tkc:'全部的字和勾一起换',igc:'全部画的线一起换',glc:'全部方框格的线一起换'};
-  function open(i){$('#cwal').hidden=!ALL[i.id];$('#cwa').checked=false;$('#cwal').title=ALL[i.id]||'';if(!im){c.width=c.height=N;disc()}to=i;typed=cur;if(cur)edi.blur();const q=/^#[0-9a-f]{6}$/i.test(i.value)?i.value.toLowerCase():'#000000',F=['#000000','#1f3fae','#c8371e','#1b7f45','#ffd500','#ffffff'];$('#cwo').style.background=q;dots($('#cwf'),F);dots($('#cwr'),recent().filter(k=>!F.includes(k)));$('#cwd').hidden=false;set(q)}
+  const kind=i=>i.id==='glc'?'g':(i.id==='igc'&&sel&&sel.op)||(i.id==='dcx'&&penCol())?'h':'',ALL=i=>!['inkc','tcx','mkc','tkc','igc','dcx','glc'].includes(i.id)?'':{g:'全部方框格的线一起换',h:'全部荧光笔一起换'}[kind(i)]||'字、勾、画的线和画笔一起换（荧光笔、格线、签名除外）';
+  function open(i){$('#cwal').hidden=!ALL(i);$('#cwa').checked=false;$('#cwal').title=ALL(i);if(!im){c.width=c.height=N;disc()}to=i;typed=cur;if(cur)edi.blur();const q=/^#[0-9a-f]{6}$/i.test(i.value)?i.value.toLowerCase():'#000000',F=['#000000','#1f3fae','#c8371e','#1b7f45','#ffd500','#ffffff'];$('#cwo').style.background=q;dots($('#cwf'),F);dots($('#cwr'),recent().filter(k=>!F.includes(k)));$('#cwd').hidden=false;set(q)}
   const at=e=>{const r=c.getBoundingClientRect(),dx=(e.clientX-r.left)/r.width*N-C,dy=(e.clientY-r.top)/r.height*N-C;h=(Math.atan2(dy,dx)*180/Math.PI+360)%360;s=Math.min(1,Math.hypot(dx,dy)/rad);if(v<.15){v=1;$('#cwv').value=100}show()};
   c.onpointerdown=e=>{e.preventDefault();on=true;try{c.setPointerCapture(e.pointerId)}catch(_){}at(e)};c.onpointermove=e=>{if(on)at(e)};c.onpointerup=c.onpointercancel=()=>{on=false};
   $('#cwv').oninput=e=>{v=e.target.value/100;show()};$('#cwx').onclick=shut;$('#cwd').onclick=e=>{if(e.target===$('#cwd'))shut()};
-  $('#cwd form').onsubmit=e=>{e.preventDefault();const col=show(),i=to;try{localStorage.setItem('fill-cols',JSON.stringify([col,...recent().filter(q=>q!==col)].slice(0,6)))}catch(_){}const every=!$('#cwal').hidden&&$('#cwa').checked;shut();if(i&&every){allInk(col,{igc:'i',glc:'g'}[i.id]);return}if(i){i.value=col;i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}))}};
+  $('#cwd form').onsubmit=e=>{e.preventDefault();const col=show(),i=to;try{localStorage.setItem('fill-cols',JSON.stringify([col,...recent().filter(q=>q!==col)].slice(0,6)))}catch(_){}const every=!$('#cwal').hidden&&$('#cwa').checked;shut();if(i&&every){allInk(col,kind(i));return}if(i){i.value=col;i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}))}};
   addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#cwd').hidden){e.stopImmediatePropagation();shut()}},true);
   for(const w of document.querySelectorAll('.wsw,.inkw')){const i=w.querySelector('input[type=color]');if(i)w.addEventListener('click',e=>{e.preventDefault();open(i)})}}
 /* ↔ at the end of the box being typed in: drag it for the width */
@@ -1255,6 +1255,7 @@ function inkSet(f,abs){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const q of abs)for(
 function segDist(px,py,ax,ay,bx,by){const dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(px-ax-t*dx,py-ay-t*dy)}
 function strokeNear(q,p,r){if(q.length<4)return Math.hypot(p.x-q[0],p.y-q[1])<r;for(let i=0;i<q.length-2;i+=2)if(segDist(p.x,p.y,q[i],q[i+1],q[i+2],q[i+3])<r)return true;return false}
 function inkNear(f,p,r){return inkAbs(f).some(q=>strokeNear(q,p,r+f.lw/2)||(f.fill&&inPoly(q,p)))}
+let penCol=()=>false; // (): is the highlighter in hand; (v, hl): the colour of the drawing tools
 {const PEN={t:'pen',pen:{c:'#d0321f',w:2,o:1},hl:{c:'#ffd400',w:10,o:.4},shp:{c:'#d0321f',w:2,o:1,fill:false,fo:.4},rub:{m:'whole',w:24}};
   try{const o=JSON.parse(localStorage.getItem('fill-pen'));if(o)for(const k of['pen','hl','shp','rub'])Object.assign(PEN[k],o[k])}catch(_){}
   const COL={pen:['#d0321f','#1d3fbf','#0a0a0a','#17803d'],hl:['#ffd400','#7ee36b','#ff8fc7','#6cc8ff']},sty=()=>PEN[PEN.t==='pen'||PEN.t==='hl'?PEN.t:'shp'];
@@ -1264,6 +1265,7 @@ function inkNear(f,p,r){return inkAbs(f).some(q=>strokeNear(q,p,r+f.lw/2)||(f.fi
     $('#dcx').value=st.c;$('#dw').max=PEN.t==='hl'?30:12;$('#dw').min=PEN.t==='hl'?4:.5;$('#dw').value=st.w;$('#dwv').textContent=st.w+' pt';
     try{localStorage.setItem('fill-pen',JSON.stringify(PEN))}catch(_){}};
   $('#dbar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.t)PEN.t=b.dataset.t;else if(b.id==='dfl'){PEN.shp.fill=!PEN.shp.fill;if(PEN.shp.fill)few('fill','「不透明」往左拉，可以看见下面的字。')}else if(b.dataset.r)PEN.rub.m=b.dataset.r;else if(b.dataset.c)sty().c=b.dataset.c;else return;bar()});
+  penCol=(v,hl)=>{if(!v)return PEN.t==='hl';if(hl)PEN.hl.c=v;else PEN.pen.c=PEN.shp.c=v;bar()};
   $('#dop').addEventListener('input',e=>{const st=sty(),v=+e.target.value/100;if((PEN.t==='rect'||PEN.t==='oval')&&st.fill)st.fo=v;else st.o=v;bar()});
   $('#drw').addEventListener('input',e=>{PEN.rub.w=+e.target.value;bar()});
   $('#dcx').addEventListener('input',e=>{sty().c=e.target.value;bar()});$('#dw').addEventListener('input',e=>{sty().w=+e.target.value;bar()});bar();
@@ -1477,12 +1479,13 @@ const styF=()=>cur||(sel&&sel.t==='t'&&!sel.lock?sel:null); // whose colour, siz
 function tweak(fn){const f=styF();if(!f)return;if(f===sel){pushUndo();fn(f);fitW(f);place(f);paint(f);syncUi();return}if(f!==fresh){if(curBefore&&curBefore.v!==f.v)pushUndo(curBefore.s);pushUndo()}fn(f);fitW(f);place(f);paint(f);if(f!==fresh)curBefore={s:snap(),v:f.v}}
 $('#inkc').addEventListener('input',e=>{if(cur){cur.el.style.setProperty('--txt',e.target.value);edi.style.setProperty('--txt',e.target.value)}});
 const ownInk=v=>{tweak(f=>{f.tc=v});stSync();if(cur)edi.focus()};
-/* 一起换 in the colour wheel: every text and tick (locked ones too: colour is not their place), or every drawn line (pen and highlighter apart) */
+/* 统一颜色 in the colour wheel: every text and tick (locked ones too: colour is not their place), every drawn line and shape, and the pen itself;
+   highlighters ('h') and grid lines ('g') only among themselves */
 function allInk(v,what){const s0=snap();
   if(what==='g'){for(const f of fields)if(f.grid&&!f.lock){f.gl=v;place(f)}}
-  else if(what){const hl=!!(sel&&sel.op);for(const f of fields)if(f.t==='i'&&!!f.op===hl&&!f.lock){f.col=v;place(f)}}
-  else{tickC='';try{localStorage.removeItem('fill-tickc')}catch(_){}setInk(v);for(const f of fields)if((f.t==='t'||f.t==='c')&&f.tc!==v){f.tc=v;place(f);paint(f)}}
-  if(s0!==snap())pushUndo(s0);if(cur){curBefore={s:snap(),v:cur.v};syncEdi();edi.focus()}else syncUi();stSync();say(what==='g'?'方框格的线都换成这个颜色了。':what?'画的线都换成这个颜色了。':'字和勾都换成这个颜色了，新加的也是。')}
+  else{for(const f of fields)if(f.t==='i'&&!!f.op===(what==='h')&&!f.lock){f.col=v;place(f)}penCol(v,what==='h');
+    if(!what){tickC='';try{localStorage.removeItem('fill-tickc')}catch(_){}setInk(v);for(const f of fields)if((f.t==='t'||f.t==='c')&&f.tc!==v){f.tc=v;place(f);paint(f)}}}
+  if(s0!==snap())pushUndo(s0);if(cur){curBefore={s:snap(),v:cur.v};syncEdi();edi.focus()}else syncUi();stSync();say(what==='g'?'方框格的线都换成这个颜色了。':what?'荧光笔都换成这个颜色了。':'字、勾、画的线和画笔都换成这个颜色了，新加的也是。')}
 $('#inkc').addEventListener('change',e=>{const v=e.target.value;if(cur)ownInk(v);else setInk(v)});$('#tcx').addEventListener('change',e=>ownInk(e.target.value));
 /* "only clear one colour": inside the box, pixels on the way from the paper colour to the ink colour get painted over; lines in other colours stay */
 function wMask(f){
