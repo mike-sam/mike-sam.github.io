@@ -246,9 +246,12 @@ body.m-adj .f.sel[data-lock] .rz{display:none}
 .f.hl{outline:3px solid var(--acc)!important;outline-offset:2px;z-index:4}
 #pgn{position:fixed;z-index:19;left:10px;bottom:calc(var(--ft,0px) + 12px);display:flex;align-items:center;gap:7px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:22px;background:var(--pan);color:var(--ink);box-shadow:0 2px 10px rgba(0,0,0,.18);font-size:15px;font-variant-numeric:tabular-nums;touch-action:manipulation}
 #pgn[hidden],body.home #pgn,body.busy #pgn,body.hinting #pgn,body.kb #pgn{display:none}#pgn .ic,#pgs .ic{width:20px;height:20px;flex:none}
-#pgs{position:fixed;inset:0;z-index:62;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#pgs[hidden]{display:none}
-#pgs .ph,#pgs .pf{flex:none;display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--pan)}#pgs .ph{border-bottom:1px solid var(--line);padding-top:max(8px,env(safe-area-inset-top))}#pgs .ph b{flex:1;font-size:17px}#pgs .pf{border-top:1px solid var(--line);justify-content:center;flex-wrap:wrap;padding-bottom:max(8px,env(safe-area-inset-bottom))}
-#pgs .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 14px;white-space:nowrap}#pgs .btn[hidden]{display:none}#pgs .btn:disabled{opacity:.4}#pgsel[aria-pressed=true]{background:var(--ink);color:var(--bg)}#pgd{color:light-dark(#b3261e,#ef7a6d)}
+#pgs,#pvw{position:fixed;inset:0;z-index:62;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#pgs[hidden],#pvw[hidden]{display:none}
+:is(#pgs,#pvw) .ph,:is(#pgs,#pvw) .pf{flex:none;display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--pan)}:is(#pgs,#pvw) .ph{border-bottom:1px solid var(--line);padding-top:max(8px,env(safe-area-inset-top))}:is(#pgs,#pvw) .ph b{flex:1;font-size:17px}:is(#pgs,#pvw) .pf{border-top:1px solid var(--line);justify-content:center;flex-wrap:wrap;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+:is(#pgs,#pvw) .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 14px;white-space:nowrap}:is(#pgs,#pvw) .btn[hidden]{display:none}:is(#pgs,#pvw) .btn:disabled{opacity:.4}#pgsel[aria-pressed=true]{background:var(--ink);color:var(--bg)}#pgd{color:light-dark(#b3261e,#ef7a6d)}
+#pvl{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-x pan-y;padding:12px}#pvp{--z:1;display:grid;gap:12px;width:calc(min(100%,900px)*var(--z));margin:0 auto}
+.pvg{background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.25);overflow:hidden}.pvg canvas{display:block;width:100%;height:100%}
+#pvm{position:absolute;left:0;right:0;top:40%;margin:0;text-align:center;color:var(--mut);padding:0 20px}#pvm[hidden],#pvk[hidden]{display:none}#pvz{min-width:48px;text-align:center;font-variant-numeric:tabular-nums;font-size:14px}#pvs{flex:1;max-width:320px}#pvw .pf{flex-wrap:nowrap}#pvw .ph{padding-right:4px}
 #pgg{flex:1;overflow:auto;overscroll-behavior:contain;display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:12px;padding:12px;align-content:start}
 .th{position:relative;display:grid;justify-items:center;gap:5px;padding:7px 5px 5px;border:2px solid transparent;border-radius:12px;background:none;color:inherit;font-size:14px;touch-action:manipulation}.th .bx{position:relative;overflow:hidden;background:#fff;color:#0a0a0a;box-shadow:0 1px 5px rgba(0,0,0,.3);pointer-events:none}.th .bx canvas{display:block}.th .ov{position:absolute;left:0;top:0;transform-origin:0 0}
 .th.now{border-color:var(--line);background:var(--pan)}.th.now span{font-weight:700}.th[aria-pressed=true]{border-color:var(--acc)}.th i{position:absolute;right:10px;top:12px;width:26px;height:26px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.35);display:none;place-items:center;box-shadow:0 0 3px rgba(0,0,0,.4)}#pgs.pk .th i{display:grid}.th[aria-pressed=true] i{background:var(--acc)}.th i .ic{display:none;color:#fff;width:18px;height:18px}.th[aria-pressed=true] i .ic{display:block}
@@ -389,6 +392,7 @@ body.reading .f{pointer-events:none}body.reading .f.t .tx{pointer-events:auto;-w
     <div class="o2x" id="o-bww"><label>颜色<select id="o-bw"><option value="">彩色</option><option value="g">灰色</option><option value="b">纯黑白</option></select></label><small id="o-bwn" hidden></small></div>
     <div class="o2x"><label><input type="checkbox" id="o-pwc">加密码</label><input id="o-pwi" hidden autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-1p-ignore data-noremember placeholder="打开时要输入的密码" aria-label="密码"><small id="o-pwn" hidden>勾选的每一份都会加。密码不会存起来，忘了就打不开，请自己记好。</small></div>
   </div><div class="shf">
+    <button class="btn" id="sv-pv">预览</button>
     <button class="btn pri" id="sv-go">下载</button>
     <button class="btn" id="sv-share" hidden>分享…</button>
     <button class="btn" id="sv-tray">📥 放进暂存区</button>
@@ -402,11 +406,16 @@ body.reading .f{pointer-events:none}body.reading .f.t .tx{pointer-events:auto;-w
       <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 13L4 8l5-5"/><path d="M4 8h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></dt><dd>撤销 / 重做，任何修改都能退回。</dd>
       <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M7.5 10.5h6M10.5 7.5v6M20 20l-4.5-4.5"/></svg></dt><dd>放大缩小表格。也可以在表格上用两指捏合，工具栏不会跟着动。</dd>
       <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 16c2.5-.5 3.5-9 6-9 2.2 0-.6 9 2.2 9 2.3 0 2.6-4.5 4.8-4.5 1.6 0 .8 3.5 2.6 3.5 1 0 1.6-.6 2.4-1.4"/><path d="M3 20.5h18"/></svg></dt><dd><b>签名</b>：用手指或笔直接写，或拍照上传（裁切、去背）后放到表格上，拖到位置、拖圆点调大小。签名可存在这台设备，下次直接选。</dd>
-      <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg></dt><dd>保存时可改文件名，默认是「日期_保单号」（认不出保单号就用原文件名）。可一次存两份：<b>自己留底</b>（…_filled.pdf，之后用这里打开，格子和内容都还在）和<b>给别人</b>（已拍平，不带可编辑资料）。给别人的可以存成灰色或黑白，也可以加密码。有密码的 PDF 也能打开。</dd>
+      <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg></dt><dd>按「预览」先看成品，跟存出来的是同一份。保存时可改文件名，默认是「日期_保单号」（认不出保单号就用原文件名）。可一次存两份：<b>自己留底</b>（…_filled.pdf，之后用这里打开，格子和内容都还在）和<b>给别人</b>（已拍平，不带可编辑资料）。给别人的可以存成灰色或黑白，也可以加密码。有密码的 PDF 也能打开。</dd>
     </dl>
     <p>认错的格子：点它，按「删除」。漏掉的：按下面的「文字」再点位置。</p>
     <p><button class="btn" id="home">回到首页（最近编辑）</button></p>
   </div></div></div>
+<div id="pvw" hidden role="dialog" aria-modal="true" aria-labelledby="pvt">
+  <div class="ph"><b id="pvt">预览</b><div class="seg" id="pvk" hidden><button data-k="send">给别人</button><button data-k="keep">自己留底</button></div><button class="shx" id="pvx" aria-label="关闭"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <p id="pvm" role="status"></p><div id="pvl"><div id="pvp"></div></div>
+  <div class="pf"><button class="btn" id="pvo" aria-label="缩小">−</button><span id="pvz">100%</span><button class="btn" id="pvi" aria-label="放大">＋</button><button class="btn pri" id="pvs"></button></div>
+</div>
 <div id="cwd" class="dlg" hidden role="dialog" aria-modal="true" aria-labelledby="cwt"><form><h3 id="cwt">选颜色</h3><div class="cw"><canvas id="cw" role="img" aria-label="色盘，拖动来选"></canvas><label>深浅<input type="range" id="cwv" min="0" max="100"></label><div class="cr" id="cwf"></div><div class="cr" id="cwr"></div><div class="cs"><i id="cwo"></i><span>→</span><i id="cwn"></i><b id="cwh"></b></div><label class="cwa" id="cwal"><input type="checkbox" id="cwa"><span>统一颜色</span></label></div><div class="bs"><button type="button" class="btn" id="cwx">取消</button><button class="btn pri">用这个颜色</button></div></form></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="tq" hidden role="menu" aria-label="编辑或调整"><button data-q="e"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/></svg>编辑</button><button data-q="a"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></svg>调整</button><button data-q="x" class="dl"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>清掉</button></div>
@@ -1183,12 +1192,12 @@ for(const ev of['gesturestart','gesturechange'])document.addEventListener(ev,e=>
 $('#inf').onclick=()=>{edit(null);$('#info').hidden=false};
 for(const o of document.querySelectorAll('.sheet'))o.addEventListener('click',e=>{if(e.target===o||e.target.closest('.shx'))o.hidden=true});
 /* whatever lies over the page closes with Esc, and with the back button / gesture on Android (CloseWatcher: no history entries needed) */
-{const L={sm:0,info:0,sg:'#sg-x',cwd:'#cwx',cpd:'#cpx',med:0,pgs:'#pgx'},W={};
+{const L={pvw:0,sm:0,info:0,sg:'#sg-x',cwd:'#cwx',cpd:'#cpx',med:0,pgs:'#pgx'},W={};
   const close=id=>{const o=$('#'+id),b=L[id]&&$(L[id]);if(b)b.click();if(!o.hidden)o.hidden=true};
   const watch=id=>{const o=$('#'+id);if(o.hidden){if(W[id]){W[id].destroy();W[id]=null}}else if(!W[id]&&window.CloseWatcher)try{const w=W[id]=new CloseWatcher;w.onclose=()=>{W[id]=null;close(id)}}catch(_){}};
   for(const id in L)new MutationObserver(()=>watch(id)).observe($('#'+id),{attributes:true,attributeFilter:['hidden']});
   // Esc: only the topmost, and handled here so that the browser doesn't close the one below as well
-  addEventListener('keydown',e=>{if(e.key!=='Escape')return;const id=['cwd','cpd','med','sm','info','sg','pgs'].find(i=>!$('#'+i).hidden);if(id){e.preventDefault();e.stopImmediatePropagation();close(id)}},true)}
+  addEventListener('keydown',e=>{if(e.key!=='Escape')return;const id=['cwd','cpd','med','pvw','sm','info','sg','pgs'].find(i=>!$('#'+i).hidden);if(id){e.preventDefault();e.stopImmediatePropagation();close(id)}},true)}
 addEventListener('keydown',e=>{if(!(e.metaKey||e.ctrlKey)||e.key.toLowerCase()!=='z'||document.activeElement===$('#edi'))return;e.preventDefault();(e.shiftKey?$('#redo'):$('#undo')).click()});
 var MM; // PDF points per mm, set right below (syncUi runs early)
 MM=72/25.4;
@@ -2026,9 +2035,9 @@ function download(blob,name){
   setTimeout(()=>URL.revokeObjectURL(u),60000);
 }
 /* every page as a grey picture ('g', 200 dpi JPEG) or in pure black and white ('b', 300 dpi, one bit per dot) */
-async function mono(bytes,kind){
+async function mono(bytes,kind,step){
   const src=await pdfjsLib.getDocument({...DOCOPT,data:bytes.slice()}).promise,L=PDFLib,out=await L.PDFDocument.create();
-  for(let n=1;n<=src.numPages;n++){const p=await src.getPage(n),v1=p.getViewport({scale:1}),W=v1.width,H=v1.height,k=Math.min((kind==='b'?300:200)/72,Math.sqrt(9e6/(W*H))),vp=p.getViewport({scale:k});
+  for(let n=1;n<=src.numPages;n++){if(step)step(n,src.numPages);const p=await src.getPage(n),v1=p.getViewport({scale:1}),W=v1.width,H=v1.height,k=Math.min((kind==='b'?300:200)/72,Math.sqrt(9e6/(W*H))),vp=p.getViewport({scale:k});
     const c=document.createElement('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
     await drawPage(p,{canvasContext:x,viewport:vp,annotationMode:pdfjsLib.AnnotationMode.ENABLE});
     const w=c.width,h=c.height,im=x.getImageData(0,0,w,h),d=im.data,g=new Uint8Array(w*h),hist=new Uint32Array(256);for(let i=0,j=0;i<g.length;i++,j+=4)hist[g[i]=(d[j]*299+d[j+1]*587+d[j+2]*114)/1000]++;
@@ -2043,41 +2052,46 @@ async function mono(bytes,kind){
     for(let i=0,j=0;i<g.length;i++,j+=4)d[j]=d[j+1]=d[j+2]=g[i];x.putImageData(im,0,0);
     const u=c.toDataURL(kind==='b'?'image/png':'image/jpeg',.85),img=kind==='b'?await out.embedPng(u):await out.embedJpg(u);pg.drawImage(img,{x:0,y:0,width:W,height:H});c.width=c.height=0}
   src.destroy();return out.save()}
+/* the copy for others, made once for the same content, page size and colour: a new name, password or zip doesn't paint its pages again */
+const sendC={key:'',p:null,at:''};
+function sendCopy(){const bw=bwOf(),k=[srcV,docId,snap(),inkHex,JSON.stringify(psize),bw].join('|');if(sendC.key===k&&sendC.p)return sendC.p;sendC.key=k;sendC.at='';
+  const p=sendC.p=(async()=>{const b=await build(true,false);return bw?mono(b,bw,(n,all)=>{if(sendC.p!==p)throw Error('stale');sendC.at=`正在转成${bw==='b'?'黑白':'灰色'}：第 ${n} / ${all} 页…`;pvSay()}):b})();
+  p.catch(()=>{if(sendC.p===p)sendC.p=null});return p}
 async function makeOuts(base,keep,send,zip){ // own copy: fields stay live and the blank form rides along; copy for others: flattened
-  const outs=[],bw=bwOf(),pw=pwOf(),add=async(name,b)=>{if(pw)b=await qpdf(['--encrypt',pw,pw,'256','--',0,1],b);outs.push({name,blob:new Blob([b],{type:'application/pdf'})})};
-  if(keep)await add(base+'_filled.pdf',await build(false,true,base));
-  if(send){let b=await build(true,false);if(bw)b=await mono(b,bw);await add(base+'.pdf',b)}
-  if(outs.length>1&&zip){const z=await zipOf(outs);return[{name:base+'.zip',blob:z}]} // one zip holding both
+  const outs=[],view=[],pw=pwOf(),add=async(name,b,k)=>{view.push({k,b});if(pw)b=await qpdf(['--encrypt',pw,pw,'256','--',0,1],b);outs.push({name,blob:new Blob([b],{type:'application/pdf'})})};
+  if(keep)await add(base+'_filled.pdf',await build(false,true,base),'keep');
+  if(send)await add(base+'.pdf',await sendCopy(),'send');
+  outs.view=view; // the same pages without password, for the preview
+  if(outs.length>1&&zip){const z=await zipOf(outs);return Object.assign([{name:base+'.zip',blob:z}],{view})} // one zip holding both
   return outs;
 }
 /* phones: the files are made while the save panel is open, so the tap on 储存 / 分享 can open the share sheet at once
    (iOS only opens it straight from a tap; making the PDFs after the tap takes too long) */
-const prep={key:'',outs:null,busy:0};const bwOf=()=>$('#o-send').checked?$('#o-bw').value:'',pwOf=()=>$('#o-pwc').checked?$('#o-pwi').value:'';
+const prep={key:'',outs:null,p:null};const bwOf=()=>$('#o-send').checked?$('#o-bw').value:'',pwOf=()=>$('#o-pwc').checked?$('#o-pwi').value:'';
 const prepKey=()=>[srcV,docId,snap(),$('#o-keep').checked,$('#o-send').checked,$('#o-zip').checked,names(),inkHex,JSON.stringify(psize),bwOf(),$('#o-pwc').checked,pwOf()].join('|');
-async function prebuild(){
-  if(!PHONE||$('#sm').hidden||!srcBytes)return;if($('#o-pwc').checked&&!pwOf())return;const k=prepKey();if(prep.key===k&&(prep.outs||prep.busy))return;
-  const my=++prep.busy;prep.key=k;prep.outs=null;$('#sv-go').classList.add('wait');
-  try{const outs=await makeOuts(names(),$('#o-keep').checked,$('#o-send').checked,$('#o-zip').checked);if(prep.busy===my&&prep.key===k)prep.outs=outs}catch(_){}
-  if(prep.busy===my)$('#sv-go').classList.remove('wait');
-}
+/* the files for what is chosen now: preview and save share them */
+function made(){const k=prepKey();if(prep.key===k&&prep.p)return prep.p;prep.key=k;prep.outs=null;$('#sv-go').classList.add('wait');
+  const p=prep.p=makeOuts(names(),$('#o-keep').checked,$('#o-send').checked,$('#o-zip').checked),done=o=>{if(prep.p!==p)return;prep.outs=o;if(!o)prep.p=null;$('#sv-go').classList.remove('wait')};
+  p.then(done,()=>done(null));return p}
+function prebuild(){if(!PHONE||$('#sm').hidden||!srcBytes)return;if($('#o-pwc').checked&&!pwOf())return;made().catch(()=>{})}
 let prepT=0;const reprep=()=>{clearTimeout(prepT);prepT=setTimeout(prebuild,350)};
 for(const id of['#o-keep','#o-send','#o-zip'])$(id).addEventListener('change',reprep);$('#o-file').addEventListener('input',reprep);
 $('#o-bw').onchange=()=>{const v=$('#o-bw').value;$('#o-bwn').hidden=!v;$('#o-bwn').textContent=(v==='b'?'只有黑和白，适合文字表格；照片会很粗。':'黑白打印的样子，照片也看得清楚。')+'只影响给别人的那份，它会变成图片，字不能再选取。';reprep()};
 $('#o-pwc').onchange=()=>{const on=$('#o-pwc').checked;$('#o-pwi').hidden=$('#o-pwn').hidden=!on;if(on)$('#o-pwi').focus();reprep()};
 $('#o-pwi').addEventListener('input',reprep);$('#o-pwi').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur()}});
+const canMake=()=>{if(!$('#o-keep').checked&&!$('#o-send').checked){say('请至少勾选一份。');return false}
+  if($('#o-pwc').checked&&!pwOf()){say('请输入密码，或取消勾选「加密码」。');$('#o-pwi').focus();return false}return true};
 async function save(share){
-  const keep=$('#o-keep').checked,send=$('#o-send').checked;
-  if(!keep&&!send){say('请至少勾选一份。');return}
-  if($('#o-pwc').checked&&!pwOf()){say('请输入密码，或取消勾选「加密码」。');$('#o-pwi').focus();return}
+  if(!canMake())return;$('#pvw').hidden=true;
   if(PHONE&&prep.outs&&prep.key===prepKey()){ // ready: straight to the share sheet, inside this tap
     const outs=prep.outs,list=outs.map(o=>o.name).join('、'),files=outs.map(o=>new File([o.blob],o.name,{type:o.blob.type||'application/pdf'}));let ok=false;window.Tray&&Tray.saved(files,'fill');
     try{ok=!!(navigator.canShare&&navigator.canShare({files}))}catch(_){}
     if(ok){$('#sm').hidden=true;navigator.share({files}).then(()=>{exported=snap();say('完成：'+list)},e=>{if(e&&e.name==='AbortError')say('已取消。');else say('分享失败，请再试一次。')});return}
   }
-  const base=names();$('#sm').hidden=true;
+  $('#sm').hidden=true;
   const btn=$('#exp');btn.disabled=true;say('正在生成 PDF…',true);
   try{
-    const outs=await makeOuts(base,keep,send,$('#o-zip').checked);window.Tray&&Tray.saved(outs.map(o=>new File([o.blob],o.name,{type:o.blob.type||'application/pdf'})),'fill');
+    const outs=await made();window.Tray&&Tray.saved(outs.map(o=>new File([o.blob],o.name,{type:o.blob.type||'application/pdf'})),'fill');
     const list=outs.map(o=>o.name).join('、');
     if(dl&&!share){try{for(const o of outs)await dl.save({filename:o.name,data:o.blob});exported=snap();say('已保存：'+list);return}
       catch(e){const c=e&&e.code;if(c==='declined'){say('已取消保存。');return}if(c==='rate_limited'){say('请稍等几秒再保存。');return}}}
@@ -2100,6 +2114,42 @@ async function save(share){
   }catch(e){console.error(e);say('生成失败：'+(e&&e.message||e))}
   finally{btn.disabled=!srcBytes}
 };
+
+/* ---------- 预览: the finished files themselves (the ones 储存 hands over), read back with pdf.js ---------- */
+const pv={doc:null,k:'send',z:1,tok:0,busy:false,dirty:false,wait:false,outs:null};
+function pvSay(){if(pv.wait)$('#pvm').textContent=sendC.at||'正在准备…'}
+async function pvOpen(){if(!canMake())return;$('#pvw').hidden=false;pvFree();pv.z=1;pv.wait=true;$('#pvm').hidden=false;$('#pvt').textContent='预览';$('#pvk').hidden=true;pvSay();const my=pv.tok;
+  try{const o=await made();if(my!==pv.tok)return;pv.outs=o;const ks=o.view.map(v=>v.k);$('#pvk').hidden=ks.length<2;if(!ks.includes(pv.k))pv.k=ks[0];await pvShow()}
+  catch(e){if(my===pv.tok){pv.wait=false;$('#pvm').textContent='预览做不出来：'+(e&&e.message||e)}}}
+function pvFree(){pv.tok++;pv.wait=false;for(const c of $('#pvp').querySelectorAll('canvas'))c.width=c.height=0;$('#pvp').textContent='';if(pv.doc){pv.doc.destroy();pv.doc=null}}
+async function pvShow(){pvFree();const my=pv.tok;pv.wait=true;$('#pvm').hidden=false;pvSay();for(const b of $('#pvk').children)b.setAttribute('aria-pressed',b.dataset.k===pv.k);
+  const doc=await pdfjsLib.getDocument({...DOCOPT,data:pv.outs.view.find(v=>v.k===pv.k).b.slice()}).promise;if(my!==pv.tok){doc.destroy();return}pv.doc=doc;
+  const L=[];for(let n=1;n<=doc.numPages;n++){const p=await doc.getPage(n);if(my!==pv.tok)return;const v=p.getViewport({scale:1}),d=document.createElement('div');d.className='pvg';d.style.aspectRatio=v.width+'/'+v.height;d.pg=p;d.setAttribute('aria-label','第 '+n+' 页');L.push(d)}
+  pv.wait=false;$('#pvm').hidden=true;$('#pvt').textContent='预览 · '+doc.numPages+' 页';$('#pvp').append(...L);$('#pvl').scrollTop=0;pvZoom(pv.z)}
+/* paint the pages in sight, one at a time, as sharp as the zoom asks for; let go of those far away */
+async function pvLook(){if(pv.busy){pv.dirty=true;return}pv.busy=true;try{do{pv.dirty=false;const my=pv.tok,H=innerHeight;
+  for(const d of [...$('#pvp').children]){if(my!==pv.tok)break;const r=d.getBoundingClientRect(),c0=d.querySelector('canvas');
+    if(r.bottom<-H||r.top>2*H){if(c0){c0.width=c0.height=0;c0.remove()}continue}
+    const v1=d.pg.getViewport({scale:1}),k=Math.min(r.width*Math.min(3,devicePixelRatio||1)/v1.width,Math.sqrt(9e6/(v1.width*v1.height)));if(c0&&Math.abs(c0.k/k-1)<.05)continue;
+    const vp=d.pg.getViewport({scale:k}),c=document.createElement('canvas');c.k=k;c.width=Math.round(vp.width);c.height=Math.round(vp.height);
+    try{await drawPage(d.pg,{canvasContext:c.getContext('2d'),viewport:vp})}catch(_){c.width=0;continue}
+    if(my!==pv.tok){c.width=0;break}if(c0)c0.width=c0.height=0;d.replaceChildren(c)}}while(pv.dirty)}finally{pv.busy=false}}
+let pvT=0;const pvSoon=()=>{clearTimeout(pvT);pvT=setTimeout(pvLook,120)};
+function pvZoom(z,x,y){const l=$('#pvl'),R=l.getBoundingClientRect();if(x==null){x=R.left+R.width/2;y=R.top+R.height/2}z=Math.max(1,Math.min(6,z));
+  const L=[...$('#pvp').children],d=L.find(d=>d.getBoundingClientRect().bottom>=y)||L[L.length-1];let fx=0,fy=0;if(d){const r=d.getBoundingClientRect();fx=(x-r.left)/r.width;fy=(y-r.top)/r.height}
+  const was=pv.z;pv.z=z;$('#pvp').style.setProperty('--z',z);if(d&&was!==z){const r=d.getBoundingClientRect();l.scrollLeft+=r.left+fx*r.width-x;l.scrollTop+=r.top+fy*r.height-y}
+  $('#pvz').textContent=Math.round(z*100)+'%';$('#pvo').disabled=z<=1;$('#pvi').disabled=z>=6;pvSoon()}
+$('#sv-pv').onclick=pvOpen;$('#pvx').onclick=()=>{$('#pvw').hidden=true};$('#pvs').textContent=$('#sv-go').textContent;$('#pvs').onclick=()=>save(false);
+$('#pvi').onclick=()=>pvZoom(pv.z*1.5);$('#pvo').onclick=()=>pvZoom(pv.z/1.5);
+$('#pvk').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.k!==pv.k){pv.k=b.dataset.k;pvShow().catch(()=>{})}};
+new MutationObserver(()=>{if($('#pvw').hidden){pvFree();pv.outs=null}}).observe($('#pvw'),{attributes:true,attributeFilter:['hidden']});
+{const l=$('#pvl');let g=null;l.addEventListener('scroll',pvSoon,{passive:true});addEventListener('resize',()=>{if(!$('#pvw').hidden)pvSoon()});
+  const two=e=>{const[a,b]=e.touches;return{d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2}};
+  l.addEventListener('touchstart',e=>{if(e.touches.length===2){e.preventDefault();g={...two(e),z:pv.z}}},{passive:false});
+  l.addEventListener('touchmove',e=>{if(g&&e.touches.length===2){e.preventDefault();const n=two(e);l.scrollLeft-=n.x-g.x;l.scrollTop-=n.y-g.y;g.x=n.x;g.y=n.y;pvZoom(g.z*n.d/g.d,n.x,n.y)}},{passive:false});
+  l.addEventListener('touchend',e=>{if(e.touches.length<2)g=null});
+  l.addEventListener('dblclick',e=>pvZoom(pv.z>1.05?1:2.5,e.clientX,e.clientY));
+  l.addEventListener('wheel',e=>{if(e.ctrlKey){e.preventDefault();pvZoom(pv.z*Math.exp(-e.deltaY/300),e.clientX,e.clientY)}},{passive:false})}
 
 /* ---------- signature: photo/upload → crop → remove background → place ---------- */
 const sg={step:'pick',src:null,crop:null,ver:0,wk:null,mask:null,ink:'orig',erase:false,g:null,cd:null,raf:0};
