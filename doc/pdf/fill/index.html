@@ -1601,7 +1601,7 @@ function srcAt(e){
   if(!$('#pp').hidden){const r=$('#ppc').getBoundingClientRect();
     if(e.clientX>=r.left&&e.clientX<r.right&&e.clientY>=r.top&&e.clientY<r.bottom)return{pg:pp.pg,cx:Math.floor(pp.x+(e.clientX-r.left)/r.width*pp.w),cy:Math.floor(pp.y+(e.clientY-r.top)/r.height*pp.h)};
     if(e.target.closest&&e.target.closest('#pp'))return null}
-  const pg=pgAt(e.clientX,e.clientY);if(!pg||(e.target.closest&&e.target.closest('#bar,header')))return null;const p=ptOf(e,pg);return{pg,cx:T(p.x),cy:T(p.y)};
+  const pg=pgAt(e.clientX,e.clientY);if(!pg||(e.target.closest&&e.target.closest('#bar,#dbar,#ed,#tools,#hd,header')))return null;const p=ptOf(e,pg);return{pg,cx:T(p.x),cy:T(p.y)};
 }
 function pxC(pg,cx,cy){const c=pg.el.querySelector('canvas'),d=c.getContext('2d').getImageData(Math.max(0,Math.min(c.width-1,cx)),Math.max(0,Math.min(c.height-1,cy)),1,1).data;return[d[0],d[1],d[2]]}
 const pgAt=(x,y)=>pages.find(pg=>{const r=pg.el.getBoundingClientRect();return x>=r.left&&x<r.right&&y>=r.top&&y<r.bottom});
@@ -1629,7 +1629,9 @@ addEventListener('pointerup',e=>{if(!picking||!pickDown)return;e.stopPropagation
   else{if(sel&&sel.t==='w'){pushUndo();delete sel.lines;sel.ink=col;sel.tol=sel.tol||60;wPaint(sel);syncUi()}say('方框里只清掉 '+col+' 这类颜色，线条保留。清不干净就把「颜色范围」拉大。')}},true);
 addEventListener('pointercancel',()=>{if(pickDown){pickDown=false;loupe.hidden=true}},true);
 // iOS turns a held finger into text selection or a magnifier of its own and cancels the pointer; stop that while picking
-for(const t of['touchstart','touchmove'])addEventListener(t,e=>{const t0=e.touches[0];if(!t0)return;if((picking&&(pgAt(t0.clientX,t0.clientY)||e.target.closest&&e.target.closest('#ppc')))||(drawMode&&e.touches.length===1&&pgAt(t0.clientX,t0.clientY)))e.preventDefault()},{capture:true,passive:false});
+for(const t of['touchstart','touchmove'])addEventListener(t,e=>{const t0=e.touches[0];if(!t0)return;
+  // a page also reaches behind the bars at the bottom: only touches on the paper itself count, or the buttons there are dead
+  const own=e.target.closest&&e.target.closest('#view')&&!e.target.closest('#bar,#dbar')&&pgAt(t0.clientX,t0.clientY);if((picking&&(own||e.target.closest&&e.target.closest('#ppc')))||(drawMode&&e.touches.length===1&&own))e.preventDefault()},{capture:true,passive:false});
 addEventListener('contextmenu',e=>{if(picking)e.preventDefault()},true);
 addEventListener('keydown',e=>{if(e.key==='Escape'&&picking)stopPick()});
 addEventListener('click',e=>{if(eatClick){eatClick=false;if(pgOf(e.target)){e.preventDefault();e.stopPropagation()}}},true);
