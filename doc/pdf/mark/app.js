@@ -603,7 +603,7 @@ function turnSize(mark,up){
   c.innerHTML=`<b>${q[1]} ${q[2]}</b>`+(SET.whN<60&&!SET.whZoom?`<small>${CT} + 滚轮：缩放页面</small>`:'');c.hidden=false;c.style.transform=`translate(${Math.max(6,Math.min(b.width-c.offsetWidth-6,h.x-b.left+18))}px,${Math.max(6,Math.min(b.height-c.offsetHeight-6,h.y-b.top-c.offsetHeight-14))}px)`;
   clearTimeout(turnSize.h);turnSize.h=setTimeout(()=>c.hidden=true,1300)}
 // a computer with a touch screen calls itself a touch device (PHONE): what counts for the mouse's own things is that one is being used
-let mouse=!PHONE;if(!mouse){const f=e=>{if(e.pointerType!=='mouse')return;mouse=true;removeEventListener('pointermove',f,true);removeEventListener('pointerdown',f,true);if(vp&&!g&&!typing())panel()};addEventListener('pointermove',f,true);addEventListener('pointerdown',f,true)}
+let mouse=!PHONE;if(!mouse){const f=e=>{if(e.pointerType!=='mouse')return;mouse=true;removeEventListener('pointermove',f,true);removeEventListener('pointerdown',f,true);rulerDraw();if(vp&&!g&&!typing())panel()};addEventListener('pointermove',f,true);addEventListener('pointerdown',f,true)}
 const whHint=()=>!mouse?'':`<div class="l wh">${SET.whZoom?`${CT} + 滚轮：调大小　滚轮：缩放页面`:`滚轮：调大小　${CT} + 滚轮：缩放页面`}</div>`;
 let wh={t:-1e9,m:null,n:0}; // one turn stays with what it began on, even when that shrinks away from under the pointer
 st.addEventListener('wheel',e=>{e.preventDefault();if(!vp)return;const r=st.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,dy=e.deltaY*(e.deltaMode===1?33:1),C=e.ctrlKey||e.metaKey,notch=Math.abs(dy)>=50&&!e.deltaX&&!e.shiftKey;
@@ -1523,18 +1523,18 @@ function colorPick(from,done){
    with 吸附 (SET.rulS) one begun close to an edge runs along it, dead straight. RL = middle (page points) and angle. */
 let RL=null;const RH=32; // half its width on the screen
 const rulerL=()=>SET.rulL?Math.max(190,Math.min(Math.hypot(st.clientWidth,st.clientHeight),SET.rulL)):Math.min(560,Math.max(250,st.clientWidth*.8)),rulerIn=q=>{const C=Math.cos(RL.a),S=Math.sin(RL.a),x=q[0]-RL.x,y=q[1]-RL.y;return [x*C+y*S,y*C-x*S]},rulerAt=(u,v)=>{const C=Math.cos(RL.a),S=Math.sin(RL.a);return [RL.x+u*C-v*S,RL.y+u*S+v*C]};
-// What a point of the page stands for: by the nearest dimension with a number typed in, else the size on paper (cm); a scan bigger than any paper has none
+// Centimetres on the printed sheet: k per point of the page. A photo or scan bigger than any paper is taken as printed on A4
 function rulerUnit(){
-  let b=null,bd=1e9;for(const o of list())if(o.t==='dim'&&vis(o)){const g=dimGeo(o);o.vals.forEach((v,i)=>{const n=num(v),l=(g.T[i+1]-g.T[i])*g.L;if(!(n>0)||l<4)return;const c=g.at((g.T[i]+g.T[i+1])/2),d=Math.hypot(c[0]-RL.x,c[1]-RL.y);if(d<bd){bd=d;b=n/l}})}
-  return b?{k:b,t:'≈ 依标注'}:Math.max(vp.width,vp.height)<3450?{k:2.54/72,t:'≈ 纸上 cm'}:null}
+  const l=Math.max(vp.width,vp.height),s=Math.min(vp.width,vp.height);if(l>3450)return {k:Math.min(29.7/l,21/s),n:'当 A4'};
+  const c=2.54/72,f=[['A4',29.7,21],['A3',42,29.7],['A2',59.4,42],['A1',84.1,59.4],['A0',118.9,84.1],['A5',21,14.8],['Letter',27.94,21.59]].find(q=>Math.abs(l*c-q[1])<.4&&Math.abs(s*c-q[2])<.4);return {k:c,n:f?f[0]:''}}
 function rulerMarks(L){
-  const u=rulerUnit(),px=u?V.s/u.k:0,key=[L,px,u&&u.t].join();if(rulerMarks.k===key)return;rulerMarks.k=key;$('ruu').textContent=u&&L>275?u.t:'';
+  const u=rulerUnit(),px=V.s/u.k,key=[L,px,u.n].join();if(rulerMarks.k===key)return;rulerMarks.k=key;$('ruu').innerHTML=L>235?'打印尺寸<br>cm'+(u.n?' · '+u.n:''):'';
   const up=(from,min)=>{let e=10**Math.floor(Math.log10(from));for(;;e*=10)for(const m of [1,2,5])if(m*e>=from*.999&&m*e*px>=min)return m*e};let d='',t='';
-  if(u){const a=up(1e-3,5),z=Math.pow(10,Math.floor(Math.log10(a)+1e-9)),big=up(a,46),n=Math.min(2000,Math.floor(L/px/a)),B=Math.round(big/a*1e6)/1e6;
+  {const a=up(1e-3,5),z=Math.pow(10,Math.floor(Math.log10(a)+1e-9)),big=up(a,46),n=Math.min(2000,Math.floor(L/px/a)),B=Math.round(big/a*1e6)/1e6;
     for(let i=1;i<=n;i++){const x=r2(i*a*px),q=i/B,on=Math.abs(q-Math.round(q))<1e-6,h=on?11:Math.abs(q*2-Math.round(q*2))<1e-6?8:5;d+=`M${x} 0v${h}M${x} 64v${-Math.min(h,6)}`;if(on&&x<L-14)t+=`<text x="${x}" y="21">${+(i*a).toFixed(4)}</text>`}
-    t+=`<text x="3" y="21" style="text-anchor:start">0${/cm/.test(u.t)?' cm':''}</text>`}
+    t+=`<text x="3" y="21" style="text-anchor:start">0 cm</text>`}
   $('rmk').innerHTML=`<path d="${d}" stroke="#3c3228" stroke-width="1"/>${t}`}
-function rulerDraw(){const e=$('ruler');e.hidden=!RL||!vp;$('rulb').setAttribute('aria-pressed',!e.hidden);$('rst').setAttribute('aria-pressed',!!SET.rulS);if(e.hidden)return;const L=rulerL();rulerMarks(L);e.style.width=L+'px';e.style.transform=`translate(${RL.x*V.s+V.x-L/2}px,${RL.y*V.s+V.y-RH}px) rotate(${RL.a}rad)`;$('rdeg').textContent=Math.round((((-RL.a*180/Math.PI)%180)+180)%180)+'°'}
+function rulerDraw(){const e=$('ruler');e.hidden=!RL||!vp;$('rulb').setAttribute('aria-pressed',!e.hidden);$('rst').setAttribute('aria-pressed',!!SET.rulS);if(e.hidden)return;const L=rulerL();$('rrot').hidden=!mouse;rulerMarks(L);e.style.width=L+'px';e.style.transform=`translate(${RL.x*V.s+V.x-L/2}px,${RL.y*V.s+V.y-RH}px) rotate(${RL.a}rad)`;$('rdeg').textContent=Math.round((((-RL.a*180/Math.PI)%180)+180)%180)+'°'}
 function rulerTog(){
   const w=st.clientWidth,r=st.getBoundingClientRect(),d=$('dock').getBoundingClientRect(),h=floats()||!d.height?st.clientHeight:Math.min(st.clientHeight,d.top-r.top); // folded away, the palette has no place
   if(RL){const x=RL.x*V.s+V.x,y=RL.y*V.s+V.y;if(x>0&&x<w&&y>40&&y<h){RL=null;rulerDraw();return panel()}} // out of sight: fetched back instead of put away
@@ -1861,7 +1861,7 @@ recent();
 /* What the less obvious buttons are for: said the first time one is used, on holding it, and all together under ⓘ.
    Keys are element ids, or data-a of the option buttons. [name, text, quiet = says something of its own when used] */
 const HELP={
-  rulb:['尺','挡住笔，画到尺边就停，不会过线；手绘、荧光笔、橡皮都可以。拖动尺来移位；拖圆点或用双指转角度、拉长缩短；点角度换横竖。刻度是估算的：有标尺寸就依最近那条，没有就是纸上的 cm；磁铁 = 吸附，贴着尺边画成直线'],
+  rulb:['尺','挡住笔，画到尺边就停，不会过线；手绘、荧光笔、橡皮都可以。一指移位，双指转角度、拉长缩短（鼠标拖圆点）；点角度换横竖。刻度是打印在纸上的 cm，大概值；磁铁 = 吸附，贴着尺边画成直线'],
   'm-ds':['线的样式','实线、虚线、点线、点划线',1],
   eye:['取色笔','先选好要换掉的颜色，再按它，从图上取一个颜色。确认以后才会取代，也可以改成新增',1],
   hiflat:['重叠不加深','同一个颜色重叠的地方深浅一样，不会越描越深。荧光笔和方框会跟碰到的同色合成一块；整格只补还没涂到的部分，再点还是能单独取消。关掉就是越描越深'],pown:['我画的线也算边','开：你自己画的线和圈也会挡住填色。关：只看图纸本身的线，像先把自己的图层藏起来再填'],swap:['换掉这页的图纸','图纸改版时用：从另一个 PDF 或照片挑一页，换掉这一页的底图，标注都留着'],
