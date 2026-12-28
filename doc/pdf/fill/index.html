@@ -45,7 +45,19 @@ h1{flex:none;font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;whi
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border:1px solid var(--line);background:var(--pan);border-radius:10px;font-size:15px;white-space:nowrap}
 .btn.pri{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:600}
 .btn[hidden],.ib[hidden]{display:none}
-#sm{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}#sm[hidden]{display:none}
+/* sheets (save, how it works): slide up from the bottom on phones, a card in the middle on wider screens; both ways fade (browsers without allow-discrete just switch) */
+.sheet{position:fixed;inset:0;z-index:58;display:grid;place-items:center;padding:12px;background:rgba(0,0,0,.45);opacity:1;transition:opacity .22s,display .22s allow-discrete}
+.sheet[hidden]{display:none;opacity:0;pointer-events:none}
+.shp{display:flex;flex-direction:column;width:min(480px,100%);max-height:100%;border-radius:18px;background:var(--bg);color:var(--ink);box-shadow:0 12px 40px rgba(0,0,0,.3);transition:transform .22s cubic-bezier(.2,.8,.3,1);overflow:hidden}
+.sheet[hidden] .shp{transform:translateY(24px)}
+@starting-style{.sheet:not([hidden]){opacity:0}.sheet:not([hidden]) .shp{transform:translateY(24px)}}
+.shh{flex:none;display:flex;align-items:center;padding:6px 6px 6px 18px;border-bottom:1px solid var(--line)}.shh h3{flex:1;margin:0;font-size:18px}
+.shx{flex:none;width:48px;height:48px;display:grid;place-items:center;border:0;border-radius:12px;background:none;touch-action:manipulation}.shx .ic{width:24px;height:24px}
+.shb{flex:1 1 auto;overflow:auto;overscroll-behavior:contain;padding:14px 18px;display:grid;gap:8px;align-content:start}#info .shb{display:block;font-size:14px;line-height:1.5}
+.shf{flex:none;display:flex;flex-wrap:wrap;gap:8px;padding:12px 18px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}.shf .btn{flex:1 1 140px}
+@media(max-width:700px){.sheet{position:absolute;place-items:end stretch;padding:28px 0 0}.shp{width:100%;border-radius:18px 18px 0 0}.sheet[hidden] .shp{transform:translateY(100%)}@starting-style{.sheet:not([hidden]) .shp{transform:translateY(100%)}}}
+@media(prefers-reduced-motion:reduce){.sheet{transition:opacity .18s,display .18s allow-discrete!important}} /* no sliding there, but still a fade */
+body:has(.sheet:not([hidden])){position:relative}body:has(.sheet:not([hidden])) #toast{top:14px;bottom:auto!important}
 .fnl{display:flex;align-items:center;gap:8px;flex:1 1 100%;font-size:14px;color:var(--mut)}
 .fnl input{flex:1;min-width:0;height:40px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
 .chk.o2{white-space:normal;align-items:flex-start;padding-top:6px;min-height:40px}.chk.o2 input{margin-top:2px;flex:none}
@@ -54,8 +66,6 @@ h1{flex:none;font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;whi
 #fa p{margin:0;flex:1 1 260px;color:var(--mut)}
 .seg:has(button:disabled){opacity:.4}.seg button:disabled[aria-pressed=true]{background:none;color:inherit}.seg button:disabled{cursor:default}
 .chk{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:14px;color:var(--mut);white-space:nowrap}.chk input{width:18px;height:18px;accent-color:var(--acc)}
-#info{position:absolute;top:calc(100% + 6px);right:8px;width:min(400px,calc(100vw - 16px));max-height:70vh;overflow:auto;background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:0 12px 40px rgba(0,0,0,.25);font-size:14px;line-height:1.5}
-#info[hidden]{display:none}
 #info dl{display:grid;grid-template-columns:30px 1fr;gap:10px 8px;margin:0}#info dt{display:grid;place-items:center;color:var(--acc)}#info dd{margin:0}
 #info p{margin:12px 0 0;color:var(--mut);font-size:13px}
 #file{position:absolute;opacity:0;width:1px;height:1px}
@@ -79,7 +89,7 @@ h1{flex:none;font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;whi
     <button class="ib" id="zi" title="放大" aria-label="放大"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M7.5 10.5h6M10.5 7.5v6M20 20l-4.5-4.5"/></svg></button>
     <button class="ib" id="sig" hidden disabled title="加签名" aria-label="加签名"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 16c2.5-.5 3.5-9 6-9 2.2 0-.6 9 2.2 9 2.3 0 2.6-4.5 4.8-4.5 1.6 0 .8 3.5 2.6 3.5 1 0 1.6-.6 2.4-1.4"/><path d="M3 20.5h18"/></svg></button>
     <button class="ib" id="exp" disabled title="保存 PDF" aria-label="保存 PDF"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg></button>
-    <button class="ib" id="inf" title="说明" aria-label="说明" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.4"/></svg></button>
+    <button class="ib" id="inf" title="说明" aria-label="说明" aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.4"/></svg></button>
   </div>
   <div id="tabs" hidden>
     <div id="tablist" role="tablist" aria-label="打开的文件"></div>
@@ -87,37 +97,9 @@ h1{flex:none;font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;whi
     <button id="tdup" title="复制目前这份，开在新分页">⧉ 复制</button>
     <button id="tsplit" hidden title="右边并排显示另一个分页（只能看）">◫ 并排</button>
   </div>
-  <div id="sm" hidden>
-    <label class="fnl">文件名<input id="o-file" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" data-1p-ignore></label>
-    <div class="pz"><label>页面尺寸<select id="o-pz"><option value="orig">不改</option><option value="a4">A4</option><option value="a3">A3</option><option value="a5">A5</option><option value="letter">Letter</option><option value="cus">自订…</option></select></label>
-      <span id="o-pzc" hidden><input id="o-pw" inputmode="decimal" enterkeyhint="done" autocomplete="off" maxlength="6" placeholder="宽" aria-label="页面宽度（mm）">×<input id="o-ph" inputmode="decimal" enterkeyhint="done" autocomplete="off" maxlength="6" placeholder="高" aria-label="页面高度（mm），空着就按比例">mm</span>
-      <small id="o-pzn"></small></div>
-    <label class="chk o2"><input type="checkbox" id="o-keep" checked><span>自己留底，可继续编辑<small id="o-kn"></small></span></label>
-    <label class="chk o2"><input type="checkbox" id="o-send" checked><span>给别人，已拍平不能再改<small id="o-sn"></small></span></label>
-    <label class="chk o2" id="o-zipw"><input type="checkbox" id="o-zip"><span>两份打包成一个 zip<small id="o-zn"></small></span></label>
-    <div class="o2x" id="o-bww"><label>颜色<select id="o-bw"><option value="">彩色</option><option value="g">灰色</option><option value="b">纯黑白</option></select></label><small id="o-bwn" hidden></small></div>
-    <div class="o2x"><label><input type="checkbox" id="o-pwc">加密码</label><input id="o-pwi" hidden autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-1p-ignore data-noremember placeholder="打开时要输入的密码" aria-label="密码"><small id="o-pwn" hidden>勾选的每一份都会加。密码不会存起来，忘了就打不开，请自己记好。</small></div>
-    <button class="btn pri" id="sv-go">下载</button>
-    <button class="btn" id="sv-share" hidden>分享…</button>
-    <button class="btn" id="sv-tray">📥 放进暂存区</button>
-  </div>
   <div id="fa" hidden>
     <p id="fa-t"></p>
     <button class="btn pri" id="fa-cv">转成可修改的格子</button><button class="btn" id="fa-rm">全部清除</button><button class="btn" id="fa-x">保留</button>
-  </div>
-  <div id="info" hidden>
-    <dl>
-      <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A2 2 0 0 1 5 5.5h4l2 2h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></dt><dd>打开 PDF 表格。文件只在你的设备上处理，不会上传。</dd>
-      <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></dt><dd><b>填表</b>：点浅红色的格子打字，按 Tab 或 Enter 跳到下一格。点勾选框就打勾，再点一次清掉；要换成 ✗ 或 ●，在下面跳出来的图案里选。打字时键盘上方的 <b>Aa</b> 改字号、粗体、字体、多行，「常用」一点就填姓名、电话、今天日期。点空白处会出现小选单，可以在那个位置加文字、勾、方框格、签名等；拖红圈，或长按空白处不放，会出现放大镜，可以对准位置。</dd>
-      <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></dt><dd><b>加东西</b>：按下面那排，再点表格上的位置。方框格和修正带是拖出一个范围。再按一次同一个按钮就取消。</dd>
-      <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></svg></dt><dd><b>移动、改大小、删除</b>：签名、画的线、修正带点一下就选起来。文字格打字时按「调整」；文字格和勾选框也可以按住不放（电脑按右键）。要一次整理很多格，用最右边的「调整」。</dd>
-      <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 13L4 8l5-5"/><path d="M4 8h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></dt><dd>撤销 / 重做，任何修改都能退回。</dd>
-      <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M7.5 10.5h6M10.5 7.5v6M20 20l-4.5-4.5"/></svg></dt><dd>放大缩小表格。也可以在表格上用两指捏合，工具栏不会跟着动。</dd>
-      <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 16c2.5-.5 3.5-9 6-9 2.2 0-.6 9 2.2 9 2.3 0 2.6-4.5 4.8-4.5 1.6 0 .8 3.5 2.6 3.5 1 0 1.6-.6 2.4-1.4"/><path d="M3 20.5h18"/></svg></dt><dd><b>签名</b>：用手指或笔直接写，或拍照上传（裁切、去背）后放到表格上，拖到位置、拖圆点调大小。签名可存在这台设备，下次直接选。</dd>
-      <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg></dt><dd>保存时可改文件名，默认是「日期_保单号」（认不出保单号就用原文件名）。可一次存两份：<b>自己留底</b>（…_filled.pdf，之后用这里打开，格子和内容都还在）和<b>给别人</b>（已拍平，不带可编辑资料）。给别人的可以存成灰色或黑白，也可以加密码。有密码的 PDF 也能打开。</dd>
-    </dl>
-    <p>认错的格子：点它，按 🗑 删除。漏掉的：按下面的「文字」再点位置。</p>
-    <p><button class="btn" id="home">回到首页（最近编辑）</button></p>
   </div>
 </header>
 <aside id="ref" hidden><div class="rh"><b id="refn"></b><span>只读参考</span><button id="refsw">改成编辑这份</button><button id="refx" aria-label="关闭并排">✕</button></div><div id="refp"></div></aside>
@@ -396,6 +378,35 @@ body.reading .f{pointer-events:none}body.reading .f.t .tx{pointer-events:auto;-w
 <div id="mep" class="pop" hidden role="menu" aria-label="常用资料"></div>
 <div id="med" class="dlg" hidden role="dialog" aria-modal="true" aria-labelledby="met"><form><h3 id="met">常用资料</h3><p>存在这台设备的浏览器里，不会上传。公用的电脑或手机请不要存。</p><div id="mel"></div><div class="bs" style="justify-content:space-between"><button type="button" class="btn" id="meadd">＋ 加一项</button><button class="btn pri">存好</button></div></form></div>
 <div id="pwd" class="dlg" hidden role="dialog" aria-modal="true" aria-labelledby="pwt"><form><h3 id="pwt">这份 PDF 有密码</h3><p id="pwm"></p><input id="pwx" type="password" autocomplete="off" aria-label="密码"><div class="bs"><button type="button" class="btn" id="pwc">取消</button><button class="btn pri">打开</button></div></form></div>
+<div id="sm" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sm-t"><div class="shp"><div class="shh"><h3 id="sm-t">储存</h3><button class="shx" aria-label="关闭"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="shb">
+    <label class="fnl">文件名<input id="o-file" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" data-1p-ignore></label>
+    <div class="pz"><label>页面尺寸<select id="o-pz"><option value="orig">不改</option><option value="a4">A4</option><option value="a3">A3</option><option value="a5">A5</option><option value="letter">Letter</option><option value="cus">自订…</option></select></label>
+      <span id="o-pzc" hidden><input id="o-pw" inputmode="decimal" enterkeyhint="done" autocomplete="off" maxlength="6" placeholder="宽" aria-label="页面宽度（mm）">×<input id="o-ph" inputmode="decimal" enterkeyhint="done" autocomplete="off" maxlength="6" placeholder="高" aria-label="页面高度（mm），空着就按比例">mm</span>
+      <small id="o-pzn"></small></div>
+    <label class="chk o2"><input type="checkbox" id="o-keep" checked><span>自己留底，可继续编辑<small id="o-kn"></small></span></label>
+    <label class="chk o2"><input type="checkbox" id="o-send" checked><span>给别人，已拍平不能再改<small id="o-sn"></small></span></label>
+    <label class="chk o2" id="o-zipw"><input type="checkbox" id="o-zip"><span>两份打包成一个 zip<small id="o-zn"></small></span></label>
+    <div class="o2x" id="o-bww"><label>颜色<select id="o-bw"><option value="">彩色</option><option value="g">灰色</option><option value="b">纯黑白</option></select></label><small id="o-bwn" hidden></small></div>
+    <div class="o2x"><label><input type="checkbox" id="o-pwc">加密码</label><input id="o-pwi" hidden autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-1p-ignore data-noremember placeholder="打开时要输入的密码" aria-label="密码"><small id="o-pwn" hidden>勾选的每一份都会加。密码不会存起来，忘了就打不开，请自己记好。</small></div>
+  </div><div class="shf">
+    <button class="btn pri" id="sv-go">下载</button>
+    <button class="btn" id="sv-share" hidden>分享…</button>
+    <button class="btn" id="sv-tray">📥 放进暂存区</button>
+  </div></div></div>
+<div id="info" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="info-t"><div class="shp"><div class="shh"><h3 id="info-t">怎么用</h3><button class="shx" aria-label="关闭"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="shb">
+    <dl>
+      <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A2 2 0 0 1 5 5.5h4l2 2h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></dt><dd>打开 PDF 表格。文件只在你的设备上处理，不会上传。</dd>
+      <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></dt><dd><b>填表</b>：点浅红色的格子打字，按 Tab 或 Enter 跳到下一格。点勾选框就打勾，再点那个勾可以改大小、颜色或删除；要换成 ✗ 或 ●，在下面跳出来的图案里选。打字时键盘上方的 <b>Aa</b> 改字号、粗体、字体、多行，「常用」一点就填姓名、电话、今天日期。点空白处会出现小选单，可以在那个位置加文字、勾、方框格、签名等；拖红圈，或长按空白处不放，会出现放大镜，可以对准位置。</dd>
+      <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></dt><dd><b>加东西</b>：按下面那排，再点表格上的位置。方框格和修正带是拖出一个范围。再按一次同一个按钮就取消。</dd>
+      <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></svg></dt><dd><b>移动、改大小、删除</b>：签名、画的线、修正带点一下就选起来。文字格打字时按「调整」；文字格和勾选框也可以按住不放（电脑按右键）。要一次整理很多格，用最右边的「调整」。</dd>
+      <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 13L4 8l5-5"/><path d="M4 8h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></dt><dd>撤销 / 重做，任何修改都能退回。</dd>
+      <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M7.5 10.5h6M10.5 7.5v6M20 20l-4.5-4.5"/></svg></dt><dd>放大缩小表格。也可以在表格上用两指捏合，工具栏不会跟着动。</dd>
+      <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 16c2.5-.5 3.5-9 6-9 2.2 0-.6 9 2.2 9 2.3 0 2.6-4.5 4.8-4.5 1.6 0 .8 3.5 2.6 3.5 1 0 1.6-.6 2.4-1.4"/><path d="M3 20.5h18"/></svg></dt><dd><b>签名</b>：用手指或笔直接写，或拍照上传（裁切、去背）后放到表格上，拖到位置、拖圆点调大小。签名可存在这台设备，下次直接选。</dd>
+      <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg></dt><dd>保存时可改文件名，默认是「日期_保单号」（认不出保单号就用原文件名）。可一次存两份：<b>自己留底</b>（…_filled.pdf，之后用这里打开，格子和内容都还在）和<b>给别人</b>（已拍平，不带可编辑资料）。给别人的可以存成灰色或黑白，也可以加密码。有密码的 PDF 也能打开。</dd>
+    </dl>
+    <p>认错的格子：点它，按「删除」。漏掉的：按下面的「文字」再点位置。</p>
+    <p><button class="btn" id="home">回到首页（最近编辑）</button></p>
+  </div></div></div>
 <div id="cwd" class="dlg" hidden role="dialog" aria-modal="true" aria-labelledby="cwt"><form><h3 id="cwt">选颜色</h3><div class="cw"><canvas id="cw" role="img" aria-label="色盘，拖动来选"></canvas><label>深浅<input type="range" id="cwv" min="0" max="100"></label><div class="cr" id="cwf"></div><div class="cr" id="cwr"></div><div class="cs"><i id="cwo"></i><span>→</span><i id="cwn"></i><b id="cwh"></b></div><label class="cwa" id="cwal"><input type="checkbox" id="cwa"><span>统一颜色</span></label></div><div class="bs"><button type="button" class="btn" id="cwx">取消</button><button class="btn pri">用这个颜色</button></div></form></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="tq" hidden role="menu" aria-label="编辑或调整"><button data-q="e"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/></svg>编辑</button><button data-q="a"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></svg>调整</button><button data-q="x" class="dl"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>清掉</button></div>
@@ -1050,7 +1061,7 @@ const navPrev=navPx(-1),navNext=navPx(1);
     const a=h*Math.PI/180,px=C+Math.cos(a)*s*rad,py=C+Math.sin(a)*s*rad;x.beginPath();x.arc(px,py,9*D,0,7);x.fillStyle=col;x.fill();x.lineWidth=3*D;x.strokeStyle='#fff';x.stroke();x.lineWidth=D;x.strokeStyle='#000';x.beginPath();x.arc(px,py,10.5*D,0,7);x.stroke();$('#cwn').style.background=col;$('#cwh').textContent=col;return col};
   const set=q=>{[h,s,v]=hsv(q);$('#cwv').value=Math.round(v*100);show()},dots=(el,L)=>{el.textContent='';for(const q of L){const b=document.createElement('button');b.type='button';b.style.background=q;b.setAttribute('aria-label','颜色 '+q);b.onclick=()=>set(q);el.append(b)}};
   const shut=()=>{$('#cwd').hidden=true;const f=typed;to=typed=null;if(f&&cur===f)edi.focus()};
-  const kind=i=>i.id==='glc'?'g':(i.id==='igc'&&sel&&sel.op)||(i.id==='dcx'&&penCol())?'h':'',ALL=i=>!['inkc','tcx','mkc','tkc','igc','dcx','glc'].includes(i.id)?'':{g:'全部方框格的线一起换',h:'全部荧光笔一起换'}[kind(i)]||'字、勾、画的线和画笔一起换（荧光笔、格线、签名除外）';
+  const kind=i=>i.id==='glc'?'g':(i.id==='igc'&&sel&&sel.op)||(i.id==='dcx'&&penCol().hl)?'h':'',ALL=i=>!['inkc','tcx','mkc','tkc','igc','dcx','glc'].includes(i.id)?'':{g:'全部方框格的线一起换',h:'全部荧光笔一起换'}[kind(i)]||'字、勾、画的线和画笔一起换（荧光笔、格线、签名除外）';
   function open(i){$('#cwal').hidden=!ALL(i);$('#cwa').checked=false;$('#cwal').title=ALL(i);if(!im){c.width=c.height=N;disc()}to=i;typed=cur;if(cur)edi.blur();const q=/^#[0-9a-f]{6}$/i.test(i.value)?i.value.toLowerCase():'#000000',F=['#000000','#1f3fae','#c8371e','#1b7f45','#ffd500','#ffffff'];$('#cwo').style.background=q;dots($('#cwf'),F);dots($('#cwr'),recent().filter(k=>!F.includes(k)));$('#cwd').hidden=false;set(q)}
   const at=e=>{const r=c.getBoundingClientRect(),dx=(e.clientX-r.left)/r.width*N-C,dy=(e.clientY-r.top)/r.height*N-C;h=(Math.atan2(dy,dx)*180/Math.PI+360)%360;s=Math.min(1,Math.hypot(dx,dy)/rad);if(v<.15){v=1;$('#cwv').value=100}show()};
   c.onpointerdown=e=>{e.preventDefault();on=true;try{c.setPointerCapture(e.pointerId)}catch(_){}at(e)};c.onpointermove=e=>{if(on)at(e)};c.onpointerup=c.onpointercancel=()=>{on=false};
@@ -1135,7 +1146,8 @@ let redo=[];
 function pushUndo(s){undo.push(s||snap());if(undo.length>80)undo.shift();redo=[];syncUi()}
 const pgState=()=>({src:srcBytes,pages:pages.slice(),s:snap(),foreign}); // an undo step for added / removed pages: the pages themselves are kept, nothing is painted again
 function layPages(){pages.forEach((p,i)=>{p.i=i});const P=$('#pages');for(const e of P.querySelectorAll('.pg'))if(!pages.some(p=>p.el===e))e.remove();let a=null;for(const p of pages){if(a?a.nextElementSibling!==p.el:P.querySelector('.pg')!==p.el){a?a.after(p.el):P.prepend(p.el)}a=p.el}}
-const unStep=(s,to)=>{to.push(typeof s==='string'?snap():pgState());restore(s);if(typeof s!=='string'){exported='';autosave(true);if(!$('#pgs').hidden)pgsDraw()}};
+const unStep=(s,to)=>{if(s.tl){to.push({s:snap(),tl:inks()});restore(s.s);setInks(s.tl);return} // 统一颜色 changed the tools' own colours too
+  to.push(typeof s==='string'?snap():pgState());restore(s);if(typeof s!=='string'){exported='';autosave(true);if(!$('#pgs').hidden)pgsDraw()}};
 function restore(s){if(typeof s!=='string'){srcBytes=s.src;srcV++;pages=s.pages.slice();foreign=s.foreign;layPages();s=s.s}const id=sel&&sel.id;fields=JSON.parse(s);sel=null;pages.forEach(renderPage);const f=id!=null&&fields.find(f=>f.id===id);if(f)select(f);else syncUi()} // the chosen box stays chosen
 $('#undo').onclick=()=>{edit(null);const s=undo.pop();if(!s){syncUi();return}unStep(s,redo)};
 $('#redo').onclick=()=>{edit(null);const s=redo.pop();if(!s)return;unStep(s,undo)};
@@ -1168,8 +1180,15 @@ V.addEventListener('touchend',e=>{if(e.touches.length<2)pinch=null});
 V.addEventListener('wheel',e=>{if(!e.ctrlKey)return;e.preventDefault();const r=V.getBoundingClientRect();zoomTo(Z*Math.exp(-e.deltaY*.01),e.clientX-r.left,e.clientY-r.top)},{passive:false});
 for(const ev of['gesturestart','gesturechange'])document.addEventListener(ev,e=>e.preventDefault());
 /* ---------- info popover ---------- */
-$('#inf').onclick=()=>{const h=!$('#info').hidden;$('#info').hidden=h;$('#inf').setAttribute('aria-expanded',!h)};
-addEventListener('pointerdown',e=>{if(!$('#info').hidden&&!e.target.closest('#info,#inf')){$('#info').hidden=true;$('#inf').setAttribute('aria-expanded','false')}});
+$('#inf').onclick=()=>{edit(null);$('#info').hidden=false};
+for(const o of document.querySelectorAll('.sheet'))o.addEventListener('click',e=>{if(e.target===o||e.target.closest('.shx'))o.hidden=true});
+/* whatever lies over the page closes with Esc, and with the back button / gesture on Android (CloseWatcher: no history entries needed) */
+{const L={sm:0,info:0,sg:'#sg-x',cwd:'#cwx',cpd:'#cpx',med:0,pgs:'#pgx'},W={};
+  const close=id=>{const o=$('#'+id),b=L[id]&&$(L[id]);if(b)b.click();if(!o.hidden)o.hidden=true};
+  const watch=id=>{const o=$('#'+id);if(o.hidden){if(W[id]){W[id].destroy();W[id]=null}}else if(!W[id]&&window.CloseWatcher)try{const w=W[id]=new CloseWatcher;w.onclose=()=>{W[id]=null;close(id)}}catch(_){}};
+  for(const id in L)new MutationObserver(()=>watch(id)).observe($('#'+id),{attributes:true,attributeFilter:['hidden']});
+  // Esc: only the topmost, and handled here so that the browser doesn't close the one below as well
+  addEventListener('keydown',e=>{if(e.key!=='Escape')return;const id=['cwd','cpd','med','sm','info','sg','pgs'].find(i=>!$('#'+i).hidden);if(id){e.preventDefault();e.stopImmediatePropagation();close(id)}},true)}
 addEventListener('keydown',e=>{if(!(e.metaKey||e.ctrlKey)||e.key.toLowerCase()!=='z'||document.activeElement===$('#edi'))return;e.preventDefault();(e.shiftKey?$('#redo'):$('#undo')).click()});
 var MM; // PDF points per mm, set right below (syncUi runs early)
 MM=72/25.4;
@@ -1209,7 +1228,7 @@ function ses(){const f=cur||sel,k=cur?'c'+cur.id:sel?'s'+sel.id:mode==='draw'?'d
       if(sel&&!cur&&typeof u==='string'&&!seen.has(sel.id)&&!JSON.parse(u).some(q=>q.id===sel.id))s0=u; // only just added: 取消 takes it away again
       B={k,id:f?f.id:null,s:s0}}}
   const d=!!B&&(cur&&cur===fresh||snap()!==B.s);document.body.classList.toggle('dirty',d);$('#hd').hidden=!B||!srcBytes;$('#hx').hidden=!d;$('#hdl').hidden=!f||!!f.lock}
-function giveUp(){const b=B;if(!b)return;popShut();edit(null);if(snap()!==b.s){pushUndo();restore(b.s);few('giveup','已取消，变回原来的样子。按复原可以拿回来。')}
+function giveUp(){const b=B;if(!b)return;popShut();edit(null);if(snap()!==b.s){pushUndo(b.tl&&{s:snap(),tl:inks()});restore(b.s);if(b.tl)setInks(b.tl);few('giveup','已取消，变回原来的样子。按复原可以拿回来。')}
   if(mode==='draw')setMode('fill');else select(null)}
 function syncUi(){document.body.classList.toggle('home',!srcBytes);if(reading&&(cur||sel||arm||all||mode==='draw'||!srcBytes))reading=false;document.body.classList.toggle('reading',reading);$('#rdb').setAttribute('aria-pressed',reading);if(!reading)$('#hcp').hidden=$('#hoc').hidden=true;
   if(mode!=='draw'){const m=sel||arm||all?'adj':'fill';if(mode!==m)enter(m)} // nobody switches this by hand
@@ -1255,7 +1274,7 @@ function inkSet(f,abs){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const q of abs)for(
 function segDist(px,py,ax,ay,bx,by){const dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(px-ax-t*dx,py-ay-t*dy)}
 function strokeNear(q,p,r){if(q.length<4)return Math.hypot(p.x-q[0],p.y-q[1])<r;for(let i=0;i<q.length-2;i+=2)if(segDist(p.x,p.y,q[i],q[i+1],q[i+2],q[i+3])<r)return true;return false}
 function inkNear(f,p,r){return inkAbs(f).some(q=>strokeNear(q,p,r+f.lw/2)||(f.fill&&inPoly(q,p)))}
-let penCol=()=>false; // (): is the highlighter in hand; (v, hl): the colour of the drawing tools
+let penCol=()=>({}); // the colours of pen, shapes, highlighter (p, s, h; hl = highlighter in hand); with an object: sets them
 {const PEN={t:'pen',pen:{c:'#d0321f',w:2,o:1},hl:{c:'#ffd400',w:10,o:.4},shp:{c:'#d0321f',w:2,o:1,fill:false,fo:.4},rub:{m:'whole',w:24}};
   try{const o=JSON.parse(localStorage.getItem('fill-pen'));if(o)for(const k of['pen','hl','shp','rub'])Object.assign(PEN[k],o[k])}catch(_){}
   const COL={pen:['#d0321f','#1d3fbf','#0a0a0a','#17803d'],hl:['#ffd400','#7ee36b','#ff8fc7','#6cc8ff']},sty=()=>PEN[PEN.t==='pen'||PEN.t==='hl'?PEN.t:'shp'];
@@ -1265,7 +1284,7 @@ let penCol=()=>false; // (): is the highlighter in hand; (v, hl): the colour of 
     $('#dcx').value=st.c;$('#dw').max=PEN.t==='hl'?30:12;$('#dw').min=PEN.t==='hl'?4:.5;$('#dw').value=st.w;$('#dwv').textContent=st.w+' pt';
     try{localStorage.setItem('fill-pen',JSON.stringify(PEN))}catch(_){}};
   $('#dbar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.t)PEN.t=b.dataset.t;else if(b.id==='dfl'){PEN.shp.fill=!PEN.shp.fill;if(PEN.shp.fill)few('fill','「不透明」往左拉，可以看见下面的字。')}else if(b.dataset.r)PEN.rub.m=b.dataset.r;else if(b.dataset.c)sty().c=b.dataset.c;else return;bar()});
-  penCol=(v,hl)=>{if(!v)return PEN.t==='hl';if(hl)PEN.hl.c=v;else PEN.pen.c=PEN.shp.c=v;bar()};
+  penCol=o=>{if(!o)return{p:PEN.pen.c,s:PEN.shp.c,h:PEN.hl.c,hl:PEN.t==='hl'};if(o.p)PEN.pen.c=o.p;if(o.s)PEN.shp.c=o.s;if(o.h)PEN.hl.c=o.h;bar()};
   $('#dop').addEventListener('input',e=>{const st=sty(),v=+e.target.value/100;if((PEN.t==='rect'||PEN.t==='oval')&&st.fill)st.fo=v;else st.o=v;bar()});
   $('#drw').addEventListener('input',e=>{PEN.rub.w=+e.target.value;bar()});
   $('#dcx').addEventListener('input',e=>{sty().c=e.target.value;bar()});$('#dw').addEventListener('input',e=>{sty().w=+e.target.value;bar()});bar();
@@ -1481,11 +1500,13 @@ $('#inkc').addEventListener('input',e=>{if(cur){cur.el.style.setProperty('--txt'
 const ownInk=v=>{tweak(f=>{f.tc=v});stSync();if(cur)edi.focus()};
 /* 统一颜色 in the colour wheel: every text and tick (locked ones too: colour is not their place), every drawn line and shape, and the pen itself;
    highlighters ('h') and grid lines ('g') only among themselves */
-function allInk(v,what){const s0=snap();
+/* the colours the tools themselves hold: typed text, ticks, pen, shapes, highlighter */
+const inks=()=>({t:inkHex,k:tickC,...penCol()}),setInks=o=>{setInk(o.t);tickC=o.k;try{if(o.k)localStorage.setItem('fill-tickc',o.k);else localStorage.removeItem('fill-tickc')}catch(_){}penCol(o);if(sel||mode==='draw')syncUi()};
+function allInk(v,what){const s0=snap(),tl=inks();
   if(what==='g'){for(const f of fields)if(f.grid&&!f.lock){f.gl=v;place(f)}}
-  else{for(const f of fields)if(f.t==='i'&&!!f.op===(what==='h')&&!f.lock){f.col=v;place(f)}penCol(v,what==='h');
+  else{for(const f of fields)if(f.t==='i'&&!!f.op===(what==='h')&&!f.lock){f.col=v;place(f)}penCol(what?{h:v}:{p:v,s:v});
     if(!what){tickC='';try{localStorage.removeItem('fill-tickc')}catch(_){}setInk(v);for(const f of fields)if((f.t==='t'||f.t==='c')&&f.tc!==v){f.tc=v;place(f);paint(f)}}}
-  if(s0!==snap())pushUndo(s0);if(cur){curBefore={s:snap(),v:cur.v};syncEdi();edi.focus()}else syncUi();stSync();say(what==='g'?'方框格的线都换成这个颜色了。':what?'荧光笔都换成这个颜色了。':'字、勾、画的线和画笔都换成这个颜色了，新加的也是。')}
+  if(s0!==snap()||JSON.stringify(tl)!==JSON.stringify(inks())){if(B&&!B.tl)B.tl=tl;pushUndo({s:s0,tl})}if(cur){curBefore={s:snap(),v:cur.v};syncEdi();edi.focus()}else syncUi();stSync();say(what==='g'?'方框格的线都换成这个颜色了。':what?'荧光笔都换成这个颜色了。':'字、勾、画的线和画笔都换成这个颜色了，新加的也是。')}
 $('#inkc').addEventListener('change',e=>{const v=e.target.value;if(cur)ownInk(v);else setInk(v)});$('#tcx').addEventListener('change',e=>ownInk(e.target.value));
 /* "only clear one colour": inside the box, pixels on the way from the paper colour to the ink colour get painted over; lines in other colours stay */
 function wMask(f){
@@ -1949,7 +1970,7 @@ async function build(flat,meta,base){
   }
   try{return await doc.save()}catch(_){return await doc.save({updateFieldAppearances:false})}
 }
-$('#exp').onclick=()=>{edit(null);const sm=$('#sm');sm.hidden=!sm.hidden;setTimeout(prebuild,50);
+$('#exp').onclick=()=>{edit(null);const sm=$('#sm');sm.hidden=false;setTimeout(prebuild,50);
   if(!sm.hidden){if($('#o-file').dataset.auto||!$('#o-file').value)$('#o-file').value=baseName(),$('#o-file').dataset.auto='1';names()}};
 $('#sv-go').onclick=()=>save(false);
 $('#sv-share').onclick=()=>save(true);
@@ -2639,7 +2660,7 @@ pgSync();
 const isPdf=f=>f.type==='application/pdf'||/\.pdf$/i.test(f.name||'');
 const openPdf=f=>{if(isPdf(f))open(f);else say('目前只支持 PDF 文件。（照片只用在签名）')};
 if(window.Tray)Tray.mount($('#ftray'),{accept:/\.pdf\b|application\/pdf/i,onFiles:l=>openPdf(l[0])});
-$('#sv-tray').onclick=async()=>{const keep=$('#o-keep').checked,send=$('#o-send').checked;if(!keep&&!send){say('请至少勾选一份。');return}say('正在生成 PDF…',true);try{const outs=await makeOuts(names(),keep,send,false),d=await Tray.putAndNext(outs.map(o=>new File([o.blob],o.name,{type:'application/pdf'})),'fill');exported=snap();say('已放进暂存区：'+outs.map(o=>o.name).join('、'));const old=$('#sm').querySelector('.tray-go');if(old)old.remove();$('#sm').append(d)}catch(e){say(e.space?e.message:'放不进去：'+(e.message||e))}};
+$('#sv-tray').onclick=async()=>{const keep=$('#o-keep').checked,send=$('#o-send').checked;if(!keep&&!send){say('请至少勾选一份。');return}say('正在生成 PDF…',true);try{const outs=await makeOuts(names(),keep,send,false),d=await Tray.putAndNext(outs.map(o=>new File([o.blob],o.name,{type:'application/pdf'})),'fill');exported=snap();say('已放进暂存区：'+outs.map(o=>o.name).join('、'));const old=$('#sm').querySelector('.tray-go');if(old)old.remove();$('#sm .shb').append(d);d.scrollIntoView({block:'end'})}catch(e){say(e.space?e.message:'放不进去：'+(e.message||e))}};
 if(window.Pins)Pins.mount($('#fpins'),{key:'fill',exts:['pdf'],onFile:f=>openPdf(f)});
 const pick=e=>{const f=e.target.files&&e.target.files[0];if(f){openPdf(f);e.target.value=''}};$('#file').addEventListener('change',pick);$('#file').addEventListener('input',pick);
 addEventListener('dragover',e=>e.preventDefault());
