@@ -353,6 +353,9 @@ body.arm .pg,body.arm .f,body.arm .f .tx{cursor:crosshair}
 .dlg input,.dlg textarea{min-height:44px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--pan);color:var(--ink);font:inherit;font-size:16px;resize:vertical}
 .dlg .bs{display:flex;justify-content:flex-end;gap:8px}
 #mel{display:grid;gap:8px}#mel .me{display:grid;grid-template-columns:8.2em 1fr 36px;gap:6px;align-items:start}#mel .dl{min-height:44px;border:0;background:none;color:light-dark(#b3261e,#ef7a6d);display:grid;place-items:center}
+#bar .nb{display:inline-flex;align-items:center;flex:none}#bar .acts{display:flex;align-items:center;justify-content:center}#bar button:disabled{opacity:.35}
+#grd .ck{display:inline-block;width:18px;height:18px;margin-right:6px;border:1.8px solid currentColor;border-radius:5px;vertical-align:-4px}#grd[aria-pressed=true] .ck{background:var(--acc) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/16px no-repeat;border-color:var(--acc)}#bar #grd[aria-pressed=true]{background:none;color:inherit}
+@media(max-width:560px){#bar .acts{order:9;flex:1 0 100%;justify-content:space-around;margin-top:2px;border-top:1px solid rgba(127,127,127,.35);padding-top:2px}#bar #done{display:none!important}#bar .sep{display:none!important}body.selt #bar button:not(.ibt){font-size:15px;padding:0 5px;min-width:36px}body.selt #bar .nb button{min-width:38px}body.selt #bar .fs{min-width:38px!important;font-size:14px}body.selt #bar{gap:0 4px}}
 .f.ml .tx{display:block;white-space:pre;overflow:visible;padding-top:.1em}
 #sg-dc{display:block;width:100%;height:min(46vh,320px);background:#fff;border-radius:8px;touch-action:none;cursor:crosshair}
 .o2x{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:14px;color:var(--mut);flex:1 1 100%}.o2x[hidden],.o2x [hidden]{display:none}.o2x label{display:flex;align-items:center;gap:8px}.o2x small{font-size:12px;line-height:1.4;flex-basis:100%}
@@ -384,16 +387,16 @@ body.arm .pg,body.arm .f,body.arm .f .tx{cursor:crosshair}
   <span class="addg seg2"><button data-a="t" aria-pressed="true">文字</button><button data-a="comb" aria-pressed="false">方框格</button><button data-a="c" aria-pressed="false">勾选</button><button data-a="w" aria-pressed="false" title="像修正带：盖住 PDF 上原有的字，再在上面填新的">修正带</button></span>
   <span class="addg touchonly"><button id="drawb" aria-pressed="false" title="按下后用手指拖出一个范围来新增（只这一次）">⬚ 拉框</button></span>
   <span class="addg"><button id="unl" hidden title="锁住的格子点不到，按这里全部解锁"></button></span>
-  <span class="cgrp"><button id="cm" aria-label="减少格数">−</button></span><span class="fs cgrp" id="cv">10 格</span><span class="cgrp"><button id="cp" aria-label="增加格数">+</button></span>
-  <span class="cgrp"><button id="rwm" aria-label="减少行数">−</button></span><span class="fs cgrp" id="rwv">1 行</span><span class="cgrp"><button id="rwp" aria-label="增加行数">+</button></span>
-  <span class="cgrp"><button id="grd" aria-pressed="false" title="把格子的线也画出来，会存进 PDF">画格线</button></span>
+  <span class="nb"><span class="cgrp"><button id="cm" aria-label="减少格数">−</button></span><span class="fs cgrp" id="cv">10 格</span><span class="cgrp"><button id="cp" aria-label="增加格数">+</button></span></span>
+  <span class="nb"><span class="cgrp"><button id="rwm" aria-label="减少行数">−</button></span><span class="fs cgrp" id="rwv">1 行</span><span class="cgrp"><button id="rwp" aria-label="增加行数">+</button></span></span>
+  <span class="cgrp"><button id="grd" aria-pressed="false" title="显示或隐藏格子的线，会存进 PDF"><i class="ck" aria-hidden="true"></i>格线</button></span>
   <span class="sep cgrp"></span>
   <span class="tgrp"><button id="tcomb" title="一字一格：把这个文字格变成方框格，格数自动数"></button></span>
-  <span class="lgrp"><button id="lsm" aria-label="字距变小">字距−</button></span><span class="fs lgrp" id="lsv">0</span><span class="lgrp"><button id="lsp" aria-label="字距变大">字距+</button></span>
+  <span class="nb"><span class="lgrp"><button id="lsm" aria-label="字距变小">字距−</button></span><span class="fs lgrp" id="lsv">0</span><span class="lgrp"><button id="lsp" aria-label="字距变大">字距+</button></span></span>
   <span class="sep lgrp"></span>
-  <span class="tgrp"><button id="fsm" aria-label="缩小字号">A−</button></span>
+  <span class="nb"><span class="tgrp"><button id="fsm" aria-label="缩小字号">A−</button></span>
   <span class="fs tgrp" id="fsv">12</span>
-  <span class="tgrp"><button id="fsp" aria-label="放大字号">A+</button></span>
+  <span class="tgrp"><button id="fsp" aria-label="放大字号">A+</button></span></span>
   <span class="sep tgrp"></span>
   <span class="wgrp"><label class="wsw" title="盖上去的颜色（通常是纸的颜色）"><input type="color" tabindex="-1" id="wc" aria-label="盖上去的颜色"></label></span>
   <span class="wgrp"><button id="wpk" title="从页面吸取盖上去的颜色（通常是纸的颜色）"><svg class="dp" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 4.5a2.1 2.1 0 0 0-3 0L14 7l-1-1-1.5 1.5 1 1L5 16v3h3l7.5-7.5 1 1L18 11l-1-1 2.5-2.5a2.1 2.1 0 0 0 0-3z"/><path d="M5 19l-1.5 1.5"/></svg>吸纸色</button></span>
@@ -402,7 +405,6 @@ body.arm .pg,body.arm .f,body.arm .f .tx{cursor:crosshair}
   <span class="wigrp"><input type="range" id="wt" min="15" max="160" aria-label="颜色范围" title="颜色范围：越大清得越多"></span>
   <span class="wigrp"><button id="wkp" title="吸取要保留的颜色（例如格线），它永远不会被盖掉"><svg class="dp" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 4.5a2.1 2.1 0 0 0-3 0L14 7l-1-1-1.5 1.5 1 1L5 16v3h3l7.5-7.5 1 1L18 11l-1-1 2.5-2.5a2.1 2.1 0 0 0 0-3z"/><path d="M5 19l-1.5 1.5"/></svg>保留某色</button></span>
   <span class="sep wgrp"></span>
-  <button id="fillb" class="selg tgrp" title="在这一格打字">✎ 打字</button>
   <span class="sgrp"><button data-sc="orig" title="改回签名原来的颜色">原色</button><button data-sc="#0a0a0a">黑</button><button data-sc="#1d3fbf">蓝</button></span>
   <span class="sgrp"><label class="wsw" title="签名改成任何颜色"><input type="color" tabindex="-1" id="sgc" aria-label="签名颜色"></label></span>
   <span class="sep sgrp"></span>
@@ -410,10 +412,15 @@ body.arm .pg,body.arm .f,body.arm .f .tx{cursor:crosshair}
   <span class="sep sgrp"></span>
   <span class="igrp"><label class="wsw" title="颜色"><input type="color" tabindex="-1" id="igc" aria-label="颜色"></label><input type="range" id="igw" min="0.5" max="24" step="0.5" aria-label="粗细" title="粗细"></span>
   <span class="sep igrp"></span>
+  <span class="selg acts">
+  <button id="bun" class="ibt"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 13L4 8l5-5M4 8h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span>复原</span></button>
+  <button id="bre" class="ibt"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 13l5-5-5-5M20 8H9.5a5.5 5.5 0 0 0 0 11H13"/></svg><span>重做</span></button>
+  <button id="fillb" class="ibt tgrp" title="在这一格打字"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/></svg><span>打字</span></button>
   <button id="lock" class="selg ibt"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg><span>锁定</span></button>
   <button id="dup" class="selg ibt"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h12v12H8zM16 8V4H4v12h4"/></svg><span>复制</span></button>
   <button id="done" class="selg ibt"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>完成</span></button>
   <button id="del" class="selg ibt dl"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg><span>删除</span></button>
+  </span>
 </div>
 
 <style>
@@ -488,7 +495,7 @@ body.m-fill .f.s{cursor:pointer}
       <div class="sg-stage" style="padding:0"><canvas id="sg-dc" aria-label="在这里签名"></canvas></div>
       <div class="sg-row"><span class="sg-seg" id="sg-dk"><button data-c="#0a0a0a" aria-pressed="true"><i class="sg-dot" style="background:#0a0a0a"></i>黑</button><button data-c="#1d3fbf" aria-pressed="false"><i class="sg-dot" style="background:#1d3fbf"></i>蓝</button></span>
         <label class="rg" style="flex:1;min-width:150px;display:grid;grid-template-columns:3em 1fr;align-items:center;gap:8px">粗细<input type="range" id="sg-dw" min="1.5" max="8" step="0.5" value="3.5"></label></div>
-      <div class="sg-tools"><button class="btn" id="sg-du">撤一笔</button><button class="btn" id="sg-dx">重写</button></div>
+      <div class="sg-tools"><button class="btn" id="sg-du">复原</button><button class="btn" id="sg-dr">重做</button><button class="btn" id="sg-dx">全部重写</button></div>
       <label class="chk" style="min-height:32px"><input type="checkbox" id="sg-dkeep" checked> 存在这台设备，下次直接选</label>
       <p class="sg-mut">手机横着拿，写起来比较宽。</p>
     </section>
@@ -965,9 +972,11 @@ new ResizeObserver(()=>{for(const f of fields)if(f.el&&f.t==='t')place(f)}).obse
 const snap=()=>JSON.stringify(fields.map(({el,_q,...r})=>r));
 let redo=[];
 function pushUndo(s){undo.push(s||snap());if(undo.length>80)undo.shift();redo=[];syncUi()}
-function restore(s){fields=JSON.parse(s);sel=null;pages.forEach(renderPage);syncUi()}
-$('#undo').onclick=()=>{edit(null);const s=undo.pop();if(!s)return;redo.push(snap());restore(s)};
+function restore(s){const id=sel&&sel.id;fields=JSON.parse(s);sel=null;pages.forEach(renderPage);const f=id!=null&&fields.find(f=>f.id===id);if(f)select(f);else syncUi()} // the chosen box stays chosen
+$('#undo').onclick=()=>{edit(null);const s=undo.pop();if(!s){syncUi();return}redo.push(snap());restore(s)};
 $('#redo').onclick=()=>{edit(null);const s=redo.pop();if(!s)return;undo.push(snap());restore(s)};
+$('#bun').onclick=()=>$('#undo').click();$('#bre').onclick=()=>$('#redo').click();
+$('#edi').addEventListener('input',()=>{$('#undo').disabled=false}); // what is being typed can be taken back too
 for(const id of['zi','zo','undo','redo'])$('#'+id).addEventListener('pointerdown',e=>e.preventDefault());
 /* ---------- zoom: only the document area scales ---------- */
 const V=$('#view'),PG=$('#pages');let Z=1,zRaf=0;
@@ -1031,10 +1040,10 @@ function syncUi(){document.body.classList.toggle('home',!srcBytes);
     $('#hint').hidden=!h||!srcBytes;document.body.classList.toggle('hinting',!!h);$('#hint .ht').textContent=h;$('#hok').textContent=arm&&arm!=='c'?'取消':'完成';
     $('#marks').hidden=!tk;const now=arm==='c'?tickS:tickF?tickF.s:'';document.querySelectorAll('#marks button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.s===now);if(!b.firstChild)b.innerHTML='<svg viewBox="0 0 10 10" aria-hidden="true">'+tick[b.dataset.s]+'</svg>'});
     $('#hul').hidden=!all||!nl;$('#hul').textContent='🔒 解锁 '+nl+' 个'}
-  $('#undo').disabled=!undo.length;$('#redo').disabled=!redo.length;$('#exp').disabled=!srcBytes;$('#sig').disabled=!srcBytes;
+  $('#undo').disabled=!undo.length;$('#redo').disabled=!redo.length;$('#bun').disabled=!undo.length;$('#bre').disabled=!redo.length;$('#exp').disabled=!srcBytes;$('#sig').disabled=!srcBytes;
   $('#bar').hidden=!sel||!srcBytes;barPos();document.querySelectorAll('.seg button').forEach(b=>b.disabled=!srcBytes);
   const show=(c,on)=>document.querySelectorAll(c).forEach(e=>e.style.display=on?'':'none');
-  show('.addg',false);show('.sgrp',sel&&sel.t==='s');{const nl=fields.filter(f=>f.lock).length,u=$('#unl');u.hidden=!nl;u.textContent='🔒 '+nl+' · 全部解锁'}show('.selg',!!sel);show('.igrp',sel&&sel.t==='i');if(sel&&sel.t==='i'){$('#igc').value=sel.col;$('#igw').value=sel.lw/inkUnit(pages[sel.p])}$('#dbar').hidden=mode!=='draw'||!srcBytes;show('.tgrp',sel&&sel.t==='t');show('.cgrp',sel&&!!sel.comb);show('.lgrp',sel&&sel.t==='t'&&!sel.comb&&!sel.ml);if(sel&&sel.t==='t'){$('#tcomb').textContent=sel.comb?'取消方框格':'▦ 方框格';$('#lsv').textContent=(sel.ls||0)+' pt'}show('.wgrp',sel&&sel.t==='w');show('.wigrp',sel&&sel.t==='w'&&!!sel.ink);if(sel&&sel.t==='w'){$('#wln').setAttribute('aria-pressed',!!sel.lines);$('#wik').setAttribute('aria-pressed',!!sel.ink);$('#wix').setAttribute('aria-pressed',!sel.lines&&!sel.ink)}if(sel&&sel.t==='w'){$('#wc').value=sel.col||'#ffffff';$('#wt').value=sel.tol||60;$('#wik').innerHTML=`<svg class="dp" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 4.5a2.1 2.1 0 0 0-3 0L14 7l-1-1-1.5 1.5 1 1L5 16v3h3l7.5-7.5 1 1L18 11l-1-1 2.5-2.5a2.1 2.1 0 0 0 0-3z"/><path d="M5 19l-1.5 1.5"/></svg>按颜色清`+(sel.ink?`<i style="background:${sel.ink}"></i>`:'');$('#wkp').innerHTML=`<svg class="dp" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 4.5a2.1 2.1 0 0 0-3 0L14 7l-1-1-1.5 1.5 1 1L5 16v3h3l7.5-7.5 1 1L18 11l-1-1 2.5-2.5a2.1 2.1 0 0 0 0-3z"/><path d="M5 19l-1.5 1.5"/></svg>保留某色`+(sel.keep?`<i style="background:${sel.keep}"></i>`:'')}
+  show('.addg',false);show('.sgrp',sel&&sel.t==='s');{const nl=fields.filter(f=>f.lock).length,u=$('#unl');u.hidden=!nl;u.textContent='🔒 '+nl+' · 全部解锁'}show('.selg',!!sel);show('.igrp',sel&&sel.t==='i');if(sel&&sel.t==='i'){$('#igc').value=sel.col;$('#igw').value=sel.lw/inkUnit(pages[sel.p])}$('#dbar').hidden=mode!=='draw'||!srcBytes;show('.tgrp',sel&&sel.t==='t');show('.cgrp',sel&&!!sel.comb);show('.lgrp',sel&&sel.t==='t'&&!sel.comb&&!sel.ml);if(sel&&sel.t==='t'){$('#tcomb').textContent=sel.comb?'改成普通文字':'改成方框格';$('#lsv').textContent=(sel.ls||0)+' pt'}show('.wgrp',sel&&sel.t==='w');show('.wigrp',sel&&sel.t==='w'&&!!sel.ink);if(sel&&sel.t==='w'){$('#wln').setAttribute('aria-pressed',!!sel.lines);$('#wik').setAttribute('aria-pressed',!!sel.ink);$('#wix').setAttribute('aria-pressed',!sel.lines&&!sel.ink)}if(sel&&sel.t==='w'){$('#wc').value=sel.col||'#ffffff';$('#wt').value=sel.tol||60;$('#wik').innerHTML=`<svg class="dp" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 4.5a2.1 2.1 0 0 0-3 0L14 7l-1-1-1.5 1.5 1 1L5 16v3h3l7.5-7.5 1 1L18 11l-1-1 2.5-2.5a2.1 2.1 0 0 0 0-3z"/><path d="M5 19l-1.5 1.5"/></svg>按颜色清`+(sel.ink?`<i style="background:${sel.ink}"></i>`:'');$('#wkp').innerHTML=`<svg class="dp" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 4.5a2.1 2.1 0 0 0-3 0L14 7l-1-1-1.5 1.5 1 1L5 16v3h3l7.5-7.5 1 1L18 11l-1-1 2.5-2.5a2.1 2.1 0 0 0 0-3z"/><path d="M5 19l-1.5 1.5"/></svg>保留某色`+(sel.keep?`<i style="background:${sel.keep}"></i>`:'')}
   if(sel&&sel.t==='s'){$('#sgp').hidden=psize.v==='orig'&&!oddPage(pages[sel.p])}
   if(sel&&sel.t==='s')for(const[id,v]of[['#sgw',sel.w],['#sgh',sel.h]]){const i=$(id);i.disabled=!!sel.lock;if(i!==document.activeElement)i.value=+(v/mmPt(pages[sel.p])).toFixed(1)}
   if(sel){$('#grd').setAttribute('aria-pressed',!!sel.grid);$('#fsv').textContent=fsOf(sel)+' pt';if(sel.comb){$('#cv').textContent=sel.comb+' 格';$('#rwv').textContent=(sel.rows||1)+' 行'}
@@ -1458,7 +1467,7 @@ function newBox(pg,r){
   else if(addType==='comb'){let rows=combRows(pg,r),n=combCells(pg,r);const bare=!n;if(bare&&rows===1&&r.h>=32)rows=Math.round(r.h/18);n=n||Math.max(1,Math.round(r.w/Math.max(8,r.h/rows*.9)));f={t:'t',v:'',...r,comb:Math.min(80,n)};if(bare)f.grid=1;if(rows>1)f.rows=rows}
   else f={t:'t',v:'',...r};
   f.id=nid++;f.p=pg.i;fields.push(f);mount(f,pg);placed(f);
-  if(f.grid)say(`这里没有印好的格子，画了 ${f.rows||1} 行、每行 ${f.comb} 格。用 − / + 调整；不要线就关掉「画格线」。`);else if(f.comb)say((f.rows>1?`认出 ${f.rows} 行、每行 ${f.comb} 格。`:`认出 ${f.comb} 格。`)+'不对的话用底部的 − / + 调整。');
+  if(f.grid)say(`这里没有印好的格子，画了 ${f.rows||1} 行、每行 ${f.comb} 格。用 − / + 调整；不要线就关掉「格线」。`);else if(f.comb)say((f.rows>1?`认出 ${f.rows} 行、每行 ${f.comb} 格。`:`认出 ${f.comb} 格。`)+'不对的话用底部的 − / + 调整。');
 }
 /* chooser for overlapping boxes: numbered on the page and in a small menu */
 const kindOf=f=>f.t==='i'?'画的线':f.t==='w'?'修正带':f.t==='s'?'签名':f.t==='c'?'勾选':f.comb?f.comb+' 格方框':'文字';
@@ -1542,7 +1551,7 @@ const combBy=d=>{if(!sel||!sel.comb)return;pushUndo();sel.comb=Math.max(1,Math.m
 $('#cm').onclick=()=>combBy(-1);$('#cp').onclick=()=>combBy(1);
 $('#grd').onclick=()=>{if(!sel||!sel.comb)return;pushUndo();if(sel.grid)delete sel.grid;else sel.grid=1;place(sel);syncUi()};
 $('#tcomb').onclick=()=>{if(!sel||sel.t!=='t')return;pushUndo();
-  if(sel.comb){delete sel.comb;delete sel.rows;delete sel.grid;say('已改回普通文字格。')}
+  if(sel.comb){delete sel.comb;delete sel.rows;delete sel.grid;say('已改成普通文字，不再一字一格。')}
   else{delete sel.auto;if(sel.ml){delete sel.ml;delete sel.mh;delete sel.fs;sel.v=sel.v.replace(/\s*\n\s*/g,' ')}const rows=combRows(pages[sel.p],sel),n0=combCells(pages[sel.p],sel);if(!n0)sel.grid=1;const n=n0||Math.max(2,Math.round(sel.w/Math.max(8,sel.h/rows*.9)));sel.comb=n;if(rows>1)sel.rows=rows;delete sel.ls;
     say((rows>1?`已变成 ${rows} 行、每行 ${n} 格的方框格`:`已变成 ${n} 格的方框格`)+'，一个字一格。不对的话用 − / + 调整。')}
   sel.el.classList.toggle('comb',!!sel.comb);place(sel);paint(sel);syncUi()};
@@ -1830,21 +1839,21 @@ $('#sig').onclick=()=>{edit(null);$('#sg').hidden=false;sgStep('pick')};
 $('#sg-x').onclick=()=>{$('#sg').hidden=true};
 $('#sg-back').onclick=()=>sgStep(sg.step==='clean'?'crop':'pick');
 /* a signature written on the screen: strokes thin out a little when the pen moves fast */
-const hand=(()=>{const c=$('#sg-dc'),x=c.getContext('2d');let S=[],g=null,col='#0a0a0a',W=0,H=0,raf=0;
+const hand=(()=>{const c=$('#sg-dc'),x=c.getContext('2d');let S=[],R=[],g=null,col='#0a0a0a',W=0,H=0,raf=0;
   const paintTo=(x,k,ox,oy)=>{x.strokeStyle=x.fillStyle=col;x.lineCap=x.lineJoin='round';const w=+$('#sg-dw').value;
     for(const s of S){if(s.length<2){x.beginPath();x.arc((s[0].x-ox)*k,(s[0].y-oy)*k,w*k*.6,0,7);x.fill();continue}
       let px=s[0].x,py=s[0].y;for(let i=1;i<s.length;i++){const a=s[i-1],b=s[i],mx=i===s.length-1?b.x:(a.x+b.x)/2,my=i===s.length-1?b.y:(a.y+b.y)/2;x.lineWidth=w*k*b.w;x.beginPath();x.moveTo((px-ox)*k,(py-oy)*k);x.quadraticCurveTo((a.x-ox)*k,(a.y-oy)*k,(mx-ox)*k,(my-oy)*k);x.stroke();px=mx;py=my}}};
-  const draw=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{const d=c.width/Math.max(1,W);x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);x.fillStyle='#d8d3cb';x.fillRect(16*d,H*.72*d,(W-32)*d,Math.max(1,d));paintTo(x,d,0,0)})};
+  const draw=()=>{$('#sg-du').disabled=!S.length&&!R.all;$('#sg-dr').disabled=!R.length;cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{const d=c.width/Math.max(1,W);x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);x.fillStyle='#d8d3cb';x.fillRect(16*d,H*.72*d,(W-32)*d,Math.max(1,d));paintTo(x,d,0,0)})};
   const size=()=>{const r=c.getBoundingClientRect();if(!r.width)return;W=r.width;H=r.height;const d=Math.min(3,devicePixelRatio||1);c.width=Math.round(W*d);c.height=Math.round(H*d);draw()};
   new ResizeObserver(size).observe(c);
   const at=e=>{const r=c.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top,t:e.timeStamp,w:1}};
-  c.addEventListener('pointerdown',e=>{if(g||e.button>0)return;e.preventDefault();try{c.setPointerCapture(e.pointerId)}catch(_){}g={id:e.pointerId,s:[at(e)]};S.push(g.s);draw()});
+  c.addEventListener('pointerdown',e=>{if(g||e.button>0)return;e.preventDefault();try{c.setPointerCapture(e.pointerId)}catch(_){}g={id:e.pointerId,s:[at(e)]};S.push(g.s);R=[];draw()});
   c.addEventListener('pointermove',e=>{if(!g||e.pointerId!==g.id)return;const L=e.getCoalescedEvents?e.getCoalescedEvents():[];for(const q of L.length?L:[e]){const p=at(q),l=g.s[g.s.length-1],d=Math.hypot(p.x-l.x,p.y-l.y);if(d<1.5)continue;const v=d/Math.max(1,p.t-l.t);p.w=l.w*.7+.3*Math.max(.55,Math.min(1.15,1.2-v*.3));g.s.push(p)}draw()});
   const up=e=>{if(g&&e.pointerId===g.id)g=null};c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
   c.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
   $('#sg-dk').onclick=e=>{const b=e.target.closest('button');if(!b)return;col=b.dataset.c;document.querySelectorAll('#sg-dk button').forEach(q=>q.setAttribute('aria-pressed',q===b));draw()};
-  $('#sg-dw').oninput=draw;$('#sg-du').onclick=()=>{S.pop();draw()};$('#sg-dx').onclick=()=>{S=[];draw()};
-  return{start(){S=[];g=null;size()},done(){if(!S.length){say('还没签名。');return}
+  $('#sg-dw').oninput=draw;$('#sg-du').onclick=()=>{if(R.all&&!S.length){S=R.all;R=[]}else if(S.length)R.push(S.pop());draw()};$('#sg-dr').onclick=()=>{if(R.length)S.push(R.pop());draw()};$('#sg-dx').onclick=()=>{if(!S.length)return;const a=S;S=[];R=[];R.all=a;draw()};
+  return{start(){S=[];R=[];g=null;size()},done(){if(!S.length){say('还没签名。');return}
     let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const s of S)for(const p of s){x0=Math.min(x0,p.x);x1=Math.max(x1,p.x);y0=Math.min(y0,p.y);y1=Math.max(y1,p.y)}
     const m=+$('#sg-dw').value+1;x0-=m;y0-=m;x1+=m;y1+=m;const k=Math.min(4,900/(x1-x0),600/(y1-y0)),o=document.createElement('canvas');o.width=Math.ceil((x1-x0)*k);o.height=Math.ceil((y1-y0)*k);paintTo(o.getContext('2d'),k,x0,y0);
     const url=o.toDataURL('image/png');if($('#sg-dkeep').checked)storeSigs([url,...savedSigs()]);placeSig(url)}}})();
