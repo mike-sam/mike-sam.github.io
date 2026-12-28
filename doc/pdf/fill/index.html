@@ -105,15 +105,10 @@ h1{flex:none;font-size:20px;line-height:1;margin:0 6px 0 4px;font-weight:700;whi
     <p id="fa-t"></p>
     <button class="btn pri" id="fa-cv">转成可修改的格子</button><button class="btn" id="fa-rm">全部清除</button><button class="btn" id="fa-x">保留</button>
   </div>
-  <div id="ed" hidden>
-    <span id="edl">文字</span>
-    <span id="edslot" hidden></span><textarea id="edi" rows="1" wrap="off" autocomplete="off" spellcheck="false" enterkeyhint="next" aria-label="填写内容"></textarea>
-    <label class="inkw" title="这一格的颜色"><input type="color" tabindex="-1" disabled id="inkc" aria-label="字的颜色"></label><button id="eda" aria-haspopup="dialog" title="字号、粗体、字体、多行"><b>Aa</b></button><button id="edm" aria-haspopup="dialog" title="今天日期、姓名、电话、地址…">常用</button><button id="edp" aria-label="上一格">◀</button><button id="edn" aria-label="下一格">▶</button><button id="edj" title="移动、改大小、字号、锁定这一格">调整</button><button id="edd" class="ok">完成</button><button id="edx" class="dl" aria-label="删除这一格" title="删除这一格"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button>
-  </div>
   <div id="info" hidden>
     <dl>
       <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A2 2 0 0 1 5 5.5h4l2 2h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></dt><dd>打开 PDF 表格。文件只在你的设备上处理，不会上传。</dd>
-      <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></dt><dd><b>填表</b>：点浅红色的格子打字，按 Tab 或 Enter 跳到下一格。点勾选框就打勾，再点一次清掉；要换成 ✗ 或 ●，在下面跳出来的图案里选。打字时上面的 <b>Aa</b> 改字号、粗体、字体、多行，「常用」一点就填姓名、电话、今天日期。点空白处会问你要加字还是加勾。</dd>
+      <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></dt><dd><b>填表</b>：点浅红色的格子打字，按 Tab 或 Enter 跳到下一格。点勾选框就打勾，再点一次清掉；要换成 ✗ 或 ●，在下面跳出来的图案里选。打字时键盘上方的 <b>Aa</b> 改字号、粗体、字体、多行，「常用」一点就填姓名、电话、今天日期。点空白处会问你要加字还是加勾。</dd>
       <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></dt><dd><b>加东西</b>：按下面那排，再点表格上的位置。方框格和修正带是拖出一个范围。再按一次同一个按钮就取消。</dd>
       <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></svg></dt><dd><b>移动、改大小、删除</b>：签名、画的线、修正带点一下就选起来。文字格打字时按「调整」；文字格和勾选框也可以按住不放（电脑按右键）。要一次整理很多格，用最右边的「调整」。</dd>
       <dt><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 13L4 8l5-5"/><path d="M4 8h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></dt><dd>撤销 / 重做，任何修改都能退回。</dd>
@@ -193,7 +188,7 @@ header.tabs-up #tabs{max-height:0;opacity:0;padding-top:0;margin-top:0;border-to
 #tablist{flex:1;min-width:0;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}#tablist::-webkit-scrollbar{display:none}
 .tab{flex:none;display:flex;align-items:center;max-width:220px;border:1px solid var(--line);border-bottom:0;border-radius:10px 10px 0 0;background:var(--pan);color:var(--mut)}
 .tab.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}.tab.ref{box-shadow:inset 0 -3px 0 var(--acc)}
-.tab .tn{min-width:0;border:0;background:none;color:inherit;font:inherit;font-size:12.5px;padding:5px 2px 5px 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.tab .tn .ic{flex:none;width:13px;height:13px;opacity:.65}.tab .tn span{overflow:hidden;text-overflow:ellipsis}.tab .tn{display:flex;align-items:center;gap:5px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;min-width:0;border:0;background:none;color:inherit;font:inherit;font-size:12.5px;padding:5px 2px 5px 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
 .tab .tx{flex:none;width:26px;height:26px;border:0;background:none;color:inherit;opacity:.6;font-size:13px;cursor:pointer}.tab .tx:hover{opacity:1}
 #tabs>button{flex:none;height:26px;margin-bottom:3px;padding:0 9px;border:1px solid var(--line);border-radius:9px;background:var(--pan);color:var(--ink);font:inherit;font-size:13px;cursor:pointer}#tabs>button:disabled{opacity:.4}#tabs>button[hidden]{display:none}
 body.split #view{margin-right:50vw}
@@ -225,25 +220,27 @@ body.picking #pages{cursor:crosshair}body.drawing #view,body.drawing .pg,body.dr
 .f.t.act{outline:2.5px solid var(--acc);outline-offset:1px;background:rgba(200,55,30,.2);z-index:2}
 .f.t.act .tx::after{content:"";width:1.5px;height:70%;background:var(--acc);animation:blink 1s steps(1) infinite}
 @keyframes blink{50%{opacity:0}}
-#ed{flex-basis:100%;display:flex;gap:6px;align-items:center;padding-top:2px}
-header:has(#ed:not([hidden])) #tabs{max-height:0;opacity:0;padding-top:0;margin-top:0;border-top-color:transparent} /* typing: the tabs step aside */
+#ed{flex:none;position:relative;z-index:21;display:flex;gap:6px;align-items:center;justify-content:center;padding:6px 8px;background:var(--bg);border-top:1px solid var(--line)}body.split #ed{margin-right:50vw}
+body.kb #tabs{max-height:0;opacity:0;padding-top:0;margin-top:0;border-top-color:transparent} /* little room above the keyboard */
 @media (pointer:coarse){#edp,#edn{display:none}} /* the iPhone keyboard has its own ^ ∨ */
 #ed[hidden]{display:none}
 #edl{font-size:13px;color:var(--mut);white-space:nowrap}
 #edi{flex:1;min-height:44px;font:inherit;font-size:17px;padding:0 12px;border:2px solid var(--acc);border-radius:10px;background:var(--pan);color:var(--ink);outline:none}
-#ed button{min-width:40px;min-height:34px;border:1px solid var(--line);border-radius:9px;background:var(--pan);font-size:14px;padding:0 12px}
+#ed button{min-width:42px;min-height:40px;border:1px solid var(--line);border-radius:9px;background:var(--pan);font-size:14px;padding:0 12px}
 #ed .ok{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .f.c{border:1.5px dashed var(--fldb);background:var(--fld);border-radius:2px;cursor:pointer}
 .f.c.has{border-color:transparent;background:transparent}
 #pages{position:relative}
 #pages #edi{position:absolute;left:0;top:0;z-index:6;resize:none;overflow:hidden;white-space:pre;flex:none;min-height:0;margin:0;padding:0;border:0;border-radius:0;outline:none;background:transparent;
   color:var(--txt,#0a0a0a);caret-color:var(--acc);font-size:16px;line-height:normal;transform-origin:0 0;-webkit-appearance:none;appearance:none}
-.f.editing .tx{visibility:hidden}
-.f.multi .tx{display:block;white-space:pre-wrap;word-break:break-all;overflow-wrap:anywhere;overflow:visible}
+.f.editing:not(.comb) .tx{visibility:hidden}
+/* box rows: every character sits in the middle of its own cell, whatever its width (Chinese is wider than Latin); while
+   typing, the input's own text and caret are invisible and ours are drawn in the cells */
+.f.comb .tx{display:block;position:relative;padding:0;overflow:visible}.f.comb .tx i{position:absolute;display:flex;align-items:center;justify-content:center;font-style:normal;line-height:1;white-space:pre}
+#pages #edi.cells{color:transparent;caret-color:transparent;-webkit-text-fill-color:transparent}#pages #edi.cells::selection{background:transparent;color:transparent}
 .navpx{position:absolute;z-index:5;width:8px;height:8px;padding:0;border:0;margin:0;opacity:.02;background:transparent;color:transparent;font-size:16px;caret-color:transparent} /* plain, tappable-in-principle inputs (iOS skips pointer-events:none or aria-hidden ones), tucked under the box being typed in */
 #ed #edi{display:none}
-.f .cr{position:absolute;top:10%;bottom:10%;width:1.5px;margin-left:-.75px;background:var(--acc);pointer-events:none;animation:crb 1s steps(1) infinite}
-.f .cr.cell{width:auto;margin:0;top:0;bottom:0;background:none;box-shadow:inset 0 -3px 0 var(--acc)}
+.f .cr{position:absolute;pointer-events:none}.f .cr.bar{width:2px;margin-left:-1px;background:var(--acc);animation:crb 1s steps(1) infinite}.f .cr.pick{background:color-mix(in srgb,var(--acc) 28%,transparent)}
 @keyframes crb{50%{opacity:0}}
 .f.c svg{display:block;width:100%;height:100%;pointer-events:none;color:var(--txt,#0a0a0a)}
 .inkw{flex:none;display:inline-grid;place-items:center;width:36px;height:34px}.inkw{cursor:pointer}.inkw input{pointer-events:none;width:26px;height:26px;padding:0;border:1px solid var(--line);border-radius:8px;background:none;cursor:pointer}
@@ -335,6 +332,11 @@ body.arm .pg,body.arm .f,body.arm .f .tx{cursor:crosshair}
 @media(max-width:560px){#dbar{gap:4px!important}#dbar output{display:none}#dbar input[type=range]{width:68px!important;margin:0 4px!important}#dbar .ok{padding:0 10px!important}}
 #dbar .ok{padding:0 14px;font-size:14px;background:rgba(127,127,127,.28)}
 </style>
+<div id="ed" hidden>
+  <span id="edl">文字</span>
+  <span id="edslot" hidden></span><textarea id="edi" rows="1" wrap="off" autocomplete="off" spellcheck="false" enterkeyhint="next" aria-label="填写内容"></textarea>
+  <label class="inkw" title="这一格的颜色"><input type="color" tabindex="-1" disabled id="inkc" aria-label="字的颜色"></label><button id="eda" aria-haspopup="dialog" title="字号、粗体、字体、多行"><b>Aa</b></button><button id="edm" aria-haspopup="dialog" title="今天日期、姓名、电话、地址…">常用</button><button id="edp" aria-label="上一格">◀</button><button id="edn" aria-label="下一格">▶</button><button id="edj" title="移动、改大小、字号、锁定这一格">调整</button><button id="edd" class="ok">完成</button><button id="edx" class="dl" aria-label="删除这一格" title="删除这一格"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button>
+</div>
 <nav id="tools" hidden aria-label="加东西">
   <div id="hint" hidden><span class="ht"></span><span id="marks" role="group" aria-label="图案"><button data-s="v" aria-label="勾"></button><button data-s="x" aria-label="叉"></button><button data-s="o" aria-label="圆点"></button></span><button id="hul"></button><button id="hok">完成</button></div>
   <div class="tr"><button data-k="t" aria-pressed="false" title="加文字"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7V5h14v2M12 5v14M9 19h6"/></svg><span>文字</span></button><button data-k="c" aria-pressed="false" title="加勾"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 12.5l3 3 5.5-6.5"/></svg><span>打勾</span></button><button data-k="comb" aria-pressed="false" title="一个字一格，例如身份证号码"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18v8H3zM9 8v8M15 8v8"/></svg><span>方框格</span></button><button data-k="sig" aria-pressed="false" title="加签名"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16c2.5-.5 3.5-9 6-9 2.2 0-.6 9 2.2 9 2.3 0 2.6-4.5 4.8-4.5 1.6 0 .8 3.5 2.6 3.5 1 0 1.6-.6 2.4-1.4M3 20.5h18"/></svg><span>签名</span></button><button data-k="draw" aria-pressed="false" title="笔、荧光笔、线、箭头、方框、圆圈"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/></svg><span>画图</span></button><button data-k="w" aria-pressed="false" title="盖住 PDF 上原有的字"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h13v8H3zM16 12h5M6.5 12h6"/></svg><span>修正带</span></button><button data-k="all" aria-pressed="false" title="一次整理很多格：移动、改大小、删除"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></svg><span>调整</span></button></div>
@@ -807,6 +809,8 @@ function paint(f){
   if(f.t==='i'){inkPaint(f);return}
   if(f.t==='s'||f.t==='w')return;
   if(f.t==='c'){f.el.firstChild.innerHTML=tick[f.s];f.el.classList.toggle('has',!!f.s)}
+  else if(f.comb){const R=f.rows||1,tx=f.el.firstChild;tx.textContent='';for(const q of combLayout(f)){const c=document.createElement('i');c.textContent=q.ch;c.style.cssText=`left:${q.c/f.comb*100}%;top:${q.r/R*100}%;width:${100/f.comb}%;height:${100/R}%`;tx.append(c)}
+    f.el.classList.toggle('has',!!f.v);if(f===cur)showCaret()}
   else{f.el.firstChild.textContent=f.ml?mlLines(f).map(l=>l.s).join('\n'):f.v;f.el.classList.toggle('has',!!f.v)}
 }
 function mount(f,pg){
@@ -876,12 +880,13 @@ function caretAt(f,p){const n=[...f.v].length;
   if(f.comb)return Math.max(0,Math.min(n,Math.floor((p.x-f.x)/(f.w/f.comb))));
   let best=0,bd=Infinity;for(let i=0;i<=n;i++){const d=Math.abs(p.x-f.x-caretX(f,i));if(d<bd){bd=d;best=i}}return best}
 function setCaret(i){if(!cur)return;const off=[...cur.v].slice(0,i).join('').length;edi.focus();try{edi.setSelectionRange(off,off)}catch(_){}showCaret()}
-function showCaret(){document.querySelectorAll('.f .cr').forEach(c=>c.remove());return; // the input on the box shows the real caret now
-  if(!cur||!cur.el||document.activeElement!==edi||edi.selectionStart!==edi.selectionEnd)return;
-  const i=[...edi.value.slice(0,edi.selectionStart)].length,c=document.createElement('span');c.className='cr';
-  if(cur.comb){c.classList.add('cell');const k=Math.min(i,cur.comb-1);c.style.left=k/cur.comb*100+'%';c.style.width=100/cur.comb+'%'}
-  else c.style.left=caretX(cur,i)/cur.w*100+'%';
-  cur.el.append(c)}
+function showCaret(){document.querySelectorAll('.f .cr').forEach(c=>c.remove()); // box rows only: elsewhere the input shows its own
+  if(!cur||!cur.el||!cur.comb||document.activeElement!==edi)return;
+  const n=o=>[...edi.value.slice(0,o||0)].length,a=n(edi.selectionStart),b=n(edi.selectionEnd),C=cur.comb,R=cur.rows||1,put=(k,r,c)=>{const e=document.createElement('span');e.className='cr '+k;e.style.top=(r+.12)/R*100+'%';e.style.height=.76/R*100+'%';e.style.left=c/C*100+'%';if(k==='pick')e.style.width=100/C+'%';cur.el.append(e)};
+  if(a!==b){for(const q of combLayout(cur,edi.value))if(q.i>=a&&q.i<b)put('pick',q.r,q.c);return}
+  const L=combLayout(cur,[...edi.value].slice(0,a).join('')+'x'),q=L.find(q=>q.i===a);if(q)put('bar',q.r,q.c+.1);else put('bar',R-1,C-.04)}
+edi.addEventListener('click',e=>{if(!cur||!cur.comb||edi.selectionStart!==edi.selectionEnd)return; // the input's own idea of the place is off where characters are wider
+  const r=pages[cur.p].el.getBoundingClientRect(),k=r.width/pages[cur.p].vp1.width,i=caretAt(cur,{x:(e.clientX-r.left)/k,y:(e.clientY-r.top)/k}),off=[...edi.value].slice(0,i).join('').length;if(off!==edi.selectionStart)edi.setSelectionRange(off,off)});
 for(const ev of['keyup','click','focus','blur'])edi.addEventListener(ev,()=>setTimeout(showCaret));
 document.addEventListener('selectionchange',()=>{if(document.activeElement===edi)showCaret()});
 /* the input sits on the box itself, matching its font, size and spacing. Its own font stays 16px, scaled down to the
@@ -909,7 +914,7 @@ function syncEdi(){
   let ls,pad,w;
   if(cur.comb){const adv=fr.width/cur.comb/k;ls=adv-monoW(16);pad=ls/2;w=rows>1?cur.comb*adv+pad+1:fr.width/k+adv+4} // in the editor's own 16px units
   else{ls=(parseFloat(cs.letterSpacing)||0)/k;pad=(parseFloat(cs.paddingLeft)||0)/k;w=fr.width/k+4}
-  const ml=cur.ml&&!cur.comb;if(ml){w=fr.width/k;pad=16*.12}
+  edi.classList.toggle('cells',!!cur.comb);const ml=cur.ml&&!cur.comb;if(ml){w=fr.width/k;pad=16*.12}
   edi.wrap=rows>1||ml?'soft':'off';
   Object.assign(edi.style,{left:fr.left-pr.left+'px',top:fr.top-pr.top+'px',width:w+'px',height:fr.height/k+'px',transform:`scale(${k})`,letterSpacing:ls+'px',paddingLeft:pad+'px',
     fontFamily:cur.comb?MONO:cs.fontFamily,textTransform:cur.comb?'uppercase':'none',lineHeight:(ml?20:fr.height/rows/k)+'px',whiteSpace:rows>1||ml?'pre-wrap':'pre',wordBreak:rows>1?'break-all':'normal',overflowWrap:ml?'anywhere':'',paddingRight:ml?pad+'px':'',paddingTop:ml?'1.6px':'',fontWeight:cs.fontWeight});
@@ -959,9 +964,8 @@ function place(f){
   if(f.t==='w')wSched(f);if(f.t==='i')inkPaint(f);
   if(f===sel)barPos();
   if(f.t==='t'){const k=pg.el.clientWidth/W,fs=fsOf(f)*k,st=f.el.firstChild.style;st.fontSize=fs+'px';f.el.classList.toggle('ml',!!f.ml);st.fontWeight=f.b?'bold':'';st.fontFamily=f.ff&&!f.comb?FONTS[f.ff].css:'';if(f.tc)s.setProperty('--txt',f.tc);else s.removeProperty('--txt');
-    if(f.comb){const cw=f.w/f.comb*k,gap=cw-monoW(fs),rows=f.rows||1;st.letterSpacing=gap+'px';st.paddingLeft=gap/2+'px';st.paddingRight='0';
-      f.el.classList.toggle('multi',rows>1);st.lineHeight=rows>1?f.h/rows*k+'px':'';st.width=rows>1?f.comb*cw+gap/2+1+'px':''}
-    else{st.letterSpacing=f.ls&&!f.ml?f.ls*k+'px':'';st.paddingLeft=st.paddingRight='';st.lineHeight=f.ml?mlH(f)*k+'px':'';st.width='';f.el.classList.remove('multi');if(f.ml)paint(f)}}
+    if(f.comb){st.letterSpacing=st.paddingLeft=st.paddingRight=st.lineHeight=st.width='';paint(f)}
+    else{st.letterSpacing=f.ls&&!f.ml?f.ls*k+'px':'';st.paddingLeft=st.paddingRight='';st.lineHeight=f.ml?mlH(f)*k+'px':'';st.width='';if(f.ml)paint(f)}}
   if(f.t==='t'){f.el.classList.toggle('grid',!!(f.comb&&f.grid));s.setProperty('--gc',f.comb||1);s.setProperty('--gr',f.rows||1)}
   if(f===cur)syncEdi();
 }
@@ -1158,7 +1162,7 @@ function newText(pg,p){const W=pg.vp1.width,b=smartBox(pg,p.x,p.y),cell=pg.bin&&
 function fitW(f){if(!f||!f.auto||f.comb)return;const fs=fsOf(f);f.w=Math.min(pages[f.p].vp1.width-f.x,Math.max(4*fs,Math.max(...f.v.split('\n').map(l=>lineW(f,l)))+fs*1.2));place(f)}
 /* ---------- the two pop-ups of the typing bar ---------- */
 function popShut(){$('#stp').hidden=$('#mep').hidden=true}
-function popAt(p,b){const o=p.hidden;popShut();if(!o)return;p.hidden=false;const r=b.getBoundingClientRect();p.style.left=Math.max(8,Math.min(innerWidth-p.offsetWidth-8,r.left))+'px';p.style.top=r.bottom+8+'px'}
+function popAt(p,b){const o=p.hidden;popShut();if(!o)return;p.hidden=false;const r=b.getBoundingClientRect();p.style.left=Math.max(8,Math.min(innerWidth-p.offsetWidth-8,r.left))+'px';const oy=document.body.style.transform?visualViewport.offsetTop:0,b0=r.top-oy-8;p.style.maxHeight=Math.min(420,b0-8)+'px';p.style.top=Math.max(8,b0-p.offsetHeight)+'px'} // above the bar
 for(const id of['#stp','#mep','#eda','#edm'])$(id).addEventListener('pointerdown',e=>e.preventDefault()); // the keyboard stays up
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('.pop,#ed'))popShut()},true);
 function stSync(){const f=cur;if(!f)return;$('#stp output').textContent=fsOf(f)+' pt';$('#stp [data-y=b]').setAttribute('aria-pressed',!!f.b);const m=$('#stp [data-y=ml]');m.setAttribute('aria-pressed',!!f.ml);m.hidden=!!f.comb;$('#stf').style.display=f.comb?'none':'';document.querySelectorAll('#stf button').forEach(b=>b.setAttribute('aria-pressed',(f.ff||'h')===b.dataset.ff))}
@@ -1575,7 +1579,7 @@ function use(k){ // the same button again puts the tool away
   $('#tools .tr').onclick=e=>{const b=e.target.closest('[data-k]');if(b)use(b.dataset.k)};
   $('#hok').onclick=()=>{setDraw(false);setMode('fill')};$('#drdone').onclick=()=>setMode('fill');$('#hul').onclick=()=>$('#unl').onclick();
   addEventListener('keydown',e=>{if(e.key!=='Escape'||picking||cur||!$('#sg').hidden)return;if(!$('#med').hidden){$('#med').hidden=true;return}if(sel)select(null);else if(arm||all||mode==='draw'){setDraw(false);setMode('fill')}});
-  new ResizeObserver(()=>{document.documentElement.style.setProperty('--ft',$('#tools').offsetHeight+'px');barPos()}).observe($('#tools'))}
+  const ft=new ResizeObserver(()=>{document.documentElement.style.setProperty('--ft',$('#tools').offsetHeight+$('#ed').offsetHeight+'px');barPos()});ft.observe($('#tools'));ft.observe($('#ed'))}
 
 /* ---------- export ---------- */
 /* a page on another sheet: its content becomes one form that is drawn scaled (patterns and shadings only follow the scale
@@ -2136,10 +2140,12 @@ try{const t=JSON.parse(localStorage.getItem(TK)||'null');if(t&&Array.isArray(t.l
 function keepTabs(){try{localStorage.setItem(TK,JSON.stringify({list:tabs,active:docId}))}catch(_){}}
 function renderTabs(){
   const box=$('#tabs'),l=$('#tablist');box.hidden=!tabs.length;l.textContent='';
-  for(const t of tabs){const d=document.createElement('div');d.className='tab'+(t.id===docId?' on':'')+(t.id===refId?' ref':'');d.title=t.name+'.pdf（双击改名）';
+  for(const t of tabs){const d=document.createElement('div');d.className='tab'+(t.id===docId?' on':'')+(t.id===refId?' ref':'');d.title=t.name+'.pdf（点一下打开，再点一下或按住改名）';
     d.innerHTML='<button class="tn" role="tab"></button><button class="tx" aria-label="关闭这个分页">✕</button>';
-    d.firstChild.textContent=t.name;d.firstChild.setAttribute('aria-selected',t.id===docId);
-    d.firstChild.onclick=()=>switchTab(t.id);d.firstChild.ondblclick=()=>renameTab(t.id);d.lastChild.onclick=()=>closeTab(t.id);l.append(d)}
+    {const n=document.createElement('span');n.textContent=t.name;d.firstChild.append(n);if(t.id===docId)d.firstChild.insertAdjacentHTML('beforeend','<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/></svg>')}d.firstChild.setAttribute('aria-selected',t.id===docId);
+    {const b=d.firstChild;let h=0,held=false;const off=()=>clearTimeout(h); // the open tab: a tap renames it; any tab: holding does
+      b.onpointerdown=e=>{held=false;off();if(e.pointerType!=='mouse')h=setTimeout(()=>{held=true},500)};b.onpointercancel=b.onpointerleave=()=>{off();held=false};b.onpointerup=off;b.oncontextmenu=e=>{e.preventDefault();off();held=false;renameTab(t.id)};
+      b.onclick=()=>{if(held||t.id===docId){held=false;renameTab(t.id)}else switchTab(t.id)}}d.lastChild.onclick=()=>closeTab(t.id);l.append(d)}
   $('#tdup').disabled=!docId;$('#tsplit').hidden=!(tabs.length>1&&docId&&matchMedia('(min-width:900px)').matches);
   $('#tsplit').textContent=refId?'◫ 取消并排':'◫ 并排';
   const on=l.querySelector('.on');if(on)on.scrollIntoView({block:'nearest',inline:'nearest'});
@@ -2173,7 +2179,7 @@ $('#tdup').onclick=async()=>{
   if(!docId)return;await autosave(true);const r=await loadRec(docId);if(!r)return;
   const id=newId(),name=r.name+'（副本）',c={...r,id,name,t:Date.now(),data:{...r.data,name}};
   await store('readwrite',st=>st.put(c));tabs.splice(tabs.findIndex(t=>t.id===docId)+1,0,{id,name});await switchTab(id);
-  say('已复制成新分页「'+name+'」。双击分页可以改名。');
+  say('已复制成新分页「'+name+'」。点一下分页的名字可以改名。');
 };
 $('#tnew').onclick=()=>$('#file').click();
 /* side by side: another tab on the right, read-only; only the left one is edited */
