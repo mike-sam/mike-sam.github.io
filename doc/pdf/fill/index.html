@@ -335,8 +335,9 @@ body.arm .pg,body.arm .f,body.arm .f .tx{cursor:crosshair}
 <div id="ed" hidden>
   <span id="edl">文字</span>
   <span id="edslot" hidden></span><textarea id="edi" rows="1" wrap="off" autocomplete="off" spellcheck="false" enterkeyhint="next" aria-label="填写内容"></textarea>
-  <label class="inkw" title="这一格的颜色"><input type="color" tabindex="-1" disabled id="inkc" aria-label="字的颜色"></label><button id="eda" aria-haspopup="dialog" title="字号、粗体、字体、多行"><b>Aa</b></button><button id="edm" aria-haspopup="dialog" title="今天日期、姓名、电话、地址…">常用</button><button id="edp" aria-label="上一格">◀</button><button id="edn" aria-label="下一格">▶</button><button id="edj" title="移动、改大小、字号、锁定这一格">调整</button><button id="edd" class="ok">完成</button><button id="edx" class="dl" aria-label="删除这一格" title="删除这一格"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button>
+  <label class="inkw" title="这一格的颜色"><input type="color" tabindex="-1" disabled id="inkc" aria-label="字的颜色"></label><button id="eda" aria-haspopup="dialog" title="字号、粗体、字体、多行"><b>Aa</b></button><button id="edm" aria-haspopup="dialog" title="今天日期、姓名、电话、地址…">常用</button><button id="edp" aria-label="上一格">◀</button><button id="edn" aria-label="下一格">▶</button><button id="edj" title="移动、改大小、字号、锁定这一格">调整</button><button class="cxl" title="取消：变回打字前的样子">取消</button><button id="edd" class="ok">完成</button><button id="edx" class="dl" aria-label="删除这一格" title="删除这一格"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button>
 </div>
+<div id="hd" hidden><button id="hx" title="取消：变回打开前的样子" aria-label="取消，变回打开前的样子"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><i></i><button id="hok2" title="完成" aria-label="完成"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button><button id="hdl" title="删除" aria-label="删除"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button></div>
 <nav id="tools" hidden aria-label="加东西">
   <div id="hint" hidden><span class="ht"></span><span id="marks" role="group" aria-label="图案"><button data-s="v" aria-label="勾"></button><button data-s="x" aria-label="叉"></button><button data-s="o" aria-label="圆点"></button></span><button id="hul"></button><button id="hok">完成</button></div>
   <div class="tr"><button data-k="t" aria-pressed="false" title="加文字"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7V5h14v2M12 5v14M9 19h6"/></svg><span>文字</span></button><button data-k="c" aria-pressed="false" title="加勾"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 12.5l3 3 5.5-6.5"/></svg><span>打勾</span></button><button data-k="comb" aria-pressed="false" title="一个字一格，例如身份证号码"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18v8H3zM9 8v8M15 8v8"/></svg><span>方框格</span></button><button data-k="sig" aria-pressed="false" title="加签名"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16c2.5-.5 3.5-9 6-9 2.2 0-.6 9 2.2 9 2.3 0 2.6-4.5 4.8-4.5 1.6 0 .8 3.5 2.6 3.5 1 0 1.6-.6 2.4-1.4M3 20.5h18"/></svg><span>签名</span></button><button data-k="draw" aria-pressed="false" title="笔、荧光笔、线、箭头、方框、圆圈"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/></svg><span>画图</span></button><button data-k="w" aria-pressed="false" title="盖住 PDF 上原有的字"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h13v8H3zM16 12h5M6.5 12h6"/></svg><span>修正带</span></button><button data-k="all" aria-pressed="false" title="一次整理很多格：移动、改大小、删除"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></svg><span>调整</span></button></div>
@@ -381,7 +382,7 @@ body.arm .pg,body.arm .f,body.arm .f .tx{cursor:crosshair}
   <span class="g"><button data-t="pen" aria-pressed="false" title="笔" aria-label="笔"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/></svg></button><button data-t="hl" aria-pressed="false" title="荧光笔" aria-label="荧光笔"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14l-3 3v2h4l2-2M9 14l8-9 4 4-9 8zM3 22h18"/></svg></button><button data-t="line" aria-pressed="false" title="直线" aria-label="直线"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19L19 5"/></svg></button><button data-t="arrow" aria-pressed="false" title="箭头" aria-label="箭头"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19L19 5M10 5h9v9"/></svg></button><button data-t="rect" aria-pressed="false" title="方框" aria-label="方框"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4z"/></svg></button><button data-t="oval" aria-pressed="false" title="圆圈" aria-label="圆圈"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 6.5 0 1 0 17 0a8.5 6.5 0 1 0-17 0"/></svg></button><button data-t="rub" aria-pressed="false" title="橡皮擦" aria-label="橡皮擦"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20l-5-5L13 5l7 7-8 8zM8 10l7 7M8 20h13"/></svg></button></span>
   <span class="g" id="dsty"><span class="g" id="dcs"></span><label class="wsw" title="其他颜色"><input type="color" tabindex="-1" id="dcx" aria-label="其他颜色"></label><input type="range" id="dw" min="0.5" max="12" step="0.5" aria-label="粗细"><output id="dwv"></output></span>
   <span class="dh" id="drh" hidden>划过要擦掉的笔画</span>
-  <button class="ok" id="drdone">完成</button>
+  <button class="cxl" style="padding:0 12px" title="取消：这次画的都不要">取消</button><button class="ok" id="drdone">完成</button>
 </div>
 <div id="bar" hidden>
   <span class="grip" id="bgrip" title="拖动工具条；双击回到自动位置" aria-hidden="true">⠿</span>
@@ -420,6 +421,7 @@ body.arm .pg,body.arm .f,body.arm .f .tx{cursor:crosshair}
   <button id="fillb" class="ibt tgrp" title="在这一格打字"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/></svg><span>打字</span></button>
   <button id="lock" class="selg ibt"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg><span>锁定</span></button>
   <button id="dup" class="selg ibt"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h12v12H8zM16 8V4H4v12h4"/></svg><span>复制</span></button>
+  <button class="ibt cxl" title="取消：变回选中前的样子"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span>取消</span></button>
   <button id="done" class="selg ibt"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>完成</span></button>
   <button id="del" class="selg ibt dl"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg><span>删除</span></button>
   </span>
@@ -450,8 +452,19 @@ body.m-draw #view,body.m-draw .pg,body.m-draw .f{touch-action:none}body.m-draw .
 #bar .acts{border-top-color:var(--line)}#bar .acts .ibt{min-width:44px!important}#bar button:not(.ibt){min-height:40px}#bar #done{display:inline-grid!important}
 #bar .igrp:not(.sep){display:flex;flex:1;align-items:center;gap:12px;max-width:420px;padding:0 10px}#bar .igrp input[type=range]{flex:1;width:auto!important;margin:0}
 #dbar input[type=range]{width:110px!important}#dbar .ok{order:1;background:var(--ink)!important;color:var(--bg)}#dbar #dsty,#dbar .dh{order:2;flex:1 0 100%;justify-content:center}#dbar [data-t]{min-width:40px}#dbar [data-c]{min-width:40px}
-body.chosen #hint{display:none}#toast,body.hinting #toast{bottom:calc(var(--ft,0px) + var(--bh,0px) + 24px)}body.hinting:not(.chosen) #toast{bottom:calc(var(--ft,0px) + 72px)}
-#pages{margin-bottom:var(--bh,0px)}}
+body.chosen #hint{display:none}#toast,body.hinting #toast{bottom:calc(var(--ft,0px) + var(--bh,0px) + 36px)}body.hinting:not(.chosen) #toast{bottom:calc(var(--ft,0px) + 72px)}
+#pages{margin-bottom:var(--bh,0px)}
+#bar,#bar.fl,#dbar{background:var(--pan);padding:24px 6px 5px!important;border-radius:16px 16px 0 0}#ed{background:var(--pan);padding-top:26px;border-radius:16px 16px 0 0;margin-top:-16px;box-shadow:0 -6px 16px rgba(0,0,0,.1)}#ed button{background:var(--bg)}body.kb #ed{box-shadow:0 -6px 16px rgba(0,0,0,.1),0 90px 0 var(--pan)}
+#edd,#edx,#drdone,#bar #done,#bar #del{display:none!important}
+#bar .sep.cgrp:not([style*=none]){display:block!important;flex:0 0 100%;width:auto;height:0;margin:0}
+#hd{position:absolute;z-index:32;left:12px;right:12px;bottom:calc(var(--ft,0px) + var(--bh,0px) - 21px);display:flex;gap:12px;pointer-events:none}#hd[hidden],#hd [hidden]{display:none}#hd i{flex:1}
+#hd button{pointer-events:auto;width:44px;height:44px;display:grid;place-items:center;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--pan);color:var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.22);touch-action:manipulation}#hd .ic{width:22px;height:22px;stroke-width:2.2}
+#hint{padding:6px 14px}#hint .ht{margin-left:auto}#hint #hok{margin-left:auto}#hint #hok.no{margin:0}#hint:has(#hok.no) .ht{margin-right:auto;padding-right:50px}
+#hd #hok2{background:var(--ink);color:var(--bg);border-color:var(--ink)}#hd #hdl{color:light-dark(#b3261e,#ef7a6d)}}
+.cxl{display:none!important}@media(min-width:701px){#hd{display:none}body.dirty .cxl{display:inline-grid!important;place-items:center}}
+/* the main row: what is being worked on is lit, the rest steps back */
+body.busy #tools .tr button:not([aria-pressed=true]){opacity:.45}
+#hint #hok{display:grid;place-items:center;width:40px;min-height:40px;padding:0;border-radius:50%}#hint #hok.no{order:-1}#hint #hok:not(.no){background:var(--ink);color:var(--bg)}
 .f.s img{display:block;width:100%;height:100%;pointer-events:none;-webkit-user-drag:none;user-select:none}
 body.m-fill .f.s{cursor:pointer}
 #sg{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;background:var(--bg);color:var(--ink)}
@@ -563,7 +576,11 @@ if(window.visualViewport){const vv=visualViewport;let kbT=0;
   const fit=()=>{const kb=innerHeight-vv.height>80,b=document.body.style;document.body.classList.toggle('kb',kb);
     if(kb){b.height=vv.height+'px';b.transform=vv.offsetTop?`translateY(${vv.offsetTop}px)`:''}else{b.height='';b.transform=''}
     clearTimeout(kbT);kbT=setTimeout(()=>{if(cur)reveal(cur);else if(kb&&sel&&sel.el&&document.activeElement.closest('.mm')){const v=$('#view'),a=v.getBoundingClientRect(),r=sel.el.getBoundingClientRect(),room=a.height-$('#bar').offsetHeight-24;if(r.top<a.top||r.bottom>a.top+room)v.scrollTop+=r.top-a.top-Math.max(8,(room-r.height)/2);barPos()}},120)};
-  vv.addEventListener('resize',fit);vv.addEventListener('scroll',fit)}
+  vv.addEventListener('resize',fit);vv.addEventListener('scroll',fit);
+  // a browser bar at the bottom goes away a moment after the keyboard comes, not always with an event of its own: look again
+  let seenH='';const again=()=>{const k=[innerHeight,vv.height,vv.offsetTop].join();if(k!==seenH){seenH=k;fit()}};
+  for(const e of['resize','focusin','focusout'])addEventListener(e,()=>{for(const ms of[60,350,800,1500])setTimeout(again,ms)});
+  if(/[?&]kb=1/.test(location.search))setInterval(()=>{if(document.body.classList.contains('kb'))say(`inner ${innerHeight} · vv ${vv.height.toFixed(1)} · top ${vv.offsetTop.toFixed(1)} · scale ${vv.scale.toFixed(2)} · outer ${outerHeight} · screen ${screen.height}/${screen.availHeight} · doc ${document.documentElement.clientHeight} · body ${document.body.offsetHeight}`,true)},1000)} // ?kb=1: the numbers, for a phone where the bar doesn't meet the keyboard
 let toastAct=null;const hush=()=>{clearTimeout(toastT);toastAct=null;$('#toast').classList.add('off');$('#toast').classList.remove('act')};
 const ask=(t,fn)=>{say(t,true);toastAct=fn;$('#toast').classList.add('act')}; // a hint that does something when tapped: shown as a button
 $('#toast').addEventListener('click',()=>{const a=toastAct;hush();if(a)a()}); // tap a hint to close it, or to do what it offers
@@ -869,13 +886,14 @@ function edit(f){
     fresh=freshPre=null;
   }else if(cur&&curBefore&&curBefore.v!==cur.v)pushUndo(curBefore.s);
   cur=f;curBefore=f?{s:snap(),v:f.v}:null;
-  if(!f){popShut();$('#ed').hidden=true;edi.blur();$('#edslot').after(edi);edi.removeAttribute('style');edw.remove();navPrev.remove();navNext.remove();return}
+  if(!f){popShut();$('#ed').hidden=true;edi.blur();$('#edslot').after(edi);edi.removeAttribute('style');edw.remove();navPrev.remove();navNext.remove();menu();return}
   f.el.classList.add('act','editing');$('#ed').hidden=false;if(edi.parentElement!==$('#pages')){$('#pages').append(navPrev,edi,navNext)} // stays put between boxes, so the keyboard stays up
   edi.maxLength=524288;edi.enterKeyHint=f.ml?'enter':'next';$('#inkc').value=f.tc||inkHex;popShut();edi.setAttribute('autocapitalize',f.comb?'characters':'sentences');
   edi.value=f.v;$('#edl').textContent=f.comb?((f.rows||1)>1?(f.rows+'×'+f.comb+' 格'):f.comb+' 格方框'):'文字';syncEdi();
   edi.focus();try{edi.setSelectionRange(f.v.length,f.v.length)}catch(_){}
-  requestAnimationFrame(()=>reveal(f));
+  menu();requestAnimationFrame(()=>reveal(f));
 }
+function menu(){const k=nowK();document.querySelectorAll('#tools [data-k]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k));document.body.classList.toggle('busy',!!k);ses()}
 function reveal(f){if(!f||!f.el)return;{const r=f.el.getBoundingClientRect();
     const V=$('#view'),vr=V.getBoundingClientRect();let dy=0,dx=0;
     if(r.top<vr.top+12||r.bottom>vr.top+vr.height*.6)dy=r.top-vr.top-Math.min(120,vr.height*.2);
@@ -997,7 +1015,10 @@ function restore(s){const id=sel&&sel.id;fields=JSON.parse(s);sel=null;pages.for
 $('#undo').onclick=()=>{edit(null);const s=undo.pop();if(!s){syncUi();return}redo.push(snap());restore(s)};
 $('#redo').onclick=()=>{edit(null);const s=redo.pop();if(!s)return;undo.push(snap());restore(s)};
 $('#bun').onclick=()=>$('#undo').click();$('#bre').onclick=()=>$('#redo').click();
-$('#edi').addEventListener('input',()=>{$('#undo').disabled=false}); // what is being typed can be taken back too
+$('#edi').addEventListener('input',()=>{$('#undo').disabled=false;setTimeout(ses)});
+for(const b of document.querySelectorAll('.cxl,#hd button'))b.addEventListener('pointerdown',e=>e.preventDefault());
+for(const b of document.querySelectorAll('.cxl,#hx'))b.onclick=giveUp;
+$('#hok2').onclick=()=>{if(cur)edit(null);else if(mode==='draw')setMode('fill');else select(null)};$('#hdl').onclick=()=>$(cur?'#edx':'#del').click(); // what is being typed can be taken back too
 for(const id of['zi','zo','undo','redo'])$('#'+id).addEventListener('pointerdown',e=>e.preventDefault());
 /* ---------- zoom: only the document area scales ---------- */
 const V=$('#view'),PG=$('#pages');let Z=1,zRaf=0;
@@ -1052,13 +1073,25 @@ function setPz(o){psize=o;lastAuto=null;pzSync();syncUi();reprep()}
 function enter(m){mode=m;const c=document.body.classList;c.remove('m-fill','m-adj','m-draw');c.add('m-'+m)}
 function setMode(m){closePick();arm='';all=false;tickF=null;edit(null);if(sel&&sel.el)sel.el.classList.remove('sel');sel=null;enter(m);syncUi();if(document.activeElement&&document.activeElement.blur)document.activeElement.blur()}
 function select(f){if(f!==sel){const a=document.activeElement;if(a&&a.closest&&a.closest('.mm'))a.blur()}if(sel&&sel.el)sel.el.classList.remove('sel');sel=f;if(f)f.el.classList.add('sel');syncUi()}
+/* which button of the main row the thing in hand belongs to */
+const nowK=()=>{const f=cur||sel;return all?'all':arm||(mode==='draw'?'draw':f?{t:f.comb?'comb':'t',c:'c',w:'w',s:'sig',i:'draw'}[f.t]:tickF?'c':'')};
+/* one go at something (a box being typed in, one chosen, a round of drawing): how the form was before it, for 取消 */
+let B=null;const seen=new Set;
+function ses(){const f=cur||sel,k=cur?'c'+cur.id:sel?'s'+sel.id:mode==='draw'?'d':'';
+  if(!k||!B||B.k!==k){if(B&&B.id!=null)seen.add(B.id);B=null;
+    if(k){let s0=cur?(cur===fresh?freshPre:curBefore&&curBefore.s)||snap():snap();const u=undo[undo.length-1];
+      if(sel&&!cur&&u&&!seen.has(sel.id)&&!JSON.parse(u).some(q=>q.id===sel.id))s0=u; // only just added: 取消 takes it away again
+      B={k,id:f?f.id:null,s:s0}}}
+  const d=!!B&&(cur&&cur===fresh||snap()!==B.s);document.body.classList.toggle('dirty',d);$('#hd').hidden=!B||!srcBytes;$('#hx').hidden=!d;$('#hdl').hidden=!f||!!f.lock}
+function giveUp(){const b=B;if(!b)return;popShut();edit(null);if(snap()!==b.s){pushUndo();restore(b.s);few('giveup','已取消，变回原来的样子。按复原可以拿回来。')}
+  if(mode==='draw')setMode('fill');else select(null)}
 function syncUi(){document.body.classList.toggle('home',!srcBytes);
   if(mode!=='draw'){const m=sel||arm||all?'adj':'fill';if(mode!==m)enter(m)} // nobody switches this by hand
   document.body.classList.toggle('arm',!!arm);document.body.classList.toggle('all',all);document.body.classList.toggle('selt',!!sel&&sel.t==='t');
-  $('#tools').hidden=!srcBytes;document.querySelectorAll('#tools [data-k]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===arm||(b.dataset.k==='draw'&&mode==='draw')||(b.dataset.k==='all'&&all)));
+  $('#tools').hidden=!srcBytes;document.querySelectorAll('#tools [data-k]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===nowK()));document.body.classList.toggle('busy',!!nowK());ses();
   if(tickF&&!fields.includes(tickF))tickF=null;
   {const tk=!sel&&(arm==='c'||(!arm&&!all&&mode==='fill'&&tickF)),h={t:'点要打字的地方',c:'选图案，再点位置',w:'拖出要盖住的范围',comb:'拖出范围，空白处也可以',all:'点格子就能拖、改大小、删除'}[all?'all':arm]||(tk?'换图案':''),nl=fields.filter(f=>f.lock).length;
-    $('#hint').hidden=!h||!srcBytes;document.body.classList.toggle('hinting',!!h);$('#hint .ht').textContent=h;$('#hok').textContent=arm&&arm!=='c'?'取消':'完成';
+    $('#hint').hidden=!h||!srcBytes;document.body.classList.toggle('hinting',!!h);$('#hint .ht').textContent=h;{const no=!!arm&&arm!=='c',b=$('#hok');b.classList.toggle('no',no);b.title=no?'取消':'完成';b.setAttribute('aria-label',b.title);b.innerHTML=no?'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>':'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'}
     $('#marks').hidden=!tk;const now=arm==='c'?tickS:tickF?tickF.s:'';document.querySelectorAll('#marks button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.s===now);if(!b.firstChild)b.innerHTML='<svg viewBox="0 0 10 10" aria-hidden="true">'+tick[b.dataset.s]+'</svg>'});
     $('#hul').hidden=!all||!nl;$('#hul').textContent='🔒 解锁 '+nl+' 个'}
   $('#undo').disabled=!undo.length;$('#redo').disabled=!redo.length;$('#bun').disabled=!undo.length;$('#bre').disabled=!redo.length;$('#exp').disabled=!srcBytes;$('#sig').disabled=!srcBytes;
@@ -1526,7 +1559,7 @@ function barPos(){const bar=$('#bar');if(sel&&sel.el){const r=sel.el.getBounding
   document.body.classList.toggle('chosen',!!sel);const dk=DOCK.matches,on=!bar.hidden?bar:!$('#dbar').hidden?$('#dbar'):null;document.documentElement.style.setProperty('--bh',(dk&&on?on.offsetHeight:0)+'px');
   if(dk){bar.classList.remove('fl');bar.style.left=bar.style.top='';if(!sel||!sel.el){shown='';return}
     const k=[sel.id,sel.x,sel.y,sel.w,sel.h].join();if(k===shown||drag||fingers)return;shown=k; // chosen or just moved: keep it clear of the options
-    const V=$('#view'),a=V.getBoundingClientRect(),q=sel.el.getBoundingClientRect(),m=30,low=bar.getBoundingClientRect().top-m;
+    const V=$('#view'),a=V.getBoundingClientRect(),q=sel.el.getBoundingClientRect(),m=30,low=bar.getBoundingClientRect().top-m-16;
     if(q.bottom>low){const dy=Math.min(q.bottom-low,q.top-a.top-m);if(dy>1)V.scrollBy({top:dy,behavior:'smooth'})}return}
   if(bar.hidden)return;const bw=bar.offsetWidth,bh=bar.offsetHeight,cl=(v,a,b)=>Math.max(a,Math.min(b,v));
   // with the keyboard up the body is only as tall as the space above it, and may be moved down (see fit)
