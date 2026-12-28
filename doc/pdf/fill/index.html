@@ -547,9 +547,9 @@ body.m-fill .f.s{cursor:pointer}
 const $=s=>document.querySelector(s);
 const S=2; // canvas pixels per PDF point
 /* a tab left open for days keeps the old page: compare this page's own code with the live one, offer to load it */
-{const mine=[...document.querySelectorAll('script:not([src]),style')].map(e=>e.textContent);let at=0,off=false;
+{const code=d=>[...d.querySelectorAll('script:not([src]),style')].map(e=>e.textContent),mine=new Set(code(document));let at=0,off=false;
   const look=async()=>{if(off||document.hidden||Date.now()-at<6e5||location.hostname!=='mike-sam.github.io')return;at=Date.now();
-    try{const r=await fetch(location.pathname,{cache:'no-cache'});if(!r.ok)return;const h=(await r.text()).replace(/\r\n/g,'\n');if(!h.includes('</html>')||mine.every(m=>h.includes(m)))return;
+    try{const r=await fetch(location.pathname,{cache:'no-cache'});if(!r.ok)return;const h=await r.text();if(!h.includes('</html>')||code(new DOMParser().parseFromString(h,'text/html')).every(c=>mine.has(c)))return; // styles added by scripts don't count
       const tell=()=>{if(cur||!$('#sg').hidden||!$('#sm').hidden||drag){setTimeout(tell,8000);return}off=true;ask('这个页面有新版本，点这里更新（填的内容会保留）',async()=>{if(srcBytes)await autosave(true);exported=snap();location.reload()})};tell()}catch(_){}};
   setTimeout(look,4000);document.addEventListener('visibilitychange',look)}
 let srcBytes=null,fname='form',pages=[],fields=[],mode='fill',arm='',all=false,grab=null,eat=false,tickS='v',tickF=null,sel=null,undo=[],nid=1,drag=null,dl=null;
