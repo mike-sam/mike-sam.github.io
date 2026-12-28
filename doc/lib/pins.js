@@ -140,11 +140,18 @@
     } catch (e) { for (const n of made) try { await h.removeEntry(n) } catch (_) {} throw e } // only the ones just made
     return made;
   }
+  function whyNot() { // one line in place of the row, so nobody has to wonder where it is
+    const ua = navigator.userAgent;
+    if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return '存到指定文件夹：iPhone / iPad 不支持。请按「储存 / 分享」→「储存到文件」，在那里选文件夹。';
+    if (navigator.brave) return '存到指定文件夹：Brave 默认关闭。可以改用 Chrome，或到 brave://flags 打开「File System Access API」。';
+    return '存到指定文件夹：这个浏览器不支持，请用新版的 Chrome 或 Edge。';
+  }
   function saver(box, o) {
     let L = [], id = '', bad = '';
     const K = 'doc-saveto-' + o.key, cur = () => L.find(r => r.ids.includes(id)) || null, keep = () => { try { localStorage.setItem(K, id) } catch (_) {} };
     const api = { cur, refresh: async () => {}, allow: async () => false, save: async () => [] };
-    if (!supported || !box) { if (box) box.hidden = true; return api }
+    if (!box) return api;
+    if (!supported) { const p = document.createElement('small'); p.style.cssText = 'display:block;font-size:12px;line-height:1.45;color:var(--mut)'; p.textContent = whyNot(); box.replaceChildren(p); return api }
     try { id = localStorage.getItem(K) || '' } catch (_) {}
     if (!styled2) { styled2 = true; const s = document.createElement('style'); s.textContent = css2; document.head.append(s) }
     box.classList.add('pto');
