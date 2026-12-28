@@ -510,6 +510,7 @@ body.m-fill .f.s{cursor:pointer}
 .sg-foot{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 14px 12px;border-top:1px solid var(--line)}.sg-foot .chk{min-height:40px}.sg-foot .btn[hidden],.sg-foot .chk[hidden]{display:none}
 @media(max-width:480px){.sgm.two .sg-foot .grow{display:none}.sgm.two .sg-foot .btn{flex:1;padding:0 6px}.sgm.two .sg-foot .chk{flex:1 0 100%}}
 #sg .sg-tools .ic{width:22px;height:22px}#sg .btn:disabled{opacity:.35}#sg input[type=range]{accent-color:var(--acc)}#sg .wsw{border-radius:10px}#sg .wsw.on{outline:2px solid var(--acc)}#sg .wsw:not(.on)::before{content:'';width:28px;height:28px;border-radius:50%;background:conic-gradient(#e33,#ec3,#3b4,#2bd,#33d,#c3c,#e33);border:1px solid var(--line)}#sg .wsw:not(.on) input{position:absolute;opacity:0}
+.sg-z{position:absolute;right:8px;bottom:8px;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--pan);box-shadow:0 1px 5px rgba(0,0,0,.18)}.sg-z[hidden]{display:none}.sg-z button{min-width:40px;height:38px;padding:0 6px;border:0;background:none;color:inherit;font-size:16px;font-variant-numeric:tabular-nums;touch-action:manipulation}#sg-zv{font-size:13px;min-width:50px}
 .sg-add{display:grid;grid-template-columns:1fr 1fr;gap:10px}.sg-add label{gap:8px;min-height:56px;cursor:pointer}.sg-add .ic{width:22px;height:22px;flex:none}
 #sg-tx{width:100%;min-height:48px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--pan);color:var(--ink);font-size:17px}
 #sg-tv{display:block;width:100%;height:150px;background:#fff;border-radius:8px}#sg-tf{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}#sg-tf button{min-height:50px;border:1px solid var(--line);border-radius:10px;background:var(--pan);font-size:22px;line-height:1.2;overflow:hidden;white-space:nowrap;padding:4px 8px}#sg-tf button[aria-pressed=true]{border:2px solid var(--acc)}#sg-tf small{font:13px system-ui,sans-serif}
@@ -571,10 +572,10 @@ body.m-fill .f.s{cursor:pointer}
       <div class="sg-row"><span class="sg-seg" id="sg-tk"><button data-c="#0a0a0a" aria-pressed="true"><i class="sg-dot" style="background:#0a0a0a"></i>黑</button><button data-c="#1d3fbf" aria-pressed="false"><i class="sg-dot" style="background:#1d3fbf"></i>蓝</button></span><label class="wsw" title="其他颜色"><input type="color" tabindex="-1" id="sg-tc" value="#0a0a0a" aria-label="其他颜色"></label><span class="sg-mut" id="sg-tm"></span></div>
     </section>
     <section id="sg-draw" hidden>
-      <div class="sg-stage" style="padding:0"><canvas id="sg-dc" aria-label="在这里签名"></canvas></div>
+      <div class="sg-stage" style="padding:0;position:relative"><canvas id="sg-dc" aria-label="在这里签名"></canvas><span class="sg-z" id="sg-z" hidden><button data-z="-" aria-label="缩小">−</button><button data-z="1" title="回到原来大小" id="sg-zv">100%</button><button data-z="+" aria-label="放大">+</button></span></div>
       <div class="sg-row"><span class="sg-seg" id="sg-dk"><button data-c="#0a0a0a" aria-pressed="true"><i class="sg-dot" style="background:#0a0a0a"></i>黑</button><button data-c="#1d3fbf" aria-pressed="false"><i class="sg-dot" style="background:#1d3fbf"></i>蓝</button></span><label class="wsw" title="其他颜色"><input type="color" tabindex="-1" id="sg-dh" value="#0a0a0a" aria-label="其他颜色"></label>
-        <label class="rg" style="flex:1;min-width:150px;display:grid;grid-template-columns:3em 1fr;align-items:center;gap:8px">粗细<input type="range" id="sg-dw" min="1.5" max="8" step="0.5" value="3.5"></label></div>
-      <div class="sg-tools"><button class="btn" id="sg-du" aria-label="复原" title="复原上一笔"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 13L4 8l5-5M4 8h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button class="btn" id="sg-dr" aria-label="重做" title="重做"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 13l5-5-5-5M20 8H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button><button class="btn" id="sg-dx" title="清空，从头再写">还原</button></div>
+        <label class="rg" style="flex:1;min-width:150px;display:grid;grid-template-columns:3em 1fr;align-items:center;gap:8px"><span id="sg-dl">粗细</span><input type="range" id="sg-dw" min="1.5" max="8" step="0.5" value="3.5"></label></div>
+      <div class="sg-tools"><button class="btn" id="sg-du" aria-label="复原" title="复原上一笔"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 13L4 8l5-5M4 8h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button class="btn" id="sg-dr" aria-label="重做" title="重做"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 13l5-5-5-5M20 8H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button><button class="btn" id="sg-dx" title="清空，从头再写">还原</button><button class="btn" id="sg-de" aria-pressed="false" style="gap:6px;padding:0 12px"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20l-5-5L13 5l7 7-8 8zM8 10l7 7M8 20h13"/></svg>橡皮擦</button></div>
     </section>
     <section id="sg-crop" hidden>
       <div class="sg-stage"><canvas id="sg-cc"></canvas></div>
@@ -2067,7 +2068,7 @@ function sgStep(s){
 }
 $('#sig').onclick=()=>{sigAt=null;edit(null);$('#sg').hidden=false;sgStep('draw')};
 $('#sg .sg-tabs').onclick=e=>{const b=e.target.closest('[data-g]');if(b&&b.dataset.g!==sg.step)sgStep(b.dataset.g)};
-$('#sg-whole').onclick=()=>{const r=sg.crop,c=document.createElement('canvas');c.width=Math.max(1,Math.round(r.w));c.height=Math.max(1,Math.round(r.h));c.getContext('2d').drawImage(sg.src,r.x,r.y,r.w,r.h,0,0,c.width,c.height);placeSig(c.toDataURL('image/jpeg',.88),1)};
+$('#sg-whole').onclick=()=>{const r=sg.crop,c=document.createElement('canvas');c.width=Math.max(1,Math.round(r.w));c.height=Math.max(1,Math.round(r.h));c.getContext('2d').drawImage(sg.src,r.x,r.y,r.w,r.h,0,0,c.width,c.height);const cut=r.x>=1||r.y>=1||r.w<=sg.src.width-2||r.h<=sg.src.height-2;placeSig(c.toDataURL('image/jpeg',.88),1,cut&&{url:sg.src.toDataURL('image/jpeg',.88),cr:{x:r.x,y:r.y,w:r.w,h:r.h}})};
 $('#sg-x').onclick=()=>{$('#sg').hidden=true;sg.edit=null};
 /* a picture already on the page cut again: the whole one stays in f.img0 and the cut-out in f.cr (its pixels), so what was cut off can come back; what stays keeps its size and place */
 $('#picc').onclick=async()=>{const f=sel;if(!f||!f.pic||f.lock)return;const im=new Image();im.src=imgs[f.img0||f.img];try{await im.decode()}catch(_){say('这张图片打不开。');return}if(sel!==f)return;
@@ -2084,25 +2085,40 @@ $('#sg-back').onclick=()=>sgStep(sg.step==='clean'?'crop':'img');
 /* ink of a signature being made: black, blue or any colour from the wheel */
 function sgInk(seg,inp,set){const pick=v=>{set(v);let hit=false;for(const q of $(seg).children){const on=q.dataset.c===v;hit=hit||on;q.setAttribute('aria-pressed',on)}$(inp).value=v;$(inp).parentElement.classList.toggle('on',!hit)};
   $(seg).onclick=e=>{const b=e.target.closest('button');if(b)pick(b.dataset.c)};$(inp).addEventListener('change',e=>pick(e.target.value))}
-/* a signature written on the screen: strokes thin out a little when the pen moves fast */
-const hand=(()=>{const c=$('#sg-dc'),x=c.getContext('2d');let S=[],R=[],g=null,col='#0a0a0a',W=0,H=0,raf=0;
-  const paintTo=(x,k,ox,oy)=>{x.strokeStyle=x.fillStyle=col;x.lineCap=x.lineJoin='round';const w=+$('#sg-dw').value;
-    for(const s of S){if(s.length<2){x.beginPath();x.arc((s[0].x-ox)*k,(s[0].y-oy)*k,w*k*.6,0,7);x.fill();continue}
-      let px=s[0].x,py=s[0].y;for(let i=1;i<s.length;i++){const a=s[i-1],b=s[i],mx=i===s.length-1?b.x:(a.x+b.x)/2,my=i===s.length-1?b.y:(a.y+b.y)/2;x.lineWidth=w*k*b.w;x.beginPath();x.moveTo((px-ox)*k,(py-oy)*k);x.quadraticCurveTo((a.x-ox)*k,(a.y-oy)*k,(mx-ox)*k,(my-oy)*k);x.stroke();px=mx;py=my}}};
-  const draw=()=>{$('#sg-du').disabled=!S.length&&!R.all;$('#sg-dr').disabled=!R.length;$('#sg-dx').disabled=!S.length;cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{const d=c.width/Math.max(1,W);x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);x.fillStyle='#d8d3cb';x.fillRect(16*d,H*.72*d,(W-32)*d,Math.max(1,d));paintTo(x,d,0,0)})};
-  const size=()=>{const r=c.getBoundingClientRect();if(!r.width)return;W=r.width;H=r.height;const d=Math.min(3,devicePixelRatio||1);c.width=Math.round(W*d);c.height=Math.round(H*d);draw()};
+/* a signature written on the screen: strokes thin out a little when the pen moves fast. Rubbing out is a stroke too (s.er = its width), so undo / redo cover it.
+   Two fingers (or the wheel, or − +) zoom and move; the rubber keeps its size on the screen, so zoomed in it works finer */
+const hand=(()=>{const c=$('#sg-dc'),x=c.getContext('2d'),lay=document.createElement('canvas'),dw=$('#sg-dw');let S=[],R=[],g=null,col='#0a0a0a',W=0,H=0,raf=0,rub=false,pw=3.5,ew=24,z=1,ox=0,oy=0,pin=null,ring=null;const P=new Map;
+  const paintTo=(x,k,ox,oy)=>{x.strokeStyle=x.fillStyle=col;x.lineCap=x.lineJoin='round';
+    for(const s of S){const w=s.er||pw;x.globalCompositeOperation=s.er?'destination-out':'source-over';if(s.length<2){x.beginPath();x.arc((s[0].x-ox)*k,(s[0].y-oy)*k,w*k*(s.er?.5:.6),0,7);x.fill();continue}
+      let px=s[0].x,py=s[0].y;for(let i=1;i<s.length;i++){const a=s[i-1],b=s[i],mx=i===s.length-1?b.x:(a.x+b.x)/2,my=i===s.length-1?b.y:(a.y+b.y)/2;x.lineWidth=w*k*b.w;x.beginPath();x.moveTo((px-ox)*k,(py-oy)*k);x.quadraticCurveTo((a.x-ox)*k,(a.y-oy)*k,(mx-ox)*k,(my-oy)*k);x.stroke();px=mx;py=my}}x.globalCompositeOperation='source-over'};
+  const draw=()=>{$('#sg-du').disabled=!S.length&&!R.all;$('#sg-dr').disabled=!R.length;$('#sg-dx').disabled=!S.length;$('#sg-z').hidden=!rub&&z<=1.001;$('#sg-zv').textContent=Math.round(z*100)+'%';
+    cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{const d=c.width/Math.max(1,W);x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);x.fillStyle='#d8d3cb';x.fillRect((16*z+ox)*d,(H*.72*z+oy)*d,(W-32)*z*d,Math.max(1,d));
+      lay.width=c.width;lay.height=c.height;paintTo(lay.getContext('2d'),d*z,-ox/z,-oy/z);x.drawImage(lay,0,0);
+      if(rub&&ring){x.lineWidth=1.5*d;x.strokeStyle='#c8371e';x.fillStyle='rgba(200,55,30,.1)';x.beginPath();x.arc(ring.x*d,ring.y*d,ew/2*d,0,7);x.fill();x.stroke()}})};
+  const fitV=()=>{z=Math.max(1,Math.min(8,z));ox=Math.min(0,Math.max(W-W*z,ox));oy=Math.min(0,Math.max(H-H*z,oy))};
+  const zoomAt=(q,px,py)=>{const n=Math.max(1,Math.min(8,q));ox=px-(px-ox)*n/z;oy=py-(py-oy)*n/z;z=n;fitV();draw()};
+  const size=()=>{const r=c.getBoundingClientRect();if(!r.width)return;W=r.width;H=r.height;const d=Math.min(3,devicePixelRatio||1);c.width=Math.round(W*d);c.height=Math.round(H*d);fitV();draw()};
   new ResizeObserver(size).observe(c);
-  const at=e=>{const r=c.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top,t:e.timeStamp,w:1}};
-  c.addEventListener('pointerdown',e=>{if(g||e.button>0)return;e.preventDefault();try{c.setPointerCapture(e.pointerId)}catch(_){}g={id:e.pointerId,s:[at(e)]};S.push(g.s);R=[];draw()});
-  c.addEventListener('pointermove',e=>{if(!g||e.pointerId!==g.id)return;const L=e.getCoalescedEvents?e.getCoalescedEvents():[];for(const q of L.length?L:[e]){const p=at(q),l=g.s[g.s.length-1],d=Math.hypot(p.x-l.x,p.y-l.y);if(d<1.5)continue;const v=d/Math.max(1,p.t-l.t);p.w=l.w*.7+.3*Math.max(.55,Math.min(1.15,1.2-v*.3));g.s.push(p)}draw()});
-  const up=e=>{if(g&&e.pointerId===g.id)g=null};c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
-  c.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
+  const scr=e=>{const r=c.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}},at=e=>{const q=scr(e);return{x:(q.x-ox)/z,y:(q.y-oy)/z,t:e.timeStamp,w:1}};
+  const mode=on=>{rub=on;ring=null;$('#sg-de').setAttribute('aria-pressed',on);$('#sg-dl').textContent=on?'大小':'粗细';dw.min=on?6:1.5;dw.max=on?60:8;dw.step=on?1:.5;dw.value=on?ew:pw;c.style.cursor=on?'none':'';draw()};
+  const two=()=>{const[a,b]=[...P.values()];return{d:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),x:(a.x+b.x)/2,y:(a.y+b.y)/2}};
+  c.addEventListener('pointerdown',e=>{if(e.button>0)return;e.preventDefault();try{c.setPointerCapture(e.pointerId)}catch(_){}P.set(e.pointerId,scr(e));
+    if(P.size===2){if(g){S.pop();R=g.R;g=null}const q=two();pin={d:q.d,z,x:(q.x-ox)/z,y:(q.y-oy)/z};ring=null;draw();return} // the second finger: what the first one just did was not meant
+    if(P.size>2||pin||g)return;g={id:e.pointerId,s:[at(e)],R};if(rub){g.s.er=ew/z;ring=scr(e)}S.push(g.s);R=[];draw()});
+  c.addEventListener('pointermove',e=>{if(P.has(e.pointerId))P.set(e.pointerId,scr(e));if(pin){if(P.size>=2){const q=two();z=Math.max(1,Math.min(8,pin.z*q.d/pin.d));ox=q.x-pin.x*z;oy=q.y-pin.y*z;fitV();draw()}return}
+    if(rub&&(g||e.pointerType==='mouse')){ring=scr(e);if(!g)draw()}if(!g||e.pointerId!==g.id)return;const L=e.getCoalescedEvents?e.getCoalescedEvents():[];for(const q of L.length?L:[e]){const p=at(q),l=g.s[g.s.length-1],d=Math.hypot(p.x-l.x,p.y-l.y)*z;if(d<1.5)continue;if(!rub){const v=d/Math.max(1,p.t-l.t);p.w=l.w*.7+.3*Math.max(.55,Math.min(1.15,1.2-v*.3))}g.s.push(p)}draw()});
+  const up=e=>{P.delete(e.pointerId);if(!P.size)pin=null;if(g&&e.pointerId===g.id)g=null;if(e.pointerType!=='mouse')ring=null;draw()};c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);c.addEventListener('pointerleave',()=>{if(!g&&ring){ring=null;draw()}});
+  c.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});c.addEventListener('wheel',e=>{e.preventDefault();const q=scr(e);zoomAt(z*Math.exp(-e.deltaY*.002),q.x,q.y)},{passive:false});
+  $('#sg-z').onclick=e=>{const b=e.target.closest('[data-z]');if(b)zoomAt(b.dataset.z==='+'?z*1.6:b.dataset.z==='-'?z/1.6:1,W/2,H/2)};
   sgInk('#sg-dk','#sg-dh',v=>{col=v;draw()});
-  $('#sg-dw').oninput=draw;$('#sg-du').onclick=()=>{if(R.all&&!S.length){S=R.all;R=[]}else if(S.length)R.push(S.pop());draw()};$('#sg-dr').onclick=()=>{if(R.length)S.push(R.pop());draw()};$('#sg-dx').onclick=()=>{if(!S.length)return;const a=S;S=[];R=[];R.all=a;draw()};
-  return{start(){S=[];R=[];g=null;size()},done(){if(!S.length){say('还没签名。');return}
-    let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const s of S)for(const p of s){x0=Math.min(x0,p.x);x1=Math.max(x1,p.x);y0=Math.min(y0,p.y);y1=Math.max(y1,p.y)}
-    const m=+$('#sg-dw').value+1;x0-=m;y0-=m;x1+=m;y1+=m;const k=Math.min(4,900/(x1-x0),600/(y1-y0)),o=document.createElement('canvas');o.width=Math.ceil((x1-x0)*k);o.height=Math.ceil((y1-y0)*k);paintTo(o.getContext('2d'),k,x0,y0);
-    const url=o.toDataURL('image/png');if($('#sg-keep').checked)keepSig(url);placeSig(url)}}})();
+  $('#sg-de').onclick=()=>{mode(!rub);if(rub)few('rub',matchMedia('(any-pointer:coarse)').matches?'划过要擦的地方。两根手指可以放大、移动。':'划过要擦的地方。滚轮可以放大。')};
+  dw.oninput=()=>{if(rub)ew=+dw.value;else pw=+dw.value;draw()};$('#sg-du').onclick=()=>{if(R.all&&!S.length){S=R.all;R=[]}else if(S.length)R.push(S.pop());draw()};$('#sg-dr').onclick=()=>{if(R.length)S.push(R.pop());draw()};$('#sg-dx').onclick=()=>{if(!S.length)return;const a=S;S=[];R=[];R.all=a;z=1;ox=oy=0;mode(false)};
+  return{start(){S=[];R=[];g=pin=null;P.clear();z=1;ox=oy=0;mode(false);size()},done(){const ink=S.filter(s=>!s.er);if(!ink.length){say('还没签名。');return}
+    let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const s of ink)for(const p of s){x0=Math.min(x0,p.x);x1=Math.max(x1,p.x);y0=Math.min(y0,p.y);y1=Math.max(y1,p.y)}
+    const m=pw+1,cut=(x0,y0,x1,y1)=>{const k=Math.min(4,900/(x1-x0),600/(y1-y0)),o=document.createElement('canvas');o.width=Math.max(1,Math.ceil((x1-x0)*k));o.height=Math.max(1,Math.ceil((y1-y0)*k));paintTo(o.getContext('2d',{willReadFrequently:true}),k,x0,y0);return{o,k}};x0-=m;y0-=m;x1+=m;y1+=m;let q=cut(x0,y0,x1,y1);
+    if(ink.length<S.length){const{o,k}=q,w=o.width,h=o.height,a=o.getContext('2d').getImageData(0,0,w,h).data;let l=w,r=-1,u=h,b=-1;for(let y=0;y<h;y++)for(let xx=0;xx<w;xx++)if(a[(y*w+xx)*4+3]>40){if(xx<l)l=xx;if(xx>r)r=xx;if(y<u)u=y;if(y>b)b=y} // what is left after rubbing out decides the size
+      if(r<0){say('都擦掉了，还没签名。');return}q=cut(x0+l/k-1,y0+u/k-1,x0+(r+1)/k+1,y0+(b+1)/k+1)}
+    const url=q.o.toDataURL('image/png');if($('#sg-keep').checked)keepSig(url);placeSig(url)}}})();
 /* a signature typed in a handwriting font. Only whole font files are fetched (jsDelivr), never the name; Chinese ones are 2-3 MB, so just the chosen one */
 const typed1=(()=>{const c=$('#sg-tv'),inp=$('#sg-tx'),U=(f,k,v)=>`https://cdn.jsdelivr.net/npm/@fontsource/${f}@${v}/files/${f}-${k}-400-normal.woff2`;
   const LA=[['dancing-script','6.0.1'],['great-vibes','6.0.2'],['sacramento','6.0.0'],['caveat','6.0.1']].map(([f,v])=>({f,u:U(f,'latin',v)})),ZH=[['zhi-mang-xing','行草','1.9'],['liu-jian-mao-cao','草书','2'],['ma-shan-zheng','楷书','2.7']].map(([f,n,mb])=>({f,n,mb,u:U(f,'chinese-simplified','6.0.0')}));
@@ -2313,7 +2329,7 @@ $('#picf').addEventListener('change',async e=>{const f=e.target.files[0];e.targe
     const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,c.width,c.height);let clear=false;if(!/jpe?g/i.test(f.type)){const d=x.getImageData(0,0,c.width,c.height).data;for(let i=3;i<d.length;i+=4)if(d[i]<250){clear=true;break}}
     placeSig(clear?c.toDataURL('image/png'):c.toDataURL('image/jpeg',.85),1)}
   catch(_){say('这张图片打不开，换一张 JPG 或 PNG 试试。')}finally{URL.revokeObjectURL(u)}});
-function placeSig(url,pic){
+function placeSig(url,pic,whole){ // whole = the picture before it was cut {url, cr}, so 裁切 can go back to it
   if(!pages.length){say('先打开一份表格，再加签名。');return}
   const im=new Image();
   im.onload=()=>{
@@ -2327,6 +2343,7 @@ function placeSig(url,pic){
     const k=mmPt(pg)/MM;let w=Math.min(150*k,W*.35),h=w/ar;if(h>60*k){h=60*k;w=h*ar}if(pic){w=W*.45;h=w/ar;if(h>H*.4){h=H*.4;w=h*ar}}
     pushUndo();
     const f={t:'s',...(pic?{pic:1}:{}),img:key,ar,w,h,x:Math.max(0,Math.min(W-w,cx-w/2)),y:Math.max(0,Math.min(H-h,cy-h/2)),id:nid++,p:pg.i};
+    if(whole){imgs[key+'w']=whole.url;f.img0=key+'w';f.cr=whole.cr}
     fields.push(f);mount(f,pg);$('#sg').hidden=true;setMode('adj');select(f);
     if(pic)say('按住 ✥ 拖到要的位置，拖四角调大小。');else say('把签名拖到要签的位置，拖四角的圆点调大小，或在工具条填几 mm。点别的地方就放好了。');
   };
