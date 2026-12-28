@@ -328,7 +328,7 @@ body.arm .pg,body.arm .f,body.arm .f .tx{cursor:crosshair}
 #hint{position:absolute;left:0;right:0;bottom:100%;background:var(--bg);border-top:1px solid var(--line);display:flex;align-items:center;justify-content:center;gap:10px;padding:6px;font-size:14px;line-height:1.35}#hint[hidden],#hint [hidden]{display:none}body.hinting #toast{bottom:calc(var(--ft,0px) + 72px)}
 #marks{display:flex;gap:4px}#marks button{width:44px;padding:0!important;display:grid;place-items:center}#marks svg{width:24px;height:24px}#marks button[aria-pressed=true]{background:var(--ink)!important;color:var(--bg)}
 #hint button{flex:none;min-height:36px;padding:0 14px;border:1px solid var(--line);border-radius:9px;background:var(--pan);font-size:14px}
-@media(max-width:560px){body.selt #bar .sep,body.selt #bar #done{display:none!important}body.selt #bar{padding:4px}body.selt #bar button{padding:0 7px}body.selt #bar .ibt{padding:3px 5px;min-width:40px}body.selt #bar .fs{min-width:44px}} /* two rows; a tap elsewhere is 完成 */
+@media(max-width:560px){body.selt #bar .sep{display:none!important}body.selt #bar{padding:4px}body.selt #bar button{padding:0 7px}body.selt #bar .ibt{padding:3px 5px;min-width:40px}body.selt #bar .fs{min-width:44px}} 
 @media(max-width:560px){#dbar{gap:4px!important}#dbar output{display:none}#dbar input[type=range]{width:68px!important;margin:0 4px!important}#dbar .ok{padding:0 10px!important}}
 #dbar .ok{padding:0 14px;font-size:14px;background:rgba(127,127,127,.28)}
 </style>
@@ -412,7 +412,7 @@ body.arm .pg,body.arm .f,body.arm .f .tx{cursor:crosshair}
   <span class="sep sgrp"></span>
   <span class="sgrp mm" role="group" aria-label="签名尺寸（mm）" title="印出来的尺寸；改一个，另一个按比例跟着变"><label>宽<input id="sgw" inputmode="decimal" enterkeyhint="done" autocomplete="off" maxlength="6" data-noremember aria-label="签名宽度（mm）"></label><label>高<input id="sgh" inputmode="decimal" enterkeyhint="done" autocomplete="off" maxlength="6" data-noremember aria-label="签名高度（mm）"></label>mm<select id="sgp" hidden title="存成多大的页面；mm 按这个尺寸算" aria-label="存成多大的页面"></select></span>
   <span class="sep sgrp"></span>
-  <span class="igrp"><label class="wsw" title="颜色"><input type="color" tabindex="-1" id="igc" aria-label="颜色"></label><input type="range" id="igw" min="0.5" max="24" step="0.5" aria-label="粗细" title="粗细"></span>
+  <span class="igrp"><label class="wsw" title="颜色"><input type="color" tabindex="-1" id="igc" aria-label="颜色"></label><span class="igl">粗细</span><input type="range" id="igw" min="0.5" max="24" step="0.5" aria-label="粗细" title="粗细"></span>
   <span class="sep igrp"></span>
   <span class="selg acts">
   <button id="bun" class="ibt"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 13L4 8l5-5M4 8h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span>复原</span></button>
@@ -431,7 +431,7 @@ body.all .f.i{border-color:transparent}.f.i.sel{pointer-events:auto;background:n
 body.m-draw #view,body.m-draw .pg,body.m-draw .f{touch-action:none}body.m-draw .pg,body.m-draw .f,body.m-draw .f .tx{cursor:crosshair}
 .dlive{position:absolute;inset:0;z-index:5;width:100%;height:100%;pointer-events:none;overflow:visible}
 #dbar{position:fixed;z-index:30;left:50%;transform:translateX(-50%);bottom:calc(var(--ft,0px) + 10px);width:max-content;max-width:calc(100vw - 16px);display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 10px;padding:6px 8px;border-radius:14px;background:var(--ink);color:var(--bg);box-shadow:0 6px 24px rgba(0,0,0,.3);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-#dbar[hidden]{display:none}
+#dbar[hidden]{display:none}.igl{font-size:14px;flex:none}
 #dbar .g{display:flex;align-items:center;gap:2px}#dbar .g[hidden]{display:none}
 #dbar button{min-width:44px;height:44px;border:0;background:none;color:inherit;border-radius:9px;display:grid;place-items:center;padding:0}
 #dbar [data-t][aria-pressed=true]{background:var(--bg);color:var(--ink)}
@@ -441,6 +441,17 @@ body.m-draw #view,body.m-draw .pg,body.m-draw .f{touch-action:none}body.m-draw .
 #dbar output{font-size:13px;min-width:2.4em;font-variant-numeric:tabular-nums}
 #dbar .dh{font-size:14px;padding:0 8px;min-height:36px;display:flex;align-items:center}#dbar .dh[hidden]{display:none}
 #bar .igrp input[type=range]{width:96px;accent-color:var(--acc);height:36px;vertical-align:middle}
+/* phones: whatever is being done, its options sit in one place (right above the tools or the keyboard) and look the same */
+@media(max-width:700px){body{position:relative}
+#bar,#bar.fl,#dbar{position:absolute;left:0!important;right:0;top:auto!important;bottom:var(--ft,0px);transform:none;width:auto;max-width:none;border-radius:0;box-shadow:0 -6px 16px rgba(0,0,0,.1);border-top:1px solid var(--line);background:var(--bg);color:var(--ink);padding:5px 6px!important}
+#bar .grip{display:none}#bar .dl{color:light-dark(#b3261e,#ef7a6d)}
+#bar .seg2 button[aria-pressed=true],#bar #drawb[aria-pressed=true],#dbar [data-t][aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#bar .mm select{background:var(--pan);color:var(--ink)}#bar .mm input{background:var(--pan)}
+#bar .acts{border-top-color:var(--line)}#bar .acts .ibt{min-width:44px!important}#bar button:not(.ibt){min-height:40px}#bar #done{display:inline-grid!important}
+#bar .igrp:not(.sep){display:flex;flex:1;align-items:center;gap:12px;max-width:420px;padding:0 10px}#bar .igrp input[type=range]{flex:1;width:auto!important;margin:0}
+#dbar input[type=range]{width:110px!important}#dbar .ok{order:1;background:var(--ink)!important;color:var(--bg)}#dbar #dsty,#dbar .dh{order:2;flex:1 0 100%;justify-content:center}#dbar [data-t]{min-width:40px}#dbar [data-c]{min-width:40px}
+body.chosen #hint{display:none}#toast,body.hinting #toast{bottom:calc(var(--ft,0px) + var(--bh,0px) + 24px)}body.hinting:not(.chosen) #toast{bottom:calc(var(--ft,0px) + 72px)}
+#pages{margin-bottom:var(--bh,0px)}}
 .f.s img{display:block;width:100%;height:100%;pointer-events:none;-webkit-user-drag:none;user-select:none}
 body.m-fill .f.s{cursor:pointer}
 #sg{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;background:var(--bg);color:var(--ink)}
@@ -535,6 +546,12 @@ body.m-fill .f.s{cursor:pointer}
 {
 const $=s=>document.querySelector(s);
 const S=2; // canvas pixels per PDF point
+/* a tab left open for days keeps the old page: compare this page's own code with the live one, offer to load it */
+{const mine=[...document.querySelectorAll('script:not([src]),style')].map(e=>e.textContent);let at=0,off=false;
+  const look=async()=>{if(off||document.hidden||Date.now()-at<6e5||location.hostname!=='mike-sam.github.io')return;at=Date.now();
+    try{const r=await fetch(location.pathname,{cache:'no-cache'});if(!r.ok)return;const h=(await r.text()).replace(/\r\n/g,'\n');if(!h.includes('</html>')||mine.every(m=>h.includes(m)))return;
+      const tell=()=>{if(cur||!$('#sg').hidden||!$('#sm').hidden||drag){setTimeout(tell,8000);return}off=true;ask('这个页面有新版本，点这里更新（填的内容会保留）',async()=>{if(srcBytes)await autosave(true);exported=snap();location.reload()})};tell()}catch(_){}};
+  setTimeout(look,4000);document.addEventListener('visibilitychange',look)}
 let srcBytes=null,fname='form',pages=[],fields=[],mode='fill',arm='',all=false,grab=null,eat=false,tickS='v',tickF=null,sel=null,undo=[],nid=1,drag=null,dl=null;
 const imgs={}; // signature images by key: fields hold the key, so undo snapshots stay small
 let toastT=0;
@@ -1502,9 +1519,15 @@ let tabsY=0,tabsT=0;function tabsOnScroll(){const V=$('#view'),y=V.scrollTop,h=$
   if(on!==up){h.classList.toggle('tabs-up',on);tabsT=performance.now()+400}
   tabsY=y;if(typeof refId!=='undefined'&&refId)setTimeout(placeRef,220)}
 /* tool bar: sits just under the selected box (above it if there's no room), or where you dragged it */
+var DOCK=matchMedia('(max-width:700px)'),shown='',fingers=0;for(const[ev,n]of[['pointerdown',1],['pointerup',0],['pointercancel',0]])addEventListener(ev,()=>{fingers=n;if(!n)setTimeout(barPos)},true);
 var barPin=null,barRaf=0;try{barPin=JSON.parse(localStorage.getItem('fill-bar'))}catch(_){} // var: syncUi runs barPos before this line
 function offBy(d){return Math.max(0,(44-d)/2)} // opposite handles are at least 44 px apart
 function barPos(){const bar=$('#bar');if(sel&&sel.el){const r=sel.el.getBoundingClientRect();sel.el.style.setProperty('--gx',offBy(r.width)+'px');sel.el.style.setProperty('--gy',offBy(r.height)+'px')}cancelAnimationFrame(barRaf);barRaf=requestAnimationFrame(()=>{
+  document.body.classList.toggle('chosen',!!sel);const dk=DOCK.matches,on=!bar.hidden?bar:!$('#dbar').hidden?$('#dbar'):null;document.documentElement.style.setProperty('--bh',(dk&&on?on.offsetHeight:0)+'px');
+  if(dk){bar.classList.remove('fl');bar.style.left=bar.style.top='';if(!sel||!sel.el){shown='';return}
+    const k=[sel.id,sel.x,sel.y,sel.w,sel.h].join();if(k===shown||drag||fingers)return;shown=k; // chosen or just moved: keep it clear of the options
+    const V=$('#view'),a=V.getBoundingClientRect(),q=sel.el.getBoundingClientRect(),m=30,low=bar.getBoundingClientRect().top-m;
+    if(q.bottom>low){const dy=Math.min(q.bottom-low,q.top-a.top-m);if(dy>1)V.scrollBy({top:dy,behavior:'smooth'})}return}
   if(bar.hidden)return;const bw=bar.offsetWidth,bh=bar.offsetHeight,cl=(v,a,b)=>Math.max(a,Math.min(b,v));
   // with the keyboard up the body is only as tall as the space above it, and may be moved down (see fit)
   const kb=parseFloat(document.body.style.height)||0,ih=(kb||innerHeight)-$('#tools').offsetHeight,oy=document.body.style.transform?visualViewport.offsetTop:0;
