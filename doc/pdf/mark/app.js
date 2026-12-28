@@ -454,7 +454,8 @@ function liveFrame(){
 function liveTo(a,b){if(g&&g.dash){lx.lineDashOffset=g.dlen||0;g.dlen=(g.dlen||0)+Math.hypot(b[0]-a[0],b[1]-a[1])}lx.beginPath();lx.moveTo(a[0],a[1]);lx.lineTo(b[0]+(a===b?.01:0),b[1]);lx.stroke()}
 function liveEnd(){requestAnimationFrame(()=>{if(g||!liveOn)return;lx.setTransform(1,0,0,1,0,0);lx.clearRect(0,0,liveC.width,liveC.height);liveOn=false})}
 // Safari otherwise holds back or drops quick pencil strokes while it waits for its own gestures
-for(const t of ['touchstart','touchmove'])st.addEventListener(t,e=>{if(!e.target.closest('#nav')&&e.cancelable)e.preventDefault()},{passive:false});
+for(const t of ['touchstart','touchmove'])st.addEventListener(t,e=>{if(!e.target.closest('#nav,#rulb,#ruler button')&&e.cancelable) // a prevented touch never becomes a click: every button on the drawing has to be left out here
+    e.preventDefault()},{passive:false});
 let penDown=null,penUp=-1e9;
 // the button is there once a pen has been used on this device
 function fingerBtn(){const b=$('fgr');b.hidden=!SET.pen;b.classList.toggle('on',!!SET.finger);b.setAttribute('aria-pressed',!!SET.finger)}
@@ -1548,15 +1549,15 @@ function rulePt(G,q){
 function ruleEnds(G){if(!G.ruled||G.pen.length<2)return;const U=G.pen.map(q=>rulerIn(q)[0]),i=U.indexOf(Math.min(...U)),j=U.indexOf(Math.max(...U));G.pen=i<j?[G.pen[i],G.pen[j]]:[G.pen[j],G.pen[i]]}
 // a line pulled from close to an edge lies along it
 function ruleLine(a,b){if(!RL)return null;const [u,v]=rulerIn(a),hb=RH/V.s,o=Math.abs(v)-hb,m=Math.sign(v)*(hb+SET.w/2);return Math.abs(u)<rulerL()/2/V.s+8/V.s&&o>=0&&o<16/V.s?[rulerAt(u,m),rulerAt(rulerIn(b)[0],m)]:null}
-{const E=$('ruler'),on=new Map();let s=null;
+{const E=$('ruler'),on=new Map();let s=null,slid=false; // slid: a finger that came down on a button moved the ruler instead
   const go=e=>{const A=[...on.values()];s={v:{...RL},A:A.map(q=>[...q]),turn:e.target.id==='rrot'&&A.length===1,mv:s&&s.mv}},near=a=>{const q=Math.PI/4,n=Math.round(a/q)*q;return Math.abs(a-n)<.05?n:Math.round(a*360/Math.PI)*Math.PI/360};
-  E.addEventListener('pointerdown',e=>{e.stopPropagation();if(e.target.closest('button'))return;e.preventDefault();ctxOff();if(e.isPrimary)on.clear();try{E.setPointerCapture(e.pointerId)}catch(_){}on.set(e.pointerId,[e.clientX,e.clientY]);if(on.size<3)go(e)});
-  E.addEventListener('pointermove',e=>{e.stopPropagation();if(!on.has(e.pointerId)||!s||!RL)return;on.set(e.pointerId,[e.clientX,e.clientY]);const A=[...on.values()],B=s.A;s.mv=true;
+  E.addEventListener('pointerdown',e=>{e.stopPropagation();const b=e.target.closest('button');ctxOff();if(e.isPrimary){on.clear();slid=false}if(!b){e.preventDefault();try{E.setPointerCapture(e.pointerId)}catch(_){}}on.set(e.pointerId,[e.clientX,e.clientY]);if(on.size<3)go(e)});
+  E.addEventListener('pointermove',e=>{e.stopPropagation();if(!on.has(e.pointerId)||!s||!RL)return;on.set(e.pointerId,[e.clientX,e.clientY]);const A=[...on.values()],B=s.A;if(!s.mv&&A.every((q,i)=>!B[i]||Math.hypot(q[0]-B[i][0],q[1]-B[i][1])<5))return;s.mv=slid=true;
     if(s.turn){const r=st.getBoundingClientRect(),X=RL.x*V.s+V.x+r.left,Y=RL.y*V.s+V.y+r.top;RL.a=near(s.v.a+Math.atan2(A[0][1]-Y,A[0][0]-X)-Math.atan2(B[0][1]-Y,B[0][0]-X))}
     else if(A.length>1&&B.length>1){const t=(P,k)=>Math.atan2(P[1][1]-P[0][1],P[1][0]-P[0][0]),m=(P,k)=>(P[0][k]+P[1][k])/2;RL.a=near(s.v.a+t(A)-t(B));RL.x=s.v.x+(m(A,0)-m(B,0))/V.s;RL.y=s.v.y+(m(A,1)-m(B,1))/V.s}
     else{RL.x=s.v.x+(A[0][0]-B[0][0])/V.s;RL.y=s.v.y+(A[0][1]-B[0][1])/V.s}rulerDraw()});
   for(const n of ['pointerup','pointercancel'])E.addEventListener(n,e=>{e.stopPropagation();if(!on.delete(e.pointerId))return;if(on.size)return go({target:E});if(s&&s.mv)rulerSnap();s=null});
-  E.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!RL)return;if(b.id==='rdeg'){const q=Math.PI/2,k=RL.a/q;RL.a=(Math.abs(k-Math.round(k))<.001?Math.round(k)+1:Math.round(k))*q;rulerDraw();rulerSnap()}else if(b.id==='rst'){SET.rulS=!SET.rulS;keep();rulerDraw();tip(SET.rulS?'吸附：开。从尺边附近下笔，会贴着尺边画成直线':'吸附：关。照样随手画，只是不会画过尺边',3500)}else{RL=null;rulerDraw();panel()}});
+  E.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!RL||(slid&&e.detail))return;if(b.id==='rdeg'){const q=Math.PI/2,k=RL.a/q;RL.a=(Math.abs(k-Math.round(k))<.001?Math.round(k)+1:Math.round(k))*q;rulerDraw();rulerSnap()}else if(b.id==='rst'){SET.rulS=!SET.rulS;keep();rulerDraw();tip(SET.rulS?'吸附：开。从尺边附近下笔，会贴着尺边画成直线':'吸附：关。照样随手画，只是不会画过尺边',3500)}else{RL=null;rulerDraw();panel()}});
   $('rulb').addEventListener('pointerdown',e=>e.stopPropagation());$('rulb').onclick=rulerTog;
   addEventListener('resize',()=>rulerDraw())}
 /* ---------- 取色: a colour off the drawing ----------
