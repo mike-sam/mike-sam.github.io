@@ -109,12 +109,15 @@
      const s = Pins.saver(box, {key, other: '下载', onchange}) → s.cur() (null = the ordinary way), s.allow() first, straight from the tap, then s.save(files);
      or s.go(files, button, each), which does both and says the result in the row itself. s.label() = words for the save button, '' = its own.
      Nothing is ever overwritten: when a name is taken all files of that save get the same (2), (3)…, with `each` every file its own. */
-  const css2 = `.pto .pto-pl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.pto .pto-pt{font-size:14px;color:var(--mut)}
+  const css2 = `.pto .pto-pl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.pto .pto-ln{width:1px;height:24px;background:var(--line)}.pto .pto-pt{font-size:14px;color:var(--mut)}
 .pto .pto-pc{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:40px;font:inherit;font-size:14px;color:inherit;background:none;border:1px solid var(--line);border-radius:999px;padding:0 14px;cursor:pointer}
 .pto .pto-pc span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:190px}.pto svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .pto .pto-pc[aria-checked=true]{background:var(--ink);color:var(--pan);border-color:var(--ink)}
 .pto .pto-pn{display:flex;align-items:center;gap:8px;margin:6px 0 0;font-size:12px;line-height:1.45;color:var(--mut)}.pto .pto-pn[hidden]{display:none}.pto .pto-pn>span{flex:1;min-width:0;overflow-wrap:anywhere}
 .pto .pto-pd{flex:none;width:40px;height:40px;display:grid;place-items:center;padding:0;border:0;background:none;color:light-dark(#b3261e,#ef7a6d);cursor:pointer}`;
+  // the ordinary way is no folder: its own icon (share on phones, download on computers) and a thin line before the folders
+  const SHARE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5.5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="18.5" r="2.6"/><path d="M8.3 10.8l7.4-4.1M8.3 13.2l7.4 4.1"/></svg>',
+    DOWN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/></svg>';
   const BIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
   let styled2 = false;
   const same = (a, b) => a.isSameEntry(b).catch(() => false);
@@ -164,10 +167,11 @@
     function draw() {
       const c = cur(); box.innerHTML = '<div class="pto-pl" role="radiogroup" aria-label="存到"><span class="pto-pt">存到</span></div><div class="pto-pn"><span></span></div>';
       const row = box.firstChild, note = box.lastChild, chip = (html, on, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pto-pc'; b.innerHTML = html; if (on !== null) { b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', on) } b.onclick = fn; row.append(b); return b };
-      chip('<span></span>', !c, () => set('')).firstChild.textContent = o.other;
+      chip((o.other === '分享' ? SHARE : DOWN) + '<span></span>', !c, () => set('')).lastChild.textContent = o.other;
+      row.insertAdjacentHTML('beforeend', '<i class="pto-ln"></i>');
       for (const r of L) chip(FOLDER + '<span></span>', r === c, () => set(r.id)).lastChild.textContent = r.name;
       chip('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>选文件夹</span>', null, add);
-      note.firstChild.textContent = bad || (c ? '直接存进「' + c.name + '」。有同名的会自动加 (2)，不会盖掉旧档。' : L.length ? '' : '选一次就会记住。「下载」「桌面」这些文件夹本身不能选，请选里面的一个文件夹。');
+      note.firstChild.textContent = bad || (c ? '直接存进「' + c.name + '」。有同名的会自动加 (2)，不会盖掉旧档。' : L.length ? (o.other === '分享' ? '打开手机的分享窗口，自己选传给谁或存哪里。' : '跟平常一样下载，存到浏览器的下载文件夹。') : '选一次就会记住。「下载」「桌面」这些文件夹本身不能选，请选里面的一个文件夹。');
       note.hidden = !note.firstChild.textContent;
       if (c) { const b = document.createElement('button'); b.type = 'button'; b.className = 'pto-pd'; b.innerHTML = BIN; b.title = '从清单拿掉'; b.setAttribute('aria-label', '从清单拿掉「' + c.name + '」'); b.onclick = () => drop(c); note.append(b) }
       if (o.onchange) o.onchange(c);

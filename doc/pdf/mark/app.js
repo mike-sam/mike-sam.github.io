@@ -378,9 +378,15 @@ function snapEnd(f,q){
   const i=d==='h'?0:1,L=det.lines(d,q[1-i],q[i]-R,q[i]+R,8);if(!L.length)return q;
   L.sort((x,y)=>Math.abs(x.p-q[i])-Math.abs(y.p-q[i]));const r=[...q];r[i]=L[0].p;return r;
 }
+/* letter size of a new mark, per kind (one enlarged heading must not make every later dimension huge): what was set for this page, else
+   the mark of that kind last resized or last made here, else anywhere in the file, else the last one used, unless far too big for the sheet */
+let tzs={};
+const tz=(k=tool)=>{const own=L=>(L||[]).filter(o=>o.t===k&&o.size),s=tzs[k],here=own(objs[cur]),m=s&&s.id&&here.find(o=>o.id===s.id);if(s&&s.p===cur&&!s.id)return s.v;
+    const o=m||here.pop()||own(objs.flat()).pop(),v=o?o.size:(SET.sizes||{})[k]||9;return !o&&vp&&v>Math.min(vp.width,vp.height)/25?9:v},
+  setTz=(k,v,id)=>{tzs[k]={p:cur,v,id};(SET.sizes=SET.sizes||{})[k]=v;return v};
 const newDim=(a,b,cuts,side,st)=>{ // always left→right / top→bottom
   if(a[0]>b[0]+.5||(Math.abs(a[0]-b[0])<=.5&&a[1]>b[1])){[a,b]=[b,a];cuts=cuts.map(t=>1-t).reverse()}
-  return {t:'dim',a,b,cuts,vals:Array(cuts.length+1).fill(''),side,st,tot:SET.tot!==false,col:pen('dim'),w:SET.w,size:SET.size}};
+  return {t:'dim',a,b,cuts,vals:Array(cuts.length+1).fill(''),side,st,tot:SET.tot!==false,col:pen('dim'),w:SET.w,size:tz('dim')}};
 function chain(dir,L,off,side){ // dim through the found lines, at `off` across
   const p=L.map((l,i)=>i===0?l.lo:i===L.length-1?l.hi:l.p),lo=p[0],hi=p[p.length-1],P=v=>dir==='h'?[v,off]:[off,v];return newDim(P(lo),P(hi),p.slice(1,-1).map(v=>(v-lo)/(hi-lo)),side,'tick')}
 function makeDims(a,b){
@@ -427,7 +433,7 @@ function hover(e){
   const r=st.getBoundingClientRect(),x=h.x-r.left,y=h.y-r.top,p=[(x-V.x)/V.s,(y-V.y)/V.s];
   const brush=tool==='ink'?[SET.inkW,pen(),dop('ink')]:brushing()?[SET.hiW,SET.hi,.6]:tool==='rub'&&(SET.rubMode||'pen')==='pen'?[SET.rubW,'',1]:sld&&tool==='line'?[SET.w,pen(),1]:null;
   if(brush){const d=brush[0]*V.s;st.style.cursor=d<9?'crosshair':'none';c.className=brush[1]?'':'rub';c.innerHTML='';c.style.cssText=`width:${d}px;height:${d}px;transform:translate(${x-d/2}px,${y-d/2}px);${brush[1]?`background:${brush[1]};opacity:${Math.max(.35,brush[2]*.8)}`:''}`;c.hidden=false;return}
-  if((tool==='text'||tool==='leg')&&!hit(p,true)){const L=tool==='leg'?legFor(legBg(p)):null;c.className='ghost';c.style.cssText=`font:${SET.size*V.s}px/1.22 ${FONT.replace(/"/g,"'")};color:${pen()};transform:translate(${x}px,${y-(L?8:6)*V.s}px)`;c.innerHTML=L?`<span>${esc(L.left)}</span><b>}</b><i style="background:${legBg(p)}">${esc(L.s||'编号')}</i>`:'文字';c.hidden=false;st.style.cursor='crosshair';return}
+  if((tool==='text'||tool==='leg')&&!hit(p,true)){const L=tool==='leg'?legFor(legBg(p)):null;c.className='ghost';c.style.cssText=`font:${tz()*V.s}px/1.22 ${FONT.replace(/"/g,"'")};color:${pen()};transform:translate(${x}px,${y-(L?8:6)*V.s}px)`;c.innerHTML=L?`<span>${esc(L.left)}</span><b>}</b><i style="background:${legBg(p)}">${esc(L.s||'编号')}</i>`:'文字';c.hidden=false;st.style.cursor='crosshair';return}
   off();const m=tool==='sel'?selMode():tool==='rub'?SET.rubMode:'';
   st.style.cursor=tool==='door'?(live().some(o=>o.t==='door'&&inQ(o,p))?CURS.turn:CURS.door):tool==='fill'?(SET.fillMode==='pour'?CURS.pour:SET.fillMode==='box'?CURS.box:''):tool==='sel'&&hit(p,false,live())?'pointer':CURS[m]||(tool==='text'||tool==='leg'?'pointer':'')}
 const ptr=new Map();let g=null,pinch=null,lastTap=[0,0],lastKind='';
@@ -596,7 +602,7 @@ st.addEventListener('contextmenu',e=>{e.preventDefault();const k=e.pointerType||
    with Ctrl, and everywhere else, it zooms. SET.whZoom swaps the two. Touchpads slide and pinch as before. */
 const CT=/Mac|iPhone|iPad/.test(navigator.platform)?'⌘':'Ctrl';
 const bySize=o=>lk(o)?null:o.t==='text'||o.t==='leg'?['z','大小',o.size+' pt']:/^(line|shape|ink|door)$/.test(o.t)?['w','粗细',r2(o.w||.9)]:null;
-const toolSize=()=>tool==='ink'?['i','粗细',SET.inkW]:brushing()?['hw','粗细',SET.hiW]:tool==='rub'&&(SET.rubMode||'pen')==='pen'?['rw','大小',SET.rubW]:tool==='line'?['t','粗细',r2(SET.w)]:tool==='text'||tool==='leg'?['sz','大小',SET.size+' pt']:null;
+const toolSize=()=>tool==='ink'?['i','粗细',SET.inkW]:brushing()?['hw','粗细',SET.hiW]:tool==='rub'&&(SET.rubMode||'pen')==='pen'?['rw','大小',SET.rubW]:tool==='line'?['t','粗细',r2(SET.w)]:tool==='text'||tool==='leg'?['sz','大小',tz()+' pt']:null;
 // what a size change at this spot is about: true = the chosen mark, false = the tool in hand, null = nothing
 function sizeAt(p){const o=selO();if(o&&bySize(o)&&(toolSize()||(hit(p,true)||{}).o===o))return true; // the panel shows the chosen mark's size: that is the one to turn, also while its text is still empty
   if(!toolSize())return null;return (tool==='text'||tool==='leg')&&hit(p,true)?null:false}
@@ -641,7 +647,7 @@ function ctxOpen(cx,cy,hint){
 $('ctx').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.x,p=ctxAt;ctxOff();
   if(k==='unlock'){const o=lockedAt(p);if(!o)return;delete o.lock;tool='sel';commit();return select(o)}
   if(k==='paste'){const n=cp(clip),q=bbox(n);shift(n,p[0]-(q.x0+q.x1)/2,p[1]-(q.y0+q.y1)/2);tool='sel';addCopy(n)}
-  else if(k==='text'){tidy();tool='text';const o=add({t:'text',x:p[0],y:p[1]-6,s:'',size:SET.size,col:pen('text'),bg:''});select(o);openFull();draw();const i=$('tx');if(i){i.focus({preventScroll:true});setTimeout(()=>reveal(),400)}}
+  else if(k==='text'){tidy();tool='text';const o=add({t:'text',x:p[0],y:p[1]-6,s:'',size:tz('text'),col:pen('text'),bg:''});select(o);openFull();draw();const i=$('tx');if(i){i.focus({preventScroll:true});setTimeout(()=>reveal(),400)}}
   else{picAt=p;$(k).click()}};
 function pressing(G,e){ // started with every single touch; moving or a second finger ends it
   if(view||LP||PK||pend||(e.pointerType==='mouse'&&e.button)||(e.pointerType==='pen'&&tool!=='sel'))return;const x=e.clientX,y=e.clientY;
@@ -896,7 +902,7 @@ function tappedIn(p){
   }
   if(h){const U=under(p).filter(o=>o.t!=='fill'&&o.t!=='img');if(U.length>1&&tool!=='sel')return choose(U);select(h.o,h.seg);if(h.seg===-1)focT();else if(h.seg!==undefined)foc(segI);return}
   if(tool==='text'||tool==='leg'){
-    tidy();const o=add(tool==='text'?{t:'text',x:p[0],y:p[1]-6,s:'',size:SET.size,col:pen(),bg:''}:{t:'leg',x:p[0],y:p[1]-8,...legFor(legBg(p)),size:SET.size,col:pen(),bg:legBg(p)});
+    tidy();const o=add(tool==='text'?{t:'text',x:p[0],y:p[1]-6,s:'',size:tz('text'),col:pen(),bg:''}:{t:'leg',x:p[0],y:p[1]-8,...legFor(legBg(p)),size:tz('leg'),col:pen(),bg:legBg(p)});
     select(o);openFull();draw();const i=$('tx');if(i){i.focus({preventScroll:true});setTimeout(()=>reveal(),400)}return;
   }
   if(sel)return select(null);
@@ -1092,8 +1098,8 @@ function panelDraw(){
     if(tool==='ink')h=R(pal('pen',pen()),slide('i',SET.inkW),...(floats()?[]:[lev(),dshB(SET.dashI)]))+(floats()?R(lev(),dshB(SET.dashI)):'')+`<div class="l">${fm()?'笔直接写；手指点一下选中，拖动移动画面':'直接在图上写，手指和笔都可以。双指移动和放大'}</div>`;
     if(tool==='zoom')h=R(zks(SET.zk),pal('pen',pen()))+'<div class="l">按住要放大的地方，拖到空白处放手；或点一下自动放旁边</div>';
     if(tool==='rub'){const m=SET.rubMode||'pen';h=R(SG(B('r-pen','涂擦',m==='pen'),B('r-box','拉框',m==='box'),B('r-lasso','圈选',m==='lasso')),m==='pen'?wid('r',SET.rubW):SW('ask','擦之前先确认',SET.rubAsk!==false))+`<div class="l">${{pen:'来回涂，擦掉碰到的涂色和手绘',box:'拉一个框，擦掉框里的',lasso:'随手圈一块，擦掉圈里的'}[m]}${m==='pen'?'':'；尺寸、文字这类整个在里面才会删'}。点一下也能删掉一个标注</div>`}
-    if(tool==='text')h=R(pal('pen',pen()),slide('sz',SET.size,' pt'))+'<div class="l">点图上的位置，然后打字；拖动就是移动画面</div>';
-    if(tool==='leg')h=R('<span class="l">底色</span>',pal('hi',SET.hi),slide('sz',SET.size,' pt'))+'<div class="l">点图上放一个「部件 → 板材编号」。点在涂了色的地方，底色会跟着它；同色用过的编号会自动填上</div>';
+    if(tool==='text')h=R(pal('pen',pen()),slide('sz',tz(),' pt'))+'<div class="l">点图上的位置，然后打字；拖动就是移动画面</div>';
+    if(tool==='leg')h=R('<span class="l">底色</span>',pal('hi',SET.hi),slide('sz',tz(),' pt'))+'<div class="l">点图上放一个「部件 → 板材编号」。点在涂了色的地方，底色会跟着它；同色用过的编号会自动填上</div>';
     if(tool==='line')h=(floats()?R(SG(...[['plain','直线'],['a1','箭头'],['a2','双箭头']].map(([k,t])=>B('l-'+k,t,SET.e1===undefined&&SET.lineSt===k))),lev())+endRow(newEnds(),'te'):endRow(newEnds(),'te',lev()))+R(pal('pen',pen()),slide('t',SET.w),dshB(SET.dashL),newEnds().some(Boolean)?heads('th',SET.hd||6):'')+'<div class="l">画完可以马上改样式、拖两端；再拉就是下一条。接近横或竖会自动变成全直，两头贴到图上的线</div>';
   }else if(o.t==='dim'){
     const g=dimGeo(o);
@@ -1164,8 +1170,8 @@ let sld=null;
 function slideTo(x){
   const S=sld,b=S.el.getBoundingClientRect(),v=slV(S.k,Math.max(0,Math.min(1,(x-b.left-11)/(b.width-22)))),o=S.o,k=S.k;if(v===S.v)return;S.v=v;
   S.el.style.setProperty('--t',slT(k,v).toFixed(3));S.el.setAttribute('aria-valuenow',v);const n=S.el.parentNode.querySelector('b');n.textContent=v+n.dataset.u;
-  if(k==='w'){o.w=v;if(S.cs)o.cs=S.cs.map(c=>[c[0],Math.max(.3,Math.min(8,r2(c[1]+v-S.w))),c[2]]);if(o.t!=='ink')SET.w=v}else if(k==='h')SET.hd=o.hd=v;else if(k==='z')SET.size=o.size=v;
-  else SET[{t:'w',i:'inkW',th:'hd',sz:'size',hw:'hiW',rw:'rubW'}[k]]=v;
+  if(k==='w'){o.w=v;if(S.cs)o.cs=S.cs.map(c=>[c[0],Math.max(.3,Math.min(8,r2(c[1]+v-S.w))),c[2]]);if(o.t!=='ink')SET.w=v}else if(k==='h')SET.hd=o.hd=v;else if(k==='z')o.size=setTz(o.t,v,o.id);
+  else if(k==='sz')setTz(tool,v);else SET[{t:'w',i:'inkW',th:'hd',hw:'hiW',rw:'rubW'}[k]]=v;
   if(o){pinPop();clearTimeout(pinT);soon(draw)}else{const r=st.getBoundingClientRect();lastHover={x:r.left+r.width/2,y:r.top+r.height*.36};hoverSoon()}}
 P.addEventListener('pointerdown',e=>{const el=e.target.closest('.sd');if(!el||e.button)return;e.preventDefault(); // the keyboard stays up
   const k=el.parentNode.dataset.k,o=/^[whz]$/.test(k)?selO():null;sld={el,k,o,v:null,w:o&&(o.w||.9),cs:o&&o.cs&&cp(o.cs),id:e.pointerId};try{el.setPointerCapture(e.pointerId)}catch(_){}el.classList.add('on');slideTo(e.clientX)});
@@ -1196,7 +1202,7 @@ P.addEventListener('click',e=>{
   else if(a==='hiflat')SET.hiFlat=!SET.hiFlat;else if(a==='pown')SET.pourOwn=SET.pourOwn===false;
   else if(a==='i-'||a==='i+')SET.inkW=Math.max(.4,Math.min(8,r2(SET.inkW+(a==='i+'?.4:-.4))));
   else if(a==='t-'||a==='t+')SET.w=Math.max(.3,Math.min(8,r2(SET.w+(a==='t+'?.3:-.3))));
-  else if(a==='sz-'||a==='sz+')SET.size=stepT(SET.size,a==='sz+');
+  else if(a==='sz-'||a==='sz+')setTz(tool,stepT(tz(),a==='sz+'));
   else if(a==='th-'||a==='th+')SET.hd=stepH(SET.hd||6,a==='th+');
   else if(a==='abc'){SET.abc=!SET.abc;keep();panel();return foc(segI)}
   else if(a==='m-op'||a==='m-ord'||a==='m-dim'||a==='m-ds'){more2=more2===a.slice(2)?'':a.slice(2);if(more2)setTimeout(()=>$('pan').scrollTop=1e4)}
@@ -1225,12 +1231,12 @@ P.addEventListener('click',e=>{
     if(a==='segx'){const f=P.querySelector(`.seg input[data-i="${i}"]`),g=/^[≈=](.+)$/.exec(f.placeholder);o.vals[i]=f.value?'':g?g[1]:'';commit();panel();drawSel();return foc(i)}
     if(a==='sumx'){delete o.sum;commit();panel();drawSel();return focT()}
     if(a==='side')o.side*=-1;if(a==='tot')SET.tot=o.tot=!o.tot;if(a==='tick'||a==='arrow')o.st=a;
-    if(a==='z-'||a==='z+'){SET.size=o.size=stepT(o.size,a==='z+');if(typing())setTimeout(()=>reveal(),30)}
+    if(a==='z-'||a==='z+'){o.size=setTz(o.t,stepT(o.size,a==='z+'),o.id);if(typing())setTimeout(()=>reveal(),30)}
     if((a==='w-'||a==='w+')&&o.t!=='img'){o.w=Math.max(.3,Math.min(8,r2(o.w+(a==='w+'?.3:-.3))));if(o.cs)o.cs=o.cs.map(c=>[c[0],Math.max(.3,Math.min(8,r2(c[1]+(a==='w+'?.3:-.3)))),c[2],c[3]]);if(o.t!=='ink')SET.w=o.w}
     if(a==='h-'||a==='h+')SET.hd=o.hd=stepH(o.hd||6,a==='h+');
     if(a==='ko'){if(o.ko)delete o.ko;else o.ko=1}
     if(a==='turn')o.dir='LRUD'[('LRUD'.indexOf(o.dir)+1)%4];
-    if(a==='legfor'){const b=bbox(o),k=add({t:'leg',x:0,y:0,...legFor(o.col),size:SET.size,col:pen('leg'),bg:o.col}),q=bbox(k),w=q.x1-q.x0,h=q.y1-q.y0;shift(k,(b.x1+8+w<vp.width?b.x1+8:Math.max(4,b.x0-8-w))-q.x0,Math.max(4,Math.min(vp.height-h-4,(b.y0+b.y1-h)/2))-q.y0);commit();select(k);openFull();if(!k.s){const t=$('tx');if(t)t.focus({preventScroll:true})}else tip('同一个颜色用过「'+k.s.replace(/\n/g,' ')+'」，先帮你填上');return}
+    if(a==='legfor'){const b=bbox(o),k=add({t:'leg',x:0,y:0,...legFor(o.col),size:tz('leg'),col:pen('leg'),bg:o.col}),q=bbox(k),w=q.x1-q.x0,h=q.y1-q.y0;shift(k,(b.x1+8+w<vp.width?b.x1+8:Math.max(4,b.x0-8-w))-q.x0,Math.max(4,Math.min(vp.height-h-4,(b.y0+b.y1-h)/2))-q.y0);commit();select(k);openFull();if(!k.s){const t=$('tx');if(t)t.focus({preventScroll:true})}else tip('同一个颜色用过「'+k.s.replace(/\n/g,' ')+'」，先帮你填上');return}
     if(a==='all')return recolor(o.col);
     if(a==='rec'){o.s=SET.recent[i];commit();panel();const t=$('tx');t.focus({preventScroll:true});t.setSelectionRange(t.value.length,t.value.length);return}
     if(a==='recx'){SET.recent=[];keep();return panel()}
@@ -1724,7 +1730,7 @@ async function paper(name,size,all){ // size(w, h) = the sheet in mm, lying or s
       pg.scaleContent(k,k);pg.scaleAnnotations(k,k);for(const b of ['BleedBox','TrimBox','ArtBox'])pg.node.delete(PDFLib.PDFName.of(b));pg.setMediaBox(X,Y,w,h);pg.setCropBox(X,Y,w,h);T[i]={k,x:(W-v.width*k)/2,y:(H-v.height*k)/2}}
     if(!Object.keys(T).length)return tip('已经是这个大小了',2000);
     const ch=A=>{for(const i in T){const {k,x,y}=T[i];for(const o of A[i]||[]){scaleBy(o,k,0,0);if(o.t!=='img'&&o.w)o.w=Math.max(.2,r2(o.w*k));if(o.cs)o.cs=o.cs.map(c=>[c[0],r2(c[1]*k),c[2],c[3]]);if(o.hd)o.hd=r2(o.hd*k);if(o.t==='dim'&&o.size)o.size=r2(o.size*k);shift(o,x,y)}}return A};
-    const nb=await pdf.save();hist=hist.map(h=>JSON.stringify(ch(JSON.parse(h))));objs=JSON.parse(hist[hp]);const rl=RL;RL=null;await swapDoc(nb);if(rl)rulerTog();panel();window.stat?.('mark paper',{size:name||'custom'});
+    const nb=await pdf.save();hist=hist.map(h=>JSON.stringify(ch(JSON.parse(h))));objs=JSON.parse(hist[hp]);const rl=RL;RL=null;tzs={};await swapDoc(nb);if(rl)rulerTog();panel();window.stat?.('mark paper',{size:name||'custom'});
     tip('纸张改成 '+paperName(),6000,['改回来',async()=>{if(paging)return;paging=true;try{if(hist.length!==old.hist.length)return tip('之后又画了东西，请点上面的页码 → 纸张大小改回来');hist=old.hist;objs=JSON.parse(hist[hp]);sel=null;RL=null;await swapDoc(old.src);panel();tip('改回来了',1800)}finally{paging=false}}]);
   }catch(e){console.error(e);tip('这份 PDF 改不了纸张大小')}finally{paging=false}}
 let paging=false;
@@ -1849,7 +1855,7 @@ async function openDoc(bytes,nm,o,at){
   $('err').textContent='打开中…';
   try{await libs()}catch(_){$('err').textContent='PDF 工具载入失败，请检查网络。';return}
   try{
-    bytes=new Uint8Array(bytes);
+    bytes=new Uint8Array(bytes);tzs={};
     if(o)src=bytes;else{
       const H=(...b)=>b.every((v,i)=>bytes[i]===v);
       if(H(0xff,0xd8)||H(0x89,0x50)){const pdf=await PDFLib.PDFDocument.create(),im=H(0xff,0xd8)?await pdf.embedJpg(bytes):await pdf.embedPng(bytes),k=Math.min(1,842/Math.max(im.width,im.height)),p=pdf.addPage([im.width*k,im.height*k]);p.drawImage(im,{x:0,y:0,width:im.width*k,height:im.height*k});bytes=await pdf.save()}
@@ -1883,7 +1889,7 @@ function saveDlg(){
   if(document.activeElement)document.activeElement.blur();sel=null;tidy();draw();panel();
   const blank=objs.flat().filter(o=>o.t==='dim'&&vis(o)).reduce((n,o)=>n+o.vals.filter(v=>!String(v).trim()).length,0),off2=objs.flat().filter(o=>o.t==='dim'&&vis(o)&&o.sum&&dimSum(o).bad).length;
   const used=k=>objs.some(L=>(L||[]).some(o=>layOf(o.t)===k)),pc=v=>Math.round(v*100)+'%',off=[];if((lay.base??1)<1)off.push('原图纸'+(lay.base>0?' '+pc(lay.base):'隐藏'));for(const [k,n] of LAY)if(used(k)){if(lay.hide[k])off.push(n+'隐藏');else if((lay.op[k]??1)<1)off.push(n+' '+pc(lay.op[k]))} // what makes the picture differ from the full drawing
-  dlg(`<h2>储存</h2><input type="text" id="sn" aria-label="文件名" value="${esc(name)}_marked">
+  dlg(`<h2>储存</h2><input type="text" id="sn" aria-label="文件名" value="${esc(name.replace(/(_marked|_edit)+( ?\(\d+\))?$/,'')||name)}_marked">
    <div id="sto" style="margin-top:12px"></div>
    <label class="k"><input type="checkbox" id="s1" checked><span>扁平版<small>给别人看或打印，标注已经固定在图上</small></span></label>
    <label class="k"><input type="checkbox" id="s2" checked><span>可编辑版<small>文件名带 _edit，以后在这里打开可以接着改</small></span></label>
