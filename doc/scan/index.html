@@ -10,6 +10,8 @@
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;-webkit-text-size-adjust:100%}
+/* holding a page to drag it must not start a text selection beside it; what one types or reads out stays selectable */
+body{user-select:none;-webkit-user-select:none}input,textarea{user-select:text;-webkit-user-select:text}
 main{max-width:960px;margin:0 auto;padding:14px 12px 60px}
 h1{font-size:22px;margin:4px 0 2px}h2{font-size:17px;margin:0 0 10px}
 .sub{color:var(--mut);font-size:14px;margin:0 0 12px}
@@ -622,6 +624,7 @@ document.addEventListener('pointermove',ev=>{
   if(t&&t!==drag.t){const r=t.getBoundingClientRect();t.parentNode.insertBefore(drag.t,ev.clientX>r.left+r.width/2?t.nextSibling:t)}
 });
 document.addEventListener('touchmove',ev=>{if(drag&&drag.on)ev.preventDefault()},{passive:false});
+$('grid').addEventListener('contextmenu',ev=>{if(ev.target.closest('.tile'))ev.preventDefault()});
 const endDrag=()=>{if(!drag)return;clearTimeout(drag.timer);
   if(drag.on){drag.t.classList.remove('drag');drag.g&&drag.g.remove();const ids=[...$('grid').querySelectorAll('.tile[data-id]')].map(t=>+t.dataset.id);pages.sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id));const d=drag;setTimeout(()=>{if(drag===d)drag=null},0);render();return}
   drag=null};
