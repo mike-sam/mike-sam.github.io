@@ -1379,12 +1379,13 @@ function pickPage(send,at=cur){ // send: the marks to put on the page chosen; wi
   const nm=i=>`<span class="pn"><b>${i+1}</b> <span>${esc(pname(i))}</span></span>`,ed=i=>send?(i===cur?'<small>这一页</small>':''):`<button class="pe" data-e="${i}" aria-label="改第 ${i+1} 页的名字">✎</button>`;
   const cb=typeof send==='function'?send:null;if(cb)send=null;if(send&&!send.length)return;const mv=SET.sendMove!==false;
   dlg(`<div class="ph"><h2>${send?'放到哪一页？':cb?'参照哪一页？':'页面'}</h2><div class="r" style="margin:0">${V3.map(([k,t])=>`<button class="btn" data-v="${k}" aria-pressed="${v===k}">${t}</button>`).join('')}</div></div>${send?`<div class="r sd"><button class="btn" data-m="1" aria-pressed="${mv}">移动</button><button class="btn" data-m="" aria-pressed="${!mv}">复制</button><span class="l">${send.length} 个标注，点一页就放过去</span></div>`:''}<div class="pg-${v}" id="pgs">${N.map(i=>v==='num'?`<button class="btn${i===(send||cb?cur:at)?' pri':''}" data-p="${i}"${send&&i===cur?' disabled':''}>${i+1}${cnt(i)?'•':''}</button>`
-    :`<div class="pc${i===(send||cb?cur:at)?' on':''}"><button class="pt" data-p="${i}" data-t="${i}"${send&&i===cur?' disabled':''} aria-label="第 ${i+1} 页"></button><div class="pl">${nm(i)}${ed(i)}</div>${v==='list'?`<small>${cnt(i)?cnt(i)+' 个标注':'还没标注'}</small>`:cnt(i)?'<i title="有标注"></i>':''}</div>`).join('')}</div><p class="note" style="margin:10px 0 0">${send?'放过去后会跳到那一页，位置不变。可以撤销。':cb?'':'再点一次就打开。'+(v==='num'?'有 • 的页已经有标注。':'点 ✎ 改名字。'+(v==='pic'?'红点 = 有标注。':''))}</p>${send||cb?'':pageB()}`);
+    :`<div class="pc${i===(send||cb?cur:at)?' on':''}"><button class="pt" data-p="${i}" data-t="${i}"${send&&i===cur?' disabled':''} aria-label="第 ${i+1} 页"></button><div class="pl">${nm(i)}${ed(i)}</div>${v==='list'?`<small>${cnt(i)?cnt(i)+' 个标注':'还没标注'}</small>`:cnt(i)?'<i title="有标注"></i>':''}</div>`).join('')}</div><p class="note" style="margin:10px 0 0">${send?'放过去后会跳到那一页，位置不变。可以撤销。':cb?'':'再点一次就打开。'+(v==='num'?'有 • 的页已经有标注。':(pageN>1?(PHONE?'按住再拖':'拖动')+'可以换位置。':'')+'点 ✎ 改名字。'+(v==='pic'?'红点 = 有标注。':''))}</p>${send||cb?'':pageB()}`);
   const D=$('dlg');D.classList.add('wide');const open=D.firstElementChild;const bar=!send&&!cb,to=async f=>{D.hidden=true;if(at!==cur)await goPage(at);f&&f()};
   const say=()=>{if(!bar)return;$('pgat').innerHTML=`<b>第 ${at+1} 页</b> ${esc(pname(at))}${at===cur?' <small>· 现在这页</small>':''}`;D.querySelectorAll('[data-p]').forEach(b=>{const on=+b.dataset.p===at;if(v==='num')b.classList.toggle('pri',on);else b.closest('.pc').classList.toggle('on',on);b.setAttribute('aria-pressed',on)})};say();
   if(bar){$('pggo').onclick=()=>to();$('papb').onclick=()=>to(()=>paperDlg());$('pgsw').onclick=()=>{D.hidden=true;swapTo=at;$('swap').click()}; // the file window only opens straight from the tap: the page is turned after
     $('pgrm').onclick=()=>{const m=cnt(at);if(confirm(`删除第 ${at+1} 页${m?'和上面的 '+m+' 个标注':''}？不能撤销。`))to(()=>pages('rm'))}}
   D.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{SET.pv=b.dataset.v;keep();pickPage(cb||send,at)});
+  if(bar&&v!=='num'&&pageN>1)dragTiles($('pgs'),async(a,z)=>{const G=$('pgs'),A=[...G.children],y=G.scrollTop;G.insertBefore(A[a],z>a?A[z].nextSibling:A[z]);G.classList.add('busy');await movePage(a,z);if(D.hidden||$('pgs')!==G)return;pickPage(undefined,z);$('pgs').scrollTop=y});
   D.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{SET.sendMove=!!b.dataset.m;keep();D.querySelectorAll('[data-m]').forEach(q=>q.setAttribute('aria-pressed',q===b))});
   D.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{if(bar&&+b.dataset.p!==at){at=+b.dataset.p;return say()}D.hidden=true;if(cb)cb(+b.dataset.p);else if(send)sendTo(send,+b.dataset.p,SET.sendMove!==false);else goPage(+b.dataset.p)});
   D.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{const i=+b.dataset.e,l=b.parentNode,f=document.createElement('input');f.type='text';f.value=pname(i);f.maxLength=40;f.setAttribute('aria-label','名字');l.replaceChildren(f);f.focus();f.select();
@@ -1668,10 +1669,10 @@ function clearAll(all){
   $('sx').onclick=()=>$('dlg').hidden=true;$('cy').onclick=()=>{const too=$('ck')&&$('ck').checked,n=N();objs=objs.map((L,i)=>in_(i)?(L||[]).filter(o=>!too&&held(o)):L);sel=null;lastInk=null;draw.sp=null;$('dlg').hidden=true;commit();panel();tip('清空了 '+n+' 个（可以按「撤销」）',4500)}}
 /* ---------- pictures and pages ---------- */
 $('ins').onclick=()=>{
-  dlg(`<h2>插入</h2><div class="menu"><button class="btn" data-k="cam">${pic('<path d="M4 8h4l2-3h4l2 3h4v11H4z"/><circle cx="12" cy="13" r="3"/>')}拍照</button><button class="btn" data-k="pic">${pic('<path d="M3 5h18v14H3zM4 17l5-5 4 4 3-3 4 4"/>')}图片<small>放在这一页上，可以选几张</small></button><button class="btn" data-k="addp">${pic('<path d="M9 7V3h7l4 4v11h-5M16 3v4h4M4 7h6l5 5v9H4zM9.500 12.500v5M7 15h5"/>')}PDF 的页<small>从另一个 PDF 选几页加进来，再选加到哪里</small></button><button class="btn" data-k="blank">${pic('<path d="M6 3h8l4 4v14H6zM14 3v4h4M12 11v6M9 14h6"/>')}空白页<small>加在第 ${cur+1} 页后面，大小一样</small></button></div><div class="r"><button class="btn" id="sx">取消</button></div>`);
+  dlg(`<h2>插入</h2><div class="menu"><button class="btn" data-k="cam">${pic('<path d="M4 8h4l2-3h4l2 3h4v11H4z"/><circle cx="12" cy="13" r="3"/>')}拍照</button><button class="btn" data-k="pic">${pic('<path d="M3 5h18v14H3zM4 17l5-5 4 4 3-3 4 4"/>')}图片<small>放在这一页上，可以选几张</small></button><button class="btn" data-k="addp">${pic('<path d="M9 7V3h7l4 4v11h-5M16 3v4h4M4 7h6l5 5v9H4zM9.500 12.500v5M7 15h5"/>')}PDF 的页<small>从另一个 PDF 选几页加进来，再选加到哪里</small></button><button class="btn" data-k="blank">${pic('<path d="M6 3h8l4 4v14H6zM14 3v4h4M12 11v6M9 14h6"/>')}空白页<small>大小跟现在这页一样，再选加到哪里</small></button></div><div class="r"><button class="btn" id="sx">取消</button></div>`);
   if(!PHONE)$('dlg').querySelector('[data-k=cam]').remove(); // a computer has no camera button to offer
   $('sx').onclick=()=>$('dlg').hidden=true;
-  $('dlg').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;$('dlg').hidden=true;if(k==='blank')pages('add');else $(k).click()})};
+  $('dlg').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;$('dlg').hidden=true;if(k==='blank')addBlank();else $(k).click()})};
 $('addp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)addFrom(f)};
 let swapTo=null; // the page chosen in the page picker
 $('swap').onchange=async e=>{const f=e.target.files[0],n=swapTo;e.target.value='';swapTo=null;if(!f)return;if(n!==null&&n!==cur)await goPage(n);swapFrom(f)};
@@ -1704,10 +1705,13 @@ async function readSheets(f){ // another PDF, or a photo laid on a page as big a
   try{return {b,data,d:await pdfjsLib.getDocument({data:b.slice(),...DOCOPT}).promise}}catch(e){tip(/encrypt|password/i.test(e.message+e.name)?'这个 PDF 有密码保护':'打不开这个文件');return null}}
 async function sheetPics(d){const D=$('dlg'),own=D.firstElementChild;for(const e of D.querySelectorAll('.pc')){if(D.hidden||D.firstElementChild!==own)break;const p=await d.getPage(+e.dataset.i+1),v0=p.getViewport({scale:1}),v=p.getViewport({scale:Math.min(2,240/v0.width)}),c=e.querySelector('canvas');c.width=v.width;c.height=v.height;try{await p.render({canvasContext:c.getContext('2d'),viewport:v,intent:'print'}).promise}catch(_){}}}
 const sheetGrid=d=>`<div class="pg-pic sw">${Array.from({length:d.numPages},(_,i)=>`<button class="pc" data-i="${i}"><canvas></canvas><span>${i+1}</span></button>`).join('')}</div>`;
+const whereB=()=>{const nm=i=>pname(i)?'（'+esc(pname(i).slice(0,16))+'）':'';return `<label class="awh">加到 <select id="awh"><option value="0">最前面</option>${Array.from({length:pageN},(_,i)=>`<option value="${i+1}"${i===cur?' selected':''}>${i===pageN-1?'最后面，':''}第 ${i+1} 页${nm(i)}后面${i===cur?' · 现在这页':''}</option>`).join('')}</select></label>`};
+function addBlank(){dlg(`<h2>加空白页</h2><p class="note" style="margin:0">大小跟现在这页一样。</p>${whereB()}<div class="r"><button class="btn" id="sx">取消</button><button class="btn pri" id="aok">加入</button></div>`);
+  const D=$('dlg');$('sx').onclick=()=>D.hidden=true;$('aok').onclick=()=>{D.hidden=true;pages('add',+$('awh').value)}}
 /* ＋ → PDF 的页: which pages, and after which one they go; both asked in one sheet */
 async function addFrom(f){
-  const s=await readSheets(f);if(!s||!vp)return;const n=s.d.numPages,on=new Set(n===1?[0]:[]),nm=i=>pname(i)?'（'+esc(pname(i).slice(0,16))+'）':'';
-  dlg(`<div class="ph"><h2>加哪几页？</h2>${n>1?'<button class="btn" id="aall">全选</button>':''}</div>${sheetGrid(s.d)}<label class="awh">加到 <select id="awh"><option value="0">最前面</option>${Array.from({length:pageN},(_,i)=>`<option value="${i+1}"${i===cur?' selected':''}>${i===pageN-1?'最后面，':''}第 ${i+1} 页${nm(i)}后面${i===cur?' · 现在这页':''}</option>`).join('')}</select></label><div class="r"><button class="btn" id="sx">取消</button><button class="btn pri" id="aok"></button></div>`);
+  const s=await readSheets(f);if(!s||!vp)return;const n=s.d.numPages,on=new Set(n===1?[0]:[]);
+  dlg(`<div class="ph"><h2>加哪几页？</h2>${n>1?'<button class="btn" id="aall">全选</button>':''}</div>${sheetGrid(s.d)}${whereB()}<div class="r"><button class="btn" id="sx">取消</button><button class="btn pri" id="aok"></button></div>`);
   const D=$('dlg'),A=[...D.querySelectorAll('.pc')],upd=()=>{A.forEach((e,i)=>{e.classList.toggle('on',on.has(i));e.setAttribute('aria-pressed',on.has(i))});$('aok').disabled=!on.size;$('aok').textContent=on.size?'加入 '+on.size+' 页':'先选要加的页';if($('aall'))$('aall').textContent=on.size===n?'全不选':'全选'};upd();
   A.forEach((e,i)=>e.onclick=()=>{on.has(i)?on.delete(i):on.add(i);upd()});if($('aall'))$('aall').onclick=()=>{const all=on.size===n;on.clear();if(!all)A.forEach((_,i)=>on.add(i));upd()};
   $('sx').onclick=()=>D.hidden=true;$('aok').onclick=()=>{D.hidden=true;addSheets(s,[...on].sort((a,b)=>a-b),+$('awh').value)};sheetPics(s.d)}
@@ -1720,7 +1724,34 @@ async function addSheets(s,L,at){
     if(REF&&REF.n>=at)REF.n+=L.length;await sheetsIn(b,d,at);panel();window.stat?.('mark addpages',{n:L.length});const H=hist.length;
     tip(`加了 ${L.length} 页，现在在第 ${cur+1} 页`,6000,['拿掉',async()=>{if(paging)return;paging=true;try{if(hist.length!==H||hp!==old.hp)return tip('之后又画了东西，请点上面的页码，选那一页删除');({hist,hp,objs,pnames}=old);refClose();sel=null;ptitles=[];await sheetsIn(old.src,await pdfjsLib.getDocument({data:old.src.slice(),...DOCOPT}).promise,old.cur);panel();tip('拿掉了',1800)}finally{paging=false}}]);
   }catch(e){console.error(e);tip('这份 PDF 加不进去')}finally{paging=false}}
-async function sheetsIn(b,d,at){sel=null;lastInk=null;src=b;doc=d;pageN=d.numPages;tzs={};kept=0;thumb=null;tbase=[];det=base=null;draw.sp=null;for(const k in zcache)delete zcache[k];if(REF)refShow(Math.min(REF.n,pageN-1));await goPage(at);readTitles();store()}
+/* a page to another place (dragged in the page picker): its marks in every history step, its name and its small picture go with it */
+async function movePage(a,z){
+  if(paging||a===z)return false;paging=true;try{
+    const pdf=await PDFLib.PDFDocument.load(src,{updateMetadata:false}),pg=pdf.getPage(a),n=pg.node;
+    for(const k of ['Resources','MediaBox','CropBox','Rotate']){const K=PDFLib.PDFName.of(k),v=n.get(K)||n.getInheritableAttribute(K);if(v)n.set(K,v)} // what it had from its old place in the page tree
+    pdf.removePage(a);pdf.insertPage(z,pg);const b=await pdf.save(),d=await pdfjsLib.getDocument({data:b.slice(),...DOCOPT}).promise;
+    const mv=A=>{A=Array.from({length:pageN},(_,i)=>A[i]);A.splice(z,0,A.splice(a,1)[0]);return A},I=mv([...Array(pageN).keys()]),tb=mv(tbase);
+    hist=hist.map(h=>JSON.stringify(mv(JSON.parse(h)).map(x=>x||[])));objs=JSON.parse(hist[hp]);pnames=mv(pnames).map(x=>x||'');ptitles=mv(ptitles).map(x=>x||'');cur=I.indexOf(cur);if(REF)REF.n=I.indexOf(REF.n);
+    await sheetsIn(b,d,cur,tb);panel();window.stat?.('mark movepage');return true;
+  }catch(e){console.error(e);tip('这份 PDF 没办法换页的位置');return false}finally{paging=false}}
+/* Tiles of the page picker: pulled with a mouse, or held 0.3 s and pulled with a finger. The tile follows the pointer, a line shows
+   where it will go; the others stay where they are until it is let go. done(from, to) */
+function dragTiles(G,done){
+  let d=null,raf=0;const T=()=>[...G.querySelectorAll('.pc')],off=()=>{if(!d)return;clearTimeout(d.t);cancelAnimationFrame(raf);d.e.classList.remove('lift');d.e.style.transform='';T().forEach(e=>e.classList.remove('bef','aft'));G.classList.remove('dragging');d=null};
+  const lift=()=>{d.on=true;d.t=0;d.s0=G.scrollTop;d.e.classList.add('lift');G.classList.add('dragging');try{G.setPointerCapture(d.id)}catch(_){}if(!d.m&&navigator.vibrate)navigator.vibrate(12);step()};
+  const aim=()=>{d.e.style.transform=`translate(${d.x-d.x0}px,${d.y-d.y0+G.scrollTop-d.s0}px) scale(1.04)`;
+    const A=T(),one=A.length<2||A[1].offsetLeft===A[0].offsetLeft;let best=null,bd=1e9;A.forEach((e,i)=>{if(e===d.e)return;const b=e.getBoundingClientRect(),q=Math.hypot(Math.max(b.left-d.x,0,d.x-b.right),Math.max(b.top-d.y,0,d.y-b.bottom));if(q<bd){bd=q;best=[e,i,one?d.y>(b.top+b.bottom)/2:d.x>(b.left+b.right)/2]}});
+    A.forEach(e=>e.classList.remove('bef','aft'));const own=A.indexOf(d.e),o=G.getBoundingClientRect(),h=d.e.offsetLeft+o.left,v=d.e.offsetTop+o.top-G.scrollTop;d.to=own;
+    if(d.x>h&&d.x<h+d.e.offsetWidth&&d.y>v&&d.y<v+d.e.offsetHeight||!best)return; // still over its own place
+    const s=best[1]+(best[2]?1:0),to=s>own?s-1:s;d.to=to;if(to!==own){best[0].classList.add(best[2]?'aft':'bef');G.classList.toggle('one',one)}};
+  const step=()=>{if(!d||!d.on)return;const b=G.getBoundingClientRect(),k=d.y<b.top+44?-1:d.y>b.bottom-44?1:0;if(k)G.scrollTop+=k*7;aim();raf=requestAnimationFrame(step)};
+  G.addEventListener('pointerdown',e=>{const c=e.target.closest('.pc');if(!c||e.button||paging||e.target.closest('.pe,input'))return;if(d){off();return}d={e:c,id:e.pointerId,m:e.pointerType==='mouse',x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY};if(!d.m)d.t=setTimeout(()=>d&&lift(),300)});
+  G.addEventListener('pointermove',e=>{if(!d||e.pointerId!==d.id)return;d.x=e.clientX;d.y=e.clientY;if(d.on)return;if(Math.hypot(d.x-d.x0,d.y-d.y0)>(d.m?6:9)){if(d.m)lift();else off()}});
+  G.addEventListener('pointerup',e=>{if(!d||e.pointerId!==d.id)return;if(!d.on)return off();aim();const from=T().indexOf(d.e),to=d.to;off();G.dataset.drag=1;setTimeout(()=>delete G.dataset.drag,60);if(to!==from)done(from,to)});
+  G.addEventListener('pointercancel',off);G.addEventListener('contextmenu',e=>{if(!e.target.closest('input'))e.preventDefault()});
+  G.addEventListener('touchmove',e=>{if(d&&d.on&&e.cancelable)e.preventDefault()},{passive:false}); // held long enough: no scrolling any more
+  G.addEventListener('click',e=>{if(G.dataset.drag){e.preventDefault();e.stopPropagation()}},true)}
+async function sheetsIn(b,d,at,tb){sel=null;lastInk=null;src=b;doc=d;pageN=d.numPages;tzs={};kept=0;thumb=null;tbase=tb||[];det=base=null;draw.sp=null;for(const k in zcache)delete zcache[k];if(REF)refShow(Math.min(REF.n,pageN-1));await goPage(at);readTitles();store()}
 async function swapFrom(f){
   const s=await readSheets(f);if(!s)return;const {b,d}=s;
   if(d.numPages===1)return swapPage(b,d,0);
@@ -1759,9 +1790,9 @@ async function paper(name,size,all){ // size(w, h) = the sheet in mm, lying or s
     tip('纸张改成 '+paperName(),6000,['改回来',async()=>{if(paging)return;paging=true;try{if(hist.length!==old.hist.length)return tip('之后又画了东西，请点上面的页码 → 纸张大小改回来');hist=old.hist;objs=JSON.parse(hist[hp]);sel=null;RL=null;await swapDoc(old.src);panel();tip('改回来了',1800)}finally{paging=false}}]);
   }catch(e){console.error(e);tip('这份 PDF 改不了纸张大小')}finally{paging=false}}
 let paging=false;
-async function pages(k){ // the PDF itself changes; every step of the history gets the page too, so undo keeps working
+async function pages(k,to=cur+1){ // the PDF itself changes; every step of the history gets the page too, so undo keeps working
   if(paging)return;paging=true;try{
-    const pdf=await PDFLib.PDFDocument.load(src,{updateMetadata:false}),at=k==='add'?cur+1:cur;if(k==='add')pdf.insertPage(at,[vp.width,vp.height]);else pdf.removePage(at);
+    const pdf=await PDFLib.PDFDocument.load(src,{updateMetadata:false}),at=k==='add'?to:cur;if(k==='add')pdf.insertPage(at,[vp.width,vp.height]);else pdf.removePage(at);
     const b=await pdf.save(),d=await pdfjsLib.getDocument({data:b.slice(),...DOCOPT}).promise,ch=a=>{while(a.length<pageN)a.push([]);k==='add'?a.splice(at,0,[]):a.splice(at,1);return a};
     hist=hist.map(h=>JSON.stringify(ch(JSON.parse(h))));objs=ch(objs);src=b;doc=d;pageN=d.numPages;if(REF){if(pageN<2)refClose();else{if(k==='add'?REF.n>=at:REF.n>at)REF.n+=k==='add'?1:-1;refShow(Math.min(REF.n,pageN-1))}}kept=0;thumb=null;tbase=[];for(const a of [pnames,ptitles]){while(a.length<at)a.push('');k==='add'?a.splice(at,0,a===pnames?'空白页':''):a.splice(at,1)}await goPage(k==='add'?at:Math.min(at,pageN-1));store();if(k==='add')tip('加了空白页，现在在第 '+(cur+1)+' 页');
   }catch(e){console.error(e);tip('这份 PDF 没办法改页')}finally{paging=false}}
