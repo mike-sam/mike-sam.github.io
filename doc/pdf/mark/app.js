@@ -1668,10 +1668,11 @@ function clearAll(all){
   $('sx').onclick=()=>$('dlg').hidden=true;$('cy').onclick=()=>{const too=$('ck')&&$('ck').checked,n=N();objs=objs.map((L,i)=>in_(i)?(L||[]).filter(o=>!too&&held(o)):L);sel=null;lastInk=null;draw.sp=null;$('dlg').hidden=true;commit();panel();tip('清空了 '+n+' 个（可以按「撤销」）',4500)}}
 /* ---------- pictures and pages ---------- */
 $('ins').onclick=()=>{
-  dlg(`<h2>插入</h2><div class="menu"><button class="btn" data-k="cam">${pic('<path d="M4 8h4l2-3h4l2 3h4v11H4z"/><circle cx="12" cy="13" r="3"/>')}拍照</button><button class="btn" data-k="pic">${pic('<path d="M3 5h18v14H3zM4 17l5-5 4 4 3-3 4 4"/>')}图片<small>从相册或档案选，可以选几张</small></button><button class="btn" data-k="blank">${pic('<path d="M6 3h8l4 4v14H6zM14 3v4h4M12 11v6M9 14h6"/>')}空白页<small>加在第 ${cur+1} 页后面，大小一样</small></button></div><div class="r"><button class="btn" id="sx">取消</button></div>`);
+  dlg(`<h2>插入</h2><div class="menu"><button class="btn" data-k="cam">${pic('<path d="M4 8h4l2-3h4l2 3h4v11H4z"/><circle cx="12" cy="13" r="3"/>')}拍照</button><button class="btn" data-k="pic">${pic('<path d="M3 5h18v14H3zM4 17l5-5 4 4 3-3 4 4"/>')}图片<small>放在这一页上，可以选几张</small></button><button class="btn" data-k="addp">${pic('<path d="M9 7V3h7l4 4v11h-5M16 3v4h4M4 7h6l5 5v9H4zM9.500 12.500v5M7 15h5"/>')}PDF 的页<small>从另一个 PDF 选几页加进来，再选加到哪里</small></button><button class="btn" data-k="blank">${pic('<path d="M6 3h8l4 4v14H6zM14 3v4h4M12 11v6M9 14h6"/>')}空白页<small>加在第 ${cur+1} 页后面，大小一样</small></button></div><div class="r"><button class="btn" id="sx">取消</button></div>`);
   if(!PHONE)$('dlg').querySelector('[data-k=cam]').remove(); // a computer has no camera button to offer
   $('sx').onclick=()=>$('dlg').hidden=true;
   $('dlg').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;$('dlg').hidden=true;if(k==='blank')pages('add');else $(k).click()})};
+$('addp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)addFrom(f)};
 let swapTo=null; // the page chosen in the page picker
 $('swap').onchange=async e=>{const f=e.target.files[0],n=swapTo;e.target.value='';swapTo=null;if(!f)return;if(n!==null&&n!==cur)await goPage(n);swapFrom(f)};
 for(const k of ['cam','pic'])$(k).onchange=async e=>{const F=[...e.target.files];e.target.value='';for(const [i,f] of F.entries())await addPic(f,i)};
@@ -1696,15 +1697,35 @@ function cropPic(o){ // the whole picture stays in the file, so it can be cut ag
 async function rotate(o){const m=picOf(o.key);if(!m)return;delete o.key0;delete o.mk;delete o.fr;const q=keepPic(m,imgs[o.key].startsWith('data:image/png'),true),cx=o.x+o.w/2,cy=o.y+o.h/2;o.key=q.key;[o.w,o.h]=[o.h,o.w];o.x=cx-o.w/2;o.y=cy-o.h/2;commit();select(o)}
 /* 换掉这页的图纸: a page of another PDF (or a photo) takes the place of this page; the marks stay. When the new page is another size
    they are scaled with it (same shape) or left where they are. The old page can be put back from the tip, until the file is closed. */
-async function swapFrom(f){
-  let b=new Uint8Array(await f.arrayBuffer());const H=(...k)=>k.every((v,i)=>b[i]===v);
+async function readSheets(f){ // another PDF, or a photo laid on a page as big as this one; its marks (editable copy) come apart from the pages
+  let b=new Uint8Array(await f.arrayBuffer()),data=null;const H=(...k)=>k.every((v,i)=>b[i]===v);
   try{if(H(0xff,0xd8)||H(0x89,0x50)){const P=await PDFLib.PDFDocument.create(),im=H(0xff,0xd8)?await P.embedJpg(b):await P.embedPng(b),k=Math.min(vp.width/im.width,vp.height/im.height),pg=P.addPage([vp.width,vp.height]);pg.drawImage(im,{x:(vp.width-im.width*k)/2,y:(vp.height-im.height*k)/2,width:im.width*k,height:im.height*k});b=await P.save()}
-    else b=(await unmark(b)).bytes}catch(e){console.error(e);return tip('打不开这个文件')}
-  let d;try{d=await pdfjsLib.getDocument({data:b.slice(),...DOCOPT}).promise}catch(e){return tip(/encrypt|password/i.test(e.message+e.name)?'这个 PDF 有密码保护':'打不开这个文件')}
+    else{const u=await unmark(b);b=u.bytes;data=u.data}}catch(e){console.error(e);tip(/encrypt/i.test(e.message)?'这个 PDF 有密码保护':'打不开这个文件');return null}
+  try{return {b,data,d:await pdfjsLib.getDocument({data:b.slice(),...DOCOPT}).promise}}catch(e){tip(/encrypt|password/i.test(e.message+e.name)?'这个 PDF 有密码保护':'打不开这个文件');return null}}
+async function sheetPics(d){const D=$('dlg'),own=D.firstElementChild;for(const e of D.querySelectorAll('.pc')){if(D.hidden||D.firstElementChild!==own)break;const p=await d.getPage(+e.dataset.i+1),v0=p.getViewport({scale:1}),v=p.getViewport({scale:Math.min(2,240/v0.width)}),c=e.querySelector('canvas');c.width=v.width;c.height=v.height;try{await p.render({canvasContext:c.getContext('2d'),viewport:v,intent:'print'}).promise}catch(_){}}}
+const sheetGrid=d=>`<div class="pg-pic sw">${Array.from({length:d.numPages},(_,i)=>`<button class="pc" data-i="${i}"><canvas></canvas><span>${i+1}</span></button>`).join('')}</div>`;
+/* ＋ → PDF 的页: which pages, and after which one they go; both asked in one sheet */
+async function addFrom(f){
+  const s=await readSheets(f);if(!s||!vp)return;const n=s.d.numPages,on=new Set(n===1?[0]:[]),nm=i=>pname(i)?'（'+esc(pname(i).slice(0,16))+'）':'';
+  dlg(`<div class="ph"><h2>加哪几页？</h2>${n>1?'<button class="btn" id="aall">全选</button>':''}</div>${sheetGrid(s.d)}<label class="awh">加到 <select id="awh"><option value="0">最前面</option>${Array.from({length:pageN},(_,i)=>`<option value="${i+1}"${i===cur?' selected':''}>${i===pageN-1?'最后面，':''}第 ${i+1} 页${nm(i)}后面${i===cur?' · 现在这页':''}</option>`).join('')}</select></label><div class="r"><button class="btn" id="sx">取消</button><button class="btn pri" id="aok"></button></div>`);
+  const D=$('dlg'),A=[...D.querySelectorAll('.pc')],upd=()=>{A.forEach((e,i)=>{e.classList.toggle('on',on.has(i));e.setAttribute('aria-pressed',on.has(i))});$('aok').disabled=!on.size;$('aok').textContent=on.size?'加入 '+on.size+' 页':'先选要加的页';if($('aall'))$('aall').textContent=on.size===n?'全不选':'全选'};upd();
+  A.forEach((e,i)=>e.onclick=()=>{on.has(i)?on.delete(i):on.add(i);upd()});if($('aall'))$('aall').onclick=()=>{const all=on.size===n;on.clear();if(!all)A.forEach((_,i)=>on.add(i));upd()};
+  $('sx').onclick=()=>D.hidden=true;$('aok').onclick=()=>{D.hidden=true;addSheets(s,[...on].sort((a,b)=>a-b),+$('awh').value)};sheetPics(s.d)}
+async function addSheets(s,L,at){
+  if(paging)return;paging=true;const old={src,hist,hp,objs,pnames,cur};try{
+    const pdf=await PDFLib.PDFDocument.load(src,{updateMetadata:false}),O=await PDFLib.PDFDocument.load(s.b,{updateMetadata:false}),Q=await pdf.copyPages(O,L);Q.forEach((q,i)=>pdf.insertPage(at+i,q));
+    const b=await pdf.save(),d=await pdfjsLib.getDocument({data:b.slice(),...DOCOPT}).promise,X=s.data||{},key={},k2=k=>key[k]||(key[k]=addImg(X.imgs[k])); // ids and pictures get new names, so nothing here is overwritten
+    const M=L.map(i=>((X.objs||[])[i]||[]).map(o=>{o=cp(o);o.id=nid();for(const k of ['key','key0','mk'])if(o[k]&&X.imgs&&X.imgs[o[k]])o[k]=k2(o[k]);return o})),put=a=>{while(a.length<pageN)a.push([]);a.splice(at,0,...cp(M));return a};
+    hist=hist.map(h=>JSON.stringify(put(JSON.parse(h))));objs=JSON.parse(hist[hp]);pnames=pnames.slice();while(pnames.length<at)pnames.push('');pnames.splice(at,0,...L.map(i=>(X.pnames||[])[i]||''));while(ptitles.length<at)ptitles.push('');ptitles.splice(at,0,...L.map(()=>''));
+    if(REF&&REF.n>=at)REF.n+=L.length;await sheetsIn(b,d,at);panel();window.stat?.('mark addpages',{n:L.length});const H=hist.length;
+    tip(`加了 ${L.length} 页，现在在第 ${cur+1} 页`,6000,['拿掉',async()=>{if(paging)return;paging=true;try{if(hist.length!==H||hp!==old.hp)return tip('之后又画了东西，请点上面的页码，选那一页删除');({hist,hp,objs,pnames}=old);refClose();sel=null;ptitles=[];await sheetsIn(old.src,await pdfjsLib.getDocument({data:old.src.slice(),...DOCOPT}).promise,old.cur);panel();tip('拿掉了',1800)}finally{paging=false}}]);
+  }catch(e){console.error(e);tip('这份 PDF 加不进去')}finally{paging=false}}
+async function sheetsIn(b,d,at){sel=null;lastInk=null;src=b;doc=d;pageN=d.numPages;tzs={};kept=0;thumb=null;tbase=[];det=base=null;draw.sp=null;for(const k in zcache)delete zcache[k];if(REF)refShow(Math.min(REF.n,pageN-1));await goPage(at);readTitles();store()}
+async function swapFrom(f){
+  const s=await readSheets(f);if(!s)return;const {b,d}=s;
   if(d.numPages===1)return swapPage(b,d,0);
-  dlg(`<h2>用哪一页取代第 ${cur+1} 页？</h2><div class="pg-pic sw">${Array.from({length:d.numPages},(_,i)=>`<button class="pc" data-i="${i}"><canvas></canvas><span>${i+1}</span></button>`).join('')}</div><div class="r"><button class="btn" id="sx">取消</button></div>`);
-  $('sx').onclick=()=>$('dlg').hidden=true;const D=$('dlg');D.querySelectorAll('.pc').forEach(e=>e.onclick=()=>{D.hidden=true;swapPage(b,d,+e.dataset.i)});
-  for(const e of D.querySelectorAll('.pc')){if(D.hidden)break;const p=await d.getPage(+e.dataset.i+1),v0=p.getViewport({scale:1}),v=p.getViewport({scale:Math.min(2,240/v0.width)}),c=e.querySelector('canvas');c.width=v.width;c.height=v.height;try{await p.render({canvasContext:c.getContext('2d'),viewport:v,intent:'print'}).promise}catch(_){}}}
+  dlg(`<h2>用哪一页取代第 ${cur+1} 页？</h2>${sheetGrid(d)}<div class="r"><button class="btn" id="sx">取消</button></div>`);
+  $('sx').onclick=()=>$('dlg').hidden=true;const D=$('dlg');D.querySelectorAll('.pc').forEach(e=>e.onclick=()=>{D.hidden=true;swapPage(b,d,+e.dataset.i)});sheetPics(d)}
 async function swapPage(b,d,i){
   if(paging)return;const z=(await d.getPage(i+1)).getViewport({scale:1}),W=vp.width,Hh=vp.height,same=Math.abs(z.width-W)<1&&Math.abs(z.height-Hh)<1,alike=Math.abs(z.width/z.height-W/Hh)<.03;
   let scale=false;if(!same&&list().length)scale=alike?confirm(`新的一页大小不同（${Math.round(z.width)}×${Math.round(z.height)}，原来 ${Math.round(W)}×${Math.round(Hh)}）。\n标注跟着放大缩小？\n按「取消」就留在原来的位置。`):false;
