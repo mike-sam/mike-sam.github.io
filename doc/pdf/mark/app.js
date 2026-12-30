@@ -1374,18 +1374,21 @@ async function thumbOf(n){ // the page small, with its marks
   const d=doc;if(!tbase[n]){const w=(await d.getPage(n+1)).getViewport({scale:1}).width;let c=await render(n,Math.max(1,400/w));if(doc!==d)return null;const k=300/c.width,q=document.createElement('canvas');q.width=300;q.height=Math.round(c.height*k);const x=q.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(c,0,0,q.width,q.height);tbase[n]={c:q,s:300/w}}
   const b=tbase[n],c=document.createElement('canvas');c.width=b.c.width;c.height=b.c.height;const x=c.getContext('2d');x.drawImage(b.c,0,0);x.setTransform(b.s,0,0,b.s,0,0);x.lineCap=x.lineJoin='round';paintAll(x,(objs[n]||[]).filter(vis).flatMap(o=>prims(o)).filter(p=>p.k!=='z'));return c}
 $('pno').onclick=()=>pickPage();
-function pickPage(send){ // send: the marks to put on the page chosen; without it, go to that page
+function pickPage(send,at=cur){ // send: the marks to put on the page chosen; without it, the page is chosen first (`at`) and the bar below says what to do with it; a second tap opens it
   const V3=[['pic','缩略图'],['list','清单'],['num','页码']],v=SET.pv||'pic',N=Array.from({length:pageN},(_,i)=>i),cnt=i=>(objs[i]||[]).length;
   const nm=i=>`<span class="pn"><b>${i+1}</b> <span>${esc(pname(i))}</span></span>`,ed=i=>send?(i===cur?'<small>这一页</small>':''):`<button class="pe" data-e="${i}" aria-label="改第 ${i+1} 页的名字">✎</button>`;
   const cb=typeof send==='function'?send:null;if(cb)send=null;if(send&&!send.length)return;const mv=SET.sendMove!==false;
-  dlg(`<div class="ph"><h2>${send?'放到哪一页？':cb?'参照哪一页？':'页面'}</h2><div class="r" style="margin:0">${V3.map(([k,t])=>`<button class="btn" data-v="${k}" aria-pressed="${v===k}">${t}</button>`).join('')}</div></div>${send?`<div class="r sd"><button class="btn" data-m="1" aria-pressed="${mv}">移动</button><button class="btn" data-m="" aria-pressed="${!mv}">复制</button><span class="l">${send.length} 个标注，点一页就放过去</span></div>`:''}${send||cb?'':papB()+pageB()}<div class="pg-${v}" id="pgs">${N.map(i=>v==='num'?`<button class="btn${i===cur?' pri':''}" data-p="${i}"${send&&i===cur?' disabled':''}>${i+1}${cnt(i)?'•':''}</button>`
-    :`<div class="pc${i===cur?' on':''}"><button class="pt" data-p="${i}" data-t="${i}"${send&&i===cur?' disabled':''} aria-label="第 ${i+1} 页"></button><div class="pl">${nm(i)}${ed(i)}</div>${v==='list'?`<small>${cnt(i)?cnt(i)+' 个标注':'还没标注'}</small>`:cnt(i)?'<i title="有标注"></i>':''}</div>`).join('')}</div><p class="note" style="margin:10px 0 0">${send?'放过去后会跳到那一页，位置不变。可以撤销。':v==='num'?'有 • 的页已经有标注。':'点 ✎ 可以改名字。'+(v==='pic'?'有红点的页已经有标注。':'')}</p>`);
-  const D=$('dlg');D.classList.add('wide');const open=D.firstElementChild;if($('papb')){$('papb').onclick=()=>paperDlg();$('pgsw').onclick=()=>{D.hidden=true;$('swap').click()};if($('pgrm'))$('pgrm').onclick=()=>{const m=list().length;if(confirm(`删除第 ${cur+1} 页${m?'和上面的 '+m+' 个标注':''}？不能撤销。`)){D.hidden=true;pages('rm')}}}
-  D.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{SET.pv=b.dataset.v;keep();pickPage(cb||send)});
+  dlg(`<div class="ph"><h2>${send?'放到哪一页？':cb?'参照哪一页？':'页面'}</h2><div class="r" style="margin:0">${V3.map(([k,t])=>`<button class="btn" data-v="${k}" aria-pressed="${v===k}">${t}</button>`).join('')}</div></div>${send?`<div class="r sd"><button class="btn" data-m="1" aria-pressed="${mv}">移动</button><button class="btn" data-m="" aria-pressed="${!mv}">复制</button><span class="l">${send.length} 个标注，点一页就放过去</span></div>`:''}<div class="pg-${v}" id="pgs">${N.map(i=>v==='num'?`<button class="btn${i===(send||cb?cur:at)?' pri':''}" data-p="${i}"${send&&i===cur?' disabled':''}>${i+1}${cnt(i)?'•':''}</button>`
+    :`<div class="pc${i===(send||cb?cur:at)?' on':''}"><button class="pt" data-p="${i}" data-t="${i}"${send&&i===cur?' disabled':''} aria-label="第 ${i+1} 页"></button><div class="pl">${nm(i)}${ed(i)}</div>${v==='list'?`<small>${cnt(i)?cnt(i)+' 个标注':'还没标注'}</small>`:cnt(i)?'<i title="有标注"></i>':''}</div>`).join('')}</div><p class="note" style="margin:10px 0 0">${send?'放过去后会跳到那一页，位置不变。可以撤销。':cb?'':'再点一次就打开。'+(v==='num'?'有 • 的页已经有标注。':'点 ✎ 改名字。'+(v==='pic'?'红点 = 有标注。':''))}</p>${send||cb?'':pageB()}`);
+  const D=$('dlg');D.classList.add('wide');const open=D.firstElementChild;const bar=!send&&!cb,to=async f=>{D.hidden=true;if(at!==cur)await goPage(at);f&&f()};
+  const say=()=>{if(!bar)return;$('pgat').innerHTML=`<b>第 ${at+1} 页</b> ${esc(pname(at))}${at===cur?' <small>· 现在这页</small>':''}`;D.querySelectorAll('[data-p]').forEach(b=>{const on=+b.dataset.p===at;if(v==='num')b.classList.toggle('pri',on);else b.closest('.pc').classList.toggle('on',on);b.setAttribute('aria-pressed',on)})};say();
+  if(bar){$('pggo').onclick=()=>to();$('papb').onclick=()=>to(()=>paperDlg());$('pgsw').onclick=()=>{D.hidden=true;swapTo=at;$('swap').click()}; // the file window only opens straight from the tap: the page is turned after
+    $('pgrm').onclick=()=>{const m=cnt(at);if(confirm(`删除第 ${at+1} 页${m?'和上面的 '+m+' 个标注':''}？不能撤销。`))to(()=>pages('rm'))}}
+  D.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{SET.pv=b.dataset.v;keep();pickPage(cb||send,at)});
   D.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{SET.sendMove=!!b.dataset.m;keep();D.querySelectorAll('[data-m]').forEach(q=>q.setAttribute('aria-pressed',q===b))});
-  D.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{D.hidden=true;if(cb)cb(+b.dataset.p);else if(send)sendTo(send,+b.dataset.p,SET.sendMove!==false);else goPage(+b.dataset.p)});
+  D.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{if(bar&&+b.dataset.p!==at){at=+b.dataset.p;return say()}D.hidden=true;if(cb)cb(+b.dataset.p);else if(send)sendTo(send,+b.dataset.p,SET.sendMove!==false);else goPage(+b.dataset.p)});
   D.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{const i=+b.dataset.e,l=b.parentNode,f=document.createElement('input');f.type='text';f.value=pname(i);f.maxLength=40;f.setAttribute('aria-label','名字');l.replaceChildren(f);f.focus();f.select();
-    let done=false;const ok=s=>{if(done)return;done=true;if(s){const t=f.value.trim();pnames[i]=t===ptitles[i]?'':t;here();autosave()}D.querySelectorAll('.pl').forEach((q,k)=>{const z=q.querySelector('.pn');if(z)z.outerHTML=nm(k)});l.innerHTML=nm(i);l.append(b)};
+    let done=false;const ok=s=>{if(done)return;done=true;if(s){const t=f.value.trim();pnames[i]=t===ptitles[i]?'':t;here();autosave()}D.querySelectorAll('.pl').forEach((q,k)=>{const z=q.querySelector('.pn');if(z)z.outerHTML=nm(k)});l.innerHTML=nm(i);l.append(b);say()};
     f.onblur=()=>ok(true);f.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')ok(true);if(e.key==='Escape')ok(false)}});
   const c=D.querySelector('.pc.on');if(c)c.scrollIntoView({block:'center'});
   if(v!=='num')(async()=>{for(const i of N.sort((a,b)=>Math.abs(a-cur)-Math.abs(b-cur))){if(D.hidden||D.firstElementChild!==open)return;const q=await thumbOf(i).catch(()=>null),b=open.querySelector(`[data-t="${i}"]`);if(q&&b)b.replaceChildren(q)}})();
@@ -1669,7 +1672,8 @@ $('ins').onclick=()=>{
   if(!PHONE)$('dlg').querySelector('[data-k=cam]').remove(); // a computer has no camera button to offer
   $('sx').onclick=()=>$('dlg').hidden=true;
   $('dlg').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;$('dlg').hidden=true;if(k==='blank')pages('add');else $(k).click()})};
-$('swap').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)swapFrom(f)};
+let swapTo=null; // the page chosen in the page picker
+$('swap').onchange=async e=>{const f=e.target.files[0],n=swapTo;e.target.value='';swapTo=null;if(!f)return;if(n!==null&&n!==cur)await goPage(n);swapFrom(f)};
 for(const k of ['cam','pic'])$(k).onchange=async e=>{const F=[...e.target.files];e.target.value='';for(const [i,f] of F.entries())await addPic(f,i)};
 const loadImg=u=>new Promise((ok,no)=>{const m=new Image();m.onload=()=>ok(m);m.onerror=no;m.src=u});
 function keepPic(m,png,turn){ // at most 1800 px, so files stay small
@@ -1698,7 +1702,7 @@ async function swapFrom(f){
     else b=(await unmark(b)).bytes}catch(e){console.error(e);return tip('打不开这个文件')}
   let d;try{d=await pdfjsLib.getDocument({data:b.slice(),...DOCOPT}).promise}catch(e){return tip(/encrypt|password/i.test(e.message+e.name)?'这个 PDF 有密码保护':'打不开这个文件')}
   if(d.numPages===1)return swapPage(b,d,0);
-  dlg(`<h2>用哪一页换掉第 ${cur+1} 页？</h2><div class="pg-pic sw">${Array.from({length:d.numPages},(_,i)=>`<button class="pc" data-i="${i}"><canvas></canvas><span>${i+1}</span></button>`).join('')}</div><div class="r"><button class="btn" id="sx">取消</button></div>`);
+  dlg(`<h2>用哪一页取代第 ${cur+1} 页？</h2><div class="pg-pic sw">${Array.from({length:d.numPages},(_,i)=>`<button class="pc" data-i="${i}"><canvas></canvas><span>${i+1}</span></button>`).join('')}</div><div class="r"><button class="btn" id="sx">取消</button></div>`);
   $('sx').onclick=()=>$('dlg').hidden=true;const D=$('dlg');D.querySelectorAll('.pc').forEach(e=>e.onclick=()=>{D.hidden=true;swapPage(b,d,+e.dataset.i)});
   for(const e of D.querySelectorAll('.pc')){if(D.hidden)break;const p=await d.getPage(+e.dataset.i+1),v0=p.getViewport({scale:1}),v=p.getViewport({scale:Math.min(2,240/v0.width)}),c=e.querySelector('canvas');c.width=v.width;c.height=v.height;try{await p.render({canvasContext:c.getContext('2d'),viewport:v,intent:'print'}).promise}catch(_){}}}
 async function swapPage(b,d,i){
@@ -1713,7 +1717,7 @@ async function swapPage(b,d,i){
 async function swapDoc(nb){const d=await pdfjsLib.getDocument({data:nb.slice(),...DOCOPT}).promise;src=nb;doc=d;kept=0;thumb=null;tbase=[];ptitles[cur]='';det=base=null;for(const k in zcache)delete zcache[k];draw.sp=null;await goPage(cur);readTitles();store()}
 /* 纸张大小: the page itself is scaled onto another sheet, the marks with it (kept in proportion, white at the sides when the shape differs).
    Content and annotations are scaled, then the page box is laid round them, so nothing has to be redrawn. */
-const PICN=pic('<path d="M5 3h9l5 5v13H5zM14 3v5h5M8.500 17.500v-4M8.500 17.500h7M15.500 17.500l-7-4"/>'),papB=()=>`<button class="btn papb" id="papb">${PICN}<span>纸张大小</span><small>${paperName()}</small><b>›</b></button>`,pageB=()=>`<div class="pgb"><button class="btn" id="pgsw" title="标注留着；从另一个 PDF 或照片选一页">${pic('<path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6l-2-2M15 16H9l2 2"/>')}换掉第 ${cur+1} 页的图纸</button>${pageN>1?`<button class="btn" id="pgrm" style="color:light-dark(#b3261e,#ef7a6d)">${pic('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>')}删除第 ${cur+1} 页</button>`:''}</div>`;
+const PICN=pic('<path d="M5 3h9l5 5v13H5zM14 3v5h5M8.500 17.500v-4M8.500 17.500h7M15.500 17.500l-7-4"/>'),papB=()=>`<button class="btn papb" id="papb">${PICN}<span>纸张大小</span><small>${paperName()}</small><b>›</b></button>`,pageB=()=>{const b=(id,d,s,c='')=>`<button class="${c}" id="${id}">${pic(d)}${s}</button>`;return `<div class="pgat" id="pgat" aria-live="polite"></div><div class="pgb">${b('pggo','<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/>','打开','go')}${b('pgsw','<path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6l-2-2M15 16H9l2 2"/>','取代图纸')}<button id="papb">${PICN}纸张大小</button>${pageN>1?b('pgrm','<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>','删除','del'):'<button id="pgrm" hidden></button>'}</div>`};
 const MMP=72/25.4,paperName=()=>{const u=rulerUnit(),m=x=>Math.round(x/MMP);return (u.n&&!u.n.startsWith('当')?u.n+' · ':'')+m(vp.width)+' × '+m(vp.height)+' mm'};
 function paperDlg(then){ // then = what to go back to
   if(!vp)return;let v=(PAPER.find(q=>q[0]===rulerUnit().n)||[''])[0];const m=x=>Math.round(x/MMP);
@@ -1934,7 +1938,7 @@ const HELP={
   rulb:['尺','挡住笔，画到尺边就停，不会过线；手绘、荧光笔、橡皮都可以。一指移位，双指转角度、拉长缩短（鼠标拖圆点）；点角度换横竖。放手时会贴平旁边的线，0 会对齐转角。刻度是打印在纸上的 cm，大概值；磁铁 = 吸附，贴着尺边画成直线'],
   'm-ds':['线的样式','实线、虚线、点线、点划线',1],
   eye:['取色笔','先选好要换掉的颜色，再按它，从图上取一个颜色。确认以后才会取代，也可以改成新增',1],
-  hiflat:['重叠不加深','同一个颜色重叠的地方深浅一样，不会越描越深。荧光笔和方框会跟碰到的同色合成一块；整格只补还没涂到的部分，再点还是能单独取消。关掉就是越描越深'],pown:['我画的线也算边','开：你自己画的线和圈也会挡住填色。关：只看图纸本身的线，像先把自己的图层藏起来再填'],swap:['换掉这页的图纸','图纸改版时用：从另一个 PDF 或照片挑一页，换掉这一页的底图，标注都留着'],
+  hiflat:['重叠不加深','同一个颜色重叠的地方深浅一样，不会越描越深。荧光笔和方框会跟碰到的同色合成一块；整格只补还没涂到的部分，再点还是能单独取消。关掉就是越描越深'],pown:['我画的线也算边','开：你自己画的线和圈也会挡住填色。关：只看图纸本身的线，像先把自己的图层藏起来再填'],swap:['取代图纸','图纸改版时用：从另一个 PDF 或照片挑一页，换掉这一页的底图，标注都留着'],
   ko:['透明字','字变成透明，从字里看到底下的图纸。再点一下，或选一个字色，就变回实心'],
   'sm-lasso':['圈选','像用笔圈重点那样圈一圈，圈到一半以上的都会选中；可以一起移动、放大缩小、换颜色、复制、删除。圈到不同种类时，可以点掉不要的（例如形状），下次会记得'],
   fgr:['手指选择','开（红色）：手指点一下选中标注、拖动移动画面，笔用现在的工具画。关：手指和笔一样，直接写、画、圈选；移动画面用两指',1],
